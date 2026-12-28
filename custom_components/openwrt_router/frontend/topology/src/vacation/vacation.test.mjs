@@ -101,6 +101,19 @@ test('the form: everything the first time, only return and preview later', () =>
   assert.match(short, /Auswahl ändern/);
 });
 
+test('many devices with one name are one entry', () => {
+  const why = names => M.networkWhy({ blocked: 'devices', needed: names });
+  assert.match(why([...Array(25).fill('Espressif'), 'Kamera Hof']), /: 25 × Espressif, Kamera Hof\.$/);
+  assert.match(why(['A', 'B', 'C', 'D', 'E', 'E']), /: A, B, C, D und 2 weitere\.$/);
+});
+
+test('a refused start is explained next to the button', () => {
+  const html = renderToStaticMarkup(React.createElement(M.VacationForm, {
+    data: M.mockVacation('ready'), full: true, api: M.createMockVacationApi('new', true), busy: false, error: 'Geht so nicht.', onStart: noop, onCancel: noop,
+  }));
+  assert.ok(html.indexOf('Geht so nicht.') > html.indexOf('Das läuft weiter'));
+});
+
 test('every kind of news has a sentence', () => {
   for (const kind of ['internet', 'router_down', 'router_back', 'all_down', 'all_back', 'new_device', 'security', 'port_gone', 'ended']) {
     assert.notEqual(M.newsText({ at: 0, kind, data: {}, sent: true }), kind);

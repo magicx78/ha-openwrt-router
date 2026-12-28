@@ -48,8 +48,12 @@ export function networkWhy(n: VacationNetwork): string | null {
     case 'home_assistant': return 'Home Assistant selbst ist damit verbunden.';
     case 'own_device': return 'Dein Gerät nutzt es gerade. So kommst du nach der Rückkehr gleich wieder ins Netz.';
     case 'devices': {
-      const rest = n.needed.length - 4;
-      const names = n.needed.slice(0, 4).join(', ');
+      // 25 chips of one maker are one entry, not the whole list
+      const count = new Map<string, number>();
+      for (const name of n.needed) count.set(name, (count.get(name) ?? 0) + 1);
+      const shown = [...count].slice(0, 4);
+      const rest = n.needed.length - shown.reduce((sum, [, many]) => sum + many, 0);
+      const names = shown.map(([name, many]) => (many > 1 ? `${many} × ${name}` : name)).join(', ');
       return rest > 0 ? `Hier hängen Geräte, die weiterlaufen müssen: ${names} und ${rest} weitere.` : `Hier hängen Geräte, die weiterlaufen müssen: ${names}.`;
     }
     default: return null;
@@ -59,6 +63,7 @@ export function networkWhy(n: VacationNetwork): string | null {
 export function portWhy(p: VacationPort): string | null {
   switch (p.blocked) {
     case 'home_assistant': return 'Darüber kommst du vielleicht von unterwegs zu Home Assistant.';
+    case 'certificate': return 'Darüber erneuert sich vielleicht das Zertifikat für deinen Zugang von unterwegs.';
     case 'router': return 'Führt zum Router selbst, zum Beispiel für dein VPN.';
     default: return null;
   }

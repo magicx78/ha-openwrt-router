@@ -92,15 +92,13 @@ Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe 
 - [ ] **Router-Updates per Klick, nächste Stufe:** Sechs echte Router sind gelungen (`FIRMWARE_TRIAL`), auch der Hauptrouter
   und ein Gerät mit 64 MB über Funk. Offen: das 5-GHz-WLAN an zwei Access Points mit einem Handy prüfen, dann
   `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request. (Router-Updates per Klick)
-- [ ] **Urlaubsmodus zum ersten Mal an echten Routern:** erst nach einem Ja des Nutzers. Zuerst nur das Gäste-WLAN, ein
-  paar Minuten, mit Probe-Nachricht aufs Handy; danach prüfen, dass es auf allen Routern wieder sendet. (Urlaubsmodus)
 
 ## Braucht die echte Anlage
 
 Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur lesend.
 
-- [ ] **Urlaubsmodus nach dem Einspielen ansehen,** ohne zu starten: Sind die WLANs mit Kameras und Meldern gesperrt, stimmen
-  die gesperrten Portfreigaben und der Satz zum Zugang von unterwegs? (Urlaubsmodus)
+- [ ] **WLAN-Liste nach dem Schalten:** Beim nächsten Schalten eines WLANs nachsehen, dass spätestens nach zwei Abfragen alle WLANs
+  des Routers und ihre Geräte in Home Assistant stehen. (Urlaubsmodus)
 - [ ] **DHCP: Probe am Hauptrouter** (docs/dhcp.md, „Vor der Freigabe“; Ja des Nutzers vom 28.12.2026): die jetzige Adresse eines
   unwichtigen Geräts festlegen und zurücknehmen. `DHCP_TRIAL` öffnet dafür nur diesen Router und nur feste Adressen. Danach über
   `DHCP_CHANGES_RELEASED` entscheiden. (DHCP)
@@ -130,11 +128,6 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   danach den schwachen Raum neu messen. (Hilfe beim Aufstellen)
 - [ ] **„Mein Internet geht nicht“ an der echten Anlage drücken** (nur lesend): zu Hause geprüft (2026-12-28, Gerät erkannt, Satz richtig). Offen:
   von unterwegs „nicht im Heimnetz“; bei der nächsten echten Störung ansehen. (docs/internet-help.md)
-- [ ] **WLAN stumm neben einem Mesh, Abhilfe am echten Router ansehen:** Am 2026-12-28 blieb an einem Router mit Mesh das
-  Gäste-WLAN nach Aus und An stumm. Seitdem überwacht der Router beim Schalten seine Funkmodule selbst
-  (`wifi_pass_shell.wake_command`). Nach dem Einspielen einmal schalten und das Trägersignal ansehen, nur mit Freigabe.
-  „WLAN neu laden“ ist nicht betroffen, solange sich keine Einstellung ändert; am Router nicht geprüft.
-  (WLAN-Passwort, WLAN-Nachtruhe)
 - [ ] **Passwort für einen neuen Router im Dialog vergeben:** an einem echten, frisch installierten OpenWrt
   durchspielen (Meldung „Dieser Router hat noch kein Passwort“, vergeben, Anmeldung an der Weboberfläche
   danach). Bisher nur mit simuliertem Router im Test-Home-Assistant geprüft (2026-12-28). Schreibt auf den

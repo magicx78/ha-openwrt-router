@@ -101,10 +101,12 @@ function Choice({ data, api, s, busy, change }: {
   );
 }
 
-export function VacationForm({ data, api, busy, full, onStart, onCancel }: {
+export function VacationForm({ data, api, busy, full, error = null, onStart, onCancel }: {
   data: VacationAdminData; api: VacationApi; busy: boolean;
   /** Open with every choice; else only the return and the preview. */
   full: boolean;
+  /** Why the last try failed; next to the button, the form is long. */
+  error?: string | null;
   onStart: (s: VacationStart) => void; onCancel: () => void;
 }) {
   const [s, setS] = useState<VacationStart>(() => startChoice(data));
@@ -137,6 +139,7 @@ export function VacationForm({ data, api, busy, full, onStart, onCancel }: {
         <div className={access.tone === 'warn' ? 'vacation-warning' : 'simple-note'}>{access.text}</div>
       </div>
       {problem && <div className="simple-note" role="status">{problem}</div>}
+      {error && <div className="guest-error" role="alert">{error}</div>}
       <div className="vacation-buttons">
         <button type="button" className="simple-link vacation-main" disabled={busy || !!problem} onClick={() => onStart(s)}>
           {data.active ? 'Speichern' : 'Urlaub starten'}
@@ -219,7 +222,7 @@ export function VacationCard({ api, refreshKey, initial = null }: { api: Vacatio
           Ein Tipp vor der Reise: Nicht gebrauchte WLANs gehen aus, und du bekommst nur Wichtiges gemeldet. Kameras, Melder, Home Assistant und dein Fernzugriff laufen weiter. Danach ist alles wieder wie vorher.
         </div>
       )}
-      {error && <div className="guest-error" role="alert">{error}</div>}
+      {error && !(admin && edit) && <div className="guest-error" role="alert">{error}</div>}
       {admin && !edit && (
         <>
           {off.length > 0 && <div className="simple-note">Gerade aus: {off.join(', ')}</div>}
@@ -237,7 +240,7 @@ export function VacationCard({ api, refreshKey, initial = null }: { api: Vacatio
       )}
       {admin && edit && (
         <VacationForm
-          data={admin} api={api} busy={busy} full={!admin.set_up || data.active}
+          data={admin} api={api} busy={busy} full={!admin.set_up || data.active} error={error}
           onStart={s => void run(() => api.start(s))} onCancel={() => { setError(null); setEdit(false); }}
         />
       )}

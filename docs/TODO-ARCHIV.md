@@ -4,6 +4,16 @@ Hintergrund und Erledigtes, nach Themen. **Was noch offen ist, steht nur in der 
 [Ideen](IDEEN.md); „Offen aus …“ in den Überschriften nennt, woher ein Punkt stammt. Was sich für Nutzer geändert hat,
 steht im [Änderungsprotokoll](../CHANGELOG.md).
 
+### Urlaubsmodus (2026-12-28, docs/vacation-mode.md)
+
+- [x] Mit 1.76.0 an der echten Anlage angesehen: WLANs mit Kameras und Meldern gesperrt, ebenso die Freigaben zu Home Assistant
+  und zum Router; der Zugang von unterwegs wurde erkannt.
+- [x] Mit Ja des Nutzers einmal gelaufen, nur das Gäste-WLAN, 12 Minuten: auf sechs Routern aus und von selbst wieder an, alle
+  WLANs mit Trägersignal, die Nachrichten kamen auf dem Handy an. Ein Router, dessen Gäste-WLAN vorher aus war, blieb aus.
+- [x] **WLAN stumm neben einem Mesh:** Am selben Router, an dem das Gäste-WLAN früher stumm blieb, sendet es nach dem
+  Einschalten jetzt von selbst.
+- [x] Fund: Die WLAN-Liste eines Routers war nach dem Schalten bis zu 10 Minuten unvollständig; behoben (`HOSTAPD_SETTLE_S`).
+
 ### Firewall (2026-12-28, docs/firewall.md)
 
 - [x] Auswertung „wer darf wohin“ für alle Router, Hinweise mit Lösung, Unterschiede zwischen Routern.

@@ -55,6 +55,7 @@ from .const import (
     GUEST_SSID_KEYWORDS,
     HOST_HINTS_REFRESH_SECONDS,
     HOSTAPD_REDISCOVER_INTERVAL,
+    HOSTAPD_SETTLE_S,
     LLDP_CLI_NEIGHBORS_CMD,
     LLDP_KEY_CAPABILITIES,
     LLDP_KEY_CHASSIS_DESCR,
@@ -1638,6 +1639,8 @@ class OpenWrtAPI:
         # after a Wi-Fi change made through this integration.
         self._hostapd_ifaces: list[str] | None = None
         self._hostapd_ifaces_at: float = 0.0
+        # When the list was last invalidated (time.monotonic()), None = never.
+        self._hostapd_changed_at: float | None = None
         # iwinfo info per device read by get_ap_interface_details() in this
         # poll; get_sta_interface_details() takes it once (1.48.0 fix).
         self._iwinfo_info_seen: dict[str, dict[str, Any]] = {}
@@ -3353,6 +3356,11 @@ class OpenWrtAPI:
         use_cache = (
             cached is not None
             and now - self._hostapd_ifaces_at < HOSTAPD_REDISCOVER_INTERVAL
+            and (
+                self._hostapd_changed_at is None
+                or self._hostapd_ifaces_at - self._hostapd_changed_at
+                >= HOSTAPD_SETTLE_S
+            )
             and not (newly_reported - set(cached))
         )
 
@@ -3606,8 +3614,10 @@ class OpenWrtAPI:
 
         Switching an SSID on or off (or a reload) changes which hostapd
         objects exist; the next poll re-discovers them instead of serving the
-        pre-change list for up to HOSTAPD_REDISCOVER_INTERVAL.
+        pre-change list for up to HOSTAPD_REDISCOVER_INTERVAL. Until
+        HOSTAPD_SETTLE_S after the change every poll asks again.
         """
+        self._hostapd_changed_at = time.monotonic()
         self._hostapd_ifaces = None
         self._hostapd_ifaces_at = 0.0
         self._hostapd_radio_ifnames_last = set()

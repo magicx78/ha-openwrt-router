@@ -422,6 +422,8 @@ async def test_a_removed_router_gets_its_ports_back(trip: Trip) -> None:
         ({"ports": [(443, 443)]}, "https://a.example", "home_assistant"),
         ({"ports": None}, None, "home_assistant"),
         ({"ports": [(5000, 5000)]}, "http://[broken", None),
+        ({"ports": [(80, 80)]}, "https://a.example", "certificate"),
+        ({"ports": [(80, 80)]}, "http://a.example", "home_assistant"),
     ],
 )
 def test_the_way_home_stays_open(row: Any, url: str | None, why: str | None) -> None:
@@ -698,6 +700,47 @@ async def test_the_test_message(trip: Trip, panel: Any) -> None:
     assert not await test()
     trip.send_error = HomeAssistantError("no")
     assert not await test(PHONE)
+
+
+async def test_each_phone_is_offered_once(trip: Trip) -> None:
+    await two_routers(trip)
+    trip.hass.services.async_services_for_domain.return_value = {
+        "mobile_app_my_phone": None,
+        "mobile_app_tab": None,
+        "telegram": None,
+    }
+    names = {
+        "notify.my_phone": "My Phone",
+        "notify.tab": "Tab",
+        "notify.tab_2": "Tab",
+        "notify.bot": "Bot",
+    }
+    trip.hass.states.async_all.return_value = [
+        SimpleNamespace(entity_id=key, name=name) for key, name in names.items()
+    ]
+    entities, devices = MagicMock(), MagicMock()
+    entities.async_get.side_effect = lambda key: SimpleNamespace(
+        platform="telegram_bot" if key == "notify.bot" else "mobile_app", device_id=key
+    )
+    devices.async_get.side_effect = lambda key: SimpleNamespace(name=names[key])
+
+    def offered() -> list[tuple[str, str]]:
+        with (
+            patch.object(ve.er, "async_get", return_value=entities),
+            patch.object(ve.dr, "async_get", return_value=devices),
+        ):
+            return [(t["id"], t["name"]) for t in trip.trip.targets()]
+
+    others = [
+        ("entity:notify.tab", "Tab"),
+        ("entity:notify.tab_2", "Tab #2"),
+        ("entity:notify.bot", "Bot"),
+        ("service:telegram", "telegram"),
+    ]
+    assert offered() == [("entity:notify.my_phone", "My Phone"), *others]
+    # what was chosen before keeps its row
+    trip.trip.config = vm.VacationConfig(notify=("service:mobile_app_my_phone",))
+    assert offered() == [("service:mobile_app_my_phone", "my phone"), *others]
 
 
 # --- the switch -------------------------------------------------------------------------

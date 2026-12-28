@@ -4,6 +4,18 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Fixed
+
+- **WLAN-Liste nach dem Schalten:** Wurde ein WLAN aus- oder eingeschaltet, fehlte in Home Assistant bis zu 10 Minuten lang ein
+  anderes WLAN dieses Routers samt seiner Geräte, obwohl es sendete. Jetzt sieht die nächste Abfrage noch einmal nach.
+- **Urlaubsmodus, Auswahl der Handys:** Jedes Handy steht nur noch einmal in der Liste. Zwei Geräte mit demselben Namen
+  bekommen eine Nummer.
+- **Urlaubsmodus, Start abgelehnt:** Der Grund steht jetzt direkt über dem Knopf. Bisher stand er ganz oben und war in der
+  langen Auswahl nicht zu sehen.
+- **Urlaubsmodus, Portfreigaben:** Freigaben auf Port 80 bleiben offen, weil sich darüber oft das Zertifikat für den Zugang
+  von unterwegs erneuert.
+- **Urlaubsmodus, gesperrte WLANs:** Viele Geräte mit demselben Namen stehen als „25 × Espressif“ da statt einzeln.
+
 ## [1.76.0] - 2026-12-28
 
 ### Added

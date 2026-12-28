@@ -41,6 +41,9 @@ NEWS_TEST: Final = "test"
 
 BLOCK_REMOTE: Final = "home_assistant"
 BLOCK_ROUTER: Final = "router"
+BLOCK_CERTIFICATE: Final = "certificate"
+# Certificates for the way in are often renewed over this port.
+CERTIFICATE_PORT: Final = 80
 
 
 @dataclass(frozen=True)
@@ -193,7 +196,33 @@ def port_block(
     ways = WEB_PORTS if wanted is None else (wanted,)
     if any(low <= port <= high for low, high in ranges for port in ways):
         return BLOCK_REMOTE
+    if any(low <= CERTIFICATE_PORT <= high for low, high in ranges):
+        return BLOCK_CERTIFICATE
     return None
+
+
+def one_per_phone(
+    found: list[dict[str, str]], twins: Mapping[str, str], chosen: tuple[str, ...]
+) -> list[dict[str, str]]:
+    """Each phone once: ``twins`` maps an entity target to its service target.
+
+    A stored choice stays the one that is shown. Two devices with the same
+    name get a number, else nobody can tell the rows apart.
+    """
+    hidden = {
+        entity if service in chosen and entity not in chosen else service
+        for entity, service in twins.items()
+    }
+    rows, seen = [], {}
+    for item in found:
+        if item["id"] in hidden and item["id"] not in chosen:
+            continue
+        name = item["name"]
+        seen[name] = seen.get(name, 0) + 1
+        rows.append(
+            item if seen[name] == 1 else {**item, "name": f"{name} #{seen[name]}"}
+        )
+    return rows
 
 
 def minutes(seconds: float) -> int:
