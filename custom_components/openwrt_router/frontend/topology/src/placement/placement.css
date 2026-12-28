@@ -28,3 +28,26 @@
 .place-room__line .simple-device__text { min-width: 140px; }
 .place-room__line .simple-link { margin-top: 0; }
 .place-advice__item { padding: 10px 0; }
+.place-devices { margin: 6px 0 0; padding: 0; list-style: none; }
+.place-devices li { padding: 0; border: 0; }
+.place-device {
+  display: block;
+  width: 100%;
+  min-height: 56px;
+  margin-top: 8px;
+  padding: 8px 14px;
+  border: 1px solid var(--border-strong);
+  border-radius: var(--radius-xs);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.place-device:hover { border-color: var(--acid); }
+.place-device > span { display: block; }
+.place-steps { margin: 6px 0 0; padding-left: 22px; font-size: 15px; line-height: 1.5; color: var(--text-primary); }
+.place-others { margin-top: 18px; }
+.place-others summary { min-height: 44px; padding: 10px 0; font-size: 15px; color: var(--text-primary); cursor: pointer; }
+.place-chosen { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 10px; padding-top: 8px; font-size: 15px; color: var(--text-primary); }
+.place-chosen .simple-link { margin-top: 0; }

@@ -12,8 +12,6 @@
   "APs mit Warnung": "APs with a warning",
   "Client offline": null,
   "Clients offline": null,
-  "Client mit Warnung": "Client with a warning",
-  "Clients mit Warnung": "Clients with a warning",
   "Hinweis (kein Problem)": "Notice (not a problem)",
   "Hinweise (keine Probleme)": "Notices (not problems)",
   "Signal {0}: {1} dBm · ": null,
@@ -200,7 +198,6 @@
   "Daten (Session)": "Data (session)",
   "AP Fokus": "AP focus",
   "In HA anzeigen →": "Show in HA →",
-  "Entity: {0}": null,
   "ch{0}": null,
   "no link": null,
   "Link up": null,
@@ -652,5 +649,6 @@
   "Anordnung nicht gespeichert": "Arrangement not saved",
   "Anzahl der Geräte im Vergleich zum Access Point mit den meisten Geräten": "Number of devices compared with the access point that has the most",
   "{0} % vom vollsten AP": "{0} % of the fullest AP",
-  "WLAN, Band unbekannt": "Wi-Fi, band unknown"
+  "WLAN, Band unbekannt": "Wi-Fi, band unknown",
+  "Bereiche": "Sections"
 }

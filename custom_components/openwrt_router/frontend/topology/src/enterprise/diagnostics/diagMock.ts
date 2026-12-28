@@ -18,7 +18,7 @@ const summary = (mean: number, jitter: number) =>
 
 export function createMockDiagApi(admin: boolean): DiagApi {
   let settings: Record<string, unknown> = {
-    enabled: true, periodic: true, interval_s: 300, ha_resolver_internal: false, router_tests: true, router_test_interval_s: 900,
+    enabled: true, periodic: true, interval_s: 300, ha_resolver_internal: false, auto_checks: true, router_tests: true, router_test_interval_s: 900,
     internal_networks: ['10.20.0.0/24'], local_domains: ['lan'], dns_query_name: null, http_path: '/generate_204',
     targets: [
       { id: 'internet-1', kind: 'tcp', scope: 'external', port: 443, confirmed: true },
@@ -36,10 +36,10 @@ export function createMockDiagApi(admin: boolean): DiagApi {
     overview: async () => parseOverview({
       state: 'ready', reasons: [], enabled: true, last_run: { ts: now() - 120, probes: 1 },
       fleet: { score: 71, score_coverage: 0.7, low_confidence: false, routers: 2, routers_scored: 2, routers_unknown: 0, ha_state: 'partial', findings_active: 1, ha_latency_ms: 18.2, ha_loss_pct: 1.1, dns_ms: null },
-      ha: { state: 'partial', reason: 'partially_measured', finding: { classification: 'partially_measured', severity: 'info', summary: 'partially_measured', unmeasured_count: 9 }, chain: [stage('internet', 'healthy'), stage('dns', 'unknown')] },
+      ha: { state: 'partial', reason: 'partially_measured', finding: { classification: 'partially_measured', severity: 'info', summary: 'partially_measured', unmeasured_count: 9 }, chain: [stage('internet', 'healthy'), stage('dns', 'unknown')], hint: 'auto_off' },
       routers: {
         [GW]: { state: 'problem', reason: 'wan_problem', finding: wanDown, chain: [stage('router', 'healthy'), stage('gateway', 'healthy'), stage('wan', 'failed'), stage('internet', 'unknown'), stage('dns', 'unknown')], score: { score: 60, coverage: 0.7, low_confidence: false }, down_interfaces: 1 },
-        [AP]: { state: 'partial', reason: 'partially_measured', finding: { classification: 'partially_measured', severity: 'info', summary: 'partially_measured', unmeasured_count: 2 }, chain: [stage('router', 'healthy'), stage('gateway', 'healthy'), stage('wan', 'not_applicable')], score: { score: 88, coverage: 0.8, low_confidence: false } },
+        [AP]: { state: 'partial', reason: 'partially_measured', finding: { classification: 'partially_measured', severity: 'info', summary: 'partially_measured', unmeasured_count: 2 }, chain: [stage('router', 'healthy'), stage('gateway', 'healthy'), stage('wan', 'not_applicable')], hint: 'tests_off', score: { score: 88, coverage: 0.8, low_confidence: false } },
       },
     }),
     history: async () => parseHistory({

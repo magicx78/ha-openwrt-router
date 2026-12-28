@@ -146,12 +146,28 @@ test('the client reads only, and asks the router again only on request', async (
 
 test('port forwards can be switched where the option is on, else the way there is named', async () => {
   const html = render(M.OpeningsView, await mock('default'));
-  assert.equal(html.match(/remote-ports__name/g).length, 4);
-  assert.match(html, /aria-label="Portfreigabe Webseite einschalten"/);
-  assert.match(html, /aria-label="Portfreigabe PC von unterwegs ausschalten"/);
-  assert.match(html, /Der Dienst dahinter antwortet nicht mehr/);
-  assert.match(html, /Der Schalter ist in Home Assistant deaktiviert/);
+  // the button stands in the line of the port forward, also for the one that is off
+  const lines = html.split('<tr ').slice(1);
+  assert.equal(lines.length, 6);
+  const line = name => lines.find(l => l.includes(`${name}`));
+  assert.match(line('Webseite'), /switch-line--off.*aria-label="Portfreigabe Webseite einschalten".*beispiel-nas.*Ausgeschaltet/s);
+  assert.match(line('PC von unterwegs'), /aria-label="Portfreigabe PC von unterwegs ausschalten".*13389.*Riskant/s);
+  assert.match(line('Alter Test'), /Der Dienst dahinter antwortet nicht mehr/);
+  assert.doesNotMatch(line('Spiel 3074'), /<button/);
+  assert.match(html, /Fehlt ein Knopf, ist der Schalter/);
   assert.match(render(M.OpeningsCard, await mock('none')), /Option „Portfreigaben als Schalter“ einschalten/);
   assert.match(render(M.OpeningsCard, { routers: [M.mockRouter({ switches: [] })] }), /keine Portfreigabe zum Schalten/);
-  assert.doesNotMatch(render(M.OpeningsCard, await mock('unreadable')), /schalten<\/summary>/);
+  assert.doesNotMatch(render(M.OpeningsCard, await mock('unreadable')), /<button[^>]*>Ausschalten/);
+  assert.match(render(M.OpeningsCard, await mock('default')).split('<details')[0], /Ausgeschaltet · „Webseite“.*aria-label="Portfreigabe Webseite einschalten"/s);
+});
+
+test('a button only where it is surely this port forward; none is lost, the order stays', () => {
+  const sw = (key, enabled) => ({ key, origin: 'redirect', section: 'x', name: `N${key}`, enabled, silent: false, switch: `switch.${key}` });
+  const [a, b] = [M.mockOpening({ id: 'a', key: 'a', name: 'A' }), M.mockOpening({ id: 'b', key: 'b', name: 'B' })];
+  const lines = (openings, closed, switches) => M.portLines(M.mockRouter({ openings, closed, switches })).map(l => [l.name, l.on, l.control?.key ?? null]);
+  assert.deepEqual(lines([a, b], [], [sw('a', true)]), [['A', true, 'a'], ['B', true, null]]);
+  assert.deepEqual(lines([b], [a], [sw('a', false), sw('b', true)]), [['A', false, 'a'], ['B', true, 'b']]);
+  // the switch asked the router later than the list, or knows one the list does not
+  assert.deepEqual(lines([a], [], [sw('a', false), sw('c', false)]), [['A', false, 'a'], ['Nc', false, 'c']]);
+  assert.deepEqual(lines([a], undefined, null), [['A', true, null]]);
 });

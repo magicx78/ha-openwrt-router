@@ -28,7 +28,8 @@ const room = (id, signal, extra = {}) => ({
   id, name: id, signal, quality: signal >= -65 ? 'good' : signal >= -75 ? 'fair' : 'poor',
   router: 'Gateway', band: '5g', at: 1, confirmed: true, better: null, near: null, ...extra,
 });
-const home = (extra = {}) => ({ device: 'm1', devices: [{ mac: 'm1', name: 'Handy' }], areas: ['Bad'], routers: 2, rooms: [], advice: [], ...extra });
+const device = (mac, name, extra = {}) => ({ mac, name, vendor: null, private: true, router: 'Gateway', quality: 'good', group: 'carried', ...extra });
+const home = (extra = {}) => ({ device: 'm1', devices: [device('m1', 'Handy')], areas: ['Bad'], routers: 2, rooms: [], advice: [], ...extra });
 const api = { load: async () => home(), sample: noop, keep: noop, near: noop, remove: noop };
 const card = (data, expert = false) => html(M.PlacementCard, { api, initial: data, expert });
 
@@ -82,15 +83,36 @@ test('requests go to the placement routes', async () => {
   const calls = [];
   const client = M.createPlacementApi(() => ({ callApi: async (...args) => { calls.push(args); return {}; } }));
   await client.load();
+  await client.find();
   await client.sample('m1', true);
   await client.keep('m1', 'Bad');
   await client.near('a', null);
   await client.remove(null);
   assert.deepEqual(calls.map(c => c.slice(0, 3)), [
     ['GET', 'openwrt_router/placement', undefined],
+    ['POST', 'openwrt_router/placement/find', {}],
     ['POST', 'openwrt_router/placement/sample', { mac: 'm1', restart: true }],
     ['POST', 'openwrt_router/placement/room', { mac: 'm1', name: 'Bad' }],
     ['POST', 'openwrt_router/placement/near', { id: 'a', near: null }],
     ['POST', 'openwrt_router/placement/remove', { id: null }],
   ]);
+});
+
+test('the phone is found without knowing its address: phones first, the rest folded away', () => {
+  const devices = [
+    device('02:00:00:00:00:21', 'iPhone', { group: 'likely' }),
+    device('02:00:00:00:00:22', 'iPhone', { group: 'likely', router: 'Dach', quality: 'poor' }),
+    device('02:00:00:00:00:23', null),
+    device('00:00:5e:00:53:01', 'Lampe', { group: 'other', private: false }),
+  ];
+  const picker = extra => html(M.DevicePicker, { devices, found: null, finding: false, onFind: noop, onChoose: noop, ...extra });
+  const page = picker();
+  assert.match(page, /iPhone<[^]*am Router Gateway, Empfang gut[^]*iPhone<[^]*am Router Dach, Empfang schwach[^]*Gerät ohne Namen \(…00:23\)[^]*<details[^]*Lampe/);
+  assert.doesNotMatch(page, /02:00:00|<select|Privat-MAC/);
+  assert.match(page, /Mein Handy suchen/);
+  assert.match(picker({ finding: true }), /disabled=""[^>]*>Wird gesucht/);
+  const found = { devices: [device('02:00:00:00:00:23', null, { joined_s: 7 })], unreadable: 0 };
+  assert.match(picker({ found }), /gerade neu verbunden[^]*seit 7 Sekunden/);
+  assert.match(picker({ found: { devices: [], unreadable: 0 } }), /warte 5 Sekunden/);
+  assert.match(picker({ found: { devices: [], unreadable: 1 } }), /mindestens ein Router antwortet nicht/);
 });

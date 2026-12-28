@@ -135,6 +135,16 @@ export function createMockTuneApi(admin: boolean, scenario = 'auto'): TuneApi {
       return { started: true, reason: null };
     },
     setAuto: async on => auto({ enabled: on, state: on ? 'on' : 'off', paused: null }),
+    setNarrow: async on => {
+      const width = (s: TuneData['steps'][number]) => s.kind === 'width';
+      const was = base.steps.filter(width);
+      const steps = data.steps.map(s => (!width(s) ? s
+        : on ? was.find(w => w.router === s.router) ?? s
+          : { ...s, class: 'admin' as const, order: null, reasons: ['width_switched_off'] }));
+      const count = (c: string) => steps.filter(s => s.class === c).length;
+      data = { ...data, steps, counts: { ...data.counts, auto: count('auto'), admin: count('admin') } };
+      return auto({ narrow: on });
+    },
     runAuto: async () => {
       const s = data.steps.find(x => x.class === 'auto');
       const run = {

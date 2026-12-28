@@ -47,7 +47,7 @@ test('only open warnings ask for something, with name and router', async () => {
   const { todo, info, checked } = M.simpleHints(o);
   assert.deepEqual(todo.map(h => h.title), ['Ein Gerät kommt nicht ins WLAN', 'Mehrmals falsches Passwort am Router']);
   assert.equal(todo[1].where, 'Gerät: Telefon Demo (192.0.2.21) · Router: Wohnzimmer');
-  assert.equal(info, 1);
+  assert.equal(info, 2);
   assert.equal(checked, 1);
   const html = render(o);
   assert.match(html, /2 Dinge solltest du ansehen/);

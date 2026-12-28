@@ -80,7 +80,7 @@ Alle Schritte und Meldungen erklärt der [Startassistent](docs/setup-guide.md). 
 oder Zertifikatsprüfung selbst festlegen will, wählt „alle Angaben selbst eintragen“.
 
 Mehrere Router/APs: einfach weitere Einträge derselben Integration anlegen —
-das Topology-Panel (Seitenleiste „Network Topology") aggregiert alle automatisch.
+das Topology-Panel (Seitenleiste „Netzwerk") aggregiert alle automatisch.
 
 ## Fehlersuche
 

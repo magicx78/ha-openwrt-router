@@ -292,6 +292,7 @@ class AutoChannel:
         self._sleep = sleep
         self._clock = clock
         self.enabled = False
+        self.narrow = True
         self.paused: str | None = None
         self.runs: list[dict[str, Any]] = []
         self.running = False
@@ -302,6 +303,7 @@ class AutoChannel:
         raw = await self._store.async_load()
         if isinstance(raw, Mapping):
             self.enabled = raw.get("enabled") is True
+            self.narrow = raw.get("narrow") is not False
             paused = raw.get("paused")
             self.paused = paused if isinstance(paused, str) and paused else None
             runs = raw.get("runs")
@@ -325,6 +327,7 @@ class AutoChannel:
         self._store.async_delay_save(
             lambda: {
                 "enabled": self.enabled,
+                "narrow": self.narrow,
                 "paused": self.paused,
                 "runs": list(self.runs),
             },
@@ -350,6 +353,7 @@ class AutoChannel:
             "writer": True,
             "state": state,
             "enabled": self.enabled,
+            "narrow": self.narrow,
             "paused": self.paused,
             "night": f"{NIGHT_HOUR:02d}:{NIGHT_MINUTE:02d}",
             "runs": list(self.runs),
@@ -363,6 +367,14 @@ class AutoChannel:
             self.paused = None
         self._save()
         _LOGGER.info("Automatic channel choice switched %s", "on" if on else "off")
+        return self.status()
+
+    @callback
+    def set_narrow(self, on: bool) -> dict[str, Any]:
+        """May a run make a 160 MHz channel 80 MHz wide? Writes nothing."""
+        self.narrow = on is True
+        self._save()
+        _LOGGER.info("Automatic channel width switched %s", "on" if on else "off")
         return self.status()
 
     async def async_run(
@@ -577,6 +589,13 @@ def async_get_auto_channel(hass: HomeAssistant) -> AutoChannel | None:
 
 
 @callback
+def narrow_allowed(hass: HomeAssistant) -> bool:
+    """False when the administrator keeps channels at 160 MHz."""
+    engine = async_get_auto_channel(hass)
+    return engine is None or engine.narrow
+
+
+@callback
 def automation_status(hass: HomeAssistant) -> dict[str, Any]:
     """The ``automation`` part of the tuning answer."""
     engine = async_get_auto_channel(hass)
@@ -587,6 +606,7 @@ def automation_status(hass: HomeAssistant) -> dict[str, Any]:
         "writer": True,
         "state": STATE_LOCKED if not wifi_auto_released() else STATE_OFF,
         "enabled": False,
+        "narrow": True,
         "paused": None,
         "night": f"{NIGHT_HOUR:02d}:{NIGHT_MINUTE:02d}",
         "runs": [],
@@ -608,6 +628,7 @@ __all__ = [
     "async_get_auto_channel",
     "async_setup_auto_channel",
     "automation_status",
+    "narrow_allowed",
     "notification_text",
     "wifi_auto_released",
 ]

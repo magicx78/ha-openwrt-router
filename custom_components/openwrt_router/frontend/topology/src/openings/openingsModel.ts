@@ -2,7 +2,7 @@
 
 import { clientDisplayName } from '../utils/clientName';
 import { countLabel } from '../utils/format';
-import type { Opening, OpeningsData, OpeningsRouter, Risk } from './openingsApi';
+import type { Opening, OpeningsData, OpeningsRouter, PortSwitch, Risk } from './openingsApi';
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'unknown';
 
@@ -167,6 +167,32 @@ export function openingsNotes(data: OpeningsData): string[] {
     if ((r.includes?.length ?? 0) > 0) notes.add('Auf dem Router gibt es eigene Firewall-Skripte. Was sie öffnen, sieht das Panel nicht.');
   }
   return [...notes];
+}
+
+export interface PortLine {
+  id: string;
+  name: string;
+  /** null = the router has a switch for it that the kept list does not know yet. */
+  opening: Opening | null;
+  on: boolean;
+  control: PortSwitch | null;
+}
+
+const RANK: Record<Risk, number> = { high: 0, medium: 1, low: 2 };
+
+/** Every port forward of a router once, on or off, with its switch. The order does not depend on on or off. */
+export function portLines(router: OpeningsRouter): PortLine[] {
+  const switches = new Map((router.switches ?? []).map(s => [s.key, s]));
+  const line = (opening: Opening, on: boolean): PortLine => {
+    const control = (opening.key && switches.get(opening.key)) || null;
+    if (control) switches.delete(control.key);
+    return { id: opening.id, name: opening.name || control?.name || '', opening, on: control?.enabled ?? on, control };
+  };
+  const lines = [...router.openings.map(o => line(o, true)), ...(router.closed ?? []).map(o => line(o, false))];
+  lines.push(...[...switches.values()].map(s => ({ id: `switch:${s.key}`, name: s.name, opening: null, on: s.enabled, control: s })));
+  const rank = (l: PortLine) => (l.opening ? RANK[l.opening.risk] : 3);
+  const port = (l: PortLine) => parseInt(l.opening?.outside_ports ?? '', 10) || 0;
+  return lines.sort((a, b) => rank(a) - rank(b) || a.name.localeCompare(b.name) || port(a) - port(b));
 }
 
 // ── Expert ──────────────────────────────────────────────────────────────────

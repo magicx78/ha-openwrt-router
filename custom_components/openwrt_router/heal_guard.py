@@ -103,6 +103,8 @@ class ManualAction(StrEnum):
     INTERNET_RESUME = "internet.resume"
     TUNNEL_UP = "tunnel.up"
     TUNNEL_DOWN = "tunnel.down"
+    VPN_ACCESS_ON = "vpn.access_on"
+    VPN_ACCESS_OFF = "vpn.access_off"
     VPN_DEVICE_ADD = "vpn.device_add"
     VPN_DEVICE_REMOVE = "vpn.device_remove"
     PORT_OPEN = "port.open"
@@ -143,6 +145,8 @@ LOCK_SOURCES: Final[dict[ManualAction, str]] = {
     ManualAction.INTERNET_RESUME: "switch.internet_pause",
     ManualAction.TUNNEL_UP: "switch.wireguard",
     ManualAction.TUNNEL_DOWN: "switch.wireguard",
+    ManualAction.VPN_ACCESS_ON: "switch.wireguard",
+    ManualAction.VPN_ACCESS_OFF: "switch.wireguard",
     ManualAction.VPN_DEVICE_ADD: "panel.vpn_device",
     ManualAction.VPN_DEVICE_REMOVE: "panel.vpn_device",
     ManualAction.PORT_OPEN: "switch.port_forward",

@@ -338,6 +338,18 @@ class RfAutoChannelView(_TuneAdminView):
         return engine.set_enabled(data["enabled"])
 
 
+class RfAutoWidthView(_TuneAdminView):
+    """May the automatic run narrow 160 MHz channels (``enabled``)?"""
+
+    url = f"{BASE_URL}/tuning/automation/width"
+    name = f"{VIEW_NAME_PREFIX}tuning_automation_width"
+    fields: ClassVar[Mapping[str, Any]] = {"enabled": _bool("enabled")}
+    required = ("enabled",)
+
+    def act(self, hass, engine, data, context):  # type: ignore[override]
+        return engine.set_narrow(data["enabled"])
+
+
 class RfAutoChannelRunView(_TuneAdminView):
     """Start one run now, under the same rules as the nightly one."""
 
@@ -437,6 +449,7 @@ TUNING_VIEWS: tuple[type[HomeAssistantView], ...] = (
     RfRouterChoiceView,
     RfNeighbourScanView,
     RfAutoChannelView,
+    RfAutoWidthView,
     RfAutoChannelRunView,
 )
 

@@ -1,7 +1,7 @@
 # Router ersetzen
 
 Ein Router geht kaputt, du steckst einen neuen an, und er übernimmt die Aufgaben des alten. Es darf ein ganz
-anderes Modell sein. Karte „Router ersetzen“ in „Einfach“, Tab „Router ersetzen“ unter Enterprise in
+anderes Modell sein. Karte „Router ersetzen“ in „Einfach“, Tab „Router ersetzen“ unter Enterprise, Bereich „Router“, in
 „Experte“, nur für Administratoren.
 
 **Stand:** Die Vorschau geht, sie liest nur. Startdatei, Umstellen und Zurücknehmen sind gesperrt

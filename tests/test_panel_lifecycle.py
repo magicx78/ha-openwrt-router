@@ -12,12 +12,14 @@ Verifies:
 
 from __future__ import annotations
 
+from types import SimpleNamespace
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.helpers.http import KEY_HASS
 
 from custom_components.openwrt_router.topology_panel import (  # noqa: E402
+    _sidebar_title,
     OpenWrtMeshSnapshotView,
     _PANEL_REFCOUNT_KEY,
     _PANEL_REGISTERED_KEY,
@@ -373,3 +375,12 @@ async def test_the_snapshot_names_the_routers_by_their_core_id(hass) -> None:
         assert _router_id_maps(hass) == {"router_names": {}, "router_ids": {}}
     with patch.object(enterprise_core, "async_get_core", return_value=None):
         assert _router_id_maps(hass) == {"router_names": {}, "router_ids": {}}
+
+
+@pytest.mark.parametrize(
+    ("language", "title"),
+    [("de", "Netzwerk"), ("de-CH", "Netzwerk"), ("en", "Network"), (None, "Network")],
+)
+def test_sidebar_title_follows_the_language_of_home_assistant(language, title):
+    hass = SimpleNamespace(config=SimpleNamespace(language=language))
+    assert _sidebar_title(hass) == title

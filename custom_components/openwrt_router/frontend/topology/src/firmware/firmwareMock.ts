@@ -28,7 +28,7 @@ export function createMockFirmwareApi(scenario = 'default', pace = 1500, isAdmin
   state.released = scenario !== 'locked';
   if (scenario === 'trial') {
     state.trial = true;
-    state.routers.filter(r => r.blocked === null && r.entry_id !== 'e2').forEach(r => { r.blocked = 'not_released'; });
+    state.routers.filter(r => r.blocked === null && r.entry_id !== 'e2').forEach(r => { r.blocked = r.entry_id === 'e4' ? 'no_memory' : 'not_released'; });
   }
   const answer = async () => structuredClone(state);
   const refuse = (code: string) => new TopologyFetchError('HTTP 409', 409, code);

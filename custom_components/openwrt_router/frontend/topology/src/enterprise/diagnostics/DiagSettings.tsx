@@ -63,15 +63,25 @@ export function DiagSettings({ api, rev, onChanged }: { api: DiagApi; rev: numbe
         </SectionBox>
 
         <SectionBox title="Regelmäßige Messung">
+          {s.autoChecks !== null && (
+            <label className="diag-check cfg-confirm">
+              <input type="checkbox" checked={draft.autoChecks} disabled={action.busy}
+                onChange={e => patch({ autoChecks: e.target.checked })} />
+              <span>
+                Automatisch prüfen: Home Assistant sieht selbst nach, ob Hauptrouter, Internet und Namensauflösung (DNS) antworten.
+                Dafür musst du nichts einrichten.
+              </span>
+            </label>
+          )}
           <label className="diag-check cfg-confirm">
             <input type="checkbox" checked={draft.periodic} disabled={action.busy}
               onChange={e => patch({ periodic: e.target.checked })} />
-            <span>Regelmäßig messen. Sonst misst Home Assistant nur auf Knopfdruck („Manuelle Diagnose“).</span>
+            <span>Auch die eigenen Messziele von unten regelmäßig messen. Sonst geschieht das nur auf Knopfdruck („Manuelle Diagnose“).</span>
           </label>
           <label className="dg-field">
             <span>Intervall in Sekunden ({INTERVAL_MIN_S} bis {INTERVAL_MAX_S})</span>
             <input type="text" inputMode="numeric" autoComplete="off" value={draft.intervalS}
-              disabled={action.busy || !draft.periodic} onChange={e => patch({ intervalS: e.target.value })} />
+              disabled={action.busy || (!draft.periodic && !draft.autoChecks)} onChange={e => patch({ intervalS: e.target.value })} />
           </label>
           <label className="diag-check cfg-confirm">
             <input type="checkbox" checked={draft.haResolverInternal} disabled={action.busy}

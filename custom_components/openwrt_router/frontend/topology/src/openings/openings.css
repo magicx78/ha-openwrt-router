@@ -5,7 +5,6 @@
 .openings-risk { font-weight: 600; color: var(--tone); }
 .openings .simple-link:disabled, .openings--expert .weekly-button:disabled { opacity: 0.6; cursor: default; }
 .openings-facts { margin-top: 14px; }
-.openings-switches { margin: 16px 0 6px; font-size: 14px; color: var(--text-strong); }
 .openings-badge { font-weight: 600; }
 .openings-badge--high { color: var(--pink); }
 .openings-badge--medium { color: var(--warn); }

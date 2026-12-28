@@ -20,6 +20,7 @@ from custom_components.openwrt_router.security_score import (
     FACTOR_SEGMENTATION,
     FACTOR_UNKNOWN,
     compute_score,
+    device_load,
     incident_load,
     monitoring_coverage,
     score_cap,
@@ -160,3 +161,18 @@ def test_review_l4_limited_factor_is_partial_never_plain_none() -> None:
     for factor in (*limited.factors, *no_dns.factors):
         if factor.partial:
             assert factor.reason.endswith(")") and "partial" in factor.reason
+
+
+def test_info_hints_and_unconfirmed_devices_never_look_like_an_alarm() -> None:
+    assert incident_load([Severity.INFO] * 40) == 0.5
+    assert incident_load([Severity.WARNING, *[Severity.INFO] * 40]) == 1.5
+    assert device_load(0, 5) == 1.0
+    assert device_load(1, 500) == 3.0
+    values = {
+        **CLEAN,
+        FACTOR_INCIDENTS: incident_load([Severity.INFO] * 40),
+        FACTOR_ACTIVITY: incident_load([Severity.INFO] * 40),
+        FACTOR_UNKNOWN: device_load(0, 500),
+    }
+    score = compute_score(values, all_ok()).score
+    assert score is not None and score >= 85
