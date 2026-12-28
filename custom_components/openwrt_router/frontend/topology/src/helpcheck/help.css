@@ -2,7 +2,7 @@
 .help { padding: 12px 18px; }
 .help-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 14px; }
 .help-row__text { font-size: 16px; color: var(--text-primary); }
-.simple-link.help-button { margin-top: 0; font-weight: 600; }
+.simple-link.help-button { margin-top: 0; }
 .help-result { margin-top: 12px; padding-top: 14px; border-top: 1px solid var(--border); }
 .help-answer { display: flex; align-items: center; gap: 14px; }
 .help-answer__title { font-size: 18px; line-height: 1.35; color: var(--text-strong); }
@@ -15,5 +15,5 @@
 .help-steps__sign { width: 14px; flex-shrink: 0; text-align: center; font-weight: 600; color: var(--tone); }
 @media (max-width: 640px) {
   .help { padding: 12px 14px; }
-  .simple-link.help-button { flex: 1 1 100%; text-align: center; }
+  .simple-link.help-button { flex: 1 1 100%; }
 }

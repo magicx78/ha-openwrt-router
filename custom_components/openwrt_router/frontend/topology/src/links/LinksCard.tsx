@@ -67,7 +67,7 @@ export function LinksCard({ api, initial = null }: { api: LinksApi; initial?: Li
             Geprüft wird {everyText(data.interval_s)} mit {data.packets_per_test / 2} winzigen Anfragen je Router. Das bremst nichts, und auf den Routern
             wird nichts verändert. Du kannst es jederzeit wieder ausschalten.
           </p>
-          <button type="button" className="simple-link" disabled={busy} onClick={() => void switchTests(true)}>
+          <button type="button" className="simple-link btn-go" disabled={busy} onClick={() => void switchTests(true)}>
             {busy ? 'Wird eingeschaltet …' : 'Prüfung einschalten'}
           </button>
         </>

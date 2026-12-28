@@ -93,6 +93,8 @@ Administrator und landete vorher ungefragt in „Experte“.
 
 ## Entwicklung
 
+Knöpfe, Schalter und Listen kommen aus gemeinsamen Bausteinen: [panel-look.md](panel-look.md).
+
 `npm run dev`, dann `/?nonadmin` für den Start wie ein normaler Benutzer. Beispieldaten kommen aus
 `mockData.ts`, eine erfundene Firewall mit `/?firewallmock` (auch `=safe`, `=unreachable`, `=off`, `=trial`, `=done`, `=reverted`), erfundene Portfreigaben mit `/?openingsmock` (auch `=none`, `=low`, `=unreadable`, `=nogateway`, `=edit` mit Assistent), für die Selbstheilung mit `?healmock=locked|ask|open|auto|manual|off`,
 für die Router-Sicherungen mit `?configmock` (auch `=encrypted`, `=empty`, `=conflict`),

@@ -44,7 +44,7 @@ export function EnableDevices({ data, isAdmin, onEnable, busy, buttonClass }: {
       {off && <p className="usage-text">Der Verbrauch je Gerät wird noch nicht gemessen.{!isAdmin && ' Ein Administrator kann es hier einschalten.'}</p>}
       {isAdmin && (
         <>
-          <button type="button" className={buttonClass} disabled={busy} onClick={onEnable}>
+          <button type="button" className={`${buttonClass} btn-go`} disabled={busy} onClick={onEnable}>
             {busy ? 'Wird eingeschaltet …' : off ? 'Verbrauch je Gerät messen' : 'An allen Routern messen'}
           </button>
           <p className="usage-legend">

@@ -12,7 +12,6 @@
 .change-done { padding: 10px 0; font-size: 15px; color: var(--text-strong); }
 .change-filter { display: flex; flex-wrap: wrap; gap: 4px 24px; }
 .change-filter label { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; color: var(--text-primary); }
-.change-filter input { width: 20px; height: 20px; accent-color: var(--acid); }
 .change-filter select { min-height: 40px; max-width: 100%; padding: 0 8px; font-size: 15px; border: 1px solid var(--border-strong); border-radius: var(--radius-xs); background: var(--surface); color: var(--text-primary); }
 .change-tech summary { display: inline-block; padding: 8px 0; font-size: 14px; color: var(--text-secondary); cursor: pointer; }
 .change-tech dd { font-family: var(--font-mono, monospace); overflow-wrap: anywhere; }

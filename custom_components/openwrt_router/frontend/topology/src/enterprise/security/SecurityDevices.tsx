@@ -186,7 +186,7 @@ export function SecurityDevices({ api, overview, isAdmin, now, onChanged, onShow
                 ) : (
                   <div className="sec-actions">
                     {editable && !d.confirmed && state !== 'known' && (
-                      <button type="button" className="diag-btn cfg-btn"
+                      <button type="button" className="diag-btn diag-btn--primary cfg-btn"
                         onClick={() => { setEdit({ id: mac!, mode: 'confirm', value: d.name ?? '' }); setNameError(null); action.clear(); }}>
                         Als bekannt bestätigen
                       </button>

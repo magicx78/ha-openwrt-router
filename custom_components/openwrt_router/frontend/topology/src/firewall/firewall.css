@@ -5,7 +5,6 @@
 .wall-network { margin-top: 12px; padding: 14px 14px 6px; border: 1px solid var(--border); border-radius: var(--radius-sm); }
 .wall-network h3 { font-size: 16px; color: var(--text-strong); }
 .wall-network .simple-note { padding: 2px 0 6px; }
-.wall-network .simple-list { border-top: 1px solid var(--border); }
 .wall-findings .simple-problem:first-child { padding-top: 14px; }
 
 /* one entry: text on the left, its switch on the right */
@@ -14,41 +13,6 @@
 .wall-line__name { font-size: 16px; color: var(--text-strong); overflow-wrap: anywhere; }
 .wall-line__sub { font-size: 14px; line-height: 1.4; color: var(--text-secondary); overflow-wrap: anywhere; }
 .wall-exceptions { margin: 0 0 6px 6px; padding-left: 12px !important; border-left: 2px solid var(--border-strong); }
-
-.wall-switch {
-  position: relative;
-  flex-shrink: 0;
-  width: 52px;
-  height: 44px;
-  padding: 0;
-  border: 0;
-  background: none;
-  cursor: pointer;
-}
-.wall-switch::before {
-  content: '';
-  position: absolute;
-  inset: 8px 0;
-  border: 1px solid var(--text-secondary);
-  border-radius: 14px;
-  background: var(--surface-hover);
-}
-.wall-switch > span {
-  position: absolute;
-  top: 12px;
-  left: 4px;
-  width: 20px;
-  height: 20px;
-  border-radius: 50%;
-  background: var(--text-secondary);
-  transition: transform 0.15s;
-}
-.wall-switch--on::before { border-color: var(--acid); background: var(--acid); }
-.wall-switch--on > span { transform: translateX(24px); background: var(--on-acid); }
-.wall-switch--mixed::before { border-style: dashed; border-color: var(--warn); }
-.wall-switch--mixed > span { transform: translateX(12px); background: var(--warn); }
-.wall-switch:disabled { opacity: 0.45; cursor: default; }
-.wall-switch:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 0; border-radius: var(--radius-xs); }
 
 .wall-panel {
   margin: 12px 0;
@@ -72,11 +36,7 @@
 .wall-warning { color: var(--warn); }
 .wall-warning:empty { display: none; }
 .wall-clock { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--text-strong); }
-.wall-buttons { display: flex; flex-wrap: wrap; gap: 10px; }
-.wall .wall-buttons .simple-link { margin-top: 0; text-align: center; }
-.wall .wall-go { border-color: var(--acid); background: var(--acid); color: var(--on-acid); font-weight: 600; }
-.wall-text { min-height: 36px; padding: 4px 8px; border: 0; background: none; color: var(--text-primary); font: inherit; text-decoration: underline; cursor: pointer; }
-.wall-text:disabled { opacity: 0.45; cursor: default; }
+.wall .wall-buttons .simple-link { margin-top: 0; }
 
 .wall-share summary { font-size: 15px; }
 .wall-share__form { padding: 0 4px 8px; font-size: 15px; color: var(--text-primary); }
@@ -100,7 +60,6 @@
 .wall-choice > label:first-child { flex: 1; min-width: 200px; max-width: 420px; }
 .wall-choice .weekly-select { display: block; margin-top: 4px; }
 .wall-check { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
-.wall-check input, .wall-days input { flex-shrink: 0; width: 20px; height: 20px; accent-color: var(--acid); }
 
 .wall-form { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px 16px; }
 .wall-form--inner { padding: 4px 0 12px; }
@@ -124,7 +83,6 @@
 .wall-days label { display: flex; align-items: center; gap: 6px; min-height: 40px; color: var(--text-primary); }
 
 @media (max-width: 520px) {
-  .wall-buttons .simple-link { flex: 1 1 100%; }
   .wall-network { padding: 12px 10px 4px; }
 }
 .wall-router > .weekly-button { align-self: flex-start; }

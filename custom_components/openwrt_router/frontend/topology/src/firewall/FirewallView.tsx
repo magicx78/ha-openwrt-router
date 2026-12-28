@@ -1,6 +1,7 @@
 /** FirewallView — the Enterprise tab "Firewall": networks, forwardings and rules of every router, with a switch in each row. */
 
 import React, { useState } from 'react';
+import { BigSwitch } from '../brand/Controls';
 import { TermList } from '../glossary/Glossary';
 import { FindingItem } from './FirewallCard';
 import { ROUTER, type Access, type FirewallApi, type FirewallData, type FirewallRouter, type Network, type Op, type Rule, type Verdict } from './firewallApi';
@@ -8,7 +9,7 @@ import {
   destText, draftOf, emptyDraft, firewallHead, fleetFindings, networkName, protocolText, readAtText, rolesOf, routersFor, routerStateText, ruleDetail,
   ruleName, sourceText, VERDICT_LABEL, type Roles,
 } from './firewallModel';
-import { AllowNote, ChangePanel, RoleSelect, Toggle } from './parts';
+import { AllowNote, ChangePanel, RoleSelect } from './parts';
 import { RuleForm } from './RuleForm';
 import { useFirewall, type Firewall } from './useFirewall';
 
@@ -104,7 +105,7 @@ function Matrix({ router, roles, locked, ask }: Common) {
                 return (
                   <td key={dest} title={decidedBy(row, router)}>
                     <div className="wall-cell">
-                      <Toggle on={row.allowed} label={text} disabled={locked} onChange={allow => ask(allow ? `${text}?` : `${sourceText(src.zone, roles)} dürfen nicht mehr ${destText(dest, roles)}?`, { op: 'access', src: src.zone, dest, allow })} />
+                      <BigSwitch on={row.allowed} label={text} disabled={locked} onChange={allow => ask(allow ? `${text}?` : `${sourceText(src.zone, roles)} dürfen nicht mehr ${destText(dest, roles)}?`, { op: 'access', src: src.zone, dest, allow })} />
                       <span className="wall-dim">{row.allowed ? 'ja' : 'nein'}{row.exceptions.length > 0 && `, ${row.exceptions.length} Ausn.`}</span>
                     </div>
                   </td>
@@ -142,7 +143,7 @@ function Rules({ data, router, locked, ask, onEdit }: Common & { onEdit: (rule: 
                   <tr key={rule.key} className={rule.enabled ? undefined : 'wall-off'}>
                     <td>{rule.owner === 'ports'
                       ? (rule.enabled ? 'an' : 'aus')
-                      : <Toggle on={rule.enabled} label={`Regel ${name}`} disabled={locked} onChange={on => ask(on ? `Regel „${name}“ einschalten?` : `Regel „${name}“ ausschalten?`, { op: 'enable', key: rule.key, on })} />}
+                      : <BigSwitch on={rule.enabled} label={`Regel ${name}`} disabled={locked} onChange={on => ask(on ? `Regel „${name}“ einschalten?` : `Regel „${name}“ ausschalten?`, { op: 'enable', key: rule.key, on })} />}
                     </td>
                     <th scope="row">{name}</th>
                     <td>{VERDICT_LABEL[rule.target as Verdict] ?? rule.target}</td>
@@ -200,7 +201,7 @@ function RouterBlock(common: Common) {
       <h4>Regeln, in der Reihenfolge der Prüfung</h4>
       <Rules {...common} onEdit={setForm} />
       {form === undefined
-        ? <button type="button" className="weekly-button" disabled={locked} onClick={() => setForm(null)}>Neue Regel</button>
+        ? <button type="button" className="weekly-button btn-go" disabled={locked} onClick={() => setForm(null)}>Neue Regel</button>
         : (
           <div className="wall-panel wall-panel--ask">
             <strong>{form ? `Regel „${ruleName(form)}“ ändern` : `Neue Regel auf ${router.name}`}</strong>
@@ -222,7 +223,7 @@ function RouterBlock(common: Common) {
             const name = `${f.src === '*' ? 'alle' : f.src} nach ${f.dest === '*' ? 'alle' : f.dest}`;
             return (
               <li key={f.key} className="wall-line">
-                <Toggle on={f.enabled} label={`Weiterleitung ${name}`} disabled={locked} onChange={on => ask(on ? `Weiterleitung ${name} einschalten?` : `Weiterleitung ${name} ausschalten?`, { op: 'enable', key: f.key, on })} />
+                <BigSwitch on={f.enabled} label={`Weiterleitung ${name}`} disabled={locked} onChange={on => ask(on ? `Weiterleitung ${name} einschalten?` : `Weiterleitung ${name} ausschalten?`, { op: 'enable', key: f.key, on })} />
                 <span className="wall-line__text">{name}{f.family !== 'any' && (f.family === 'ipv4' ? ', nur IPv4' : ', nur IPv6')}</span>
                 <button type="button" className="wall-text" disabled={locked} aria-label={`Weiterleitung ${name} löschen`} onClick={() => ask(`Weiterleitung ${name} löschen?`, { op: 'delete', key: f.key })}>Löschen</button>
               </li>

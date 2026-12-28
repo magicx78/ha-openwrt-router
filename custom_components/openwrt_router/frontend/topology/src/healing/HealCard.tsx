@@ -35,7 +35,7 @@ function Question({ router, neighbours, sending, onYes, onNo }: {
         </label>
       ))}
       <div className="heal-buttons">
-        <button type="button" className="simple-link heal-main" disabled={!ready || sending} aria-busy={sending || undefined}
+        <button type="button" className="simple-link btn-go" disabled={!ready || sending} aria-busy={sending || undefined}
           onClick={() => onYes(ack, ticked)}>{sending ? 'Wird gesendet …' : 'Ja, jetzt reparieren'}</button>
         <button type="button" className="simple-link" disabled={sending} onClick={onNo}>Nein, abbrechen</button>
       </div>
@@ -67,7 +67,7 @@ function Faults({ data, api, reload }: { data: Automation; api: HealApi; reload:
               <div className="simple-problem__title">{i.name}: Dienst für Namen und Adressen steht</div>
               <div className="simple-problem__names">{i.text}</div>
               {can(i.router) && (state.step === 'idle' || state.step === 'message') && (
-                <button type="button" className="simple-link" onClick={() => { setActive(i.name); void start(i.id, i.waiting); }}>
+                <button type="button" className="simple-link btn-go" onClick={() => { setActive(i.name); void start(i.id, i.waiting); }}>
                   {i.waiting ? 'Ansehen und entscheiden' : 'Prüfen und reparieren'}
                 </button>
               )}
@@ -98,7 +98,7 @@ export function HealCard({ api, initial = null }: { api: HealApi; initial?: Auto
       <h2>Selbstheilung</h2>
       {error && (
         <div className="simple-note" role="status">
-          {error} {!data && <button type="button" className="simple-link" onClick={() => void load()}>Noch einmal versuchen</button>}
+          {error} {!data && <button type="button" className="simple-link btn-go" onClick={() => void load()}>Noch einmal versuchen</button>}
         </div>
       )}
       {!data && !error && <div className="simple-note" role="status">Wird geladen …</div>}

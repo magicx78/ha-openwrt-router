@@ -72,7 +72,7 @@ function GlobalError({ error, onRetry }: { error: unknown; onRetry: () => void }
     return (
       <Notice tone="warn">
         {info.kind === 'gone' ? 'Die Integration ist nicht geladen.' : info.message}
-        <button type="button" className="diag-btn cfg-btn" onClick={onRetry}>Erneut versuchen</button>
+        <button type="button" className="diag-btn diag-btn--primary cfg-btn" onClick={onRetry}>Erneut versuchen</button>
       </Notice>
     );
   }
@@ -301,7 +301,7 @@ function RouterDetailView({ api, summary, marked, fleetBusy, now, readOnly, onBa
       {st === 'failed' && (
         <Notice tone="error">
           {failureText(summary.errorClass, summary.errorReason)}
-          <button type="button" className="diag-btn cfg-btn" disabled={backupBusy || coolingDown || readOnly || !enabled} onClick={() => void backupNow()}>
+          <button type="button" className="diag-btn diag-btn--primary cfg-btn" disabled={backupBusy || coolingDown || readOnly || !enabled} onClick={() => void backupNow()}>
             Erneut versuchen
           </button>
         </Notice>

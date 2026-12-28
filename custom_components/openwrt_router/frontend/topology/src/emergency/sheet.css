@@ -1,6 +1,5 @@
 /* "Notfallblatt": the card around the sheet (paper.css is the sheet itself). */
 .nsheet-note { margin-top: 8px; font-size: 15px; line-height: 1.45; color: var(--text-primary); }
 .nsheet-note:empty { display: none; }
-.nsheet-buttons { display: flex; flex-wrap: wrap; gap: 0 12px; }
 .nsheet-form { padding-top: 12px; }
 .nsheet-preview { margin-top: 8px; border: 1px solid var(--border-strong); }

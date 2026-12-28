@@ -33,7 +33,7 @@ function Head({ tone, text }: { tone: Tone; text: string }) {
 export function JoinCode({ ssid, password }: { ssid: string; password: string }) {
   const [open, setOpen] = useState(false);
   if (!open) {
-    return <button type="button" className="simple-link wp-btn" onClick={() => setOpen(true)}>QR-Code für Handys zeigen</button>;
+    return <button type="button" className="simple-link wp-btn btn-go" onClick={() => setOpen(true)}>QR-Code für Handys zeigen</button>;
   }
   return (
     <div className="guest-access">
@@ -91,7 +91,7 @@ export function RunPanel({ run, password, offline, sending, onSkip, onDismiss }:
             das alte Passwort, bis du es später noch einmal änderst. Tu das nicht, wenn {silent.length === 1 ? 'er' : 'einer davon'} nur
             per WLAN an den anderen hängt.
           </p>
-          <button type="button" className="simple-link wp-btn" disabled={sending || password === ''} onClick={() => onSkip(silent.map(r => r.entry_id))}>
+          <button type="button" className="simple-link wp-btn btn-go" disabled={sending || password === ''} onClick={() => onSkip(silent.map(r => r.entry_id))}>
             Ohne {silent.map(r => r.title).join(', ')} ändern
           </button>
         </div>
@@ -213,7 +213,7 @@ export function ConfirmPanel({ network, routers, password, same = null, disabled
       </ul>
       <div className="wp-actions">
         <JoinCode ssid={network.ssid} password={password} />
-        <button type="button" className="simple-link wp-btn wp-btn--go" disabled={disabled || same === 'all'} onClick={onStart}>Jetzt ändern</button>
+        <button type="button" className="simple-link wp-btn btn-go" disabled={disabled || same === 'all'} onClick={onStart}>Jetzt ändern</button>
         <button type="button" className="simple-link wp-btn" onClick={onCancel}>Abbrechen</button>
       </div>
     </div>
@@ -310,7 +310,7 @@ export function WifiPassword({ api, state, offline, onState }: {
             <button type="button" className="simple-link wp-btn" onClick={() => { setPassword(suggestPassword()); setVisible(true); }}>Sicheres Passwort vorschlagen</button>
           </div>
           <div id="wp-problem" className="wp-problem" role="status">{touched && !network ? 'Wähle zuerst das WLAN aus.' : ((touched || password.length >= 8) && problem) || sameText(same)}</div>
-          <button type="submit" className="simple-link wp-btn wp-btn--go" disabled={locked}>Weiter</button>
+          <button type="submit" className="simple-link wp-btn btn-go" disabled={locked}>Weiter</button>
         </form>
       )}
     </>

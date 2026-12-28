@@ -91,7 +91,7 @@ export function InternetLogBody({ report, days, expert }: BodyProps) {
       )}
       {report.until > report.from && (
         <div className="ilog__files">
-          <button type="button" className="ilog__btn" onClick={() => save('html')}>Datei für den Anbieter speichern</button>
+          <button type="button" className="ilog__btn btn-go" onClick={() => save('html')}>Datei für den Anbieter speichern</button>
           {expert && <button type="button" className="ilog__btn" onClick={() => save('csv')}>Als Tabelle (CSV)</button>}
         </div>
       )}
@@ -150,7 +150,7 @@ export function InternetLogCard({ load, refreshKey, expert = false }: Props) {
       {failed && (
         <p className="ilog__note" role="status">
           {report ? 'Nicht aktualisiert, du siehst den letzten Stand. ' : 'Das Protokoll konnte nicht geladen werden. '}
-          <button type="button" className="ilog__btn" onClick={fetchReport}>Erneut versuchen</button>
+          <button type="button" className="ilog__btn btn-go" onClick={fetchReport}>Erneut versuchen</button>
         </p>
       )}
       {report && <InternetLogBody key={days} report={report} days={days} expert={expert} />}

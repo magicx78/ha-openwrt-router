@@ -106,7 +106,7 @@ export function RecordForm({ api, mac, record, shownName, onClose }: FormProps) 
       </p>
       {error && <p className="record-form__error" role="alert">{error}</p>}
       <div className="record-form__buttons">
-        <button type="submit" className="record-form__save" disabled={busy}>{busy ? 'Speichert …' : 'Speichern'}</button>
+        <button type="submit" className="btn-go" disabled={busy}>{busy ? 'Speichert …' : 'Speichern'}</button>
         <button type="button" disabled={busy} onClick={() => onClose(false)}>Abbrechen</button>
       </div>
     </form>

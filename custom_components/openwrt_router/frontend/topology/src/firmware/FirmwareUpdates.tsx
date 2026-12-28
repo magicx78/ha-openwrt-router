@@ -47,7 +47,7 @@ function RouterRow({ router, place, expert, disabled, onUpdate }: {
         </span>
       </span>
       {open && (
-        <button type="button" className="simple-link fw-btn" disabled={disabled} onClick={onUpdate} aria-label={`${router.title} aktualisieren`}>
+        <button type="button" className="simple-link fw-btn btn-go" disabled={disabled} onClick={onUpdate} aria-label={`${router.title} aktualisieren`}>
           Aktualisieren
         </button>
       )}
@@ -117,7 +117,7 @@ export function CheckPanel({ check, sending, onStart, onPrepare, onCancel }: {
       </ol>
       {missing && (
         <div className="fw-actions">
-          <button type="button" className="simple-link fw-btn" disabled={sending} onClick={onPrepare}>
+          <button type="button" className="simple-link fw-btn btn-go" disabled={sending} onClick={onPrepare}>
             „owut“ installieren und neu prüfen
           </button>
           <span className="simple-note">
@@ -136,7 +136,7 @@ export function CheckPanel({ check, sending, onStart, onPrepare, onCancel }: {
             <li>Nimm keinen Router vom Strom, solange das Update läuft.</li>
           </ul>
           <div className="fw-actions">
-            <button type="button" className="simple-link fw-btn fw-btn--go" disabled={sending} onClick={() => onStart(check.approval_id as string)}>
+            <button type="button" className="simple-link fw-btn btn-go" disabled={sending} onClick={() => onStart(check.approval_id as string)}>
               {several ? `Jetzt ${good.length} Router aktualisieren` : 'Jetzt aktualisieren'}
             </button>
             <button type="button" className="simple-link fw-btn" disabled={sending} onClick={onCancel}>Abbrechen</button>
@@ -223,7 +223,7 @@ export function FirmwareUpdates({ api, expert, initial = null }: { api: Firmware
   const { state } = fw;
   if (!state) {
     return fw.error
-      ? <div className="simple-note" role="status">{fw.error} <button type="button" className="simple-link" onClick={fw.reload}>Noch einmal versuchen</button></div>
+      ? <div className="simple-note" role="status">{fw.error} <button type="button" className="simple-link btn-go" onClick={fw.reload}>Noch einmal versuchen</button></div>
       : <div className="simple-note" role="status">Wird geladen …</div>;
   }
   const open = updatable(state);
@@ -241,7 +241,7 @@ export function FirmwareUpdates({ api, expert, initial = null }: { api: Firmware
       {state.check && <CheckPanel check={state.check} sending={fw.sending} onStart={fw.start} onPrepare={() => fw.check((state.check?.items ?? []).map(i => i.entry_id), state.check?.backup ?? true, true)} onCancel={fw.stop} />}
       {!going && open.length > 0 && <BackupChoice on={backup} disabled={disabled || state.trial === true} onChange={setBackup} />}
       {!going && open.length > 1 && (
-        <button type="button" className="simple-link fw-btn fw-btn--go fw-all" disabled={disabled} onClick={() => fw.check(open.map(r => r.entry_id), backup)}>
+        <button type="button" className="simple-link fw-btn btn-go fw-all" disabled={disabled} onClick={() => fw.check(open.map(r => r.entry_id), backup)}>
           Alle {open.length} Router aktualisieren
         </button>
       )}

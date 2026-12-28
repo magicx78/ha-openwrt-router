@@ -30,7 +30,7 @@ function TargetRow({ target, busy, onConfirm, onRemove }: {
       <span className="dg-muted">{[target.kind && KIND_TEXT[target.kind], target.scope && SCOPE_TEXT[target.scope]].filter(Boolean).join(' · ')}</span>
       <ToneBadge tone={target.usable ? 'ok' : 'muted'}>{target.usable ? 'nutzbar' : targetReasonText(target.reason)}</ToneBadge>
       {!target.confirmed && !asking && (
-        <button type="button" className="diag-btn cfg-btn" disabled={busy} onClick={onConfirm} aria-label={`Ziel ${target.id} bestätigen`}>Bestätigen</button>
+        <button type="button" className="diag-btn diag-btn--primary cfg-btn" disabled={busy} onClick={onConfirm} aria-label={`Ziel ${target.id} bestätigen`}>Bestätigen</button>
       )}
       {asking ? (
         <>
@@ -173,7 +173,7 @@ export function DiagTargets({ api, view, onSaved }: Props) {
           ? <TargetForm busy={action.busy} onAdd={add} onCancel={() => { setAdding(false); action.clear(); }} />
           : (
             <div className="dg-actions">
-              <button type="button" className="diag-btn cfg-btn" disabled={action.busy || ids.length >= MAX_TARGETS} onClick={() => { action.clear(); setAdding(true); }}>Ziel anlegen</button>
+              <button type="button" className="diag-btn diag-btn--primary cfg-btn" disabled={action.busy || ids.length >= MAX_TARGETS} onClick={() => { action.clear(); setAdding(true); }}>Ziel anlegen</button>
             </div>
           )}
         {action.error !== null && <ErrorBox error={action.error} />}

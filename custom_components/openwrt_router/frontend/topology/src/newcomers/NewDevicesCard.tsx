@@ -41,7 +41,7 @@ export function AllowStep({ d, busy, decide, onCancel }: { d: NewDevice; busy: b
         <input type="text" value={name} maxLength={LIMITS.name} placeholder={d.name ?? 'zum Beispiel Handy von Anna'} disabled={busy} onChange={e => setName(e.target.value)} />
       </label>
       <div className="new-buttons">
-        <button type="submit" className="simple-link" disabled={busy}>Erlauben</button>
+        <button type="submit" className="simple-link btn-go" disabled={busy}>Erlauben</button>
         <button type="button" className="simple-link" disabled={busy} onClick={onCancel}>Abbrechen</button>
       </div>
     </form>
@@ -59,7 +59,7 @@ export function GuestStep({ d, busy, guest, decide, onCancel }: { d: NewDevice; 
       {guest && <div className="new-guest"><GuestWifiCard api={guest} /></div>}
       <p className="simple-note">Dein Gast kennt das Passwort des normalen WLANs weiter. Sicher ausgeschlossen ist er erst, wenn du es änderst.</p>
       <div className="new-buttons">
-        <button type="button" className="simple-link" disabled={busy} onClick={() => decide(d.id, 'guest')}>Als Gast merken</button>
+        <button type="button" className="simple-link btn-go" disabled={busy} onClick={() => decide(d.id, 'guest')}>Als Gast merken</button>
         <button type="button" className="simple-link" disabled={busy} onClick={onCancel}>Abbrechen</button>
       </div>
     </div>
@@ -95,7 +95,7 @@ export function BlockStep({ d, busy, canBlock, askMine, decide, onCancel }: {
         </label>
       )}
       <div className="new-buttons">
-        <button type="button" className="simple-link new-danger" disabled={busy || (askMine && !sure)} onClick={() => decide(d.id, 'block', sure ? { not_mine: true } : {})}>
+        <button type="button" className="simple-link btn-danger" disabled={busy || (askMine && !sure)} onClick={() => decide(d.id, 'block', sure ? { not_mine: true } : {})}>
           {canBlock ? 'Internet sperren' : 'Nicht erlauben'}
         </button>
         <button type="button" className="simple-link" disabled={busy} onClick={onCancel}>Abbrechen</button>
@@ -127,13 +127,13 @@ export function OpenRow({ d, data, busy, guest, step, askMine, onStep, decide }:
         <>
           <div className="new-hint">Das ist wahrscheinlich „{d.guess}“. Viele Handys wechseln ab und zu ihre Adresse. Deshalb kam keine Nachricht.</div>
           <div className="new-buttons">
-            <button type="button" className="simple-link" disabled={busy} onClick={() => decide(d.id, 'allow', { same: true })}>Ja, das ist es</button>
+            <button type="button" className="simple-link btn-go" disabled={busy} onClick={() => decide(d.id, 'allow', { same: true })}>Ja, das ist es</button>
           </div>
         </>
       )}
       {step === null && (
         <div className="new-buttons">
-          <button type="button" className="simple-link" disabled={busy} onClick={() => onStep('allow')}>{d.guess ? 'Anderes Gerät, erlauben' : 'Erlauben'}</button>
+          <button type="button" className={!d.guess ? 'simple-link btn-go' : 'simple-link'} disabled={busy} onClick={() => onStep('allow')}>{d.guess ? 'Anderes Gerät, erlauben' : 'Erlauben'}</button>
           {d.link !== 'cable' && <button type="button" className="simple-link" disabled={busy} onClick={() => onStep('guest')}>Gäste-WLAN</button>}
           {!d.own && <button type="button" className="simple-link" disabled={busy} onClick={() => onStep('block')}>{data.can_block ? 'Sperren' : 'Nicht erlauben'}</button>}
         </div>
@@ -172,7 +172,7 @@ export function SettingsForm({ data, busy, onSave, onCancel }: { data: NewDevice
         </label>
       </details>
       <div className="new-buttons">
-        <button type="submit" className="simple-link" disabled={busy}>{data.enabled ? 'Speichern' : 'Einschalten'}</button>
+        <button type="submit" className="simple-link btn-go" disabled={busy}>{data.enabled ? 'Speichern' : 'Einschalten'}</button>
         <button type="button" className="simple-link" disabled={busy} onClick={onCancel}>Abbrechen</button>
       </div>
     </form>
@@ -294,7 +294,7 @@ export function NewDevicesCard({ api, guest, refreshKey, focus = null, initial =
       )}
       {!edit && (
         <div className="new-buttons">
-          <button type="button" className="simple-link" disabled={busy} onClick={() => { setError(null); setEdit(true); }}>{data.enabled ? 'Handys wählen' : 'Einrichten'}</button>
+          <button type="button" className={!data.enabled ? 'simple-link btn-go' : 'simple-link'} disabled={busy} onClick={() => { setError(null); setEdit(true); }}>{data.enabled ? 'Handys wählen' : 'Einrichten'}</button>
           {data.enabled && data.phones.some(p => p.chosen) && (
             <button type="button" className="simple-link" disabled={busy} onClick={() => void run(() => api.test(), r => setNote(r.sent > 0 ? 'Testnachricht gesendet. Kommt sie nicht an, prüfe am Handy, ob Mitteilungen erlaubt sind.' : 'Kein Handy hat die Testnachricht angenommen.'))}>Testnachricht senden</button>
           )}

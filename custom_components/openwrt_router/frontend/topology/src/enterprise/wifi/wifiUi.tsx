@@ -32,7 +32,7 @@ export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => v
     <div className={`cfg-notice cfg-notice--${soft ? 'warn' : 'error'}`} role="alert">
       <span>{info.message}</span>
       {onRetry && info.retry && (
-        <button type="button" className="diag-btn cfg-btn" onClick={onRetry}>Erneut versuchen</button>
+        <button type="button" className="diag-btn diag-btn--primary cfg-btn" onClick={onRetry}>Erneut versuchen</button>
       )}
     </div>
   );
@@ -101,7 +101,7 @@ export class SectionBoundary extends React.Component<BoundaryProps, { failed: bo
     return (
       <Notice tone="warn">
         Die Ansicht „{this.props.title}“ konnte nicht angezeigt werden. Die anderen Bereiche funktionieren weiter.{' '}
-        <button type="button" className="diag-btn cfg-btn" onClick={() => this.setState({ failed: false })}>Erneut versuchen</button>
+        <button type="button" className="diag-btn diag-btn--primary cfg-btn" onClick={() => this.setState({ failed: false })}>Erneut versuchen</button>
       </Notice>
     );
   }

@@ -27,7 +27,6 @@
 .weekly-hint { display: block; margin-top: 4px; font-size: 14px; color: var(--text-secondary); }
 .weekly-line { display: block; }
 .weekly-notify { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; padding: 12px 0 0; font-size: 15px; color: var(--text-primary); cursor: pointer; }
-.weekly-notify input { flex-shrink: 0; width: 20px; height: 20px; margin-top: 1px; accent-color: var(--acid); }
 .weekly-notify small { display: block; margin-top: 2px; font-size: 13px; color: var(--text-secondary); }
 
 .weekly--expert { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
@@ -48,4 +47,4 @@
 .weekly-table th, .weekly-table td { padding: 7px 14px 7px 0; border-bottom: 1px solid var(--border); text-align: left; white-space: nowrap; color: var(--text-primary); }
 .weekly-table thead th { font-size: 12px; font-weight: 500; color: var(--text-secondary); }
 .weekly-table tbody th { font-weight: 500; }
-.weekly-button { margin-top: 8px; min-height: 40px; padding: 6px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-xs); background: transparent; color: var(--text-primary); font: inherit; cursor: pointer; }
+.weekly-button { margin-top: 8px; }
