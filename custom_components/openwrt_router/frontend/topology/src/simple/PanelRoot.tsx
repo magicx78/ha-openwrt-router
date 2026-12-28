@@ -9,6 +9,7 @@ import type { IntelApi } from '../api';
 import type { WeeklyApi } from '../weekly/weeklyApi';
 import type { VpnApi } from '../vpn/vpnApi';
 import type { WifiPassApi } from '../wifipass/wifiPassApi';
+import type { ReplaceApi } from '../replace/replaceApi';
 import type { FirmwareApi } from '../firmware/firmwareApi';
 import type { UsageApi } from '../usage/usageApi';
 import type { HealApi } from '../healing/healApi';
@@ -46,6 +47,7 @@ interface Props {
   openings?: OpeningsApi;
   security?: SecurityCardApi;
   wifiPass?: WifiPassApi;
+  replace?: ReplaceApi;
   firmware?: FirmwareApi;
   usage?: UsageApi;
   heal?: HealApi;
@@ -69,7 +71,7 @@ interface Props {
   language?: string;
 }
 
-export function PanelRoot({ data, intel, guest, pause, layout, internetLog, weekly, openings, security, vpn, wifiPass, firmware, usage, heal, tune, records, backups, links, choice, placement, help, night, isAdmin, start, language }: Props) {
+export function PanelRoot({ data, intel, guest, pause, layout, internetLog, weekly, openings, security, vpn, wifiPass, replace, firmware, usage, heal, tune, records, backups, links, choice, placement, help, night, isAdmin, start, language }: Props) {
   const [view, setView] = useState<ViewMode>(() => start?.view ?? initialViewMode(isAdmin));
   const [startTab, setStartTab] = useState<SidebarTab>(start?.tab ?? 'topology');
   const [asking, setAsking] = useState(() => needsFirstChoice(isAdmin, !!start));
@@ -88,7 +90,7 @@ export function PanelRoot({ data, intel, guest, pause, layout, internetLog, week
       {asking ? (
         <FirstChoice onChoose={onViewChange} />
       ) : view === 'simple' ? (
-        <SimpleView data={data} guest={guest} pause={pause} internetLog={internetLog} weekly={weekly} vpn={vpn} openings={openings} security={security} wifiPass={wifiPass} firmware={firmware} usage={usage} heal={heal} tune={tune} backups={backups} links={links} choice={choice} placement={placement} help={help} night={night} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
+        <SimpleView data={data} guest={guest} pause={pause} internetLog={internetLog} weekly={weekly} vpn={vpn} openings={openings} security={security} wifiPass={wifiPass} replace={replace} firmware={firmware} usage={usage} heal={heal} tune={tune} backups={backups} links={links} choice={choice} placement={placement} help={help} night={night} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
       ) : (
         <TopologyView data={data} intel={intel} pause={pause} layout={layout} internetLog={internetLog} initialTab={startTab} onViewChange={onViewChange} />
       )}

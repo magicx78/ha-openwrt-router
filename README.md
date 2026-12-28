@@ -80,6 +80,8 @@ Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetB
 
 **WLAN-Passwort überall ändern:** Einmal eingeben, alle Router übernehmen es, und das Panel zeigt, welche Geräte danach noch fehlen. Klappt es nicht auf allen Routern, holt jeder von selbst das alte Passwort zurück. Mehr dazu: [`docs/wifi-password.md`](docs/wifi-password.md).
 
+**Router ersetzen (Umstellen noch gesperrt):** Geht ein Router kaputt, übernimmt ein neuer seine Aufgaben aus der letzten Sicherung, auch wenn er ein anderes Modell ist: Netze, WLANs mit Passwörtern, Adressen, Portfreigaben. Vorher zeigt eine Vorschau, was übernommen wird und was von Hand bleibt; klappt es nicht, geht der neue Router von selbst zurück. Name, Verlauf und Automationen bleiben erhalten. Mehr dazu: [`docs/replace-router.md`](docs/replace-router.md).
+
 **WLAN-Nachtruhe:** Gewählte WLANs, zum Beispiel das Gäste-WLAN, gehen nachts aus und morgens von selbst wieder an, auch wenn Home Assistant oder ein Router zwischendurch aus war. Ab Werk aus. Vor dem Einschalten warnt die Karte, wenn Kameras oder andere Smart-Home-Geräte in dem WLAN hängen; Verbindungen zwischen Routern bleiben immer an. Mehr dazu: [`docs/wifi-night-rest.md`](docs/wifi-night-rest.md).
 
 **Anwesenheit am Kabel:** Auch Fernseher, PC oder NAS können in Home Assistant als „zu Hause“ oder „abwesend“ erscheinen. Du wählst die Geräte in den Router-Optionen aus; ohne Auswahl entsteht nichts Neues. Mehr dazu: [`docs/wired-presence.md`](docs/wired-presence.md).

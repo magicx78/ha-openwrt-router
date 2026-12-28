@@ -371,6 +371,7 @@ class AutoChannel:
         """One run under all rules of the module; returns its record."""
         from .fleet import fleet_complete, wifi_tuning_steps
         from .night_engine import night_rest_dark
+        from .replace_engine import replace_running
         from .wifi_pass_engine import wifi_password_running
 
         if not self._released():
@@ -379,7 +380,11 @@ class AutoChannel:
             return self._record(trigger, RESULT_OFF, keep=False)
         if self.paused:
             return self._record(trigger, RESULT_PAUSED, keep=False)
-        if self.running or wifi_password_running(self.hass):
+        if (
+            self.running
+            or wifi_password_running(self.hass)
+            or replace_running(self.hass)
+        ):
             return self._record(trigger, RESULT_BUSY, keep=False)
         self.running = True
         try:

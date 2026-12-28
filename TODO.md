@@ -13,7 +13,7 @@ Stand: 2026-12-28 · Version: v1.72.0
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (20)
+### Braucht den Nutzer (21)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
@@ -28,6 +28,8 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   Offen: eine unwichtige Portfreigabe. (Fernzugriff)
 - [ ] **Erstes Handy per QR-Code ins echte VPN holen** (docs/vpn-devices.md): nur mit Ja des Nutzers; danach das
   Test-Gerät wieder entfernen. (Fernzugriff)
+- [ ] **Router ersetzen, erster echter Lauf** (docs/replace-router.md): nur mit Ja des Nutzers, am besten mit einem übrigen
+  Router oder einem unwichtigen AP. Danach `replace_engine.REPLACE_RELEASED` öffnen. (Router ersetzen)
 - [ ] **Karten in der App ansehen.** (Dashboard-Karten)
 - [ ] **Als normaler Benutzer („Einfach“ beim Start) und in der Companion-App ansehen.**
   (Ansichten „Einfach“ und „Experte“)
@@ -293,10 +295,13 @@ Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
   - [ ] Abnahme an einem echten Gateway, nur mit Freigabe des Nutzers, danach Riegel.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Nur Idee oder bekannte Grenze (61)
+### Nur Idee oder bekannte Grenze (63)
 
 Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
+- [ ] **Router ersetzen: fehlende Pakete selbst installieren.** Heute nennt die Vorschau sie nur. (Router ersetzen)
+- [ ] **Router ersetzen: DSL-Modem, alte Switch-Aufteilung, Zusatzprogramme, SSH-Schlüssel und Cron** werden genannt, nicht
+  übertragen. (Router ersetzen)
 - [ ] **WLAN-Passwort, wenn ein Router über genau dieses WLAN angebunden ist** (Repeater, WDS): wird abgelehnt. Dafür
   müssten beide Enden zugleich wechseln. (WLAN-Passwort)
 - [ ] **Schon eingerichtete Router auf fehlendes Passwort prüfen** (Reparaturhinweis). Die Prüfung ist ein
@@ -740,6 +745,14 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   Geprüft mit simulierten Routern (`tests/test_wifi_password.py`), auf OpenWrt in einer virtuellen Maschine
   (`scripts/openwrt_vm_wifi_password_test.py`) und im Browser mit Beispieldaten. Freigeschaltet am 28.12.2026
   (`wifi_pass_engine.WIFI_PASSWORD_RELEASED`).
+
+### Router ersetzen (2026-12-28, docs/replace-router.md)
+
+- [x] Ein neuer Router übernimmt die Aufgaben eines kaputten, auch als anderes Modell: Vorschau, Startdatei, Umstellen mit
+  Rückweg auf dem Router, Zurücknehmen. Karte in „Einfach“, Tab in „Experte“. Gesperrt mit
+  `replace_engine.REPLACE_RELEASED = False`; die Vorschau geht. Geprüft mit simulierten Routern
+  (`tests/test_replace_router.py`, `tests/test_replace_model.py`), auf OpenWrt in einer virtuellen Maschine
+  (`scripts/openwrt_vm_replace_test.py`) und im Browser mit Beispieldaten (Rechner, iPad, Handy).
 
 ### Router-Updates per Klick (2026-12-27, docs/firmware-update.md)
 

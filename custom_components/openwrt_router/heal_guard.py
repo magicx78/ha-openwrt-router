@@ -98,6 +98,7 @@ class ManualAction(StrEnum):
     WIFI_PASSWORD = "wifi.password"
     ROUTER_REBOOT = "router.reboot"
     ROUTER_FIRMWARE = "router.firmware"
+    ROUTER_REPLACE = "router.replace"
     INTERNET_PAUSE = "internet.pause"
     INTERNET_RESUME = "internet.resume"
     TUNNEL_UP = "tunnel.up"
@@ -137,6 +138,7 @@ LOCK_SOURCES: Final[dict[ManualAction, str]] = {
     ManualAction.WIFI_PASSWORD: "panel.wifi_password",
     ManualAction.ROUTER_REBOOT: "button.reboot",
     ManualAction.ROUTER_FIRMWARE: "panel.firmware_update",
+    ManualAction.ROUTER_REPLACE: "panel.replace_router",
     ManualAction.INTERNET_PAUSE: "switch.internet_pause",
     ManualAction.INTERNET_RESUME: "switch.internet_pause",
     ManualAction.TUNNEL_UP: "switch.wireguard",

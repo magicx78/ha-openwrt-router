@@ -63,6 +63,7 @@ from .night_model import (
     night_of,
 )
 from .pause_engine import local_macs
+from .replace_engine import replace_running
 from .wifi_pass_engine import wifi_password_running
 
 _LOGGER = logging.getLogger(__name__)
@@ -465,7 +466,7 @@ class NightRest:
             return
         if not self.config.enabled and not self.held and self.night is None:
             return
-        if wifi_password_running(self.hass):
+        if wifi_password_running(self.hass) or replace_running(self.hass):
             return  # the next minute looks again
         try:
             step = self._next_step()
@@ -484,7 +485,7 @@ class NightRest:
                 if not await self._async_switch(step):
                     return
                 await _async_pause(STEP_PAUSE_S)
-                if wifi_password_running(self.hass):
+                if wifi_password_running(self.hass) or replace_running(self.hass):
                     return
         except Exception:  # the next minute tries again
             _LOGGER.warning("Night rest: a run failed", exc_info=True)

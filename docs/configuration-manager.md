@@ -751,6 +751,8 @@ und Größenangaben oben sind Grenzwerte aus dem Code, keine Messwerte.
   (swconfig/DSA), ungültigem Archiv und falscher Prüfsumme; sie **warnt** bei unbekanntem Board
   oder Release, Downgrade, Wechsel der Hauptversion, fw3 → fw4, anderem Paketmanager, fehlenden
   Paketen, unbekannter Paketliste, unvollständigem Inventar und Aussperr-Risiko.
+  Ist der alte Router kaputt, überträgt [Router ersetzen](replace-router.md) seine Aufgaben auf einen neuen, ohne das
+  Archiv zurückzuspielen.
 - **Kein Archiv ohne LuCI (`cgi-io`) und ohne root-SSH**; dann nur der UCI-Snapshot.
 - **Der Vergleich zweier Router nimmt nur gespeicherte Versionen**, im Panel immer die neuesten. Er
   liest keinen Router und gleicht nichts an ([Abschnitt 17](#17-zwei-router-vergleichen)).

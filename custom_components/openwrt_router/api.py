@@ -10540,4 +10540,27 @@ async def async_wifi_password_command(
     return stdout if isinstance(stdout, str) else stdout.decode(errors="replace")
 
 
+async def async_replace_command(
+    api: OpenWrtAPI, command: str, data: bytes | None = None
+) -> bytes:
+    """Run one command of :mod:`replace_shell` over SSH; its raw output.
+
+    Only :mod:`replace_engine` calls this. Passwords are only in ``data``
+    (standard input) and in the answer of ``read``: never in the command, an
+    error or the log.
+
+    Raises:
+        OpenWrtAuthError: the login was refused.
+        OpenWrtConnectionError: no answer.
+    """
+    rc, stdout, stderr = await api._asyncssh_run(
+        command, timeout=40.0, binary=True, data=data
+    )
+    if rc == 255 and stderr == b"Permission denied":
+        raise OpenWrtAuthError("SSH login refused")
+    if rc < 0:
+        raise OpenWrtConnectionError(f"no answer over SSH (rc={rc})")
+    return stdout if isinstance(stdout, bytes) else stdout.encode()
+
+
 # --- end WiFi RF Intelligence

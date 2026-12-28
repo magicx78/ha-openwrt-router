@@ -4,6 +4,14 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Router ersetzen (Umstellen noch gesperrt):** Geht ein Router kaputt, übernimmt ein neuer seine Aufgaben aus der
+  Sicherung: Netze, WLANs mit Passwörtern, Adressen, feste Adressen, Firewall und Portfreigaben. Es darf ein anderes
+  Modell sein. Karte in „Einfach“, Tab in „Experte“, nur für Administratoren. Die Vorschau zeigt vorher, was übernommen
+  wird, was anders wird und was du selbst machst. Der neue Router geht von selbst zurück, wenn etwas nicht klappt; Name,
+  Verlauf und Automationen in Home Assistant bleiben ([docs/replace-router.md](docs/replace-router.md)).
+
 ### Fixed
 
 - **Home Assistant stockte beim Öffnen der Ansicht „Einfach“.** Die Karte „WLAN-Nachtruhe“ las die Geräteliste über einen

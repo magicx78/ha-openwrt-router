@@ -21,6 +21,7 @@ const REASONS: Record<string, string> = {
   not_released: 'Die Updates per Klick sind noch gesperrt.',
   trial_backup: 'Beim ersten Einsatz geht das Update nur mit Backup.',
   busy: 'Es läuft schon eine Prüfung oder ein Update.',
+  router_replaced: 'Gerade wird ein Router ersetzt. Versuche es danach noch einmal.',
   no_check: 'Die Prüfung ist abgelaufen. Bitte noch einmal prüfen.',
   other_person: 'Diese Prüfung hat jemand anderes gestartet. Bitte selbst noch einmal prüfen.',
   not_updatable: 'Mindestens ein Router lässt sich gerade nicht aktualisieren.',
