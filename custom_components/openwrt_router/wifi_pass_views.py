@@ -3,9 +3,14 @@
 ``GET  /api/openwrt_router/wifi_password``: networks, the running or last change.
 ``POST /api/openwrt_router/wifi_password/change`` ``{"ssid", "password", "skip"?}``
 ``POST /api/openwrt_router/wifi_password/dismiss`` clears a result
+``POST /api/openwrt_router/wifi_password/current`` ``{"ssid"}``: the present
+password, the only answer that holds one
+``POST /api/openwrt_router/wifi_password/compare`` ``{"ssid", "password"}``:
+whether that is the present password already
 
-Each answers with the same body as GET; the password is in no answer. A
-refusal is a 409 with the fixed ``code``.
+The first three answer with the same body. A refusal is a 409 with the fixed
+``code``. The last two only read; they are POST so that no address holds a name
+or a password.
 """
 
 from __future__ import annotations
@@ -64,8 +69,10 @@ class _WifiPasswordView(HomeAssistantView):
             engine = async_get_wifi_password(hass)
             if engine is None or hass.data.get(_PANEL_VIEW_DISABLED_KEY):
                 raise RequestError(410, "integration_not_loaded")
-            await self._act(request, engine, user.id)
-            return self.json(engine.view(), headers=dict(NO_STORE))
+            body = await self._act(request, engine, user.id)
+            if body is None:
+                body = engine.view()
+            return self.json(body, headers=dict(NO_STORE))
         except RequestError as err:
             return error_response(err)
         except WifiPasswordError as err:
@@ -77,8 +84,9 @@ class _WifiPasswordView(HomeAssistantView):
 
     async def _act(
         self, request: web.Request, engine: WifiPassword, user_id: str
-    ) -> None:
-        """What the route does before it answers with the state."""
+    ) -> dict[str, Any] | None:
+        """What the route does; its answer, or None for the state."""
+        return None
 
 
 class WifiPasswordStateView(_WifiPasswordView):
@@ -129,6 +137,44 @@ class WifiPasswordDismissView(_WifiPasswordView):
         await engine.async_dismiss()
 
 
+class WifiPasswordCurrentView(_WifiPasswordView):
+    """Show the present password."""
+
+    url = f"{URL}/current"
+    name = "api:openwrt_router:wifi_password:current"
+
+    async def post(self, request: web.Request) -> web.Response:
+        """Read it from the routers."""
+        return await self._answer(request)
+
+    async def _act(
+        self, request: web.Request, engine: WifiPassword, user_id: str
+    ) -> dict[str, Any]:
+        body = await read_body(request, {"ssid": _ssid}, required=("ssid",))
+        return await engine.async_current(body["ssid"], user_id)
+
+
+class WifiPasswordCompareView(_WifiPasswordView):
+    """Say whether a typed password is the present one."""
+
+    url = f"{URL}/compare"
+    name = "api:openwrt_router:wifi_password:compare"
+
+    async def post(self, request: web.Request) -> web.Response:
+        """Compare; the answer holds no password."""
+        return await self._answer(request)
+
+    async def _act(
+        self, request: web.Request, engine: WifiPassword, user_id: str
+    ) -> dict[str, Any]:
+        body = await read_body(
+            request,
+            {"ssid": _ssid, "password": _password},
+            required=("ssid", "password"),
+        )
+        return await engine.async_compare(body["ssid"], body["password"])
+
+
 @callback
 def async_register_wifi_password_views(hass: HomeAssistant) -> None:
     """Register the routes (called once per Home Assistant instance)."""
@@ -138,5 +184,7 @@ def async_register_wifi_password_views(hass: HomeAssistant) -> None:
         WifiPasswordStateView(),
         WifiPasswordChangeView(),
         WifiPasswordDismissView(),
+        WifiPasswordCurrentView(),
+        WifiPasswordCompareView(),
     ):
         hass.http.register_view(view)

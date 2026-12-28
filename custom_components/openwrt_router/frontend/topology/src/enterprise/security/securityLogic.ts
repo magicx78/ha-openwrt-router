@@ -480,7 +480,7 @@ export function parseIncident(v: unknown): Incident | null {
     hasClient: o.has_client === true,
     client: str(o.client),
     clientName: str(o.client_name),
-    clientRole: o.client_role === 'router' || o.client_role === 'home_assistant' ? o.client_role : null,
+    clientRole: (['router', 'own_router', 'home_assistant'] as const).find(r => r === o.client_role) ?? null,
     firstSeen: num(o.first_seen),
     lastSeen: num(o.last_seen),
     count: num(o.count),
@@ -1087,12 +1087,13 @@ export const CLIENT_ROLE_LABEL: Record<string, string> = {
 };
 const ROLE_NOTE: Record<string, string> = {
   router: 'Das ist kein fremdes Gerät: Die Anfragen stellt der Router selbst, zum Beispiel um die Namen deiner Geräte nachzuschlagen.',
+  own_router: 'Das ist kein fremdes Gerät, sondern einer deiner eigenen Router. Meist sucht er nach Updates, oder Home Assistant fragt ihn gerade ab.',
   home_assistant: 'Das ist kein fremdes Gerät: Die Anfragen stellt Home Assistant selbst mit seinen Integrationen und Apps.',
 };
 
 /** Device of a hint as text; null when the hint names none. */
 export function clientText(i: Pick<Incident, 'client' | 'clientName' | 'clientRole' | 'clientRef' | 'hasClient'>): string | null {
-  const name = i.clientRole ? CLIENT_ROLE_LABEL[i.clientRole] : i.clientName;
+  const name = (i.clientRole && CLIENT_ROLE_LABEL[i.clientRole]) || i.clientName;
   if (name && i.client && name !== i.client) return `${name} (${i.client})`;
   return name ?? i.client ?? i.clientRef ?? (i.hasClient ? 'Gerät (nicht zuordenbar)' : null);
 }

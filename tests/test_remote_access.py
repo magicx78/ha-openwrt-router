@@ -750,6 +750,18 @@ async def test_single_switches_write_the_list_of_changes() -> None:
     assert (item.before, item.after) == (True, False)
 
 
+async def test_networks_of_an_access_that_never_connected() -> None:
+    _, _, _, controller = await peers_world(allowed_ips="'192.0.2.9'")
+    # luci.wireguard: no endpoint yet, so it leaves the networks out
+    raw = {"public_key": PHONE, "endpoint": "(none)", "allowed_ips": []}
+    phone = {"id": rpe.access_id("wg0", PHONE), **vs.parse_peer(raw, 0.0, 0.0)}
+    seen = {"id": phone["id"], "allowed_ips": ["192.0.2.77/32"]}
+    unknown = {"id": "x", "allowed_ips": []}
+    controller.fill_networks([phone, seen, unknown])
+    assert (phone["endpoint"], phone["allowed_ips"]) == (None, ["192.0.2.9/32"])
+    assert (seen["allowed_ips"], unknown["allowed_ips"]) == (["192.0.2.77/32"], [])
+
+
 async def test_only_the_access_in_use_is_protected() -> None:
     world, phone, house, _ = await peers_world()
     world.router.handshake = NOW - 30  # the phone

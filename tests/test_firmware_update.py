@@ -731,6 +731,25 @@ async def test_too_little_memory_is_said_at_once(
     assert world.routers["e3"].connect_kwargs == []
 
 
+async def test_a_router_on_the_cable_of_another_goes_first(world: World) -> None:
+    """The links show e2 and e3 side by side; the port table of e2 knows better."""
+    macs = [f"02:00:00:00:00:0{n}" for n in (1, 2, 3)]
+    ids = {
+        name: router_node_id({"mac": mac}, "")
+        for name, mac in zip(("e1", "e2", "e3"), macs, strict=True)
+    }
+    world.snapshot = _snapshot(
+        [(ids["e1"], ids["e2"]), (ids["e1"], ids["e3"])], ids["e1"]
+    )
+    for rid, mac in zip(world.env.rids, macs, strict=True):
+        world.env.coords[rid].data.router_info = {"mac": mac}
+    order = lambda: [c.entry_id for c in world.updater.candidates()]  # noqa: E731
+    assert order() == ["e2", "e3", "e1"]
+    data = world.env.coords[world.env.rids[1]].data
+    data.port_fdb_map = {macs[0]: "lan1", macs[2]: "lan2"}
+    assert order() == ["e3", "e2", "e1"]
+
+
 async def test_a_small_router_may_be_tried_with_its_own_limit(ready: World) -> None:
     ready.updater.stop()
     ready.env.coords[ready.env.rids[2]].data.tmpfs = {"total_mb": 27.3}

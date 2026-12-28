@@ -171,6 +171,12 @@ test('sign of the line in "Einfach"', () => {
   assert.equal(only('not_released'), 'warn');
   assert.equal(only('offline'), null);
   assert.equal(M.headTone({ ...M.MOCK_FIRMWARE, run: null, check: null, routers: [] }), null);
+  // the real panel, 2026-12-28: an answered check left the line without sign and state
+  const one = { ...M.MOCK_FIRMWARE, routers: [{ ...M.MOCK_FIRMWARE.routers[0], blocked: null }] };
+  assert.equal(M.headTone({ ...one, run: null, check: { items: [], backup: true } }), 'warn');
+  const run = state => ({ state, stopping: false, backup: true, items: [] });
+  assert.equal(M.headTone({ ...one, check: null, run: run('done') }), 'warn');
+  assert.equal(M.headTone({ ...one, check: null, run: run('running') }), null);
 });
 
 test('headline without updates', () => {

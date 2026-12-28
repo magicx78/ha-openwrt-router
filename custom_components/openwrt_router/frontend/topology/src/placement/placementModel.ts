@@ -98,6 +98,19 @@ export function sampleHint(sample: Sample | null): string {
   return QUALITY_MEANING[sample.quality ?? 'unknown'];
 }
 
+/** What the walk has kept so far: the live level alone is not kept, and that must be plain. */
+export function keptText(kept: string[], rooms: Room[], walking: boolean): string {
+  const last = kept[kept.length - 1];
+  if (last === undefined) {
+    return walking
+      ? 'Noch nichts gespeichert. Trag unten den Raum ein und tippe auf „Raum messen und speichern“.'
+      : 'Bei diesem Rundgang wurde kein Raum gespeichert. Starte ihn noch einmal und tippe in jedem Raum auf „Raum messen und speichern“.';
+  }
+  if (!walking) return kept.length === 1 ? 'Rundgang beendet. 1 Raum gemessen.' : `Rundgang beendet. ${kept.length} Räume gemessen.`;
+  const room = rooms.find(r => r.name.toLowerCase() === last.toLowerCase());
+  return `Gespeichert: ${last}, Empfang ${QUALITY_WORD[room?.quality ?? 'unknown']}. Geh jetzt in den nächsten Raum.`;
+}
+
 /** Weakest first. */
 export const sortedRooms = (rooms: Room[]): Room[] => [...rooms].sort((a, b) => a.signal - b.signal);
 
