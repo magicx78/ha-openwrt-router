@@ -567,7 +567,7 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 ### WLAN-Nachtruhe (2026-12-28, docs/wifi-night-rest.md)
 
 - [x] Regeln, Speicher, Karte in „Einfach“ und Tab in „Experte“ (`night_*.py`, `src/nightrest/`).
-- [x] Mit simulierten Routern geprüft (`tests/test_night_rest.py`), dazu im Test-Home-Assistant im Browser:
+- [x] Mit simulierten Routern geprüft (`tests/test_night_rest.py`, auch mit veraltetem Abruf), dazu im Test-Home-Assistant im Browser:
       ausgeschaltet, Home Assistant und Router über den Morgen hart beendet, danach ging das WLAN etwa 75 Sekunden nach dem Router wieder an.
 
 ### 1.67.0 an der echten Anlage (2026-12-27, nur angesehen)

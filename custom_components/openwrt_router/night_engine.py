@@ -159,6 +159,8 @@ class NightRest:
             self.config = config_from(raw.get("config"))
             for item in raw.get("held") or ():
                 if (held := held_from(item)) is not None:
+                    # a command just before the restart may still be on its way
+                    held.off_at = self._mono()
                     self.held[held.key] = held
             self.night = _day(raw.get("night"))
             self._finished = _day(raw.get("finished"))
@@ -395,9 +397,13 @@ class NightRest:
             if held.wake_since is None:
                 held.wake_since = now
                 held.tries, held.not_before = 0, 0.0
-            if state is True:
+            if state is True and held.proves_on(now):
                 del self.held[held.key]
                 changed = True
+            elif state is True:
+                # the poll may be older than the command to switch off
+                if step is None and now >= held.not_before:
+                    step = _Step(held, True)
             elif state is False:
                 if held.tries >= GONE_TRIES and not self._listed(held):
                     _LOGGER.warning(
@@ -506,6 +512,8 @@ class NightRest:
             follow.note_change(held.entry_id, held.ssid, held.band, enabled)
         held.tries += 1
         held.not_before = self._mono() + backoff(held.tries)
+        if not enabled:
+            held.off_at = self._mono()  # before the call: it can fail half-way
         done = await self._async_write(router, held.section, enabled)
         if done:
             held.woken = enabled

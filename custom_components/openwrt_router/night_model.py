@@ -36,6 +36,8 @@ CONFIRM_S: Final = 300.0
 BACKOFF_S: Final = (60.0, 120.0, 300.0, 600.0, 900.0)
 # Switching off gives up for the night; switching on never does.
 OFF_TRIES: Final = 5
+# No poll is older than this: routers are asked every 300 s at the latest.
+STALE_S: Final = 600.0
 
 
 def parse_time(value: Any) -> time | None:
@@ -194,6 +196,18 @@ class Held:
     not_before: float = 0.0
     wake_since: float | None = None
     woken: bool = False  # the last command was to switch on
+    # when it was last told to switch off; None: never in this run
+    off_at: float | None = None
+
+    def proves_on(self, now: float) -> bool:
+        """A poll that says "on" was read after the command to switch off.
+
+        Without that proof the poll may be older than the command. Forgetting
+        the network then would leave it off for good.
+        """
+        if self.off or self.woken or self.off_at is None:
+            return True
+        return now - self.off_at >= STALE_S
 
     @property
     def key(self) -> tuple[str, str]:
