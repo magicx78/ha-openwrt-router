@@ -313,6 +313,12 @@ DEFAULT_ALLOW_LINK_OFF = False
 # Existing port forwards get a switch each (remote_ports.py, option)
 OPTION_PORT_SWITCHES = "port_switches"
 DEFAULT_PORT_SWITCHES = False
+# An event when a device connects over WireGuard (remote_visits.py, option)
+OPTION_VPN_EVENTS = "vpn_events"
+DEFAULT_VPN_EVENTS = False
+# Does the DDNS name point at this home? (remote_address.py, option)
+OPTION_DDNS_ADDRESS_CHECK = "ddns_address_check"
+DEFAULT_DDNS_ADDRESS_CHECK = True
 
 # Fired on outage start/end, payload see fleet.FleetOutageTracker
 EVENT_OUTAGE = f"{DOMAIN}_outage_event"

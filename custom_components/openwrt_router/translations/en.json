@@ -14,7 +14,9 @@
               "allow_link_off": "Allow mesh and uplink to be switched off",
               "wired_presence_devices": "Track presence of cable devices",
               "wired_presence_away_minutes": "Delay before a cable device counts as away",
-              "port_switches": "Port forwards as switches"
+              "port_switches": "Port forwards as switches",
+              "vpn_events": "VPN connections as events",
+              "ddns_address_check": "Check whether DuckDNS points at your home"
             },
             "data_description": {
               "release_check_enabled": "Tells you when a newer OpenWrt release exists for this router. Nothing is installed. Recommendation: on.",
@@ -23,7 +25,9 @@
               "allow_link_off": "Lets you switch off the wireless link between routers. Recommendation: off, because without this link a router can become unreachable.",
               "wired_presence_devices": "Chosen devices on a network cable show “home” or “away”, like Wi-Fi devices. If one is missing, switch it on or type its MAC address. Recommendation: choose only what you need, each on one router only.",
               "wired_presence_away_minutes": "The router itself takes about 5 minutes more to forget a quiet device. Recommendation: 10. More helps with devices that sleep a lot, such as printers.",
-              "port_switches": "Each existing port forward of this router gets a switch, for example for automations. Nothing is created or deleted. Recommendation: off, unless you want to open and close ports from Home Assistant."
+              "port_switches": "Each existing port forward of this router gets a switch, for example for automations. Nothing is created or deleted. Recommendation: off, unless you want to open and close ports from Home Assistant.",
+              "vpn_events": "An event entity per WireGuard tunnel tells when a device connects or leaves, for example for a message. The router is asked once a minute, and the history of Home Assistant then shows who used the VPN when. Recommendation: off, unless you want the message.",
+              "ddns_address_check": "Compares the address of your DuckDNS or DynDNS name with your real internet address every half hour. Behind another router Home Assistant asks its own location service for the address. Recommendation: on."
             }
           },
           "config_backup": {
@@ -924,6 +928,19 @@
       "openwrt_release": {
         "name": "OpenWrt release"
       }
+    },
+    "event": {
+      "vpn_connection": {
+        "name": "VPN connection {tunnel}",
+        "state_attributes": {
+          "event_type": {
+            "state": {
+              "connected": "Connected",
+              "disconnected": "Disconnected"
+            }
+          }
+        }
+      }
     }
   },
   "exceptions": {
@@ -989,6 +1006,9 @@
     },
     "port_forward_gone": {
       "message": "This port forward is no longer on the router as it was. Reload the integration to see the current ones."
+    },
+    "no_time_limit": {
+      "message": "{entity_id} cannot be switched on for a limited time. That works for WireGuard and port forwards only."
     }
   },
   "issues": {
@@ -1081,6 +1101,14 @@
           "not_found": "The router is no longer set up."
         }
       }
+    },
+    "remote_not_closed": {
+      "title": "{name} could not be switched off",
+      "description": "The chosen time is over, but the router did not confirm switching off {name}. Home Assistant keeps trying. It may still be open: check it on the router.\n\nThis message disappears once it is closed or somebody switches it."
+    },
+    "remote_left_open": {
+      "title": "{name} may still be open",
+      "description": "{name} was open for a limited time, but its switch no longer exists: the option was turned off, or the port forward was changed on the router. Home Assistant cannot close it any more. Check it on the router."
     }
   },
   "selector": {
@@ -1150,6 +1178,16 @@
         "clients_only": {
           "name": "Client histories only",
           "description": "Delete only the client histories and keep outages, radio and configuration marks."
+        }
+      }
+    },
+    "open_for": {
+      "name": "Open for a limited time",
+      "description": "Switches WireGuard or a port forward on and off again after the chosen time, also for those who are connected then. If Home Assistant is off at that moment, it closes as soon as it runs again.",
+      "fields": {
+        "duration": {
+          "name": "Duration",
+          "description": "One minute to seven days."
         }
       }
     }

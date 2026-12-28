@@ -7174,6 +7174,7 @@ class OpenWrtAPI:
                     "last_update": last_update,
                     "never_updated": never_updated,
                     "force_s": _ddns_force_seconds(section_data),
+                    "ip_source": section_data.get("ip_source") or "network",
                     "status": status,
                 }
             )

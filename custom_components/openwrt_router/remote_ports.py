@@ -150,7 +150,7 @@ class PortController:
 
     def panel_rows(self) -> list[dict[str, Any]]:
         """What the panel needs to switch: name, state and the entity."""
-        from .remote_entities import port_uid, switch_entity_id
+        from .remote_entities import open_until, port_uid, switch_entity_id
 
         return [
             {
@@ -160,6 +160,9 @@ class PortController:
                 "enabled": row["enabled"],
                 "silent": self.state(key).state == PROBLEM,
                 "switch": switch_entity_id(self.hass, port_uid(self.entry_id, key)),
+                "open_until": open_until(
+                    self.hass, port_uid(self.entry_id, key), row["enabled"]
+                ),
             }
             for key, row in self.rows.items()
         ]

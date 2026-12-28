@@ -76,6 +76,7 @@ from .const import (
     DEFAULT_CONFIG_BACKUP_SCHEDULE,
     DEFAULT_CONFIG_BACKUP_TIME,
     DEFAULT_CONFIG_DRIFT_CHECK,
+    DEFAULT_DDNS_ADDRESS_CHECK,
     DEFAULT_EXTENDED_WIFI_SENSORS,
     DEFAULT_FOLLOW_CATCH_UP,
     DEFAULT_PORT,
@@ -87,6 +88,7 @@ from .const import (
     DEFAULT_TOPOLOGY_PANEL_ALL_USERS,
     DEFAULT_TOPOLOGY_PORT_DEBUG,
     DEFAULT_USERNAME,
+    DEFAULT_VPN_EVENTS,
     DEVICE_KIND_ROUTER,
     DEVICE_KIND_ROUTER_GUIDED,
     DEVICE_KIND_SNMP_SWITCH,
@@ -111,6 +113,7 @@ from .const import (
     OPTION_CONFIG_BACKUP_SCHEDULE,
     OPTION_CONFIG_BACKUP_TIME,
     OPTION_CONFIG_DRIFT_CHECK,
+    OPTION_DDNS_ADDRESS_CHECK,
     OPTION_DISCOVERY_AUTO,
     OPTION_DISCOVERY_SUGGEST_OLD,
     OPTION_EXPORT_SECOND_ADMIN,
@@ -130,6 +133,7 @@ from .const import (
     OPTION_SWITCH_SCAN_INTERVAL,
     OPTION_TIME_MACHINE_CLIENTS,
     OPTION_TIME_MACHINE_ENABLED,
+    OPTION_VPN_EVENTS,
     OPTION_WIRED_PRESENCE_AWAY_MIN,
     OPTION_WIRED_PRESENCE_DEVICES,
     PROTOCOL_HTTP,
@@ -445,10 +449,11 @@ class OpenWrtOptionsFlow(OptionsFlow):
                 async_clear_issue(
                     self.hass, link_off_blocked_issue_id(self.config_entry.entry_id)
                 )
-            # Port switches start and stop with the entry: save first, so the
+            # Port switches and VPN events start and stop with the entry: save first, so the
             # reload sees the new value; the flow then saves the same again.
-            if (new_opts.get(OPTION_PORT_SWITCHES) is True) != (
-                opts.get(OPTION_PORT_SWITCHES) is True
+            if any(
+                (new_opts.get(key) is True) != (opts.get(key) is True)
+                for key in (OPTION_PORT_SWITCHES, OPTION_VPN_EVENTS)
             ):
                 entries = self.hass.config_entries
                 entries.async_update_entry(self.config_entry, options=new_opts)
@@ -553,6 +558,24 @@ class OpenWrtOptionsFlow(OptionsFlow):
                     default=opts.get(OPTION_PORT_SWITCHES, DEFAULT_PORT_SWITCHES)
                     is True,
                 ): bool
+            }
+        )
+        # Remote access: events when a device connects over WireGuard, off by
+        # default (reload as above); the check of the DDNS address, on by
+        # default, reads its option at every check.
+        schema = schema.extend(
+            {
+                vol.Optional(
+                    OPTION_VPN_EVENTS,
+                    default=opts.get(OPTION_VPN_EVENTS, DEFAULT_VPN_EVENTS) is True,
+                ): bool,
+                vol.Optional(
+                    OPTION_DDNS_ADDRESS_CHECK,
+                    default=opts.get(
+                        OPTION_DDNS_ADDRESS_CHECK, DEFAULT_DDNS_ADDRESS_CHECK
+                    )
+                    is not False,
+                ): bool,
             }
         )
         # --- Hint on new OpenWrt releases: per router, on by default; read

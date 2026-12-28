@@ -248,6 +248,7 @@ async def test_full_answer_for_an_administrator() -> None:
         "listen_port": 51820,
         "problem": False,
         "switch": "a_remote_wg_wg0",
+        "open_until": None,
         "peers": [
             {
                 "name": "Handy",

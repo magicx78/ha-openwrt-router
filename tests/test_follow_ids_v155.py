@@ -75,6 +75,7 @@ async def _entities_as_master(*, iwinfo_flat: bool) -> dict[str, list[Any]]:
         for entity in added:
             entity.hass = hass
         found[platform.value] = added
+    assert found.pop("event") == []  # only with the option vpn_events
     return found
 
 

@@ -407,6 +407,9 @@ class TestNoSwitchOrFritzboxSteps:
             "allow_link_off",
             # Port forwards as switches: per router, off by default.
             "port_switches",
+            # Remote access: VPN events (off) and the DDNS address check (on).
+            "vpn_events",
+            "ddns_address_check",
             "extended_wifi_sensors",
             "topology_port_debug",
             "topology_panel_all_users",

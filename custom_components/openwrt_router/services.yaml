@@ -32,3 +32,15 @@ time_machine_clear_history:
       default: false
       selector:
         boolean:
+
+open_for:
+  target:
+    entity:
+      integration: openwrt_router
+      domain: switch
+  fields:
+    duration:
+      required: true
+      example: "01:00:00"
+      selector:
+        duration:

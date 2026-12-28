@@ -31,6 +31,7 @@ from homeassistant.core import HomeAssistant
 
 from .api import OpenWrtMethodNotFoundError
 from .const import DOMAIN, is_switch_entry
+from .remote_address import address_reasons, address_watch
 from .remote_model import (
     PROBLEM,
     UNKNOWN_STATE,
@@ -69,7 +70,7 @@ DENIED: Final = "denied"  # the login may not call it
 UNREACHABLE: Final = "unreachable"
 FAILED: Final = "failed"
 
-_ADMIN_TUNNEL: Final = ("listen_port", "switch")
+_ADMIN_TUNNEL: Final = ("listen_port", "switch", "open_until")
 _ADMIN_DDNS_ENTRY: Final = ("domain", "ip")
 _ADMIN_PEER: Final = ("key_hint", "endpoint", "allowed_ips")
 
@@ -249,15 +250,17 @@ def _ddns_for_user(ddns: Mapping[str, Any] | None) -> dict[str, Any] | None:
     }
 
 
-def build_ddns(data: Any, now: float) -> dict[str, Any] | None:
+def build_ddns(
+    data: Any, now: float, addresses: Mapping[str, str] | None = None
+) -> dict[str, Any] | None:
     """The DDNS entries of one router; None when none is set up."""
     entries = ddns_entries(data)
     if not entries:
         return None
-    overall = ddns_state(data, now)
+    overall = ddns_state(data, now, addresses)
     rows = []
     for entry in entries:
-        found = ddns_entry_state(entry, data, now)
+        found = ddns_entry_state(entry, data, now, addresses)
         rows.append(
             {
                 "name": _text(entry.get("section")),
@@ -318,10 +321,18 @@ async def _router(hass: HomeAssistant, entry: Any) -> dict[str, Any] | None:
     data = getattr(coordinator, "data", None)
     if data is None:
         return None
-    from .remote_entities import ddns_uid, switch_entity_id, tunnel_uid
+    from .remote_entities import ddns_uid, open_until, switch_entity_id, tunnel_uid
 
-    ddns = build_ddns(data, time.time())
+    ddns = build_ddns(data, time.time(), address_reasons(hass, entry.entry_id, data))
     if ddns is not None:
+        if (watch := address_watch(hass, entry.entry_id)) is not None:
+            verdicts = {
+                str(e.get("section")): watch.verdict(e) for e in ddns_entries(data)
+            }
+            for row in ddns["entries"]:
+                row["address_ok"] = {"same": True, "unknown": None}.get(
+                    verdicts.get(str(row["name"]), "unknown"), False
+                )
         ddns["switch"] = switch_entity_id(hass, ddns_uid(entry.entry_id))
         if coordinator.last_update_success is not True:
             ddns.update(state=None, reason=None)
@@ -345,7 +356,9 @@ async def _router(hass: HomeAssistant, entry: Any) -> dict[str, Any] | None:
         tunnel["problem"] = tunnel["up"] is False and (
             states.get(name, UNKNOWN_STATE).state == PROBLEM
         )
-        tunnel["switch"] = switch_entity_id(hass, tunnel_uid(entry.entry_id, name))
+        uid = tunnel_uid(entry.entry_id, name)
+        tunnel["switch"] = switch_entity_id(hass, uid)
+        tunnel["open_until"] = open_until(hass, uid, tunnel["up"])
     return {**base, "known": True, "tunnels": tunnels}
 
 

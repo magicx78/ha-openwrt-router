@@ -136,6 +136,9 @@ class TestOptionsFlow:
             "allow_link_off",
             # Port forwards as switches: per router, off by default.
             "port_switches",
+            # Remote access: VPN events (off) and the DDNS address check (on).
+            "vpn_events",
+            "ddns_address_check",
             "away_delay",
             CONF_EXTENDED_WIFI_SENSORS,
             CONF_TOPOLOGY_PORT_DEBUG,

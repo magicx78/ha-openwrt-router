@@ -23,6 +23,8 @@ CRASHED: Final = "crashed"  # procd gave the updater up
 NEVER_ACCEPTED: Final = "never_accepted"  # no accepted update since the start
 OVERDUE: Final = "overdue"  # the regular update did not happen
 TRANSFER: Final = "transfer_failed"  # the last question or update failed
+WRONG_ADDRESS: Final = "wrong_address"  # the name points at another line
+PRIVATE_ADDRESS: Final = "private_address"  # the name got a home address
 NO_ANSWER: Final = "no_answer"  # behind a port forward nothing answers any more
 
 DDNS_SERVICE: Final = "ddns"
@@ -102,8 +104,13 @@ def _instances(data: Any) -> Mapping[str, Any] | None:
     return found if isinstance(found, Mapping) else {}
 
 
-def ddns_entry_state(entry: Mapping[str, Any], data: Any, now: float) -> ServiceState:
-    """One enabled entry."""
+def ddns_entry_state(
+    entry: Mapping[str, Any],
+    data: Any,
+    now: float,
+    addresses: Mapping[str, str] | None = None,
+) -> ServiceState:
+    """One enabled entry; ``addresses``: remote_address.address_reasons."""
     instances = _instances(data)
     # force_interval 0: the updater runs once and ends, that is no crash.
     force = entry.get("force_s")
@@ -131,11 +138,17 @@ def ddns_entry_state(entry: Mapping[str, Any], data: Any, now: float) -> Service
         and now - last > force + OVERDUE_SLACK_S
     ):
         return ServiceState(PROBLEM, OVERDUE)
+    if (reason := (addresses or {}).get(str(entry.get("section")))) is not None:
+        return ServiceState(PROBLEM, reason)
     if instances is None and entry.get("status") != "ok":
         return UNKNOWN_STATE
     return ServiceState(RUNNING)
 
 
-def ddns_state(data: Any, now: float) -> ServiceState:
+def ddns_state(
+    data: Any, now: float, addresses: Mapping[str, str] | None = None
+) -> ServiceState:
     """All enabled entries together."""
-    return combine(ddns_entry_state(e, data, now) for e in ddns_entries(data))
+    return combine(
+        ddns_entry_state(e, data, now, addresses) for e in ddns_entries(data)
+    )
