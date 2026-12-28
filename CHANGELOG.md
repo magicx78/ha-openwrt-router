@@ -4,6 +4,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Changed
+
+- **Dashboard-Karten im selben Aussehen wie das Panel:** Jedes Gerät und jedes Problem hat eine eigene Fläche statt dünner
+  Linien. Auswahl und „Alle anzeigen“ sind größer und teilen sich auf dem Handy die Breite.
+
 ## [1.79.0] - 2026-12-28
 
 ### Changed

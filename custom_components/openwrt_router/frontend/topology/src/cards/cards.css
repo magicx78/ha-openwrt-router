@@ -28,6 +28,7 @@ ha-card.owl {
 .owl .title, .owl h2 { font-family: var(--font-head); letter-spacing: var(--track-head); text-transform: uppercase; }
 .owl h2 { font-size: 11px; color: var(--c-accent); }
 .owl b { color: var(--text-strong); }
+.owl .chip.on { color: var(--text-strong); box-shadow: 0 0 calc(12px * var(--glow, 1)) color-mix(in srgb, var(--c-accent) 25%, transparent); }
 
 h1, h2, p, dl, dd { margin: 0; }
 .title { font-size: 20px; font-weight: 500; margin-bottom: 12px; }
@@ -57,11 +58,10 @@ button:focus-visible, a:focus-visible, .search:focus-within { outline: 2px solid
 .results { margin-bottom: 16px; }
 .results .hint { padding: 8px 4px 4px; }
 
-/* device rows */
-.row { border-bottom: 1px solid var(--c-line); }
-.row:last-child { border-bottom: 0; }
+/* device rows: every entry is a tile of its own, as in the panel (docs/panel-look.md) */
+.row, .problem { margin-bottom: 8px; padding: 0 10px; background: var(--c-tile); border-radius: var(--c-radius); }
 .row.stale, .row.away { opacity: .7; }
-.line, .row.static { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 48px; padding: 6px 4px; }
+.line, .row.static { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 52px; padding-block: 6px; }
 .main { flex: 1; min-width: 0; }
 .main b, .main small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .value { flex: none; font-variant-numeric: tabular-nums; }
@@ -73,14 +73,14 @@ button:focus-visible, a:focus-visible, .search:focus-within { outline: 2px solid
 .signal.ok .on { background: var(--c-ok); }
 .signal.warn .on { background: var(--c-warn); }
 .signal.bad .on { background: var(--c-bad); }
-.details { padding: 4px 4px 14px 36px; }
+.details { padding: 4px 0 14px 32px; }
 .details p { margin-bottom: 8px; }
 dl { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px 16px; }
 dd { overflow-wrap: anywhere; }
 .term { min-height: 24px; text-decoration: underline dotted; text-underline-offset: 3px; }
-.explain { margin-top: 10px; padding: 10px 12px; background: var(--c-tile); border-radius: var(--c-radius); font-size: 13px; }
+.explain { margin-top: 10px; padding: 10px 12px; border: 1px solid var(--c-line); border-radius: var(--c-radius); font-size: 13px; }
 .explain p { margin: 4px 0 0; }
-.button { display: inline-flex; align-items: center; gap: 6px; min-height: 44px; color: var(--c-accent); }
+.button { display: inline-flex; align-items: center; gap: 6px; }
 
 /* small card */
 .mini { height: 100%; }
@@ -103,8 +103,7 @@ dd { overflow-wrap: anywhere; }
 .kpi .ic { --mdc-icon-size: 26px; }
 .kpi b, .kpi span, .kpi small { display: block; }
 .kpi b { font-size: 20px; line-height: 1.2; }
-.problem { display: flex; align-items: center; gap: 12px; min-height: 44px; padding: 4px; border-bottom: 1px solid var(--c-line); }
-.problem:last-child { border-bottom: 0; }
+.problem { display: flex; align-items: center; gap: 12px; min-height: 52px; padding-block: 6px; }
 .state { display: flex; align-items: center; gap: 8px; }
 .rates { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; }
 .rates b { display: block; font-size: 18px; }
@@ -132,11 +131,13 @@ button.router.offline { border-color: var(--c-bad); }
 .switch + .switch { margin-top: 16px; }
 .switch .ports { margin-top: 10px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
-.chip { min-height: 36px; padding: 0 14px; border: 1px solid var(--c-line); border-radius: 18px; font-size: 13px; }
+.chip { flex: 1 1 auto; min-height: 44px; padding: 0 14px; border: 1px solid var(--c-line); border-radius: var(--c-radius); font-size: 14px; text-align: center; }
 .chip.on { border-color: var(--c-accent); box-shadow: inset 0 0 0 1px var(--c-accent); }
-.more { min-height: 44px; color: var(--c-accent); }
+.more, .button { justify-content: center; min-height: 48px; padding: 0 18px; border: 1px solid color-mix(in srgb, var(--c-accent) 45%, transparent); border-radius: var(--c-radius); font-weight: 500; text-align: center; text-decoration: none; }
+.more { display: block; width: 100%; margin-top: 4px; }
+.more:hover, .button:hover { border-color: var(--c-accent); }
 .sorts { display: flex; flex-wrap: wrap; align-items: center; gap: 0 14px; margin-bottom: 4px; }
-.sort { min-height: 40px; font-size: 13px; color: var(--c-muted); border-bottom: 2px solid transparent; }
+.sort { min-height: 44px; font-size: 14px; color: var(--c-muted); border-bottom: 2px solid transparent; }
 .sort.on { color: var(--c-text); border-bottom-color: var(--c-accent); }
 .sorts + .hint { margin-bottom: 4px; }
 /* map card */
@@ -190,6 +191,8 @@ button.node:hover, .node.picked { border-color: var(--c-accent); }
 .talker span:last-child { flex: none; color: var(--c-muted); }
 
 @container (min-width: 700px) {
+  .chip { flex: none; }
+  .more { width: auto; }
   .list { columns: 2; column-gap: 28px; }
   .list .row { break-inside: avoid; }
 }
