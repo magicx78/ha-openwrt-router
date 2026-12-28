@@ -44,7 +44,6 @@
   ", und der doppelte Eintrag „{0}“ verschwindet": ", and the duplicate entry “{0}” disappears",
   "Den alten Router steckst du nicht wieder an, sonst gibt es dieselbe Adresse zweimal. Bevor du ihn weggibst, setze ihn zurück: Auf ihm stehen deine Passwörter.": "Do not plug the old router in again, or the same address exists twice. Reset it before you give it away: your passwords are on it.",
   "Alles gut": "All good",
-  "Zurücknehmen": "Take back",
   "Zurücknehmen bestätigen": "Confirm taking back",
   "Der neue Router startet neu und hat danach wieder die Einstellungen von vorher. Die Aufgaben von „{0}“ macht dann niemand.": "The new router restarts and then has the settings from before. Nobody does the tasks of “{0}” then.",
   "Ja, zurücknehmen": "Yes, take back",
@@ -92,7 +91,6 @@
   "Eigene Dateien der Namensauflösung (DNS)": "Your own files for name resolution (DNS)",
   "Eigene Dateien der Firewall": "Your own firewall files",
   "Die Beschleunigung in Hardware. Schalte sie in LuCI unter „Netzwerk“, „Firewall“ ein, wenn der neue Router sie kann.": "Hardware acceleration. Switch it on in LuCI under “Network”, “Firewall” if the new router supports it.",
-  "Heimnetz": "Home network",
   "Eigenes Netz": "Separate network",
   "Beide Router prüfen": "Check both routers",
   "Rückweg auf dem neuen Router vorbereiten": "Prepare the way back on the new router",
@@ -140,11 +138,9 @@
   "Der Speicher des neuen Routers ist voll.": "The storage of the new router is full.",
   "Der neue Router hat kein Passwort, und Home Assistant kennt auch keines für den alten.": "The new router has no password, and Home Assistant knows none for the old one either.",
   "Der neue Router hat das Passwort nicht angenommen.": "The new router did not accept the password.",
-  "Die Selbstheilung arbeitet gerade an diesem Router. Versuche es in ein paar Minuten noch einmal.": "Self-healing is working on this router right now. Try again in a few minutes.",
   "Nach dem Neustart kam keine Antwort.": "There was no answer after the restart.",
   "Die Bestätigung kam nicht rechtzeitig an.": "The confirmation did not arrive in time.",
   "Die neuen Einstellungen ließen sich nicht bestätigen.": "The new settings could not be confirmed.",
   "Gerade wird ein Router ersetzt. Versuche es danach noch einmal.": "A router is being replaced. Try again afterwards.",
-  "Es gibt nichts mehr zurückzunehmen.": "There is nothing left to take back.",
   "Ein neuer übernimmt die Aufgaben eines kaputten": "A new one takes over the tasks of a broken one"
 }

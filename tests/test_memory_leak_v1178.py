@@ -56,7 +56,7 @@ def _make_data(
 def _build_mesh_router_data():
     """Construct a 5-router setup that exercises every edge-detection path."""
     gateway = _make_data(
-        router_info={"mac": "AA:BB:CC:DD:00:01", "hostname": "sECUREaP-gATEWAy"},
+        router_info={"mac": "AA:BB:CC:DD:00:01", "hostname": "Beispiel-gateway"},
         wan_status={"connected": True, "proto": "dhcp", "ipv4": "185.220.100.1"},
         wan_connected=True,
         clients=[
@@ -76,8 +76,8 @@ def _build_mesh_router_data():
             # Only ap2 is in DHCP — that's the Kabel-Uplink case.
             # ap3 ALSO has a DHCP lease BUT shows up as wifi client → wifi_uplink.
             # ap4/ap5 have static IPs (not in DHCP) → only Subnet fallback can find them.
-            "AA:BB:CC:DD:02:01": {"ip": "10.10.10.2", "hostname": "sECUREaP-aP2"},
-            "AA:BB:CC:DD:03:01": {"ip": "10.10.10.3", "hostname": "sECUREaP-aP3"},
+            "AA:BB:CC:DD:02:01": {"ip": "10.10.10.2", "hostname": "Beispiel-aP2"},
+            "AA:BB:CC:DD:03:01": {"ip": "10.10.10.3", "hostname": "Beispiel-aP3"},
         },
         port_fdb_map={"aa:bb:cc:dd:02:01": "lan1"},
         port_vlan_map={"lan1": [10, 30], "lan2": [30], "wan": []},
@@ -89,18 +89,18 @@ def _build_mesh_router_data():
         ],
     )
     aP2 = _make_data(  # wired AP
-        router_info={"mac": "AA:BB:CC:DD:02:01", "hostname": "sECUREaP-aP2"},
+        router_info={"mac": "AA:BB:CC:DD:02:01", "hostname": "Beispiel-aP2"},
         port_stats=[{"name": "wan", "up": True, "speed_mbps": 1000}],
     )
     aP3 = _make_data(  # repeater (active STA, no WAN carrier)
-        router_info={"mac": "AA:BB:CC:DD:03:00", "hostname": "sECUREaP-aP3"},
+        router_info={"mac": "AA:BB:CC:DD:03:00", "hostname": "Beispiel-aP3"},
         sta_interfaces=[
             {"mac": "AA:BB:CC:DD:03:01", "bssid": "FF:EE:DD:CC:BB:AA", "signal": -55}
         ],
         port_stats=[{"name": "wan", "up": False, "speed_mbps": None}],
     )
     aP4 = _make_data(  # mesh_member (subnet fallback only)
-        router_info={"mac": "AA:BB:CC:DD:04:01", "hostname": "sECUREaP-aP4"},
+        router_info={"mac": "AA:BB:CC:DD:04:01", "hostname": "Beispiel-aP4"},
         port_stats=[{"name": "wan", "up": False, "speed_mbps": None}],
     )
     unconfigured = _make_data(  # default hostname "OpenWrt"

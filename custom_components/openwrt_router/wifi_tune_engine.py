@@ -469,8 +469,8 @@ class AutoChannel:
         """One run under all rules of the module; returns its record."""
         from .fleet import fleet_complete, wifi_tuning_steps
         from .night_engine import night_rest_dark
-        from .vacation_engine import vacation_active
         from .replace_engine import replace_running
+        from .vacation_engine import vacation_active
         from .wifi_pass_engine import wifi_password_running
 
         if not self._released():

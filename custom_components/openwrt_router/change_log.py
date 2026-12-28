@@ -626,8 +626,8 @@ async def async_setup_changes(hass: HomeAssistant) -> None:
             confirm=_switch_confirm,
             asks_router=False,
         )
-    from .port_edit import async_register_port_undo
     from .fw_engine import async_register_firewall_undo
+    from .port_edit import async_register_port_undo
     from .vpn_devices import async_register_vpn_undo
     from .wifi_tune_engine import async_register_radio_undo
 

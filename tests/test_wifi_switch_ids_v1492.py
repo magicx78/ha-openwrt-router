@@ -349,14 +349,14 @@ async def test_cleanup_removes_the_duplicates_and_keeps_the_originals():
         "switch",
         f"{ENTRY}_wifi_ssid_lan_5g",
         OLD,
-        suggested="secureap_ap3_5_ghz",
+        suggested="beispiel_ap3_5_ghz",
     )
     old_2 = _add(
         registry,
         "switch",
         f"{ENTRY}_wifi_ssid_lan_2g",
         OLD,
-        suggested="secureap_ap3_2_4_ghz",
+        suggested="beispiel_ap3_2_4_ghz",
     )
     old_iot = _add(registry, "switch", f"{ENTRY}_wifi_ssid_iot_5g", OLD)
     registry.async_update_entity(old_5, area_id="buero", name="Büro-WLAN")
@@ -402,7 +402,7 @@ async def test_cleanup_removes_the_duplicates_and_keeps_the_originals():
         for s in _switches(await _uci_radios())[:3]
     ]
     assert found == [old_2, old_5, old_iot]
-    assert old_5 == "switch.secureap_ap3_5_ghz"
+    assert old_5 == "switch.beispiel_ap3_5_ghz"
 
     # Idempotent.
     assert async_remove_duplicate_wifi_entities(hass, ENTRY, await _uci_radios()) == 0

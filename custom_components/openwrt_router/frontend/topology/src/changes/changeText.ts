@@ -60,6 +60,7 @@ export function changeTitle(r: ChangeRow): string {
     case 'router.reboot': return 'Router neu gestartet';
     case 'router.firmware': return `OpenWrt von ${text(r.before)} auf ${text(r.after)} gebracht`;
     case 'router.owut': return 'Hilfsprogramm für Router-Updates installiert';
+    case 'router.replace': return 'Router ersetzt';
     case 'firewall.rule': {
       if (!r.name) return 'Firewall geändert';
       return r.detail.undo === true ? `Firewall zurückgestellt: ${r.name}` : `Firewall: ${r.name}`;
@@ -130,6 +131,7 @@ function finalText(r: ChangeRow): string {
     case 'vpn.device': return 'Lässt sich nicht zurücknehmen, weil der Schlüssel nicht gespeichert wird. Hole das Gerät einfach neu ins VPN.';
     case 'router.firmware': return 'Lässt sich hier nicht zurücknehmen. Eine ältere Version geht nur von Hand am Router.';
     case 'firewall.rule': return 'Lässt sich nicht zurücknehmen, weil der alte Stand der Firewall nicht vollständig gelesen werden konnte.';
+    case 'router.replace': return 'Zurücknehmen geht unter „Router ersetzen“.';
     case 'internet_pause.install': return 'Entfernen geht in den Einstellungen des Routers unter „Internet-Pause“.';
     case 'wifi.reload':
     case 'service.restart':

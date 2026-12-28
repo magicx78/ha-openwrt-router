@@ -39,18 +39,20 @@ const count = word => (bundle.match(new RegExp(`["'\`]${word}["'\`]`, 'g')) ?? [
 // "My internet does not work" (helpcheck/helpApi.ts): + 1 POST (starts the check, reads only).
 // Wi-Fi password on all routers (wifipass/wifiPassApi.ts): + 1 GET (state) + 2 POST (change, dismiss).
 // A new device for the VPN (vpn/vpnApi.ts): + 2 POST (make an access, take it away).
-// Replacing a router (replace/replaceApi.ts): + 1 GET (state) + 1 POST (all steps share one call).
 // May the automatic channel choice narrow channels (wifitune/tuneApi.ts): + 1 POST.
 // The Wi-Fi night rest (one GET, two POST).
 // The emergency sheet (emergency/sheetApi.ts): + 1 GET + 1 POST, Home Assistant's own store.
 // Devices that keep dropping out (trouble/, api.ts trouble()): + 1 GET.
 // New devices (newcomers/newApi.ts): + 1 GET + 3 POST (settings, decide, test).
 // What stops working without a router (whatif/whatifApi.ts): + 1 GET, read only.
+// 1.75.0, on top of the 55 GET and 42 POST of 1.74.0, in this order: the list of changes (changes/), addresses (dhcp/),
+// the assistant for port forwards (portassist/), the firewall (firewall/, 2 GET), the holiday mode (vacation/) and
+// replacing a router (replace/): one GET and one POST each, but for the firewall's second GET.
 test('the bundle has the tab, and no other method string than main had', () => {
   assert.ok(bundle.includes('/api/openwrt_router/enterprise/selfhealing/v1'), 'the tab is in the bundle');
   assert.deepEqual(
     { GET: count('GET'), POST: count('POST'), PUT: count('PUT'), DELETE: count('DELETE'), PATCH: count('PATCH') },
-    { GET: 29 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1, POST: 12 + 1 + 3 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 1 + 2 + 2 + 2 + 1 + 1 + 3 + 1, PUT: 0, DELETE: 0, PATCH: 0 },
+    { GET: 55 + 1 + 1 + 1 + 2 + 1 + 1, POST: 42 + 1 + 1 + 1 + 1 + 1 + 1, PUT: 0, DELETE: 0, PATCH: 0 },
   );
 });
 

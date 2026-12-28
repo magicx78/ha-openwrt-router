@@ -37,5 +37,11 @@
   },
   "src/cards/panelView.ts": {
     "Änderungen": "Changes"
+  },
+  "src/firewall/FirewallView.tsx": {
+    "Adressen": "Addresses"
+  },
+  "src/trouble/troubleModel.ts": {
+    "{0} Uhr": "{0}:00"
   }
 }

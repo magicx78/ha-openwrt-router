@@ -65,6 +65,8 @@
   "Dienst {0} neu gestartet": "Service {0} restarted",
   "OpenWrt von {0} auf {1} gebracht": "OpenWrt updated from {0} to {1}",
   "Hilfsprogramm für Router-Updates installiert": "Helper program for router updates installed",
+  "Router ersetzt": "Router replaced",
+  "Zurücknehmen geht unter „Router ersetzen“.": "You can take it back under “Replace router”.",
   "Internet-Pause auf dem Router eingerichtet": "Internet pause set up on the router",
   "Internet-Pause vom Router entfernt": "Internet pause removed from the router",
   "Einstellung am Router geändert": "Router setting changed",

@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-28 · Version: v1.74.0
+Stand: 2026-12-28 · Version: v1.75.0
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
@@ -13,7 +13,7 @@ Stand: 2026-12-28 · Version: v1.74.0
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (23)
+### Braucht den Nutzer (28)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
@@ -82,7 +82,7 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **Urlaubsmodus zum ersten Mal an echten Routern:** erst nach einem Ja des Nutzers. Zuerst nur das Gäste-WLAN, ein
   paar Minuten, mit Probe-Nachricht aufs Handy; danach prüfen, dass es auf allen Routern wieder sendet. (Urlaubsmodus)
 
-### Braucht die echte Anlage (71)
+### Braucht die echte Anlage (74)
 
 - [ ] **Urlaubsmodus nach dem Einspielen ansehen,** ohne zu starten: Sind die WLANs mit Kameras und Meldern gesperrt, stimmen
   die gesperrten Portfreigaben und der Satz zum Zugang von unterwegs? (Urlaubsmodus)
@@ -299,7 +299,7 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (2)
+### Machbar ohne echte Hardware (4)
 
 Zurzeit nichts offen.
 - [ ] **Reihenfolge bei „Alle“ mit den Port-Tabellen abgleichen:** Hängt ein Access Point am Kabel hinter einem anderen und
@@ -331,7 +331,7 @@ Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
   - [ ] Abnahme an einem echten Gateway, nur mit Freigabe des Nutzers, danach Riegel.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Nur Idee oder bekannte Grenze (60)
+### Nur Idee oder bekannte Grenze (65)
 
 - [ ] **Urlaubsmodus:** Bleibt Home Assistant im Urlaub dauerhaft aus, bleiben WLANs aus und Freigaben zu
   (`docs/vacation-mode.md`, „Grenzen“). Ein Zeitplan auf dem Router selbst wäre der Ausweg. (Urlaubsmodus)
@@ -353,7 +353,7 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [ ] **Befund 13:** zwei wiederhergestellte Device-Tracker mit altem AP-Namen in der Entity-ID
       (`unavailable`, `restored: true`) – bleibt so (Entscheidung 2026-12-27),
       stört nicht. Seit 1.39.0 (A3) `not_home` statt `unavailable`; die alten
-      Entity-IDs (`secureap_ap3_…`) bleiben. (Fehlerkorrektur nach 1.37)
+      Entity-IDs (`beispiel_ap3_…`) bleiben. (Fehlerkorrektur nach 1.37)
 - [ ] **HACS Default Store — Neuanlauf.** Später (Entscheidung 2026-12-27), nach einigen ruhigen Wochen. PR hacs/default#6421 wurde am 2026-03-21
       ungemerged geschlossen. Vor Neu-Einreichung: aktuellen HACS-Submission-Prozess
       prüfen (hacs.xyz/docs/publish), PR an `home-assistant/brands` stellen
