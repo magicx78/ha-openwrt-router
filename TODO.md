@@ -20,6 +20,8 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **Rundgang mit dem Handy noch einmal machen** (Karte „Router richtig aufstellen“): Der erste Versuch am 2026-12-28
   scheiterte an der Geräteauswahl, sie ist neu. Findest du dein Handy jetzt, auch in der Companion-App, passt „schwach“ zu dem, was man im Raum merkt, und hilft der Hinweis?
   (Hilfe beim Aufstellen)
+- [ ] **Notfallblatt vom iPad und Handy drucken** (docs/emergency-sheet.md): im Browser mit „Drucken“, in der
+  Home-Assistant-App über „Als Datei speichern“. Vorher Orte und Telefonnummern eintragen. (Notfallblatt)
 - [ ] **Jemand ohne Technikwissen probiert Einrichtung und „Einfach“ aus** und sagt, wo er hängen bleibt.
   (Ansichten „Einfach“ und „Experte“)
 - [ ] **Einzelnen VPN-Zugang und einzelnen DuckDNS-Eintrag am echten Router schalten** (docs/remote-access.md): nur mit Ja
@@ -802,6 +804,13 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
 - [x] **Letzter Schritt kürzer:** Empfehlung zuerst, Liste der Funktionen darunter (2026-12-28).
 - [x] **Geführte Einrichtung** mit Adressprüfung, Fehlerhilfe und ausdrücklicher Zustimmung vor dem
   Schreiben der Rechte-Datei; mit simulierten Routern und einem Test-Home-Assistant geprüft.
+
+### Notfallblatt (2026-12-28, docs/emergency-sheet.md)
+
+- [x] **Blatt zum Ausdrucken in „Einfach“,** mit Orten und Telefonnummern, die ein Administrator einträgt; deutsch und
+  englisch. Druckansicht in Chromium für Computer, iPad und Handy geprüft, auch in einem Test-Home-Assistant mit
+  simuliertem Router.
+- [ ] Vom echten iPad und Handy drucken, auch aus der App (oben unter „Braucht den Nutzer“).
 
 ### „Mein Internet geht nicht“ (2026-12-28, docs/internet-help.md)
 

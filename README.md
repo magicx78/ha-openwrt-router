@@ -88,6 +88,8 @@ Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetB
 
 **„Mein Internet geht nicht“:** Ein Knopf in „Einfach“ prüft dein Gerät, WLAN, Router und Internet und sagt in einem Satz, woran es liegt und was du tun kannst. Mehr dazu: [`docs/internet-help.md`](docs/internet-help.md).
 
+**Notfallblatt:** Eine Seite zum Ausdrucken für den Fall, dass gar nichts mehr geht: was in welcher Reihenfolge neu zu starten ist, wo jeder Router steht und wen man anruft. Ohne Passwörter, dafür mit leeren Feldern für den Stift. Mehr dazu: [`docs/emergency-sheet.md`](docs/emergency-sheet.md).
+
 **Internet-Protokoll:** Das Panel zeichnet auf, wie oft und wie lange das Internet weg war, und speichert daraus eine Datei für den Anbieter. Zeiten ohne Messung zählen nicht mit. Mehr dazu: [`docs/internet-log.md`](docs/internet-log.md).
 
 **Gut zu wissen:** Das Panel und seine Snapshot-API sind standardmäßig nur für Administratoren zugänglich. Der Zugriff kann in den Integrationsoptionen erweitert werden; normale Home-Assistant-Entitäten folgen den üblichen Zugriffsregeln von Home Assistant.
