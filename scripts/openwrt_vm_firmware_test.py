@@ -261,8 +261,11 @@ class FirmwareChecks(vmt.Checks):
         self.expect("the rights file is kept", vm.sh(f"cat {ACL}"), '{"ha":{}}')
         self.expect(
             "own services: both there, one starts at boot",
-            vm.sh("cd /etc; echo init.d/lost init.d/kept rc.d/S96*"),
-            "init.d/lost init.d/kept rc.d/S96kept",
+            vm.sh(
+                "cd /etc; echo $(ls init.d/lost init.d/kept"
+                " rc.d/S96lost rc.d/S96kept 2>/dev/null)"
+            ),
+            "init.d/kept init.d/lost rc.d/S96kept",
         )
         self.expect(
             "both service files are kept",
