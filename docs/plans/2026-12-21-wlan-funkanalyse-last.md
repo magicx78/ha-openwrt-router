@@ -333,8 +333,15 @@ In der Zeit bekam ap3 auch OpenWrt 25.12.7 (2026-12-27 abends) und auf 5 GHz 80 
   nicht mehr Wiederverbindungen als vorher. Die Zähler der Funkanalyse beginnen bei jedem Neustart von Home Assistant neu, davon gab
   es an dem Tag viele. Seit dem letzten: eine Runde, kein Lesefehler, keine Zeitüberschreitung, Status „Bereit“.
 
-**Urteil:** Die Funkanalyse mit `get_status` und Listen, Abstand 10, belastet ap3 nicht messbar. Sie bleibt aus, bis die
-Lastschübe geklärt sind.
+- **Blick auf ap3 (2026-12-28, 21:25 UTC, eine Minute, nur gelesen, mit Freigabe):** Der Prozessor war zu 10 % beschäftigt, zu
+  90 % im Leerlauf. Der Load zeigte in derselben Minute 0,06 auf zwei Kernen, also 3 %. Load und echte Rechenzeit laufen dort
+  auseinander. Kein Programm sticht heraus; usteer, hostapd und die WLAN-Treiber standen oben, alle gerundet bei 0 %. Der
+  Kernel-Takt passt zu 100 Hz, also zu den 8,35 Minuten. Eine Spitze fiel nicht in die Minute, und einen Vergleich
+  mit dem Zustand vor dem WLAN-Schalten gibt es nicht.
+
+**Urteil:** Die Funkanalyse mit `get_status` und Listen, Abstand 10, belastet ap3 nicht messbar. Die Lastschübe sind sehr
+wahrscheinlich ein Messeffekt des Load-Werts und kein Grund, am Router etwas zu ändern. Welcher Prozess im Sekundentakt aufwacht,
+ist nicht bewiesen (Vermutung usteer).
 
 ## 7. Empfehlung in drei Stufen
 
