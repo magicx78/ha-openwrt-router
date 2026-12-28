@@ -48,8 +48,8 @@ Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe 
   Bisher nur in OpenWrt in der VM und mit simulierten Routern geprüft. (Firewall)
 - [ ] **Einzelnen VPN-Zugang und einzelnen DuckDNS-Eintrag am echten Router schalten** (docs/remote-access.md): nur mit Ja
   des Nutzers; der Zugang zum zweiten Standort trennt diesen. (Fernzugriff)
-- [ ] **Erste Portfreigabe am echten Gateway mit dem Assistenten anlegen und wieder löschen** (docs/port-openings.md): nur mit
-  Ja des Nutzers; dabei die Menüpunkte der FRITZ!Box gegen den Text im letzten Schritt halten. (Fernzugriff)
+- [ ] **Menüpunkte der FRITZ!Box gegen den letzten Schritt des Assistenten halten** (docs/port-openings.md), sobald eine
+  Freigabe wirklich gebraucht wird. (Fernzugriff)
 - [ ] **Erstes Handy per QR-Code ins echte VPN holen** (docs/vpn-devices.md): nur mit Ja des Nutzers; danach das
   Test-Gerät wieder entfernen. (Fernzugriff)
 - [ ] **„Neue Geräte“ am eigenen Handy einschalten** (docs/new-devices.md): kommt die Testnachricht an, öffnet Antippen die
