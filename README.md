@@ -47,7 +47,7 @@
 | 🩹 **Sorgenkinder** | Welche WLAN-Geräte immer wieder rausfliegen, mit Grund oder Vermutung und einem Rat; schlafende Geräte und Router-Wechsel zählen nicht; nur Anzeige ([docs/trouble-devices.md](docs/trouble-devices.md)). |
 | 🚶 **Hilfe beim Aufstellen** | Mit dem Handy durchs Haus gehen: Empfang je Raum in Worten, und wo ein weiterer Router hilft. Gemessen vom Router, nur lesend, nur für Administratoren ([docs/router-placement.md](docs/router-placement.md)). |
 | 🔮 **Was wäre, wenn** | Einen Router antippen und vorher sehen, was ohne ihn ausfällt: Internet, andere Router, Geräte, und wer vermutlich wechselt. Sicheres und Vermutetes getrennt, dazu die beste Reihenfolge für Neustart oder Update; nur Anzeige ([docs/router-outage.md](docs/router-outage.md)). |
-| 🚪 **Portfreigaben** | Was ist aus dem Internet erreichbar, und ist das ein Risiko? Portweiterleitungen, Firewall-Regeln und UPnP des Internet-Routers in Alltagssprache und mit allen Einzelheiten; nur für Administratoren ([docs/port-openings.md](docs/port-openings.md)). |
+| 🚪 **Portfreigaben** | Was ist aus dem Internet erreichbar, und ist das ein Risiko? Portweiterleitungen, Firewall-Regeln und UPnP des Internet-Routers in Alltagssprache und mit allen Einzelheiten. Ein Assistent richtet Zugänge für Home Assistant, Spielkonsolen, Plex und andere ein, trägt die Ports selbst ein und zeigt bei Riskantem zuerst den sicheren Weg; Gelöschtes lässt sich zurückholen. Nur für Administratoren ([docs/port-openings.md](docs/port-openings.md)). |
 | 🔌 **Fernzugriff schalten** | WireGuard, DuckDNS (DynDNS) und vorhandene Portfreigaben: läuft, gestört oder aus, dazu Schalter für Panel, Dashboards und Automationen, für alles zusammen und einzeln je DuckDNS-Eintrag, VPN-Zugang und Portfreigabe, und fertige Benachrichtigungen, Öffnen nur für eine Zeit, Prüfung, ob der Internet-Name stimmt ([docs/remote-access.md](docs/remote-access.md)) |
 | 🕰️ **Zeitreise** | Optionaler Verlauf über alle Module: Ereignisse, Zustand zu einem Zeitpunkt und Vergleich (ab 1.50.0). |
 | 🩹 **Self-Healing** | Zeigt, welche Reparatur zu einem Vorfall passen würde; nur beobachten (ab 1.53.0). Eine Wahl für alle Router; Reparieren ist gesperrt, außer für einzelne Router im überwachten Test. |
@@ -82,9 +82,13 @@ Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetB
 
 **WLAN-Passwort überall ändern:** Einmal eingeben, alle Router übernehmen es, und das Panel zeigt, welche Geräte danach noch fehlen. Klappt es nicht auf allen Routern, holt jeder von selbst das alte Passwort zurück. Mehr dazu: [`docs/wifi-password.md`](docs/wifi-password.md).
 
+**Adressen im Netz (DHCP):** Welches Gerät hat welche Adresse, über alle Router zusammen, mit Warnungen bei zwei Verteilern, knappem Bereich oder doppelten Adressen. „Immer dieselbe Adresse“ ist ein Schalter in der Zeile des Geräts; Experten stellen Bereich, Gültigkeit, DNS, Optionen und IPv6 je Netz und Router ein. Das Ändern ist eingebaut, aber noch gesperrt. Mehr dazu: [`docs/dhcp.md`](docs/dhcp.md).
+
 **WLAN-Nachtruhe:** Gewählte WLANs, zum Beispiel das Gäste-WLAN, gehen nachts aus und morgens von selbst wieder an, auch wenn Home Assistant oder ein Router zwischendurch aus war. Ab Werk aus. Vor dem Einschalten warnt die Karte, wenn Kameras oder andere Smart-Home-Geräte in dem WLAN hängen; Verbindungen zwischen Routern bleiben immer an. Mehr dazu: [`docs/wifi-night-rest.md`](docs/wifi-night-rest.md).
 
 **Neues Gerät klopft an:** Kommt ein unbekanntes Gerät ins Netz, fragt dich dein Handy: Erlauben, Gäste-WLAN oder Sperren? Handys, die nur ihre Adresse wechseln, melden sich nicht ständig neu. Ab Werk aus, jede Antwort lässt sich zurücknehmen. „Sperren“ braucht die Internet-Pause, sonst wird das Gerät nur vermerkt. Mehr dazu: [`docs/new-devices.md`](docs/new-devices.md).
+
+**Änderungen zurücknehmen:** Administratoren sehen, was über Home Assistant am Netz geändert wurde, wann, von wem und wie es vorher war. Ein Tipp auf „Rückgängig“ stellt es zurück. Was nicht zurückgeht, zum Beispiel ein WLAN-Passwort, steht ehrlich dabei. Mehr dazu: [`docs/changes.md`](docs/changes.md).
 
 **Anwesenheit am Kabel:** Auch Fernseher, PC oder NAS können in Home Assistant als „zu Hause“ oder „abwesend“ erscheinen. Du wählst die Geräte in den Router-Optionen aus; ohne Auswahl entsteht nichts Neues. Mehr dazu: [`docs/wired-presence.md`](docs/wired-presence.md).
 

@@ -155,7 +155,7 @@ test('port forwards can be switched where the option is on, else the way there i
   assert.match(line('Alter Test'), /Der Dienst dahinter antwortet nicht mehr/);
   assert.doesNotMatch(line('Spiel 3074'), /<button/);
   assert.match(html, /Fehlt ein Knopf, ist der Schalter/);
-  assert.match(render(M.OpeningsCard, await mock('none')), /Option „Portfreigaben als Schalter“ einschalten/);
+  assert.match(render(M.OpeningsCard, await mock('none')), /Option „Portfreigaben schalten, anlegen und löschen“ einschalten/);
   assert.match(render(M.OpeningsCard, { routers: [M.mockRouter({ switches: [] })] }), /keine Portfreigabe zum Schalten/);
   assert.doesNotMatch(render(M.OpeningsCard, await mock('unreadable')), /<button[^>]*>Ausschalten/);
   assert.match(render(M.OpeningsCard, await mock('default')).split('<details')[0], /Ausgeschaltet · „Webseite“.*aria-label="Portfreigabe Webseite einschalten"/s);

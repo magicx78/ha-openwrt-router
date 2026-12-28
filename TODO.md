@@ -30,10 +30,14 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   (Ansichten „Einfach“ und „Experte“)
 - [ ] **Einzelnen VPN-Zugang und einzelnen DuckDNS-Eintrag am echten Router schalten** (docs/remote-access.md): nur mit Ja
   des Nutzers; der Zugang zum zweiten Standort trennt diesen. (Fernzugriff)
+- [ ] **Erste Portfreigabe am echten Gateway mit dem Assistenten anlegen und wieder löschen** (docs/port-openings.md): nur mit
+  Ja des Nutzers; dabei die Menüpunkte der FRITZ!Box gegen den Text im letzten Schritt halten. (Fernzugriff)
 - [ ] **Erstes Handy per QR-Code ins echte VPN holen** (docs/vpn-devices.md): nur mit Ja des Nutzers; danach das
   Test-Gerät wieder entfernen. (Fernzugriff)
 - [ ] **„Neue Geräte“ am eigenen Handy einschalten** (docs/new-devices.md): kommt die Testnachricht an, öffnet Antippen die
   richtige Karte in der App (iPhone und Android), und geht „Erlauben“ direkt? (Neue Geräte)
+- [ ] **Erste Änderung an einem echten Router zurücknehmen** (docs/changes.md): nur mit Ja des Nutzers, am besten das
+  Gäste-WLAN aus und mit „Rückgängig“ wieder an. (Änderungen zurücknehmen)
 - [ ] **Karten in der App ansehen.** (Dashboard-Karten)
 - [ ] **In der Companion-App ansehen.** Als normaler Benutzer im Test-Home-Assistant in Ordnung (2026-12-28).
   (Ansichten „Einfach“ und „Experte“)
@@ -75,6 +79,10 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 
 Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrere Tage. Ohne Freigabe nur lesend.
 
+- [ ] **DHCP: Probe am Hauptrouter** (docs/dhcp.md, „Vor der Freigabe“; Ja des Nutzers vom 28.12.2026): die jetzige Adresse eines
+  unwichtigen Geräts festlegen und zurücknehmen. `DHCP_TRIAL` öffnet dafür nur diesen Router und nur feste Adressen. Danach über
+  `DHCP_CHANGES_RELEASED` entscheiden. (DHCP)
+- [ ] **DHCP: Anzeige mit LuCI vergleichen,** nur ansehend: Netze, Adressen, Warnungen über alle Router. (DHCP)
 - [ ] **Fehlalarme nach dem nächsten Update nachsehen:** Bleiben die Hinweise zu DNS, blockierten Verbindungen und „Gerät mit
   mehreren Auffälligkeiten“ einen Tag lang weg, und fragt der Router sich selbst nur noch alle 10 Minuten nach Namen?
   Steigt die Sicherheits-Bewertung dabei von 45 auf über 90? (Security Center)
@@ -292,6 +300,8 @@ Zurzeit nichts offen.
 - [ ] **Liste „eigene Dateien gehen verloren“ genauer:** Sie zählt auch Dateien nachinstallierter Pakete, die das Update
   wieder mitbringt (beim ersten echten Router 19 von 41). Diese abziehen, veränderte Paketdateien aber weiter nennen.
   (Router-Updates per Klick)
+- [ ] **Firewall an „Änderungen“ anschließen,** sobald sie auf main ist
+  (Schnittstelle: docs/changes.md, „Für neue Module“). (Änderungen zurücknehmen)
 
 ### In einem eigenen Thread oder Pull-Request (1)
 
@@ -316,6 +326,8 @@ Dort in Arbeit oder dort eingeplant; hier nicht doppelt bauen.
 
 Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
+- [ ] **DHCP: feste IPv6-Adressen in „Einfach“, Netze anlegen und `odhcpd` als Verteiler für IPv4** (`maindhcp`) werden nicht
+  unterstützt. (DHCP)
 - [ ] **WLAN-Passwort, wenn ein Router über genau dieses WLAN angebunden ist** (Repeater, WDS): wird abgelehnt. Dafür
   müssten beide Enden zugleich wechseln. (WLAN-Passwort)
 - [ ] **Schon eingerichtete Router auf fehlendes Passwort prüfen** (Reparaturhinweis). Die Prüfung ist ein
@@ -584,6 +596,13 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 ## Themen: Hintergrund und Erledigtes
 
+### Änderungen zurücknehmen (2026-12-28, docs/changes.md)
+
+- [x] Liste aller Änderungen mit „Rückgängig“ in der Zeile, in „Einfach“ und „Experte“.
+- [x] Im Test-Home-Assistant gegen OpenWrt 25.12.7 in der VM geprüft: WLAN, WireGuard, DynDNS, VPN-Zugang, Portfreigabe, Dienst;
+  Ansicht auf Rechner, iPad und Handy.
+- [ ] Am echten Router (oben unter „Braucht den Nutzer“).
+
 ### Security Center: Fehlalarme (2026-12-28, docs/security-center.md)
 
 - [x] **Ursachen an der echten Anlage gefunden** (nur gelesen) und behoben: zu enge Schwellen bei gleichmäßigem Verkehr,
@@ -806,6 +825,13 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
 - [x] **Kein neuer Abruf nach einem Neustart** (1.62.0, 2026-12-27): `checked_at` blieb unverändert.
 - [x] **Anzeige im Panel:** Karte „Router-Updates“ in „Einfach“ und Tab „Updates“ in „Experte“ nennen die laufende und die
   neue Version (seit 1.65.0).
+
+### DHCP für alle Router (2026-12-28, docs/dhcp.md)
+
+- [x] Übersicht, Warnungen und Ändern mit Vorschau, Sicherung und Rückweg auf dem Router, Karte und Tab. Geprüft mit simulierten
+  Routern (`tests/test_dhcp_model.py`, `tests/test_dhcp_engine.py`), auf OpenWrt 25.12.7 in einer virtuellen Maschine
+  (`scripts/openwrt_vm_dhcp_test.py`) und im Browser (Rechner, iPad, Handy). Gesperrt mit `DHCP_CHANGES_RELEASED = False`.
+- [x] An die Liste „Änderungen“ angeschlossen: feste Adressen und Adressvergabe mit Name, Rückweg über dieselben Prüfungen.
 
 ### WLAN-Passwort auf allen Routern (2026-12-28, docs/wifi-password.md)
 
@@ -1547,6 +1573,10 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
 - [x] **Fernzugriff einzeln schalten** (2026-12-28, Wunsch des Nutzers): je DuckDNS-Eintrag und je VPN-Zugang ein Schalter,
   Knöpfe direkt in der Zeile des Eintrags (Tabellen in „Experte“, Portfreigaben auch in „Einfach“). Geprüft wie oben;
   echter Router offen.
+- [x] **Portfreigaben anlegen, ändern und löschen, mit Assistent** (2026-12-28, Wunsch des Nutzers, docs/port-openings.md).
+  Steht in „Änderungen“ mit „Rückgängig“; der letzte Schritt bietet „Immer dieselbe Adresse“ an, sobald DHCP das am Router darf.
+  Geprüft mit simulierten Routern, im Browser auf Handy, iPad und Rechner und auf OpenWrt 25.12.7 in einer VM; echter
+  Router offen (siehe „Braucht den Nutzer“).
 - [x] **Fernzugriff, Ideen 1 bis 3** (2026-12-28, vom Nutzer gewählt): DynDNS-Name gegen die echte Internet-Adresse
   prüfen, VPN-Verbindung melden, VPN oder Portfreigabe nur für eine Zeit öffnen (docs/remote-access.md).
   - [x] Adressprüfung hinter der FRITZ!Box am echten Panel angesehen (2026-12-28): alle Einträge „ja“.

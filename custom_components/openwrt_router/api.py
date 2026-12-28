@@ -4910,6 +4910,8 @@ class OpenWrtAPI:
             raise OpenWrtTimeoutError("SSH command timed out")
         if rc == remote_shell.RC_UNSAVED_CHANGES:
             raise OpenWrtResponseError("unsaved changes on the router")
+        if rc == remote_shell.RC_FIREWALL_TRIAL:
+            raise OpenWrtResponseError("a firewall change is being tried out")
         if rc == remote_shell.RC_ADDRESS_IN_USE:
             raise OpenWrtAddressInUseError("another access has the address")
         if rc != 0:
@@ -5006,6 +5008,33 @@ class OpenWrtAPI:
             with contextlib.suppress(Exception):
                 await self._call(UBUS_UCI_OBJECT, "revert", config)
             raise
+
+    # Port forwards made, changed and removed; only caller: port_edit.py. Over
+    # SSH only: over ubus several calls could stop half way.
+
+    async def _ssh_firewall(self, command: str) -> int:
+        rc, _out, _err = await self._asyncssh_run(command, timeout=40.0, binary=False)
+        if rc == SUBPROCESS_RC_TIMEOUT:
+            raise OpenWrtTimeoutError("SSH command timed out")
+        return rc
+
+    async def async_add_forwards(
+        self, sections: dict[str, tuple[str, dict[str, Any]]]
+    ) -> int:
+        """See remote_shell.add_forwards_command; 0 or a code."""
+        return await self._ssh_firewall(remote_shell.add_forwards_command(sections))
+
+    async def async_change_forward(
+        self, section: str, seen: dict[str, Any], values: dict[str, Any], on: bool
+    ) -> int:
+        """See remote_shell.change_forward_command; 0 or a code."""
+        return await self._ssh_firewall(
+            remote_shell.change_forward_command(section, seen, values, on)
+        )
+
+    async def async_remove_forwards(self, sections: dict[str, dict[str, Any]]) -> int:
+        """See remote_shell.remove_forwards_command; 0 or a code."""
+        return await self._ssh_firewall(remote_shell.remove_forwards_command(sections))
 
     # --- end remote access
 
@@ -10655,6 +10684,36 @@ async def async_wifi_password_command(
         raise OpenWrtConnectionError(f"no answer over SSH (rc={rc})")
     api._invalidate_hostapd_cache()
     return stdout if isinstance(stdout, str) else stdout.decode(errors="replace")
+
+
+async def async_dhcp_command(
+    api: OpenWrtAPI, command: str, data: bytes | None = None, *, timeout: float = 25.0
+) -> str:
+    """Run one command of :mod:`dhcp_shell` over SSH; its output.
+
+    Only :mod:`dhcp_engine` calls this. The new values are in ``data``
+    (standard input), never in the command.
+
+    Raises:
+        OpenWrtAuthError: the login was refused.
+        OpenWrtConnectionError: no answer.
+    """
+    rc, stdout, stderr = await api._asyncssh_run(command, timeout=timeout, data=data)
+    if rc == 255 and stderr == b"Permission denied":
+        raise OpenWrtAuthError("SSH login refused")
+    if rc < 0:
+        raise OpenWrtConnectionError(f"no answer over SSH (rc={rc})")
+    return stdout if isinstance(stdout, str) else stdout.decode(errors="replace")
+
+
+async def async_read_dhcp_over_ubus(api: OpenWrtAPI) -> tuple[dict[str, Any], Any]:
+    """``uci get dhcp`` and the interfaces, for a router without SSH.
+
+    Raises the errors of ``_call``. Read only.
+    """
+    config = await api.get_dhcp_config()
+    dump = await api._call(UBUS_NETWORK_OBJECT, UBUS_NETWORK_DUMP, {})
+    return config, dump
 
 
 # --- end WiFi RF Intelligence

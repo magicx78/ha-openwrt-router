@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Test remote_shell.py on real OpenWrt in a virtual machine.
 
-Adds a device to a WireGuard tunnel, switches the tunnel, the DDNS service and a port forward off and on,
-over the router's SSH server with the commands Home Assistant uses and over
+Adds a device to a WireGuard tunnel, switches the tunnel, the DDNS service and a
+port forward off and on, makes, changes and removes port forwards, over the router's SSH server with the commands Home Assistant uses and over
 ubus, and looks at what the router then reports. The DDNS provider is a small
 web server in the simulated internet. Packages come from the official server:
 this script passes the machine's requests on, the machine itself has no
@@ -449,6 +449,108 @@ class RemoteChecks(vmt.Checks):
         self.over_ubus(cfg, "0")
         self.wait("off over ubus", self.reach, False)
 
+    def forwards(self) -> None:
+        """Port forwards made, changed, removed and put back."""
+        vm, shell = self.vm, self.shell
+        vm.sh("while uci -q delete firewall.@redirect[0]; do :; done")
+        vm.sh("uci commit firewall; service firewall restart >/dev/null 2>&1")
+        before = vm.sh("uci show firewall | md5sum")
+        mode = "ls -l /etc/config/firewall | cut -c1-10"
+        kept = vm.sh(mode)
+        name = "Zuhause für Zoë & Co (neu)"
+        web = {
+            "name": f"{name} 8080 TCP",
+            "src": "wan",
+            "dest": "lan",
+            "target": "DNAT",
+            "family": "ipv4",
+            "proto": ["tcp"],
+            "src_dport": "8080",
+            "dest_ip": "192.0.2.11",
+            "dest_port": "80",
+        }
+        game = {**web, "name": f"{name} 9000-9002 TCP/UDP", "proto": ["tcp", "udp"]}
+        game.update(src_dport="9000-9002", dest_port="7000-7002")
+        first, second = "ha_port_0123abcd_0", "ha_port_0123abcd_1"
+        both = {first: ("redirect", web), second: ("redirect", game)}
+
+        def show(option: str, section: str = first) -> str:
+            return vm.sh(f"uci -q get firewall.{section}.{option}")
+
+        def rules(text: str) -> int:
+            return int(vm.sh(f"nft list table inet fw4 | grep -c '{text}'"))
+
+        add = shell.add_forwards_command
+        vm.sh("uci set firewall.@defaults[0].synflood_protect=0")
+        self.expect("unsaved change: nothing made", self.ssh(add(both)), 9)
+        vm.sh("uci revert firewall")
+        # a firewall change on trial (fw_shell.py): nobody else writes
+        vm.sh("mkdir -p /tmp/ha-firewall/applied")
+        self.expect("a trial runs: nothing made", self.ssh(add(both)), 13)
+        switch = shell.firewall_command("@rule[0]", False)
+        self.expect("a trial runs: no switch", self.ssh(switch), 13)
+        vm.sh("echo confirmed >/tmp/ha-firewall/result")
+        self.expect("nothing changed so far", vm.sh("uci show firewall | md5sum"), before)
+        self.expect("closed before", self.reach(), False)
+        self.expect("two made over SSH", self.ssh(add(both)), 0)
+        self.wait("open", self.reach, True)
+        self.expect("the name arrives", show("name"), web["name"])
+        self.expect("a range keeps its order", rules("192.0.2.11:7000-7002") > 0, True)
+        vm.sh("rm -rf /tmp/ha-firewall")
+        self.expect("a second time: the name is taken", self.ssh(add(both)), 12)
+
+        # one part OpenWrt does not understand: none of it stays
+        bad = {**web, "name": "Kaputt", "src_dport": "80 443"}
+        third = "ha_port_0123abce_0"
+        self.expect("not understood", self.ssh(add({third: ("redirect", bad)})), 1)
+        self.expect("nothing of it stays", show("name", third), "")
+        self.expect("the others still work", self.reach(), True)
+        self.expect("the file keeps its rights", vm.sh(mode), kept)
+        self.expect("no copy is left", vm.sh("ls /tmp/tmp.* 2>/dev/null"), "")
+
+        seen = {k: web.get(k, "") for k in (*web, "limit")}
+        new = {"name": "Neu", "src_dport": "8081", "proto": ["tcp"], "dest_port": "80"}
+        change = shell.change_forward_command
+        old = change(first, {**seen, "name": "Anders"}, new, True)
+        self.expect("not what was seen: no change", self.ssh(old), 11)
+        self.expect("changed", self.ssh(change(first, seen, new, True)), 0)
+        self.expect("one protocol, not two", show("proto"), "tcp")
+        self.wait("the old port is closed", self.reach, False)
+        self.expect("the new one is there", rules("dport 8081") > 0, True)
+        now = {**seen, **new}
+        broken = change(first, now, {"src_dport": "x"}, True)
+        self.expect("a bad change is taken back", self.ssh(broken), 1)
+        self.expect("as before", show("src_dport"), "8081")
+        self.expect("also in the running rules", rules("dport 8081") > 0, True)
+        back = {"name": web["name"], "src_dport": "8080", "src_ip": "203.0.113.0/24"}
+        self.expect("limited to a sender", self.ssh(change(first, now, back, True)), 0)
+        self.expect("others stay out", self.reach(), False)
+        now = {**now, **back}
+        free = change(first, now, {"src_ip": None}, True)
+        self.expect("and free again", self.ssh(free), 0)
+        self.wait("open again", self.reach, True)
+        vm.power_cycle()
+        self.wait("open after a restart", self.reach, True, 90)
+
+        remove = shell.remove_forwards_command
+        gone = {first: {"name": web["name"]}, second: {"name": "Anders"}}
+        self.expect("one is not what was seen", self.ssh(remove(gone)), 11)
+        self.expect("so both stay", show("name"), web["name"])
+        gone[second] = {"name": game["name"], "proto": ["tcp", "udp"]}
+        self.expect("both removed", self.ssh(remove(gone)), 0)
+        self.wait("closed again", self.reach, False)
+        after = vm.sh("uci show firewall | md5sum")
+        self.expect("the settings are as before", after, before)
+        self.expect("a second time: not there", self.ssh(remove(gone)), 11)
+
+        # an unnamed one, as LuCI makes it
+        vm.sh("uci add firewall redirect; uci set firewall.@redirect[0].name=LuCI")
+        vm.sh("uci set firewall.@redirect[0].src=wan; uci commit firewall")
+        one = remove({"@redirect[0]": {"name": "LuCI", "dest_ip": ""}})
+        self.expect("an unnamed one removed", self.ssh(one), 0)
+        after = vm.sh("uci show firewall | md5sum")
+        self.expect("as before again", after, before)
+
     def over_ubus(self, section: str, value: str) -> None:
         """uci set and commit in a session of its own."""
         login = json.loads(self.vm.sh("ubus call session create"))
@@ -485,6 +587,7 @@ class RemoteChecks(vmt.Checks):
         self.wireguard()
         self.ddns()
         self.firewall()
+        self.forwards()
 
 
 def main() -> int:

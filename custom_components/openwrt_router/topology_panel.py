@@ -540,6 +540,7 @@ def _api_views() -> tuple[HomeAssistantView, ...]:
     from .guest_wifi import guest_wifi_views
     from .internet_help import OpenWrtInternetHelpView
     from .pause_views import internet_pause_views
+    from .port_edit import OpenWrtPortEditView
     from .port_openings_views import OpenWrtPortOpeningsView
     from .vpn_devices import OpenWrtVpnDeviceRemoveView, OpenWrtVpnDevicesView
     from .vpn_status import OpenWrtVpnView
@@ -556,6 +557,7 @@ def _api_views() -> tuple[HomeAssistantView, ...]:
         OpenWrtInternetHelpView(),
         OpenWrtPortOpeningsView(),
         OpenWrtWhatIfView(),
+        OpenWrtPortEditView(),
         *client_api_views(),
         *guest_wifi_views(),
         *internet_pause_views(),

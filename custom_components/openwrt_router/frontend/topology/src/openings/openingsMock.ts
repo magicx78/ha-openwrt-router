@@ -1,5 +1,6 @@
 /** openingsMock.ts — invented open ports for the dev mode and the tests. */
 
+import { createMockEditApi } from '../portassist/assistMock';
 import type { Opening, OpeningsApi, OpeningsData, OpeningsRouter } from './openingsApi';
 
 export function mockOpening(extra: Partial<Opening> = {}): Opening {
@@ -60,5 +61,27 @@ const SCENARIOS: Record<string, OpeningsData> = {
 };
 
 export function createMockOpeningsApi(scenario: string, isAdmin: boolean): OpeningsApi {
-  return { isAdmin: () => isAdmin, load: async () => SCENARIOS[scenario] ?? SCENARIOS.default, setSwitch: async () => {} };
+  // "edit" and "edit-<case>": the assistant with an invented router (portassist/assistMock.ts)
+  if (!scenario.startsWith('edit')) {
+    return { isAdmin: () => isAdmin, load: async () => SCENARIOS[scenario] ?? SCENARIOS.default, setSwitch: async () => {} };
+  }
+  const data = structuredClone(SCENARIOS.default);
+  const [router] = data.routers;
+  const switches = router.switches!;
+  switches.forEach(s => { s.group = null; s.form = s.origin === 'redirect' ? { ip: '192.168.1.40', protocols: ['tcp'], outside: '40000', inside: '40000', source: '' } : null; });
+  const edit = createMockEditApi(scenario.slice(5), switches);
+  const known = new Set(switches.map(s => s.key));
+  return {
+    isAdmin: () => isAdmin, setSwitch: async (entity, on) => { switches.forEach(s => { if (s.switch === entity) s.enabled = on; }); }, edit,
+    load: async () => {
+      const now = structuredClone(data);
+      const kept = (o: Opening) => !o.key || !known.has(o.key) || switches.some(s => s.key === o.key);
+      const made = switches.filter(s => !known.has(s.key)).map(s => mockOpening({
+        id: `redirect:${s.key}`, key: s.key, section: s.section, name: s.name, protocols: s.form!.protocols, outside_ports: s.form!.outside, inside_ports: s.form!.inside, ip: s.form!.ip,
+      }));
+      Object.assign(now.routers[0], { openings: [...router.openings.filter(kept), ...made], closed: router.closed?.filter(kept) });
+      if (scenario === 'edit-ask' && !(await edit.info()).routers[0].allowed) now.routers[0].switches = null;
+      return now;
+    },
+  };
 }

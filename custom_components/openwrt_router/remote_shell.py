@@ -9,7 +9,8 @@ from __future__ import annotations
 import ipaddress
 import re
 import shlex
-from typing import Final
+from collections.abc import Iterable, Mapping
+from typing import Any, Final
 
 INTERFACE_NAME_RE: Final = re.compile(r"[A-Za-z0-9_]{1,32}")
 FIREWALL_SECTION_RE: Final = re.compile(
@@ -18,6 +19,13 @@ FIREWALL_SECTION_RE: Final = re.compile(
 RC_UNSAVED_CHANGES: Final = 9
 RC_ADDRESS_IN_USE: Final = 10
 RC_NOT_THERE: Final = 11
+RC_FIREWALL_TRIAL: Final = 13
+# A firewall change waits for its confirmation (fw_shell.py): it goes back by
+# itself only while nobody else writes the file.
+_NO_TRIAL: Final = (
+    "[ ! -d /tmp/ha-firewall/applied ] || [ -s /tmp/ha-firewall/result ] "
+    f"|| exit {RC_FIREWALL_TRIAL}; "
+)
 # Peers made by Home Assistant; no command here touches another one.
 PEER_SECTION_PREFIX: Final = "ha_vpn_"
 _PEER_SECTION_RE: Final = re.compile(rf"{PEER_SECTION_PREFIX}[0-9a-f]{{8}}")
@@ -58,12 +66,14 @@ def firewall_command(section: str, enabled: bool) -> str:
     """Save ``enabled`` of one redirect or rule and load the firewall again.
 
     Ends with RC_UNSAVED_CHANGES, and changes nothing, when somebody left
-    changes unsaved on the router: saving would save theirs as well.
+    changes unsaved on the router: saving would save theirs as well. With
+    RC_FIREWALL_TRIAL while another firewall change is tried out.
     """
     if not FIREWALL_SECTION_RE.fullmatch(section):
         raise ValueError("not a firewall section")
     option = shlex.quote(f"firewall.{section}.enabled={'1' if enabled else '0'}")
     return (
+        f"{_NO_TRIAL}"
         f'[ -z "$(uci -q changes firewall)" ] || exit {RC_UNSAVED_CHANGES}; '
         f"uci set {option} && uci commit firewall && /etc/init.d/firewall reload"
     )
@@ -199,4 +209,129 @@ def peer_command(interface: str, public_key: str, enabled: bool) -> str:
         f"t=$(uci -q get network.{interface}.ip${{f}}table); "
         f'ip -$f route replace "$i" dev {interface} proto static ${{t:+table $t}}; '
         "done; exit 0"
+    )
+
+
+# --- port forwards made in the panel (port_edit.py)
+
+# Forwards made by Home Assistant: prefix, a group, the number in the group.
+FORWARD_SECTION_PREFIX: Final = "ha_port_"
+RC_SECTION_EXISTS: Final = 12
+_OPTION_RE: Final = re.compile(r"[a-z_][a-z0-9_]{0,40}")
+_FW_KINDS: Final = frozenset({"redirect", "rule"})
+
+Values = Mapping[str, "str | list[str]"]
+
+
+def _firewall_name(section: str) -> str:
+    if not FIREWALL_SECTION_RE.fullmatch(section):
+        raise ValueError("not a firewall section")
+    return f"firewall.{section}"
+
+
+def _set(target: str, values: Values) -> list[str]:
+    """``uci`` commands that write these options."""
+    commands = []
+    for option, value in values.items():
+        words = value if isinstance(value, list) else [value]
+        if not _OPTION_RE.fullmatch(option) or any("\n" in w for w in words):
+            raise ValueError("not an option")
+        verb = "add_list" if isinstance(value, list) else "set"
+        commands += [
+            f"uci {verb} {shlex.quote(f'{target}.{option}={word}')}" for word in words
+        ]
+    return commands
+
+
+def _guard(section: str, seen: Values) -> str:
+    """End with RC_NOT_THERE unless the section still says what the panel saw.
+
+    Unnamed sections are counted: somebody else's edit can move the numbers.
+    """
+    name = _firewall_name(section)
+    checks = []
+    for option, value in seen.items():
+        if not _OPTION_RE.fullmatch(option):
+            raise ValueError("not an option")
+        text = " ".join(value) if isinstance(value, list) else value
+        checks.append(f'[ "$(uci -q get {name}.{option})" = {shlex.quote(text)} ]')
+    return f"{' && '.join(checks) or 'true'} || exit {RC_NOT_THERE}; "
+
+
+def _shown(values: Mapping[str, Any]) -> list[str]:
+    """The name to look for; none when nft would write it differently."""
+    name = values.get("name")
+    plain = isinstance(name, str) and name.isprintable() and not set(name) & {*"\\\"'"}
+    return [name] if plain and name else []
+
+
+def _firewall_edit(before: str, edits: list[str], shown: Iterable[str]) -> str:
+    """Save edits of the firewall settings and use them, or put all back.
+
+    ``shown``: names that must be in the running rules afterwards. ``fw4``
+    leaves out what it does not understand and still reports success.
+    """
+    checks = "".join(
+        f" && {{ ! command -v fw4 >/dev/null || "
+        f"nft list table inet fw4 | grep -qF {shlex.quote(f'!fw4: {name}')}; }}"
+        for name in shown
+    )
+    file = "/etc/config/firewall"
+    return (
+        f"{_NO_TRIAL}"
+        f'[ -z "$(uci -q changes firewall)" ] || exit {RC_UNSAVED_CHANGES}; {before}'
+        f"b=$(mktemp) && cat {file} >$b || exit 1; "
+        f"{{ {' && '.join(edits)} && uci commit firewall && "
+        f"/etc/init.d/firewall reload{checks}; }} >/dev/null 2>&1 "
+        f"&& {{ rm -f $b; exit 0; }}; "
+        f"uci -q revert firewall; cat $b >{file}; rm -f $b; "
+        f"/etc/init.d/firewall reload >/dev/null 2>&1; exit 1"
+    )
+
+
+def add_forwards_command(sections: Mapping[str, tuple[str, Values]]) -> str:
+    """Save new firewall sections, all or none: name -> (type, options).
+
+    RC_UNSAVED_CHANGES as above, RC_SECTION_EXISTS when a name is taken.
+    """
+    before, edits, shown = "", [], []
+    for section, (kind, values) in sections.items():
+        name = _firewall_name(section)
+        if section.startswith("@") or kind not in _FW_KINDS:
+            raise ValueError("not a new firewall section")
+        before += f'[ -z "$(uci -q get {name})" ] || exit {RC_SECTION_EXISTS}; '
+        edits += [f"uci set {name}={kind}", *_set(name, values)]
+        if str(values.get("enabled", "1")) == "1":
+            shown += _shown(values)
+    if not edits:
+        raise ValueError("nothing to add")
+    return _firewall_edit(before, edits, shown)
+
+
+def change_forward_command(
+    section: str, seen: Values, values: Mapping[str, str | list[str] | None], on: bool
+) -> str:
+    """Change options of one section; None takes an option away."""
+    name = _firewall_name(section)
+    edits = []
+    for option, value in values.items():
+        if not _OPTION_RE.fullmatch(option):
+            raise ValueError("not an option")
+        # a list would grow, and deleting what is not there is an error
+        edits.append(f"{{ uci -q delete {name}.{option}; true; }}")
+        if value is not None:
+            edits += _set(name, {option: value})
+    return _firewall_edit(
+        _guard(section, seen), edits, _shown({**seen, **values}) if on else ()
+    )
+
+
+def remove_forwards_command(sections: Mapping[str, Values]) -> str:
+    """Take sections away for good, all or none; RC_NOT_THERE as in _guard."""
+    if not sections or (len(sections) > 1 and any(s[0] == "@" for s in sections)):
+        raise ValueError("counted names move when one is deleted")
+    return _firewall_edit(
+        "".join(_guard(section, seen) for section, seen in sections.items()),
+        [f"uci delete {_firewall_name(section)}" for section in sections],
+        (),
     )

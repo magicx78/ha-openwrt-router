@@ -46,6 +46,27 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Eine nicht bestätigte Änderung am Router galt beim nächsten Vergleich still als in Ordnung.** Jetzt bleibt sie offen,
   bis du sie übernimmst oder sie zurückgenommen ist.
 
+### Added
+
+- **Portfreigaben mit Assistent anlegen, ohne etwas über Ports zu wissen:** Dienst wählen (Home Assistant, Webseite,
+  Plex, PlayStation, Xbox, Minecraft und weitere), Gerät nach Namen wählen, Dauer wählen, fertig. Die Ports trägt das Panel
+  ein. Bei riskanten Diensten zeigt es zuerst den sicheren Weg (VPN mit QR-Code) und öffnet sonst nur für 4 Stunden. Vor
+  dem Öffnen prüft es, ob der Port frei ist, der Dienst antwortet und ob von außen überhaupt etwas ankommt; steht eine
+  FRITZ!Box davor, sagt es, was dort einzutragen ist. „Experte“ kann Freigaben auch frei anlegen, ändern und jede löschen.
+  Gelöschtes lässt sich zurückholen, und jede Änderung steht mit „Rückgängig“ in der Liste „Änderungen“. Die Option
+  „Portfreigaben als Schalter“ heißt jetzt „Portfreigaben schalten, anlegen und löschen“; wer sie schon eingeschaltet hat, muss nichts tun ([docs/port-openings.md](docs/port-openings.md)).
+
+- **Änderungen am Netz zurücknehmen.** Das Panel zeigt Administratoren, was über Home Assistant geändert wurde: was, wann,
+  von wem, wie es vorher war, mit einem Knopf „Rückgängig“ in der Zeile. Das gilt für WLAN, Dienste, WireGuard, DuckDNS,
+  Portfreigaben, Internet-Pause, Kanal und neue VPN-Geräte. Was nicht zurückgeht oder sich inzwischen geändert hat, sagt
+  die Zeile. Passwörter und Schlüssel werden nie gespeichert ([docs/changes.md](docs/changes.md)).
+
+- **„Adressen im Netz“ (DHCP) für alle Router** (docs/dhcp.md, nur Administratoren): welches Gerät welche Adresse hat, mit
+  Namen, und Warnungen, wenn zwei Router Adressen verteilen, der Bereich knapp wird oder eine Adresse doppelt vergeben ist.
+  In „Experte“ dazu der Tab „Adressen (DHCP)“ mit Bereich, Gültigkeit, DNS, Optionen, IPv6 und festen Adressen.
+- **Ändern mit Vorschau, Sicherung und Rückweg auf dem Router,** etwa „Immer dieselbe Adresse“ mit einem Tipp. Eingebaut, aber
+  **noch gesperrt**, bis es an einem echten Router erprobt ist; danach ab Werk aus.
+
 ## [1.73.0] - 2026-12-28
 
 ### Added
