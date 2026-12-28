@@ -189,6 +189,8 @@ BUNDLE_VERSIONS = {
     "089a0df8253c46b9d79fc5a7c80b5b654b48c688562e70a187fdaf88210f77f9": "20261228-walk-3",
     # DHCP: better advice for an address used by another device
     "cd92b8f6bad95aaf37b5fe1a37fa063f2c0e58e805007757ef97694f220015a5": "20261228-dhcptext-1",
+    # 1.79.0: all parts of the release together
+    "3e762bdaba047d1c2c0d703b8d00b607bcbabe664b0c8251510cb5bb33d7f4f0": "20261228-r179-1",
 }
 
 CDN_HOSTS = (
