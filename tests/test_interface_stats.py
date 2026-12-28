@@ -220,6 +220,7 @@ class TestRateNone:
         coord, api = _rate_coord([{"interface": "wan", "rx_bytes": 0, "tx_bytes": 0}])
         await coord._async_update_data()
         _age_samples(coord, 10)
+        before = coord._iface_samples[("wan", "rx_bytes")][0]
         api.get_network_interfaces = AsyncMock(return_value=[
             {"interface": "wan", "rx_bytes": 100, "tx_bytes": 100},
             {"interface": "wg0", "rx_bytes": 10**9, "tx_bytes": 10**9},
@@ -227,7 +228,11 @@ class TestRateNone:
         data = await coord._async_update_data()
         assert _iface(data, "wg0")["rx_rate"] is None
         assert _iface(data, "wg0")["tx_rate"] is None
-        assert _iface(data, "wan")["rx_rate"] == pytest.approx(10.0, abs=1.0)
+        # Against the measured time: on a busy machine the poll itself takes
+        # seconds, and 100 bytes are then no longer 10 B/s.
+        elapsed = coord._iface_samples[("wan", "rx_bytes")][0] - before
+        assert elapsed >= 10
+        assert _iface(data, "wan")["rx_rate"] == pytest.approx(100 / elapsed, abs=0.01)
 
     @pytest.mark.asyncio
     async def test_unknown_counters_give_no_rate(self):
