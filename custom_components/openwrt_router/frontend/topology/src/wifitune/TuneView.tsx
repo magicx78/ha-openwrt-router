@@ -196,7 +196,7 @@ function Neighbours({ data, busy, onScan }: { data: TuneData; busy: boolean; onS
 
 const AUTO_TONE = { locked: 'muted', off: 'muted', on: 'ok', paused: 'warn', running: 'info' } as const;
 
-function Automatic({ data, busy, onSwitch, onRun }: { data: TuneData; busy: boolean; onSwitch: (on: boolean) => void; onRun: () => void }) {
+function Automatic({ data, busy, onSwitch, onNarrow, onRun }: { data: TuneData; busy: boolean; onSwitch: (on: boolean) => void; onNarrow: (on: boolean) => void; onRun: () => void }) {
   const [ask, setAsk] = useState(false);
   const a = data.automation;
   const tone = AUTO_TONE[a.state as keyof typeof AUTO_TONE] ?? 'muted';
@@ -210,6 +210,7 @@ function Automatic({ data, busy, onSwitch, onRun }: { data: TuneData; busy: bool
       <Notice tone={a.state === 'paused' ? 'warn' : 'info'}>{autoText(data)}</Notice>
       <Fact name="Nächtlicher Lauf">{a.state === 'on' ? `täglich um ${a.night ?? '03:30'} Uhr` : 'findet nicht statt'}</Fact>
       <Fact name="Sichere Schritte im Moment">{data.counts.auto}</Fact>
+      <Fact name="Kanalbreite">{a.narrow === false ? 'bleibt, wie sie ist' : 'darf von 160 auf 80 MHz sinken'}</Fact>
       {runs.length > 0 && (
         <details className="tune-details">
           <summary>Letzte Läufe</summary>
@@ -232,7 +233,7 @@ function Automatic({ data, busy, onSwitch, onRun }: { data: TuneData; busy: bool
       {canSwitch && a.enabled !== true && ask && (
         <div className="cfg-notice cfg-notice--warn" role="alertdialog" aria-label="Einschalten bestätigen">
           <span>{AUTO_ON_WARNING}</span>
-          <span>{AUTO_WIDTH_WARNING}</span>
+          {a.narrow !== false && <span>{AUTO_WIDTH_WARNING}</span>}
           <span className="tune-actions">
             <button type="button" className="diag-btn cfg-btn" onClick={() => { setAsk(false); onSwitch(true); }}>Einschalten</button>
             <button type="button" className="diag-btn cfg-btn" onClick={() => setAsk(false)}>Abbrechen</button>
@@ -246,13 +247,19 @@ function Automatic({ data, busy, onSwitch, onRun }: { data: TuneData; busy: bool
           <button type="button" className="diag-btn cfg-btn" disabled={busy} onClick={() => onSwitch(false)}>Ausschalten</button>
         </span>
       )}
+      {canSwitch && (
+        <label className="tune-check">
+          <input type="checkbox" checked={a.narrow !== false} disabled={busy} onChange={e => onNarrow(e.target.checked)} />
+          <span>Die Automatik darf breite Kanäle schmaler machen (160 auf 80 MHz). Ohne Haken bleibt die Breite, und nur der Kanal wird gewählt. Schon verkleinerte Kanäle bleiben, wie sie sind.</span>
+        </label>
+      )}
       {a.can_switch !== true && <div className="cfg-hint">Ein- und ausschalten kann nur ein Administrator.</div>}
     </SectionBox>
   );
 }
 
 export function TuneView({ api, initial = null, below = null }: { api: TuneApi; initial?: TuneData | null; below?: React.ReactNode }) {
-  const { data, error, busy, reload, scan, setAuto, runAuto } = useTune(api, initial);
+  const { data, error, busy, reload, scan, setAuto, setNarrow, runAuto } = useTune(api, initial);
   const head = data && tuneHeadline(data);
   return (
     <div className="cfg wifi tune-view">
@@ -290,7 +297,7 @@ export function TuneView({ api, initial = null, below = null }: { api: TuneApi; 
               </div>
             </div>
           </SectionBox>
-          <Automatic data={data} busy={busy} onSwitch={on => void setAuto(on)} onRun={() => void runAuto()} />
+          <Automatic data={data} busy={busy} onSwitch={on => void setAuto(on)} onNarrow={on => void setNarrow(on)} onRun={() => void runAuto()} />
           <Steps data={data} cls="auto" />
           <Steps data={data} cls="admin" />
           <Steps data={data} cls="never" />

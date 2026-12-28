@@ -196,8 +196,12 @@ auf `False`, lässt sich die Automatik nicht einschalten und kein Router wird an
 **Rückweg.** Ausschalten im Panel; danach wird nichts mehr geändert. Einen umgestellten Kanal nennt die
 Benachrichtigung mit altem und neuem Wert; zurückstellen lässt er sich in LuCI unter Netzwerk → WLAN.
 Dasselbe gilt für eine verkleinerte Kanalbreite (dort „Kanalbreite“ wieder auf 160 MHz). Solange die
-Automatik an ist und die Überschneidung wieder entstünde, stellt sie in einer späteren Nacht erneut um;
-wer 160 MHz behalten will, schaltet sie aus.
+Automatik an ist und die Überschneidung wieder entstünde, stellt sie in einer späteren Nacht erneut um.
+
+**160 MHz behalten.** Im selben Abschnitt des Panels steht der Haken „Die Automatik darf breite Kanäle schmaler
+machen“ (ab Werk gesetzt). Ohne ihn wählt die Automatik weiter Kanäle, lässt aber jede Kanalbreite stehen; die
+Verkleinerungen stehen dann als Vorschlag für eine Fachperson in der Liste (Grund „Kanalbreite abgewählt“). Der
+Haken schreibt nichts auf einen Router und macht frühere Verkleinerungen nicht rückgängig.
 
 **Was geprüft ist.** Der Lauf gegen die simulierte Flotte (`tests/wifi_tune_sim.py`), die zwei
 Router-Aufrufe gegen ihre Aufrufliste und der Schreiber gegen einen simulierten Router

@@ -185,6 +185,35 @@ async def test_values_units_and_classes(host, disks) -> None:
     assert cov.extra_state_attributes["points"] == len(engine.latest)
 
 
+async def test_wan_total_never_falls_when_the_connection_changes(host, disks) -> None:
+    """Fallback line and back: a jump would count as traffic in Home Assistant."""
+    engine, coord = await gateway(host)
+    seen = []
+    # (device, its counters) every 10 s: line, fallback, fallback, line, line
+    polls = [
+        ("wwan0", (5_000, 5_000)),
+        ("wwan0", (6_000, 5_500)),
+        ("wan", (1_251_000, 125_500)),
+        ("wan", (1_252_000, 125_500)),
+    ]
+    for step, (device, moved) in enumerate(polls):
+        engine.clock.t += 10
+        data = poll_data(120.0 + 10 * step, uptime=5_020 + 10 * step)
+        data.wan_status = {**data.wan_status, "l3_device": device}
+        data.device_counters = {
+            **data.device_counters,
+            device: {**data.device_counters["wan"], "rx_bytes": moved[0], "tx_bytes": moved[1]},
+        }
+        coord.poll(data=data)
+        await drain(host.hass)
+        refresh(host)
+        seen.append(router(host, "e1")["wan_total"].native_value)
+    known = [v for v in seen if v is not None]
+    assert known == sorted(known) and known[0] >= 1_375_000
+    # 1 500 B over the fallback, 1 000 B after the return
+    assert known[-1] == 1_375_000 + 1_500 + 1_000
+
+
 async def test_unknown_is_none_never_zero(host, disks) -> None:
     engine, _coord = await gateway(host)
     engine.latest.clear()

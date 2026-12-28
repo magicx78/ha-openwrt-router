@@ -202,5 +202,10 @@
   "für Geräte direkt am Router. Auf einem Radarkanal schweigt das Funkmodul danach eine bis zehn Minuten, weil es neu auf Radar achtet.": "for devices right next to the router. On a radar channel the radio is then silent for one to ten minutes, because it watches for radar again.",
   "Dazu gehört auch, ein 160 MHz breites 5-GHz-Funkmodul auf 80 MHz zu stellen, wenn das eine Überschneidung mit einer eigenen Station ": "This includes setting a 160 MHz wide 5 GHz radio to 80 MHz when that removes an overlap with one of your own stations. ",
   "wegnimmt. Auf einem Radarkanal ist dieses Funkmodul danach bis zu zehn Minuten still.": "On a radar channel this radio is then silent for up to ten minutes.",
-  "nichts geändert, weil die WLAN-Nachtruhe gerade ein Funkmodul ausgeschaltet hat": "nothing changed because the Wi-Fi night rest has turned off a radio right now"
+  "nichts geändert, weil die WLAN-Nachtruhe gerade ein Funkmodul ausgeschaltet hat": "nothing changed because the Wi-Fi night rest has turned off a radio right now",
+  "Kanalbreite abgewählt": "Channel width kept",
+  "Die Automatik darf die Kanalbreite nicht verändern. Das ist unter „Automatische Kanalwahl“ so eingestellt.": "The automatic may not change the channel width. This is set under \"Automatic channel choice\".",
+  "bleibt, wie sie ist": "stays as it is",
+  "darf von 160 auf 80 MHz sinken": "may go down from 160 to 80 MHz",
+  "Die Automatik darf breite Kanäle schmaler machen (160 auf 80 MHz). Ohne Haken bleibt die Breite, und nur der Kanal wird gewählt. Schon verkleinerte Kanäle bleiben, wie sie sind.": "The automatic may make wide channels narrower (160 to 80 MHz). Without the tick the width stays and only the channel is chosen. Channels already made narrower stay as they are."
 }

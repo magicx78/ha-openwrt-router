@@ -120,6 +120,13 @@ export function headline(state: FirmwareState): string {
   return `${all} von ${countLabel(state.routers.length, 'Router', 'Routern')} ${verb} ein Update.`;
 }
 
+/** Sign of the line in "Einfach"; null while a check or run has its own, or there is nothing to say. */
+export function headTone(state: FirmwareState): 'ok' | 'warn' | null {
+  if (state.run || state.check || state.routers.length === 0) return null;
+  if (state.routers.every(r => r.blocked === 'current')) return 'ok';
+  return updatable(state).length > 0 || state.routers.some(r => r.blocked === 'not_released') ? 'warn' : null;
+}
+
 /** Rough span: 5 to 20 minutes for each router (build queue, flash, restart). */
 export function durationText(count: number): string {
   if (count === 1) return 'Das dauert etwa 5 bis 20 Minuten.';

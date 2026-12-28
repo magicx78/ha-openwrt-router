@@ -4,8 +4,31 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Automatische Kanalwahl ohne Eingriff in die Kanalbreite:** neuer Haken im Abschnitt „Automatische Kanalwahl“
+  (ab Werk gesetzt wie bisher). Ohne ihn bleiben 160 MHz breite Kanäle breit ([docs/wifi-tuning.md](docs/wifi-tuning.md)).
+
+### Changed
+
+- **Das Panel heißt in der Seitenleiste „Netzwerk“**, wenn Home Assistant auf Deutsch steht, sonst „Network“ (bisher
+  „Network Topology“). Adresse und Ansichten bleiben gleich.
+- **„Einfach“: Die Zeile „Router-Updates“** zeigt, ob alle Router aktuell sind oder wie viele ein Update haben.
+- **Verständlichere Texte im Panel:** überall „du“ statt „Sie“, der Wochenbericht nennt die gewählte Woche, der Balken unter
+  „Geräte“ sagt, was er misst, die Kanalkarte sagt, dass sie nur Router mit Funkanalyse prüft. Die Kachel „Blockierte
+  riskante Aktionen“ ohne Wert ist weg.
+- **„WLAN-Abstimmung“ rückt in „Einfach“ nicht mehr als Warnung nach oben,** weil es dort nichts zu tun gibt.
+
 ### Fixed
 
+- **Router-Update, Liste der verlorenen Dateien:** Dateien nachinstallierter Pakete, die das Update wieder mitbringt,
+  stehen nicht mehr darin. Dafür nennt sie Paketdateien, die jemand auf dem Router verändert hat.
+- **Sensor „WAN gesamt“** springt nicht mehr, wenn der Router auf einen zweiten Internet-Anschluss wechselt und zurück.
+  Home Assistant zählte den Sprung bisher als Verbrauch.
+- **Tab „WLAN-Nachtruhe“** war für normale Benutzer leer, solange keine Nachtruhe eingerichtet ist. Jetzt steht dort, warum.
+- **„In HA anzeigen“** bei einem Gerät öffnet jetzt das richtige Gerät in Home Assistant, auch für normale Benutzer. Bisher
+  führte der Link auf eine Seite, die es nicht gibt.
+- **Panel-Einstellungen:** Links, die nur Administratoren öffnen dürfen, sehen normale Benutzer nicht mehr.
 - **Home Assistant stockte beim Öffnen der Ansicht „Einfach“.** Die Karte „WLAN-Nachtruhe“ las die Geräteliste über einen
   veralteten Weg, der bei jedem Gerät eine Warnung prüfte (800 Geräte: 0,6 s statt 0,001 s). Der alte Weg hätte ab
   Home Assistant 2027.9 nicht mehr funktioniert; die zwei Warnungen im Log entfallen.
@@ -16,13 +39,6 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Kanalplan und Reparaturhinweis** behaupteten, die Integration stelle nie einen Kanal um. Die automatische Kanalwahl
   tut das, wenn ein Administrator sie eingeschaltet hat.
 - **Fehlende Texte** in Zeitreise und Diagnose (KI-Zugang, „wifi disassoc“ und andere Log-Einträge).
-
-### Changed
-
-- **Verständlichere Texte im Panel:** überall „du“ statt „Sie“, der Wochenbericht nennt die gewählte Woche, der Balken unter
-  „Geräte“ sagt, was er misst, die Kanalkarte sagt, dass sie nur Router mit Funkanalyse prüft. Die Kachel „Blockierte
-  riskante Aktionen“ ohne Wert ist weg.
-- **„WLAN-Abstimmung“ rückt in „Einfach“ nicht mehr als Warnung nach oben,** weil es dort nichts zu tun gibt.
 
 ## [1.72.0] - 2026-12-28
 
