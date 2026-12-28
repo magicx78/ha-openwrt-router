@@ -82,6 +82,8 @@ Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetB
 
 **VPN-Status:** Hat ein Router WireGuard, zeigt „Einfach“, ob das VPN läuft und wer verbunden ist. „Experte“ nennt je Gegenstelle letzten Handshake und Datenmengen. Administratoren schalten es dort ein und aus, ebenso DuckDNS ([`docs/remote-access.md`](docs/remote-access.md)). Schlüssel werden nie ausgelesen. Mehr dazu: [`docs/vpn-status.md`](docs/vpn-status.md).
 
+**„Mein Internet geht nicht“:** Ein Knopf in „Einfach“ prüft dein Gerät, WLAN, Router und Internet und sagt in einem Satz, woran es liegt und was du tun kannst. Mehr dazu: [`docs/internet-help.md`](docs/internet-help.md).
+
 **Internet-Protokoll:** Das Panel zeichnet auf, wie oft und wie lange das Internet weg war, und speichert daraus eine Datei für den Anbieter. Zeiten ohne Messung zählen nicht mit. Mehr dazu: [`docs/internet-log.md`](docs/internet-log.md).
 
 **Gut zu wissen:** Das Panel und seine Snapshot-API sind standardmäßig nur für Administratoren zugänglich. Der Zugriff kann in den Integrationsoptionen erweitert werden; normale Home-Assistant-Entitäten folgen den üblichen Zugriffsregeln von Home Assistant.

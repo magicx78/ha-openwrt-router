@@ -628,4 +628,7 @@ Firewall-Einschränkung“.
 **Ausschalten.** Schalter in der Karte oder unter „Einstellungen“ der Netzwerkdiagnose. Danach geht
 kein Paket mehr vom Router aus, die Bewertung der Access Points wird mit der Zeit wieder „unbekannt“.
 
+**„Mein Internet geht nicht“** nutzt denselben Befehl einmal auf Knopfdruck, auch bei ausgeschalteten Tests
+([internet-help.md](internet-help.md)).
+
 **Self-Healing** nutzt diese Ergebnisse nicht. Es entscheidet weiter nur nach den Daten des Polls.

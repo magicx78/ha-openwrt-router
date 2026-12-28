@@ -21,7 +21,7 @@
   "{0} und {1} weitere": "{0} and {1} more",
   " · alter Stand": " · old data",
   "Das Internet geht nicht": "The internet is not working",
-  "Sieh oben nach, ob „Internet läuft“ steht. Wenn ja, liegt es am Gerät: WLAN dort aus- und wieder einschalten. Wenn nein, starte zuerst das Modem und dann den Hauptrouter neu.": "Check above whether it says “Internet is working”. If so, the device is the cause: switch its Wi-Fi off and on again. If not, restart the modem first and then the main router.",
+  "Tippe oben auf „Mein Internet geht nicht“. Dann werden dein Gerät, WLAN, Router und Internet geprüft, und du liest, woran es liegt und was du tun kannst.": "Tap “My internet isn't working” at the top. Your device, Wi-Fi, routers and internet are then checked, and you can read where the problem is and what you can do.",
   "Das WLAN ist langsam": "The Wi-Fi is slow",
   "Suche dein Gerät in der Liste. Steht dort „Empfang schwach“, geh näher an einen Router. Bei gutem Empfang lädt oft ein anderes Gerät gerade viel: Das steht unter „Internet-Nutzung“.": "Find your device in the list. If it says “Signal weak”, move closer to a router. If the signal is good, another device is often loading a lot: you see that under “Internet usage”.",
   "Mein Gerät fehlt in der Liste": "My device is missing from the list",

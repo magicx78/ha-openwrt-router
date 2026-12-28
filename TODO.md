@@ -66,6 +66,8 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
   Assistant steht bei „zuletzt gesehen“ weiter die alte Zeit. (Dashboard-Karten)
 - [ ] **Grenze −70 dBm für den Platz eines weiteren Routers** an einem echten Beispiel prüfen: Router dort aufstellen,
   danach den schwachen Raum neu messen. (Hilfe beim Aufstellen)
+- [ ] **„Mein Internet geht nicht“ an der echten Anlage drücken** (nur lesend): Gerät im WLAN erkannt, Satz richtig,
+  von unterwegs „nicht im Heimnetz“; bei der nächsten echten Störung ansehen. (docs/internet-help.md)
 - [ ] **Funkanalyse an ap3 nach 24 Stunden auswerten:** läuft seit dem 2026-12-27 (Messplan in
   `docs/plans/2026-12-21-wlan-funkanalyse-last.md`, Abschnitt 6). Ausgangswert der 7 Tage davor: 5-Minuten-Last
   im Mittel 1,8 %, höchstens 8,4 %.
@@ -707,6 +709,13 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 - [x] **Geführte Einrichtung** mit Adressprüfung, Fehlerhilfe und ausdrücklicher Zustimmung vor dem
   Schreiben der Rechte-Datei; mit simulierten Routern und einem Test-Home-Assistant geprüft.
+
+### „Mein Internet geht nicht“ (2026-12-28, docs/internet-help.md)
+
+- [x] **Knopf in „Einfach“** mit einem Satz zur Ursache, Rat und den geprüften Schritten; deutsch und englisch,
+  im Browser (Computer, Handy) und in einem Test-Home-Assistant mit simuliertem Router durchgespielt, die
+  Namensauflösung gegen ein echtes dnsmasq.
+- [ ] **An der echten Anlage prüfen** (steht oben unter „Offen“).
 
 ### Internet-Protokoll (2026-12-27, docs/internet-log.md)
 

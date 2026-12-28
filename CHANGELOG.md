@@ -57,6 +57,13 @@ All notable changes to the OpenWrt Router integration will be documented in this
   (`iwinfo assoclist`, nur lesend und nur während des Rundgangs). Gespeichert werden Räume, kein Gerät.
 - Bundles neu gebaut, `_PANEL_VERSION` und `_CARDS_VERSION` `20261228-placement-2`.
 
+### Added
+
+- **Knopf „Mein Internet geht nicht“ in „Einfach“.** Er prüft dein Gerät, WLAN, Router und Internet und sagt in
+  einem Satz, woran es liegt, dazu, was du tun kannst. Er unterscheidet auch, ob nur dieses Gerät, nur Home
+  Assistant oder alle betroffen sind. Auf den Routern wird nur gelesen
+  ([docs/internet-help.md](docs/internet-help.md)).
+
 ## [1.70.0] - 2026-12-28
 
 ### Added
