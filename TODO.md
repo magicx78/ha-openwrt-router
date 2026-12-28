@@ -13,7 +13,7 @@ Stand: 2026-12-28 · Version: v1.69.2
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (16)
+### Braucht den Nutzer (15)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
@@ -42,9 +42,6 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **Alte Zweige und Testordner aufräumen** (Liste:
   `docs/plans/2026-12-21-loeschliste-worktrees-branches.md`; am 2026-12-27 sind 20 vollständig
   gemergte Zweige auf GitHub gelöscht, 49 bleiben; offen sind Testordner und Sicherungen der Abnahmen auf dem HA-Host). (frühere Arbeitssitzungen)
-- [ ] **KI-Zugang, erstes Schalten am echten Router:** ein leeres WLAN aus und wieder an (vom Nutzer freigegeben) und den
-  Eintrag im Audit-Log ansehen. Neu-Abfragen, Netzwerkdiagnose und die Rückfrage vor dem Ausschalten liefen dort am
-  2026-12-27 fehlerfrei. (LLM-Konnektor, Aktionen)
 - [ ] Positivprobe mit einem echten neuen Router. (Automatische Erkennung)
 - [ ] **Verschlüsselung an der echten Instanz einschalten** (macht der Nutzer selbst, er wählt die
       Passphrase): danach ältere Archive umwandeln und einmal mit dem Notfall-Code entsperren.
@@ -72,13 +69,12 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **Erste Suche nach Nachbar-WLANs an echten Routern:** Antworten die Funkmodule überhaupt
   (viele Treiber lehnen eine Suche auf einem sendenden Funkmodul ab)? Wie lange stockt das WLAN?
   Der Administrator startet sie selbst im Panel. (WLAN-Abstimmung)
-- [ ] **Automatische Kanalwahl: erste echte Umstellung.** Der erste Lauf (28.12.2026, 1.69.0) wurde vom
-  Router abgelehnt (`uci commit` nicht erlaubt), nichts geändert; seit 1.69.1 geht das Schreiben über SSH.
-  ap3 ist am 28.12.2026 umgestellt (1.69.1, über SSH, Geräte wieder verbunden). Der zweite Lauf wollte ap3
-  auf Kanal 149 legen und wurde abgelehnt, nichts geändert (behoben in 1.69.2). Offen sind vier Schritte von
-  160 auf 80 MHz (Gateway, ap4, ap5, ap2). Bei jedem Benachrichtigung, „Letzte Läufe“ und Audit-Log ansehen und prüfen, wie
-  lange das Funkmodul auf dem Radarkanal wirklich still ist. (WLAN-Abstimmung)
-- [ ] **Nach den 80 MHz:** Gateway, ap5 und ap7 liegen dann noch gemeinsam auf Kanal 36 bis 48. Besser geht
+- [ ] **Automatische Kanalwahl: nach der ersten Umstellung beobachten.** Alle fünf breiten Funkmodule senden
+  seit dem 28.12.2026 mit 80 MHz. Noch nicht angesehen: Benachrichtigungen und Audit-Log der fünf Läufe, und
+  ob der Vorfall „Client verbindet sich ständig neu“ zwischen ap3 und Gateway (ein Gerät mit schwachem Signal,
+  begann kurz nach der Umstellung von ap3, gab es auch am 25.12.) wieder aufhört. (WLAN-Abstimmung)
+- [ ] **Nach den 80 MHz:** Es bleiben 7 Überschneidungen (Stand 28.12.2026), auf 5 GHz Gateway und ap7 auf
+  Kanal 36, ap5 und ap2 auf Kanal 100, ap3 und ap5 im Block 52 bis 64. Besser geht
   es nur über Radarkanäle; das entscheidet eine Fachperson. (WLAN-Abstimmung)
 - [ ] **Idee: eigener Schalter für die Kanalbreite.** Heute gehört 160 auf 80 MHz fest zur automatischen
   Kanalwahl. Wer 160 MHz behalten und trotzdem Kanäle wählen lassen will, kann das nicht. (WLAN-Abstimmung)
@@ -552,6 +548,12 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 ### WLAN-Abstimmung (2026-12-27, docs/wifi-tuning.md)
 
+- [x] **Automatische Kanalwahl: erste echte Umstellung** (28.12.2026, 1.69.1 und 1.69.2, über SSH): ap3,
+  Gateway, ap4, ap5 und ap2 von 160 auf 80 MHz, je ein Lauf, alle „umgestellt“ nach der ersten Lesung, auch
+  auf den Radarkanälen 60, 100 und 116. ap4 stellte der nächtliche Lauf um 03:30 Uhr selbst um. Aus 12
+  Überschneidungen wurden 7, alle sieben Router blieben erreichbar, das Mesh ap4–ap6 hielt, Geräte waren nach
+  jedem Schritt wieder auf 5 GHz. Zwei Fehler fielen dabei auf und sind behoben (1.69.1 Schreiben über SSH,
+  1.69.2 kein automatischer Schritt auf Kanal 149).
 - [x] **Router zurückstellen:** Der vorhandene Wartungsmodus gilt jetzt auch hier; kein zweiter Schalter.
 - [x] **802.11r/k/v vergleichen:** aus der WLAN-Konfiguration, die jede Abfrage ohnehin liest, ohne neuen Aufruf.
   Beim SSH-Weg fehlen die Angaben.
@@ -860,6 +862,10 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
   bei den Geräten je WLAN-Netz, „firewall“ als gestoppt, `truncated` bei erreichter Höchstzahl.
 - [x] **Panel als Dashboard-Karte** für Bildschirmfotos (`custom:openwrt-panel-card`). Am 2026-12-27 am echten Home
   Assistant mit der Screenshot-App aufgenommen: acht Ansichten, eine davon in Handy-Breite.
+- [x] **Erstes Schalten am echten Router** (2026-12-28, 1.69.2, über claude.ai): ein leeres WLAN an einem Access Point aus und
+  wieder an, beides vom nächsten Abruf bestätigt, die übrigen Netze blieben an. Neu-Abfragen, Netzwerkdiagnose und die
+  Rückfrage vor dem Ausschalten liefen ebenfalls fehlerfrei. Dabei gefunden und behoben: Aktionen fehlten im
+  Audit-Log des Routers, „neu abfragen“ meldete kurz nach einem anderen Abruf alte Daten als fertig.
 - [x] **Anmeldung nach einem Neustart** bei nur einem Router (im selben Test gefunden und behoben).
 
 ### Offen aus 1.59.6 (LLM-Konnektor #149, NI-Router-Adressen #150)

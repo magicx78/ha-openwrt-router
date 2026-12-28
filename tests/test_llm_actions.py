@@ -6,6 +6,7 @@ service calls are recorded and no router API is ever touched directly.
 
 from __future__ import annotations
 
+from datetime import UTC, datetime
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
@@ -134,6 +135,8 @@ async def test_interrupting_actions_ask_first(world, name, args, expected) -> No
     assert pressed(world) == []
     assert world.audit.actions[-1][2]["result"] == "needs_confirmation"
 
+    if name == "set_wifi_network":  # the entity polls after switching
+        world.ap().wifi_radios[0]["enabled"] = False
     body, error = await call(world, name, router=R2, confirm="yes", **args)
     assert not error and body["items"][0]["result"] == "done"
     assert pressed(world) == [expected]
@@ -212,11 +215,47 @@ async def test_unknown_targets(world) -> None:
 async def test_refresh_polls_the_named_router_only(world) -> None:
     body, error = await call(world, "refresh_routers", router=R2)
     assert not error and [i["router_id"] for i in body["items"]] == [R2]
-    assert world.coordinators[E2].async_request_refresh.await_count == 1
-    assert world.coordinators["e1"].async_request_refresh.await_count == 0
+    assert world.coordinators[E2].async_refresh.await_count == 1
+    assert world.coordinators["e1"].async_refresh.await_count == 0
     body, _error = await call(world, "refresh_routers")
     assert len(body["items"]) == 2
-    assert world.coordinators["e1"].async_request_refresh.await_count == 1
+    assert world.coordinators["e1"].async_refresh.await_count == 1
+
+
+async def test_refresh_says_when_a_router_did_not_answer(world) -> None:
+    """Real poll or not: never the old data as if it were new (2026-12-28)."""
+    body, _error = await call(world, "refresh_routers", router=R2)
+    assert body["items"][0]["new_data"] is False
+
+    def poll() -> None:
+        world.ap().last_seen = datetime(2030, 1, 1, tzinfo=UTC)
+
+    world.coordinators[E2].async_refresh.side_effect = poll
+    body, _error = await call(world, "refresh_routers", router=R2)
+    assert body["items"][0]["new_data"] is True
+
+
+async def test_switching_answers_with_the_state_after_it(world) -> None:
+    """The poll of the entity can still be waiting: then poll here."""
+    coordinator = world.coordinators[E2]
+    args = {"router": R2, "network": "wifinet3", "state": "on"}
+
+    def poll() -> None:
+        world.ap().wifi_radios[1]["enabled"] = True
+
+    coordinator.async_refresh.side_effect = poll
+    body, error = await call(world, "set_wifi_network", **args)
+    assert not error and body["items"][0]["enabled"] is True
+    assert coordinator.async_refresh.await_count == 1
+
+    # already in the data: no second poll
+    await call(world, "set_wifi_network", **args)
+    assert coordinator.async_refresh.await_count == 1
+
+    # the router does not answer after the switching
+    coordinator.last_update_success = False
+    body, _error = await call(world, "set_wifi_network", **args)
+    assert body["items"][0]["enabled"] is None
 
 
 async def test_package_check_returns_names(world) -> None:
@@ -307,6 +346,8 @@ def test_audit_limit_and_one_entry_per_action() -> None:
     assert audit._api.emit.call_count == 2
     emitted = audit._api.emit.call_args
     assert emitted.args == ("llm_connector.action",)
+    # filtered by router in the diagnostics and the panel
+    assert emitted.kwargs["router_id"] == R2
     assert emitted.kwargs["dedup_key"] is None
     assert audit.counters["actions"] == 2
 

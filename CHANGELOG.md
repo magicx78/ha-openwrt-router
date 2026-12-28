@@ -22,6 +22,13 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 - **DuckDNS stand fälschlich auf „error“, wenn der Router `wget` benutzt.** `wget` schreibt auch Erfolge in die
   Fehlerdatei; das zählt nicht mehr als Fehler.
+- **Aktionen über den KI-Zugang fehlten im Audit-Log des Routers.** Sie standen nur im allgemeinen Log, weil der
+  Eintrag den Router nur in den Einzelheiten nannte. Jetzt gehören Einträge `llm_connector.action` zum Router und
+  erscheinen auch in seiner Diagnose. Ältere Einträge bleiben, wie sie sind.
+- **KI-Zugang: „neu abfragen“ fragte nicht immer neu ab.** Kam der Aufruf kurz nach einem anderen Abruf, meldete er
+  sofort „done“ mit den alten Daten. Nach dem Schalten eines WLANs sah es dann so aus, als habe es nicht geklappt.
+  Jetzt wartet `refresh_routers` auf einen echten Abruf (`new_data` sagt, ob der Router geantwortet hat), und
+  `set_wifi_network` nennt mit `enabled` den Zustand, den der Router danach meldet.
 
 ## [1.69.2] - 2026-12-28
 

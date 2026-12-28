@@ -203,7 +203,14 @@ class LlmAudit:
         if self._closed or trace.get("result") == RESULT_ASKED:
             return
         self.counters["actions"] += 1
-        self._write(EVENT_ACTION, user_id, {"tool": tool, **trace}, severity="warning")
+        self._write(
+            EVENT_ACTION,
+            user_id,
+            {"tool": tool, **trace},
+            severity="warning",
+            # On the event itself: the audit is filtered by it (diagnostics, panel).
+            router_id=trace.get("router_id"),
+        )
 
     def flush(self) -> None:
         """Write the summaries of hours that are over (the periodic tick)."""
@@ -285,6 +292,7 @@ class LlmAudit:
         *,
         severity: str,
         dedup_key: str | None = None,
+        router_id: str | None = None,
     ) -> bool:
         api = self._api
         if api is None or getattr(self._core, "closed", False):
@@ -304,6 +312,7 @@ class LlmAudit:
                 source=MODULE,
                 severity=Severity(severity),
                 actor=actor,
+                router_id=router_id,
                 dedup_key=dedup_key,
                 data=data,
             )
