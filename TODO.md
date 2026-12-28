@@ -260,13 +260,6 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
       gilt eine 0 als echte 0, sobald ein Client desselben Radios im Fenster Retries > 0
       hatte; `rf.retry_high` braucht mindestens 50 % der Clients gemessen (Startwerte). An
       mt76 mit und ohne WED prüfen, ob ein Radio mit WED nie Retries > 0 meldet. (WiFi RF)
-- [ ] **Lastschübe an Access Points klären:** Seit dem 2026-12-28 mittags steigt die Last an Gateway und drei Access Points
-      etwa alle 8,4 Minuten für ein bis zwei Minuten (5-Minuten-Wert im Mittel 12 bis 25 % statt 2 bis 10 %, Spitzen der
-      letzten Minute bis 80 %). Weder die Tests vom Router aus noch die Funkanalyse sind es (Gegenprobe in
-      `docs/plans/2026-12-21-wlan-funkanalyse-last.md`, Abschnitt 6.1). Es beginnt und endet zusammen mit dem Aus- und Einschalten
-      von WLANs oder einem Neustart. Vermutung: usteer, das jede Sekunde alle WLANs abfragt. Offen: an einem Gerät
-      einmal eine Minute lang `top` lesen (nur lesend, mit Freigabe): Welcher Prozess ist es, und wie viel echte
-      Rechenzeit kostet er? (Network Diagnostics / Netzwerkdiagnose)
 - [ ] **Schwellen an echten Daten abstimmen:** Gewichte und Punktetabellen des Werts,
       Baseline-Schwellen und Lernzeit sind begründete Annahmen. (Network Diagnostics / Netzwerkdiagnose)
 - [ ] **Live-Prüfung gegen echte Router, Ziele und eine echte Home-Assistant-Instanz** (nur mit
@@ -301,7 +294,12 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 
 ## Machbar ohne echte Hardware
 
-Kann sofort gebaut werden. Zurzeit nichts offen.
+Kann sofort gebaut werden.
+
+- [ ] **Echte Prozessor-Auslastung zeigen:** „CPU-Last“ ist der Load des Routers geteilt durch die Kerne und kann
+  regelmäßig ausschlagen, obwohl der Prozessor kaum arbeitet (docs/plans/2026-12-21-wlan-funkanalyse-last.md, Abschnitt 6.1).
+  Bauen: Rechenzeit aus `/proc/stat` zwischen zwei Abfragen, dafür ein Leserecht mehr in der Rechte-Datei. Drosselung und
+  Hinweise zur hohen Last sollen dann diesen Wert nehmen, ohne ihn wie bisher den Load. (Network Diagnostics / Netzwerkdiagnose)
 
 ## In einem eigenen Thread oder Pull-Request
 
