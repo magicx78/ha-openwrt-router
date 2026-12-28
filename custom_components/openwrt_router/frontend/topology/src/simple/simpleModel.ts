@@ -189,7 +189,7 @@ export function kindOfAlert(alert: Pick<Alert, 'id'>): string {
   return RULES.find(([id]) => alert.id === id || (id.endsWith('-') && alert.id.startsWith(id)))?.[1] ?? 'other';
 }
 
-/** The counted problems, grouped by kind; the counts add up to `problems.total`. */
+/** The counted problems, grouped by kind; the counts add up to `problems.total`. Reception comes as an uncounted hint. */
 export function plainProblems(problems: Problems): PlainProblem[] {
   const groups = new Map<string, PlainProblem>();
   const add = (kind: string, name: string, bad: boolean) => {
@@ -205,7 +205,9 @@ export function plainProblems(problems: Problems): PlainProblem[] {
     add(off ? 'gatewayDown' : 'routerWarn', problems.statusGateway.name, off);
   }
   for (const ap of problems.statusAPs) add(ap.status === 'offline' ? 'routerDown' : 'routerWarn', ap.name, ap.status === 'offline');
-  for (const c of problems.statusClients) add(c.status === 'offline' ? 'deviceDown' : 'reception', c.name, c.status === 'offline');
+  for (const c of problems.statusClients) add('deviceDown', c.name, true);
+  for (const a of problems.hints) if (kindOfAlert(a) === 'reception') add('reception', a.nodeName, false);
+  for (const c of problems.hintClients) add('reception', c.name, false);
 
   return [...groups.values()]
     .map(g => ({ ...g, title: KINDS[g.key].title(g.count) }))

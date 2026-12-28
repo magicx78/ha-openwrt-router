@@ -33,9 +33,8 @@ function ClientIcon({ category }: { category: Client['category'] }) {
 }
 
 export function AlertsView({ data, onSelectGateway, onSelectAP, onSelectClient, children }: Props) {
-  const { critical, warning, statusGateway, statusAPs, statusClients, hints, total } = useProblems(data);
-  const offlineClients = statusClients.filter(c => c.status === 'offline');
-  const warningClients = statusClients.filter(c => c.status === 'warning');
+  const { critical, warning, statusGateway, statusAPs, statusClients, hints, hintClients, total } = useProblems(data);
+  const hintCount = hints.length + hintClients.length;
 
   // Build AP name lookup
   const apNames = new Map<string, string>();
@@ -52,7 +51,7 @@ export function AlertsView({ data, onSelectGateway, onSelectAP, onSelectClient, 
     if (alert.nodeType === 'client') { const cl = clientById.get(alert.nodeId); if (cl) onSelectClient(cl); }
   }
 
-  if (total === 0 && hints.length === 0) {
+  if (total === 0 && hintCount === 0) {
     return (
       <div className="topo-view">
         <div className="view-header">
@@ -74,7 +73,7 @@ export function AlertsView({ data, onSelectGateway, onSelectAP, onSelectClient, 
         <span className="view-title">Alarme</span>
         <span className={`view-count${total > 0 ? ' alert-count' : ''}`}>
           {countLabel(total, 'Problem', 'Probleme')}
-          {hints.length > 0 && ` · ${countLabel(hints.length, 'Hinweis', 'Hinweise')}`}
+          {hintCount > 0 && ` · ${countLabel(hintCount, 'Hinweis', 'Hinweise')}`}
         </span>
       </div>
 
@@ -126,23 +125,9 @@ export function AlertsView({ data, onSelectGateway, onSelectAP, onSelectClient, 
       )}
 
       {/* ── Offline clients ── */}
-      {offlineClients.length > 0 && (
-        <AlertSection heading={countLabel(offlineClients.length, 'Client offline', 'Clients offline')} severity="offline">
-          {offlineClients.map(c => (
-            <AlertClientRow
-              key={c.id}
-              client={c}
-              apName={apNames.get(c.apId) ?? c.apId}
-              onClick={() => onSelectClient(c)}
-            />
-          ))}
-        </AlertSection>
-      )}
-
-      {/* ── Warning clients ── */}
-      {warningClients.length > 0 && (
-        <AlertSection heading={countLabel(warningClients.length, 'Client mit Warnung', 'Clients mit Warnung')} severity="warning">
-          {warningClients.map(c => (
+      {statusClients.length > 0 && (
+        <AlertSection heading={countLabel(statusClients.length, 'Client offline', 'Clients offline')} severity="offline">
+          {statusClients.map(c => (
             <AlertClientRow
               key={c.id}
               client={c}
@@ -154,10 +139,13 @@ export function AlertsView({ data, onSelectGateway, onSelectAP, onSelectClient, 
       )}
 
       {/* ── Hints (severity info): listed, not counted as problems ── */}
-      {hints.length > 0 && (
-        <AlertSection heading={countLabel(hints.length, 'Hinweis (kein Problem)', 'Hinweise (keine Probleme)')} severity="info">
+      {hintCount > 0 && (
+        <AlertSection heading={countLabel(hintCount, 'Hinweis (kein Problem)', 'Hinweise (keine Probleme)')} severity="info">
           {hints.map(alert => (
             <AnomalyRow key={alert.id} alert={alert} onClick={() => handleAlertClick(alert)} />
+          ))}
+          {hintClients.map(c => (
+            <AlertClientRow key={c.id} client={c} apName={apNames.get(c.apId) ?? c.apId} onClick={() => onSelectClient(c)} />
           ))}
         </AlertSection>
       )}

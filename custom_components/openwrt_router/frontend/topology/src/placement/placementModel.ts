@@ -1,7 +1,8 @@
 /** placementModel.ts — plain words for the walk with a phone (docs/router-placement.md). */
 
+import { clientDisplayName, macTail } from '../utils/clientName';
 import type { Tone } from '../simple/simpleModel';
-import type { Overview, PlacementAdvice, Quality, Room, Sample } from './placementApi';
+import type { Found, Overview, PlacementAdvice, Quality, Room, Sample, WalkDevice } from './placementApi';
 
 /** The same three words as in the device list of "Einfach". */
 export const QUALITY_WORD: Record<Quality, string> = {
@@ -104,4 +105,26 @@ export function placementError(status: number | null, reason?: 'keep'): string {
   if (reason === 'keep' && status === 409) return 'Das waren zu wenige Messwerte. Bleib kurz stehen und miss noch einmal.';
   if (status === 403) return 'Das dürfen nur Administratoren.';
   return 'Home Assistant antwortet gerade nicht. Es geht von selbst weiter, sobald die Verbindung wieder da ist.';
+}
+
+// ── Which device is in the hand? ─────────────────────────────────────────
+
+/** A name to recognise; without one it says so, the end of the address tells two of them apart. */
+export function deviceName(d: WalkDevice): string {
+  if (d.name || d.vendor || !d.private) return clientDisplayName({ mac: d.mac, haName: d.name ?? undefined, manufacturer: d.vendor ?? undefined });
+  return `Gerät ohne Namen (${macTail(d.mac)})`;
+}
+
+/** Where it is, so that two "iPhone" are not the same line. */
+export function deviceWhere(d: WalkDevice): string {
+  const near = d.quality === 'unknown' ? '' : `, Empfang ${QUALITY_WORD[d.quality]}`;
+  const since = d.joined_s === undefined ? '' : `, seit ${d.joined_s} Sekunden`;
+  return `am Router ${d.router}${near}${since}`;
+}
+
+export function foundText(found: Found): string {
+  if (found.devices.length > 0) return 'Diese Geräte haben sich gerade neu verbunden. Tippe auf deins:';
+  return found.unreadable > 0
+    ? 'Kein neu verbundenes Gerät gefunden, und mindestens ein Router antwortet nicht. Versuche es noch einmal.'
+    : 'Kein neu verbundenes Gerät gefunden. Schalte das WLAN am Handy aus, warte 5 Sekunden, schalte es ein und tippe dann noch einmal.';
 }

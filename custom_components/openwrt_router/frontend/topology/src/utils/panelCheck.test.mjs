@@ -68,11 +68,11 @@ test('health pill: red only for critical problems, not for many warnings', () =>
   assert.match(bar(0, 0), /health-ok/);
 });
 
-test('alerts: German plural and the reason of a client warning', () => {
+test('alerts: German plural and the reason of a client hint', () => {
   const html = render(M.AlertsView, {
     data: net([client('a'), client('b')]), onSelectGateway: noop, onSelectAP: noop, onSelectClient: noop,
   });
-  assert.match(html, />2 Clients mit Warnung</);
+  assert.match(html, /0 Probleme · 2 Hinweise</);
   assert.match(html, /Signal mäßig: -73 dBm · 192\.0\.2\.50/);
 });
 

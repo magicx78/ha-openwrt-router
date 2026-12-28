@@ -4373,6 +4373,16 @@ button.diag-table__row:hover { background: var(--surface-hover); }
    ENTERPRISE VIEW — sub-tab container (components/EnterpriseView.tsx) and the
    phone tab bar's scroll hint. Appended block; keep it last.
    ============================================================================ */
+/* 1.73.0: groups above the tabs; they wrap, so none is ever out of sight. */
+.ent-groups { display: flex; flex-wrap: wrap; gap: 8px; flex-shrink: 0; }
+.ent-group {
+  min-height: 40px; padding: 6px 14px; cursor: pointer;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-xs);
+  background: transparent; color: var(--text-secondary); font: inherit; font-size: 13px; font-weight: 600;
+}
+.ent-group:hover { color: var(--text-primary); }
+.ent-group.active { color: var(--text-strong); border-color: var(--acid); background: var(--surface-hover); }
+.ent-group:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
 .ent-tabs {
   display: flex; gap: 4px; overflow-x: auto; flex-shrink: 0;
   scrollbar-width: none; border-bottom: 1px solid var(--border);

@@ -235,7 +235,7 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
 
         {plain.length > 0 && (
           <section className="simple-card">
-            <h2>Was ist los?</h2>
+            <h2>{problems.total > 0 ? 'Was ist los?' : 'Gut zu wissen'}</h2>
             <ul className="simple-list">
               {plain.map(p => <ProblemCard key={p.key} problem={p} />)}
             </ul>
