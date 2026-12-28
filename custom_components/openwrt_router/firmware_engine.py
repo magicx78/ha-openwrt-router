@@ -43,6 +43,7 @@ from .api import (
     OpenWrtHostKeyError,
     OpenWrtTimeoutError,
 )
+from .change_log import Change
 from .const import DOMAIN, is_switch_entry
 from .core_errors import ConfigApiError
 from .core_guard import FLEET_ROUTER_ID
@@ -428,7 +429,8 @@ class FirmwareUpdater:
                 ManualAction.ROUTER_FIRMWARE,
                 TARGET_SYSTEM,
                 Context(user_id=actor.user_id),
-            ):
+            ) as outcome:
+                outcome.note(Change(kind="router.owut", ref="owut", final=True))
                 _LOGGER.info("Installing owut on %s, as asked", item.title)
                 reply = await self._async_ask(
                     router_id, shell.prepare_command(), self.timing.check
@@ -573,7 +575,16 @@ class FirmwareUpdater:
             ManualAction.ROUTER_FIRMWARE,
             TARGET_SYSTEM,
             context,
-        ):
+        ) as outcome:
+            outcome.note(
+                Change(
+                    kind="router.firmware",
+                    ref="firmware",
+                    before=item.installed,
+                    after=item.target,
+                    final=True,
+                )
+            )
             await self._async_step(item, Step.CHECKING)
             before = await self._async_ask(router_id, shell.state_command())
             if before.values.get("version") != item.installed:

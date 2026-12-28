@@ -46,6 +46,7 @@ from .api import (
     OpenWrtResponseError,
     OpenWrtTimeoutError,
 )
+from .change_log import async_get_changes
 from .client_engine import async_get_client_stability, async_unload_client_stability
 from .const import (
     CONF_PROTOCOL,
@@ -155,6 +156,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
             "The Time Machine actions could not be registered (%s)",
             type(err).__name__,
         )
+    # The list of changes: before everything that writes to a router.
+    try:
+        from .change_log import async_setup_changes
+
+        await async_setup_changes(hass)
+    except Exception as err:  # noqa: BLE001 - the routers work without it
+        _LOGGER.warning("No list of changes (%s)", type(err).__name__)
     # Firmware updates from the panel (locked: firmware_engine.FIRMWARE_RELEASED).
     try:
         from .firmware_engine import async_get_updater
@@ -1504,6 +1512,9 @@ async def async_remove_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> 
     except Exception as err:  # noqa: BLE001 - the removal goes on
         _LOGGER.warning("Wi-Fi night rest not cleaned up (%s)", type(err).__name__)
     await _async_remove_entry_router(hass, entry)
+    # The list of changes: a removed router takes its changes with it
+    if (changes := async_get_changes(hass)) is not None:
+        changes.forget_router(entry.entry_id)
     # Weekly report: the removed router's records and rows go too
     try:
         from .weekly_engine import async_get_weekly_report

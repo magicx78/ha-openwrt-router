@@ -37,6 +37,14 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_track_time_change
 from homeassistant.helpers.storage import Store
 
+from .change_log import (
+    ORIGIN_TUNING,
+    Change,
+    ChangeError,
+    ChangeUnknownError,
+    Item,
+    async_register_undo,
+)
 from .const import DOMAIN
 from .wifi_tune import CLASS_AUTO, NARROW_FROM, NARROW_TO
 from .wifi_tune_run import (
@@ -218,6 +226,7 @@ class RouterWriter:
                 TARGET_WIFI,
                 self._context,
             ) as outcome:
+                outcome.note(self._change(KIND_WIDTH, key, today, width))
                 section = await self._section(
                     api, key, channel, None if known else today
                 )
@@ -249,7 +258,11 @@ class RouterWriter:
                 TARGET_WIFI,
                 self._context,
             ) as outcome:
-                section = await self._section(api, (entry_id, phy), channel)
+                key = (entry_id, phy)
+                outcome.note(
+                    self._change(KIND_CHANNEL, key, self._seen.get(key), channel)
+                )
+                section = await self._section(api, key, channel)
                 done = bool(section) and await async_set_radio_channel(
                     api, section, channel
                 )
@@ -258,6 +271,78 @@ class RouterWriter:
             # Self-Healing works on this router right now
             return False
         return done
+
+    def _change(
+        self, kind: str, key: tuple[str, str], before: int | None, after: int
+    ) -> Change:
+        """For the list of changes; without a known old value no way back."""
+        channel = self._seen.get(key) or 0
+        return Change(
+            kind=kind,
+            ref=key[1],
+            before=before,
+            after=after,
+            detail={"band": "2.4g" if channel <= 14 else "5g"},
+            origin=ORIGIN_TUNING if self._context is None else None,
+            final=before is None,
+        )
+
+    async def async_put_back(self, item: Item) -> None:
+        """Take one channel or width of the list of changes back."""
+        phy, value = item.ref, item.before
+        channel = await self.read_channel(item.entry_id, phy)
+        if channel is None:
+            raise ChangeError("no_answer")
+        if item.kind == KIND_CHANNEL:
+            if channel != item.after:
+                raise ChangeError("is_changed")
+            done = await self.set_channel(item.entry_id, phy, value)
+        else:
+            key = (item.entry_id, phy)
+            today = self._width.get(key)
+            if today != item.after:
+                raise ChangeError("is_changed")
+            entry = self._entry(item.entry_id)
+            # finds the radio's section and standard: widening is only
+            # allowed on a radio that is known for certain
+            await self._section(entry.runtime_data.api, key, channel, today)
+            done = await self.set_width(item.entry_id, phy, value)
+        if not done:
+            raise ChangeError("action_failed")
+
+
+KIND_CHANNEL: Final = "wifi.channel"
+KIND_WIDTH: Final = "wifi.width"
+
+
+async def _radio_state(hass: HomeAssistant, item: Item) -> int:
+    """Channel or width of the last poll."""
+    from .fleet import radios_of
+
+    entry = hass.config_entries.async_get_entry(item.entry_id)
+    coordinator = getattr(getattr(entry, "runtime_data", None), "coordinator", None)
+    found = [r for r in radios_of(item.entry_id, "", coordinator) if r.phy == item.ref]
+    if len(found) != 1:
+        raise ChangeUnknownError
+    return int(found[0].channel if item.kind == KIND_CHANNEL else found[0].width)
+
+
+async def _radio_back(hass: HomeAssistant, item: Item, context: Context) -> None:
+    from .wifi_pass_engine import wifi_password_running
+
+    tuning = async_get_auto_channel(hass)
+    if wifi_password_running(hass) or (tuning is not None and tuning.running):
+        raise ChangeError("busy")
+    await RouterWriter(hass, context).async_put_back(item)
+
+
+@callback
+def async_register_radio_undo(hass: HomeAssistant) -> None:
+    """Channel and width can be taken back from the list of changes."""
+    for kind in (KIND_CHANNEL, KIND_WIDTH):
+        async_register_undo(
+            hass, kind, state=_radio_state, undo=_radio_back, asks_router=False
+        )
 
 
 def _htmode(value: Any) -> tuple[str, int]:

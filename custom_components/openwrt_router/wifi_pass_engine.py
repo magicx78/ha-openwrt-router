@@ -43,6 +43,7 @@ from homeassistant.helpers.storage import Store
 
 from . import wifi_pass_shell as shell
 from .api import OpenWrtAuthError, async_wifi_password_command
+from .change_log import Change
 from .const import (
     CLIENT_KEY_HOSTNAME,
     CLIENT_KEY_MAC,
@@ -460,6 +461,16 @@ class WifiPassword:
                 )
                 for entry_id in plan
             ]
+            for entry_id, outcome in zip(plan, outcomes, strict=True):
+                # The old password is not kept, so there is no way back.
+                outcome.note(
+                    Change(
+                        kind="wifi.password",
+                        ref=run.ssid,
+                        name=run.ssid,
+                        final=True,
+                    )
+                )
             state = FAILED
             try:
                 state = await self._async_locked(run, plan, password)

@@ -1,0 +1,74 @@
+/**
+ * changeApi.ts — types and client of /api/openwrt_router/changes
+ * (docs/changes.md), administrators only.
+ */
+
+import { apiRequest, TopologyFetchError, type HassLike } from '../api';
+
+export type ChangeStatus = 'undoable' | 'back' | 'superseded' | 'changed' | 'offline' | 'unknown' | 'final';
+
+export interface ChangeRow {
+  id: string;
+  /** Seconds since 1970. */
+  ts: number;
+  action: string;
+  kind: string;
+  name: string;
+  before: unknown;
+  after: unknown;
+  detail: Record<string, unknown>;
+  bands: string[];
+  routers: string[];
+  /** Technical names on the routers, for "Experte". */
+  refs: string[];
+  origin: string;
+  user: string | null;
+  /** false: the router did not confirm the write. */
+  ok: boolean;
+  status: ChangeStatus;
+  /** Ask once more before taking it back. */
+  confirm: boolean;
+  /** This row took another one back. */
+  undo_of: string | null;
+  undone_at: number | null;
+  /** The row that brings the change in again. */
+  redo: string | null;
+  redo_confirm: boolean;
+}
+
+export interface ChangeApi {
+  load(): Promise<ChangeRow[]>;
+  undo(id: string, confirmed: boolean): Promise<ChangeRow[]>;
+}
+
+export function createChangeApi(getHass: () => HassLike | null): ChangeApi {
+  const rows = (body: { changes: ChangeRow[] }) => body.changes;
+  return {
+    load: () => apiRequest<{ changes: ChangeRow[] }>(getHass, 'GET', 'openwrt_router/changes').then(rows),
+    undo: (id, confirmed) => apiRequest<{ changes: ChangeRow[] }>(getHass, 'POST', 'openwrt_router/changes/undo', { id, confirmed }).then(rows),
+  };
+}
+
+export function changeErrorCode(err: unknown): string | undefined {
+  return err instanceof TopologyFetchError ? err.code : undefined;
+}
+
+export function changeErrorText(err: unknown): string {
+  switch (changeErrorCode(err)) {
+    case 'busy': return 'Gerade läuft schon eine andere Änderung. Versuche es in ein paar Minuten noch einmal.';
+    case 'repair_running': return 'Die Selbstheilung arbeitet gerade an diesem Router. Versuche es in ein paar Minuten noch einmal.';
+    case 'tunnel_in_use': return 'Über dieses VPN ist gerade jemand verbunden. Tippe innerhalb einer Minute noch einmal, wenn es trotzdem aus soll.';
+    case 'link_off_blocked': return 'Über dieses WLAN sind Router miteinander verbunden. Es bleibt an, damit keiner den Anschluss verliert.';
+    case 'pause_not_allowed':
+    case 'remote_not_allowed':
+    case 'authorization_denied': return 'Das dürfen nur Administratoren.';
+    case 'unsaved_changes': return 'Auf dem Router warten noch ungespeicherte Änderungen. Speichere oder verwirf sie zuerst dort.';
+    case 'is_superseded': return 'Das wurde danach noch einmal geändert. Nimm zuerst die neuere Änderung zurück.';
+    case 'is_changed': return 'Auf dem Router ist es inzwischen anders eingestellt. Es wurde nichts geändert.';
+    case 'is_back': return 'Es ist schon wieder wie vorher.';
+    case 'is_offline':
+    case 'is_unknown':
+    case 'no_answer': return 'Der Router antwortet gerade nicht. Sieh in ein paar Minuten nach, ob es geklappt hat.';
+    default: return 'Das hat nicht geklappt. Bitte versuche es noch einmal.';
+  }
+}
