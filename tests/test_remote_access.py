@@ -676,7 +676,10 @@ async def test_switches_go_with_the_option_and_with_the_forward() -> None:
     world = World(Router(forward()), poll(), port_switches=True)
     gone = SimpleNamespace(unique_id="gw_remote_port_old", entity_id="switch.old")
     other = SimpleNamespace(unique_id="gw_remote_ddns", entity_id="switch.ddns")
-    world.old = [gone, other]
+    status = SimpleNamespace(
+        unique_id="gw_remote_ports_status", entity_id="sensor.ports"
+    )
+    world.old = [gone, other, status]
     await world.setup()
     world.registry.async_remove.assert_called_once_with("switch.old")
 
@@ -686,7 +689,8 @@ async def test_switches_go_with_the_option_and_with_the_forward() -> None:
         patch.object(re_.er, "async_entries_for_config_entry", return_value=world.old),
     ):
         re_.async_remove_port_entities(world.hass, "gw")
-    registry.async_remove.assert_called_once_with("switch.old")
+    removed = [c.args[0] for c in registry.async_remove.call_args_list]
+    assert removed == ["switch.old", "sensor.ports"]
 
 
 async def test_the_real_question_opens_and_closes_a_connection() -> None:
