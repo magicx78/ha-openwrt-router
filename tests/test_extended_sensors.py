@@ -134,6 +134,8 @@ class TestOptionsFlow:
         )
         assert keys - llm_keys == {
             "allow_link_off",
+            # Port forwards as switches: per router, off by default.
+            "port_switches",
             "away_delay",
             CONF_EXTENDED_WIFI_SENSORS,
             CONF_TOPOLOGY_PORT_DEBUG,

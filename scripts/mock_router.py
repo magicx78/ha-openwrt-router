@@ -99,6 +99,7 @@ RESPONSES = {
                 "l3_device": "wg0",
                 "up": True,
                 "uptime": 86000,
+                "autostart": True,
                 "proto": "wireguard",
                 "ipv4-address": [{"address": "192.0.2.1", "mask": 24}],
             },
@@ -201,6 +202,70 @@ RESPONSES = {
     },
 }
 
+# Remote access (docs/remote-access.md): DDNS, a tunnel and port forwards that
+# keep what is switched. All names and addresses are invented.
+DDNS_CONFIG = "".join(
+    f"config service '{name}'\n\toption enabled '1'\n"
+    f"\toption service_name 'duckdns.org'\n\toption domain '{name}.example.org'\n\n"
+    for name in ("haus", "garten")
+)
+DDNS = {"running": True}
+FIREWALL = {
+    "cfg01": {".type": "zone", ".index": 0, "name": "lan", "network": ["lan"]},
+    "cfg02": {".type": "zone", ".index": 1, "name": "wan", "network": ["wan"]},
+    "cfg03": {
+        ".type": "redirect", ".index": 2, "name": "Webseite", "src": "wan",
+        "dest": "lan", "target": "DNAT", "proto": "tcp", "src_dport": "40080",
+        "dest_ip": "127.0.0.1", "dest_port": "8088",
+    },
+    "cfg04": {
+        ".type": "redirect", ".index": 3, "name": "Alter Test", "src": "wan",
+        "dest": "lan", "target": "DNAT", "proto": "tcp", "src_dport": "40081",
+        "dest_ip": "127.0.0.1", "dest_port": "9", "enabled": "0",
+    },
+}
+STAGED = {}
+
+
+def remote_access(obj, method, params):
+    """The answer for DDNS, wg0 and the firewall; None = not one of them."""
+    if obj == "network.interface.wg0" and method in ("up", "down"):
+        for row in RESPONSES[("network.interface", "dump")]["interface"]:
+            if row["interface"] == "wg0":
+                row["up"] = row["autostart"] = method == "up"
+        return [0, {}]
+    if (obj, method) == ("rc", "init") and params.get("name") == "ddns":
+        DDNS["running"] = params.get("action") == "start"
+        return [0, {}]
+    if (obj, method) == ("service", "list"):
+        run = {name: {"running": True} for name in ("haus", "garten")}
+        dnsmasq = {"instances": {"cfg01411c": {"running": True, "pid": 1}}}
+        ddns = {"instances": run if DDNS["running"] else {}}
+        return [0, {"dnsmasq": dnsmasq, "ddns": ddns}]
+    if obj == "file" and method == "read" and "ddns" in params.get("path", ""):
+        path = params["path"]
+        if path == "/etc/config/ddns":
+            return [0, {"data": DDNS_CONFIG}]
+        if path.endswith(".ip"):
+            return [0, {"data": "198.51.100.99\n"}]
+        if path.endswith(".update"):
+            return [0, {"data": "82800\n"}]
+        return [4, None]
+    if obj == "uci" and params.get("config") == "firewall":
+        if method == "get":
+            return [0, {"values": FIREWALL}]
+        if method == "set":
+            STAGED[params["section"]] = params["values"]
+        elif method == "commit":
+            for section, values in STAGED.items():
+                FIREWALL[section].update(values)
+            STAGED.clear()
+        elif method == "revert":
+            STAGED.clear()
+        return [0, {}]
+    return None
+
+
 AUTH_ERROR = [6, None]   # UBUS_STATUS_PERMISSION_DENIED
 
 
@@ -227,6 +292,10 @@ class UbusMockHandler(BaseHTTPRequestHandler):
         # All other calls require the valid session token
         if token != MOCK_SESSION_TOKEN:
             self._respond(body.get("id", 1), AUTH_ERROR)
+            return
+
+        if (found := remote_access(obj, method, params)) is not None:
+            self._respond(body.get("id", 1), found)
             return
 
         key = (obj, method)

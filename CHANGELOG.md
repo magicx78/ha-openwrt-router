@@ -4,8 +4,26 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.70.0] - 2026-12-28
+
+### Added
+
+- **WireGuard, DuckDNS und Portfreigaben sehen und schalten** ([docs/remote-access.md](docs/remote-access.md)).
+  - Je WireGuard-Tunnel und für DuckDNS (DynDNS) auf dem Router ein Sensor „… Status“ (läuft, Problem, aus, mit
+    Grund) und ein Schalter. Sie erscheinen von selbst, wenn der Router den Dienst hat.
+  - Neue Option „Portfreigaben als Schalter“ (`port_switches`, je Router, ab Werk aus): ein Schalter je vorhandener
+    Freigabe und ein Sensor, der meldet, wenn der Dienst dahinter nicht mehr antwortet. Angelegt oder gelöscht wird
+    nichts.
+  - Im Panel Knöpfe mit Rückfrage auf den Karten „VPN“, „DynDNS“ (neu) und „Aus dem Internet erreichbar“ und in
+    „Experte“. Der Tab „VPN“ heißt jetzt „VPN & DynDNS“ und zeigt jeden DuckDNS-Eintrag.
+  - Schalten dürfen nur Administratoren und Automationen. Ist gerade jemand über das VPN verbunden, wird erst der zweite
+    Druck angenommen, eine Automation nie. „Aus“ gilt bei VPN und DuckDNS nur bis zum Neustart des Routers.
+  - Blueprint „Fernzugriff gestört“: Meldung bei einer Störung und wenn es wieder geht.
+
 ### Fixed
 
+- **DuckDNS stand fälschlich auf „error“, wenn der Router `wget` benutzt.** `wget` schreibt auch Erfolge in die
+  Fehlerdatei; das zählt nicht mehr als Fehler.
 - **Aktionen über den KI-Zugang fehlten im Audit-Log des Routers.** Sie standen nur im allgemeinen Log, weil der
   Eintrag den Router nur in den Einzelheiten nannte. Jetzt gehören Einträge `llm_connector.action` zum Router und
   erscheinen auch in seiner Diagnose. Ältere Einträge bleiben, wie sie sind.

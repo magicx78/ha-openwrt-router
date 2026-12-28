@@ -57,6 +57,34 @@ test('"Einfach": down, unknown and missing are told apart', () => {
   for (const s of ['missing', 'denied']) assert.match(render('VpnCard', s), /\? Das VPN ist eingeschaltet Wer verbunden ist, ist nicht bekannt/);
 });
 
+test('switched off on purpose is no fault', () => {
+  const html = render('VpnCard', 'off');
+  assert.match(html, /\? Das VPN ist ausgeschaltet/);
+  assert.match(html, /\? DuckDNS ist ausgeschaltet/);
+  assert.match(html, /Einschalten/);
+  assert.doesNotMatch(html, /läuft nicht/);
+  assert.match(render('VpnView', 'down'), /Tunnel gestört: Er sollte laufen/);
+});
+
+test('DuckDNS: a card of its own, also without a VPN; the reason in plain words', () => {
+  assert.match(render('VpnCard', 'ddns'), /✓ DuckDNS läuft/);
+  const html = render('VpnCard', 'ddnsproblem');
+  assert.match(html, /! DuckDNS ist gestört Betroffen: duckdns_garten Seit dem Start des Routers hat der Anbieter keine Adresse angenommen/);
+  assert.doesNotMatch(html, /VPN steht/);
+  assert.match(M.ddnsHead({ name: 'DynDNS', state: null, reason: null, entries: [] }).title, /^Unbekannt/);
+  assert.equal(M.ddnsReason('new code'), 'Der Router nennt keinen Grund.');
+  const view = render('VpnView', 'ddns');
+  for (const s of ['DuckDNS auf Hauptrouter', 'duckdns_haus', 'vor 1 Std.', 'beispiel1.example.org', '198.51.100.99']) assert.ok(view.includes(s), s);
+});
+
+test('buttons, names and addresses are for administrators only', () => {
+  for (const view of ['VpnCard', 'VpnView']) {
+    assert.match(render(view, 'ddns'), /Ausschalten/);
+    assert.doesNotMatch(render(view, 'ddns', false), /Ausschalten(?! gilt)|example\.org|198\.51/);
+  }
+  assert.doesNotMatch(render('VpnCard', 'unreachable'), /Ausschalten|Einschalten/);
+});
+
 test('"Einfach": no card without a VPN or before the first answer', () => {
   assert.equal(render('VpnCard', 'none'), '');
   assert.equal(renderToStaticMarkup(React.createElement(M.VpnCard, { api: M.createMockVpnApi('usual', true) })), '');
@@ -104,7 +132,7 @@ test('"Experte": without a VPN the tab says so', () => {
 test('the tab exists once the panel hands over its client, which only reads', async () => {
   assert.ok(!M.getEnterpriseTabs().some(t => t.id === 'vpn'));
   M.installVpn(M.createMockVpnApi('usual', true));
-  assert.equal(M.getEnterpriseTabs().find(t => t.id === 'vpn')?.title, 'VPN');
+  assert.equal(M.getEnterpriseTabs().find(t => t.id === 'vpn')?.title, 'VPN & DynDNS');
   const calls = [];
   const hass = { callApi: async (...args) => { calls.push(args); return M.mockVpn(); } };
   await M.createVpnApi(() => hass).load();
