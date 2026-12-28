@@ -4,6 +4,14 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.72.0] - 2026-12-28
+
+### Added
+
+- **Neues Handy per QR-Code ins VPN holen** und wieder entfernen, im Panel für Administratoren (Option
+  `vpn_add_devices`, ab Werk aus, [docs/vpn-devices.md](docs/vpn-devices.md)). Der private Schlüssel erscheint nur im
+  QR-Code und wird nirgends gespeichert. Der Tunnel läuft dabei weiter.
+
 ### Changed
 
 - **WLAN-Passwort auf allen Routern ändern ist freigeschaltet.** Karte in „Einfach“, Tab „WLAN-Passwort“ in „Experte“, nur

@@ -26,6 +26,37 @@ export interface VpnPeer {
   allowed_ips?: string[];
 }
 
+/** An access made with the panel (vpn_devices.py). */
+export interface MadeDevice {
+  id: string;
+  name: string;
+  created: number | null;
+}
+
+export interface VpnDevicesInfo {
+  /** Option "vpn_add_devices" of the router. */
+  allowed: boolean;
+  /** Internet names the router keeps up to date. */
+  hosts: string[];
+  made_here: MadeDevice[];
+}
+
+/** The answer comes once; `config` holds the private key of the new device. */
+export interface NewDevice {
+  id: string;
+  name: string;
+  config: string;
+}
+
+export interface NewDeviceRequest {
+  router: string;
+  tunnel: string;
+  name: string;
+  host: string;
+  /** All traffic through the tunnel, not only the way home. */
+  everything: boolean;
+}
+
 export type VpnStatus = 'ok' | 'missing' | 'denied' | 'unreachable' | 'failed';
 
 export interface VpnTunnel {
@@ -38,6 +69,8 @@ export interface VpnTunnel {
   switch?: string | null;
   /** Administrators only: ISO time at which it switches off by itself. */
   open_until?: string | null;
+  /** Administrators only. */
+  devices?: VpnDevicesInfo;
   status: VpnStatus;
   /** Administrators only. */
   listen_port?: number | null;
@@ -91,8 +124,15 @@ export interface VpnData {
 export interface VpnApi {
   load(): Promise<VpnData>;
   setSwitch: SetSwitch;
+  addDevice(request: NewDeviceRequest): Promise<NewDevice>;
+  removeDevice(request: { router: string; id: string }): Promise<unknown>;
 }
 
 export function createVpnApi(getHass: () => HassLike | null): VpnApi {
-  return { load: () => panelRequest(getHass, 'GET', 'vpn'), setSwitch: createSetSwitch(getHass) };
+  return {
+    load: () => panelRequest(getHass, 'GET', 'vpn'),
+    setSwitch: createSetSwitch(getHass),
+    addDevice: request => panelRequest(getHass, 'POST', 'vpn/devices', request),
+    removeDevice: request => panelRequest(getHass, 'POST', 'vpn/devices/remove', request),
+  };
 }

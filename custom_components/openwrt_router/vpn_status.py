@@ -70,7 +70,7 @@ DENIED: Final = "denied"  # the login may not call it
 UNREACHABLE: Final = "unreachable"
 FAILED: Final = "failed"
 
-_ADMIN_TUNNEL: Final = ("listen_port", "switch", "open_until")
+_ADMIN_TUNNEL: Final = ("listen_port", "switch", "open_until", "devices")
 _ADMIN_DDNS_ENTRY: Final = ("domain", "ip")
 _ADMIN_PEER: Final = ("key_hint", "endpoint", "allowed_ips")
 
@@ -322,6 +322,7 @@ async def _router(hass: HomeAssistant, entry: Any) -> dict[str, Any] | None:
     if data is None:
         return None
     from .remote_entities import ddns_uid, open_until, switch_entity_id, tunnel_uid
+    from .vpn_devices import async_devices
 
     ddns = build_ddns(data, time.time(), address_reasons(hass, entry.entry_id, data))
     if ddns is not None:
@@ -359,6 +360,7 @@ async def _router(hass: HomeAssistant, entry: Any) -> dict[str, Any] | None:
         uid = tunnel_uid(entry.entry_id, name)
         tunnel["switch"] = switch_entity_id(hass, uid)
         tunnel["open_until"] = open_until(hass, uid, tunnel["up"])
+        tunnel["devices"] = await async_devices(hass, entry, name, data)
     return {**base, "known": True, "tunnels": tunnels}
 
 

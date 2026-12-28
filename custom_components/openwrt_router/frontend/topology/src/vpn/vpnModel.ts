@@ -6,6 +6,7 @@
  * says who is connected and never claims that somebody is missing.
  */
 
+import { TopologyFetchError } from '../api';
 import type { Ddns, DdnsEntry, VpnData, VpnPeer, VpnRouter, VpnStatus, VpnTunnel } from './vpnApi';
 import { countLabel } from '../utils/format';
 
@@ -170,3 +171,23 @@ export const VPN_OFF = 'Geräte unterwegs kommen dann nicht mehr über das VPN i
 export const VPN_ON = 'Das VPN startet auf dem Router. Deine eingerichteten Geräte können sich dann wieder verbinden.';
 export const DDNS_OFF = 'Ändert sich die Adresse deines Anschlusses, stimmt dein Internet-Name nicht mehr. Nach einem Neustart des Routers, oder wenn er sich neu mit dem Internet verbindet, ist der Dienst wieder an.';
 export const DDNS_ON = 'Der Router meldet deine Internet-Adresse dann wieder an den Anbieter.';
+
+// ── New devices ─────────────────────────────────────────────────────────────
+
+const DEVICE_ERROR: Record<string, string> = {
+  invalid_request: 'Bitte prüfe Name und Internet-Name. Im Namen gehen keine Anführungszeichen.',
+  switched_off: 'Neue Geräte sind in den Optionen dieses Routers nicht erlaubt.',
+  not_found: 'Diesen Tunnel oder dieses Gerät gibt es nicht mehr.',
+  name_used: 'So heißt schon ein Gerät. Nimm einen anderen Namen, oder entferne zuerst das alte.',
+  tunnel_off: 'Das VPN antwortet nicht. Ist es eingeschaltet?',
+  tunnel_is_client: 'Dieses VPN führt nach draußen, zum Beispiel zu einem VPN-Anbieter. Darüber kann niemand nach Hause.',
+  no_address: 'In diesem VPN ist keine Adresse frei, die Home Assistant sicher vergeben kann. Lege das Gerät in LuCI an.',
+  unsaved_changes: 'Auf dem Router liegen Netzwerk-Änderungen, die noch nicht gespeichert sind. Speichere oder verwirf sie zuerst in LuCI.',
+  repair_running: 'Gerade läuft eine Reparatur. Versuche es in ein paar Minuten noch einmal.',
+  not_confirmed: 'Der Router hat das nicht bestätigt. Home Assistant braucht dafür SSH mit denselben Zugangsdaten.',
+};
+
+export function deviceErrorText(err: unknown): string {
+  const code = err instanceof TopologyFetchError ? err.code : undefined;
+  return (code && DEVICE_ERROR[code]) || 'Das hat nicht geklappt. Versuche es in einer Minute noch einmal.';
+}

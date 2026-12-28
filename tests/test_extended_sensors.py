@@ -138,6 +138,7 @@ class TestOptionsFlow:
             "port_switches",
             # Remote access: VPN events (off) and the DDNS address check (on).
             "vpn_events",
+            "vpn_add_devices",
             "ddns_address_check",
             "away_delay",
             CONF_EXTENDED_WIFI_SENSORS,

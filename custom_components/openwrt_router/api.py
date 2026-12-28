@@ -4891,6 +4891,36 @@ class OpenWrtAPI:
         if rc != 0:
             raise OpenWrtResponseError(f"SSH command failed (rc={rc})")
 
+    # A device for WireGuard; only caller: vpn_devices.py. Over SSH only: over
+    # ubus ``uci get network`` would hand out the private key.
+
+    async def _ssh_tunnel(self, command: str) -> tuple[int, str]:
+        rc, out, _err = await self._asyncssh_run(command, timeout=20.0, binary=False)
+        if rc == SUBPROCESS_RC_TIMEOUT:
+            raise OpenWrtTimeoutError("SSH command timed out")
+        return rc, out if isinstance(out, str) else out.decode(errors="replace")
+
+    async def async_read_tunnel_facts(self, interface: str) -> str | None:
+        """See remote_shell.tunnel_facts_command; None: the tunnel is off."""
+        rc, out = await self._ssh_tunnel(remote_shell.tunnel_facts_command(interface))
+        if rc < 0:
+            raise OpenWrtConnectionError(f"SSH not usable (rc={rc})")
+        return out if rc == 0 and out.strip() else None
+
+    async def async_add_tunnel_peer(
+        self, interface: str, section: str, public_key: str, address: str, name: str
+    ) -> int:
+        """Save a new peer; 0 or a code of remote_shell.py."""
+        command = remote_shell.add_peer_command(
+            interface, section, public_key, address, name
+        )
+        return (await self._ssh_tunnel(command))[0]
+
+    async def async_remove_tunnel_peer(self, interface: str, section: str) -> int:
+        """Remove a peer made by async_add_tunnel_peer; 0 or a code."""
+        command = remote_shell.remove_peer_command(interface, section)
+        return (await self._ssh_tunnel(command))[0]
+
     async def async_read_firewall(self) -> dict[str, Any]:
         """``interfaces`` and ``firewall`` as :meth:`async_read_port_openings`."""
         try:

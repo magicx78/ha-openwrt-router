@@ -22,6 +22,8 @@ before(async () => {
         "export { createVpnApi } from './vpnApi';",
         "export { VpnCard } from './VpnCard';",
         "export { VpnView } from './VpnView';",
+        "export { DeviceAccess } from './VpnDevices';",
+        "export { TopologyFetchError } from '../api';",
         "export { installVpn } from './register';",
         "export { getEnterpriseTabs } from '../enterprise/registry';",
       ].join('\n'),
@@ -137,4 +139,36 @@ test('the tab exists once the panel hands over its client, which only reads', as
   const hass = { callApi: async (...args) => { calls.push(args); return M.mockVpn(); } };
   await M.createVpnApi(() => hass).load();
   assert.deepEqual(calls.map(c => c.slice(0, 2)), [['GET', 'openwrt_topology/vpn']]);
+});
+
+test('a new device: only administrators, a hint while it is switched off', () => {
+  assert.match(render('VpnCard', 'idle'), /Neues Handy oder Laptop .* Name des Geräts .* QR-Code erstellen .* Tablet Beispiel/);
+  assert.match(render('VpnView', 'idle'), /QR-Code erstellen/);
+  const off = render('VpnCard', 'usual');
+  assert.match(off, /ab Werk ausgeschaltet/);
+  assert.doesNotMatch(off, /QR-Code erstellen/);
+  assert.doesNotMatch(render('VpnCard', 'idle', false), /Neues Handy|Tablet/);
+  assert.match(render('VpnCard', 'off'), /Schalte das VPN zuerst ein/);
+});
+
+test('the code is shown with a warning, the key never as text', async () => {
+  const device = await M.createMockVpnApi('idle', true).addDevice({ name: 'Handy', host: 'a.example.org' });
+  const html = renderToStaticMarkup(React.createElement(M.DeviceAccess, { device, onHide: () => {} }));
+  assert.match(html, /<svg[^>]*QR-Code für Handy/);
+  assert.match(text(html), /Zeige diesen Code niemandem/);
+  assert.doesNotMatch(text(html), /PrivateKey|xxxx/);
+});
+
+test('a refused device is said in plain words', () => {
+  assert.match(M.deviceErrorText(new M.TopologyFetchError('x', 409, 'tunnel_is_client')), /führt nach draußen/);
+  assert.match(M.deviceErrorText(new M.TopologyFetchError('x', 500, 'other')), /nicht geklappt/);
+  assert.match(M.deviceErrorText(new Error('raw')), /nicht geklappt/);
+});
+
+test('requests for a device go to their own routes', async () => {
+  const calls = [];
+  const api = M.createVpnApi(() => ({ callApi: async (...args) => { calls.push(args); return {}; } }));
+  await api.addDevice({ router: 'gw', tunnel: 'wg0', name: 'a', host: 'b.example.org', everything: false });
+  await api.removeDevice({ router: 'gw', id: 'x' });
+  assert.deepEqual(calls.map(c => [c[0], c[1]]), [['POST', 'openwrt_topology/vpn/devices'], ['POST', 'openwrt_topology/vpn/devices/remove']]);
 });

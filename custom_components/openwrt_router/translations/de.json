@@ -16,6 +16,7 @@
               "wired_presence_away_minutes": "Wartezeit, bis ein Kabelgerät als abwesend gilt",
               "port_switches": "Portfreigaben als Schalter",
               "vpn_events": "VPN-Verbindungen als Ereignis",
+              "vpn_add_devices": "Neue Geräte ins VPN holen",
               "ddns_address_check": "Prüfen, ob DuckDNS auf deinen Anschluss zeigt"
             },
             "data_description": {
@@ -27,6 +28,7 @@
               "wired_presence_away_minutes": "Dazu kommen etwa 5 Minuten, bis der Router ein stilles Gerät vergisst. Empfehlung: 10. Mehr hilft bei Geräten, die viel schlafen, zum Beispiel Druckern.",
               "port_switches": "Jede vorhandene Portfreigabe dieses Routers bekommt einen Schalter, zum Beispiel für Automationen. Angelegt oder gelöscht wird nichts. Empfehlung: aus, außer du willst Ports aus Home Assistant öffnen und schließen.",
               "vpn_events": "Meldet je Tunnel, wenn sich ein Gerät per VPN verbindet oder geht. Der Router wird dafür jede Minute gefragt, und im Verlauf steht dann, wer das VPN wann benutzt hat. Empfehlung: aus, außer du willst eine Nachricht.",
+              "vpn_add_devices": "Administratoren können im Panel ein Handy oder einen Laptop per QR-Code ins WireGuard holen und wieder entfernen. Wer so einen Code hat, kommt in dein Netz. Empfehlung: nur an, solange du es brauchst.",
               "ddns_address_check": "Vergleicht jede halbe Stunde die Adresse deines DuckDNS- oder DynDNS-Namens mit deiner wirklichen Internet-Adresse. Steht noch ein Router davor, fragt Home Assistant dafür seinen eigenen Standort-Dienst. Empfehlung: an."
             }
           },
