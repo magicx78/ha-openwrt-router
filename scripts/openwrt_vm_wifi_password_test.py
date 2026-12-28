@@ -363,9 +363,13 @@ class WifiChecks(vmt.Checks):
             print("     access points", "watched:" if watched else "alone:", seen)
         self.expect("all access points send", seen, ["on"] * 3)
         self.expect("the mesh link is back", self.mesh_age() >= 0, True)
-        self.expect(
-            "the watch cleans up", vm.sh("ls -d /tmp/ha-wifi-wake.* 2>/dev/null"), ""
+        # every restart of a radio makes the watch longer: wait for its end
+        left = vm.sh(
+            "for n in $(seq 150); do set -- /tmp/ha-wifi-wake.*; "
+            '[ -d "$1" ] || break; sleep 1; done; [ -d "$1" ] && echo left || echo gone',
+            240,
         )
+        self.expect("the watch ends and cleans up", left.strip(), "gone")
         vm.sh("wifi up; sleep 12")
 
         # power cut before the confirmation

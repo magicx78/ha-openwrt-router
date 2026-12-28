@@ -166,8 +166,9 @@ def wake_command() -> str:
     """Restart a radio whose access point stays silent; returns at once.
 
     Sent right before a Wi-Fi network is switched on or off on a router with a
-    mesh: it then watches on the router for about half a minute, also when
-    the router is reached over that very mesh. Changes no setting.
+    mesh: it then watches on the router for about half a minute (up to two
+    if it has to restart a radio), also when the router is reached over that
+    very mesh. Changes no setting.
     """
     return (
         _STATUS_OF + _CURE + "W=$(mktemp -d /tmp/ha-wifi-wake.XXXXXX) || exit 1; "
