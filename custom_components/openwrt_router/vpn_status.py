@@ -389,6 +389,8 @@ async def _router(hass: HomeAssistant, entry: Any) -> dict[str, Any] | None:
         tunnel["switch"] = switch_entity_id(hass, uid)
         tunnel["open_until"] = open_until(hass, uid, tunnel["up"])
         tunnel["access"] = None if access is None else access.panel_rows(name)
+        if access is not None:
+            access.fill_networks(tunnel["peers"] or [])
         tunnel["devices"] = await async_devices(hass, entry, name, data)
     return {**base, "known": True, "tunnels": tunnels}
 
