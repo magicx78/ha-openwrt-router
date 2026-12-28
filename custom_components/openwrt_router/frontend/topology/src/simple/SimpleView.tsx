@@ -49,6 +49,8 @@ import { LinksCard } from '../links/LinksCard';
 import type { LinksApi } from '../links/linksModel';
 import { ChoiceCard } from '../choice/ChoiceCard';
 import type { ChoiceApi } from '../choice/choiceModel';
+import { PlacementCard } from '../placement/PlacementCard';
+import type { PlacementApi } from '../placement/placementApi';
 
 interface Props {
   data: TopologyData;
@@ -74,6 +76,8 @@ interface Props {
   /** Router tests; absent in tests of other cards. */
   links?: LinksApi;
   choice?: ChoiceApi;
+  /** Help with placing the routers; administrators only. */
+  placement?: PlacementApi;
   onViewChange: (view: ViewMode) => void;
   /** Opens the expert view on its "Alarme" tab. */
   onOpenAlerts: () => void;
@@ -164,7 +168,7 @@ const HELP: ReadonlyArray<readonly [string, string]> = [
   ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Der Hersteller ist oft der des Funkchips und nicht die Marke auf dem Gerät. „Privat-MAC“ heißt: Das Gerät versteckt seine echte Adresse, das machen viele Handys. Dann ist kein Hersteller erkennbar. Weißt du, was es ist, gib ihm einen Namen (nur Administratoren). Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, security, firmware, usage, heal, tune, backups, links, choice, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, security, firmware, usage, heal, tune, backups, links, choice, placement, onViewChange, onOpenAlerts }: Props) {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [showOthers, setShowOthers] = useState(false);
@@ -288,6 +292,8 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
             </ul>
           </section>
         )}
+
+        {placement && !data.noRouters && <PlacementCard api={placement} />}
 
         {links && !data.noRouters && <LinksCard api={links} />}
 

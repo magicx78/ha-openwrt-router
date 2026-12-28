@@ -13,10 +13,13 @@ Stand: 2026-12-28 · Version: v1.70.0
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (15)
+### Braucht den Nutzer (16)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
+- [ ] **Rundgang mit dem Handy machen** (Karte „Router richtig aufstellen“): erkennt die Seite das Handy von selbst,
+  auch in der Companion-App, passt „schwach“ zu dem, was man im Raum merkt, und hilft der Hinweis?
+  (Hilfe beim Aufstellen)
 - [ ] **Fernzugriff, erstes Schalten am echten Router** (docs/remote-access.md): nur mit Ja des Nutzers, zu Hause und
   nicht über das VPN. DuckDNS aus und an, dann WireGuard, dann eine unwichtige Portfreigabe. (Fernzugriff)
 - [ ] **Karten in der App ansehen.** (Dashboard-Karten)
@@ -61,6 +64,8 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
   jedem Eintrag „ja“? Nur ansehen. (Fernzugriff)
 - [ ] **Geräte ordnen in den Karten ansehen:** „Offline“ mit echten Namen, und nach einem zweiten Neustart von Home
   Assistant steht bei „zuletzt gesehen“ weiter die alte Zeit. (Dashboard-Karten)
+- [ ] **Grenze −70 dBm für den Platz eines weiteren Routers** an einem echten Beispiel prüfen: Router dort aufstellen,
+  danach den schwachen Raum neu messen. (Hilfe beim Aufstellen)
 - [ ] **Funkanalyse an ap3 nach 24 Stunden auswerten:** läuft seit dem 2026-12-27 (Messplan in
   `docs/plans/2026-12-21-wlan-funkanalyse-last.md`, Abschnitt 6). Ausgangswert der 7 Tage davor: 5-Minuten-Last
   im Mittel 1,8 %, höchstens 8,4 %.
@@ -566,6 +571,13 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [x] Lücken an drei Routern geschlossen, mit Ja des Nutzers, nach jedem Schritt nachgemessen (2026-12-28): usteer auf ap4
   neu gestartet (nennt auf 2,4 GHz jetzt die richtigen Nachbarn), usteer auf ap3 nur für das Haupt-WLAN
   eingerichtet (die anderen Router sehen ap3), Haupt-WLAN an ap5 auf 5 GHz nur noch auf Kanal 100. Kein Gerät verloren.
+
+### Hilfe beim Aufstellen (2026-12-28, docs/router-placement.md)
+
+- [x] Tempo und Genauigkeit der Messung an sechs echten Routern geprüft, nur lesend (Zahlen im Dokument).
+- [x] Rundgang mit dem Handy, Empfang je Raum, Rat für schwache Räume; Tests mit simulierten Routern.
+- [ ] Am echten Handy durchs Haus gehen (oben unter „Braucht den Nutzer“).
+- [ ] Grenze −70 dBm für den Platz eines weiteren Routers an einem echten Beispiel prüfen.
 
 ### WLAN-Abstimmung (2026-12-27, docs/wifi-tuning.md)
 

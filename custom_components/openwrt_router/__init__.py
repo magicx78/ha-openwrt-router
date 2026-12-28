@@ -204,6 +204,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await async_setup_panel_layout(hass)
     except Exception as err:  # noqa: BLE001 - the routers work without it
         _LOGGER.warning("No shared topology layout (%s)", type(err).__name__)
+    # Help with placing the routers: rooms measured with a phone.
+    try:
+        from .placement import async_setup_placement
+
+        await async_setup_placement(hass)
+    except Exception as err:  # noqa: BLE001 - the routers work without it
+        _LOGGER.warning("No help with placing routers (%s)", type(err).__name__)
     return True
 
 

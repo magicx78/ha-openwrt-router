@@ -47,6 +47,16 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Neustart, nicht das Gerät. Jetzt steht dort die echte Zeit oder keine. Vor dem Namen steht auch nicht mehr der Name
   des Routers, und der Name aus der Geräteakte gilt auch hier.
 
+### Added
+
+- **Hilfe beim Aufstellen der Router** ([docs/router-placement.md](docs/router-placement.md)). Karte „Router richtig
+  aufstellen“ in „Einfach“, für Administratoren: Mit dem Handy durchs Haus gehen, je Raum kurz stehen bleiben, und
+  die Karte zeigt „gut“, „mittel“ oder „schwach“. Für schwache Räume nennt sie einen Platz für einen weiteren
+  Router. Hing das Handy vermutlich nur am falschen Router, bittet sie zuerst um eine neue Messung. In „Experte“
+  unter Enterprise, „Aufstellen“, mit dBm, Router und Band. Der Empfang kommt vom Router, der das Handy bedient
+  (`iwinfo assoclist`, nur lesend und nur während des Rundgangs). Gespeichert werden Räume, kein Gerät.
+- Bundles neu gebaut, `_PANEL_VERSION` und `_CARDS_VERSION` `20261228-placement-2`.
+
 ## [1.70.0] - 2026-12-28
 
 ### Added

@@ -1,0 +1,68 @@
+/** placementApi.ts — client of /api/openwrt_router/placement (placement.py), administrators only. */
+
+import { apiRequest, type HassLike } from '../api';
+
+export type Quality = 'good' | 'fair' | 'poor' | 'unknown';
+
+export interface Room {
+  id: string;
+  name: string;
+  signal: number;
+  quality: Quality;
+  router: string;
+  band: string | null;
+  at: number;
+  confirmed: boolean;
+  better: string | null;
+  near: string | null;
+}
+
+export interface PlacementAdvice {
+  kind: 'recheck' | 'place_in' | 'place_between';
+  rooms: string[];
+  place: string | null;
+  router: string | null;
+}
+
+export interface Overview {
+  /** The device this page is open on; null when it cannot be told. */
+  device: string | null;
+  devices: Array<{ mac: string; name: string | null }>;
+  areas: string[];
+  routers: number;
+  rooms: Room[];
+  advice: PlacementAdvice[];
+}
+
+export interface Sample {
+  status: 'ok' | 'stale' | 'not_found';
+  signal?: number;
+  quality?: Quality;
+  router?: string;
+  band?: string | null;
+  unreadable?: number;
+  samples: number;
+  needed: number;
+}
+
+export interface PlacementApi {
+  load(): Promise<Overview>;
+  sample(mac: string, restart: boolean): Promise<Sample>;
+  keep(mac: string, name: string): Promise<Overview>;
+  near(id: string, near: string | null): Promise<Overview>;
+  remove(id: string | null): Promise<Overview>;
+}
+
+const BASE = 'openwrt_router/placement';
+
+export function createPlacementApi(getHass: () => HassLike | null): PlacementApi {
+  const post = <T,>(route: string, body: Record<string, unknown>): Promise<T> =>
+    apiRequest(getHass, 'POST', `${BASE}/${route}`, body);
+  return {
+    load: () => apiRequest(getHass, 'GET', BASE),
+    sample: (mac, restart) => post('sample', { mac, restart }),
+    keep: (mac, name) => post('room', { mac, name }),
+    near: (id, near) => post('near', { id, near }),
+    remove: id => post('remove', { id }),
+  };
+}

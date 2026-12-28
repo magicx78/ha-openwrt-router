@@ -35,11 +35,12 @@ const count = word => (bundle.match(new RegExp(`["'\`]${word}["'\`]`, 'g')) ?? [
 // Details per measuring point (diagnostics/diagnosticsApi.ts): + 1 GET (memory only, no router call).
 // Automatic channel choice (wifitune/tuneApi.ts): + 2 POST (the switch, one run now).
 // Devices at their best router (choice/choiceApi.ts): + 1 GET (memory only, no router call).
+// Help with placing routers (placement/placementApi.ts): + 1 GET + 1 POST (its own store, readings only).
 test('the bundle has the tab, and no other method string than main had', () => {
   assert.ok(bundle.includes('/api/openwrt_router/enterprise/selfhealing/v1'), 'the tab is in the bundle');
   assert.deepEqual(
     { GET: count('GET'), POST: count('POST'), PUT: count('PUT'), DELETE: count('DELETE'), PATCH: count('PATCH') },
-    { GET: 29 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 1 + 1, POST: 12 + 1 + 3 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2, PUT: 0, DELETE: 0, PATCH: 0 },
+    { GET: 29 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 1 + 1 + 1, POST: 12 + 1 + 3 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 1, PUT: 0, DELETE: 0, PATCH: 0 },
   );
 });
 

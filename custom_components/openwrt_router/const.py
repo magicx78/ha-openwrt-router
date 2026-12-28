@@ -1365,4 +1365,7 @@ DEVICE_RECORDS_STORE_KEY = f"{DOMAIN}.device_records"
 # --- Router positions saved for everyone (panel_layout.py) -------------------------
 DATA_PANEL_LAYOUT = f"{DOMAIN}_panel_layout"
 PANEL_LAYOUT_STORE_KEY = f"{DOMAIN}.panel_layout"
+# --- Help with placing the routers (placement.py) -------------------------------
+DATA_PLACEMENT = f"{DOMAIN}_placement"
+PLACEMENT_STORE_KEY = f"{DOMAIN}.placement"
 # --- end weekly report ---
