@@ -37,7 +37,7 @@ OLD = "old 'pass' $HOME \\1"
 NEW = "n\"e'w`id`;#$(id) \\ %s 'x"
 OTHER = "another-password"
 SECTIONS = ("home0", "home1")
-WINDOW = 45
+WINDOW = 75
 CONFIG = f"""
 config wifi-device 'radio0'
 	option type 'mac80211'
@@ -219,10 +219,11 @@ class WifiChecks(vmt.Checks):
     def apply(self) -> Any:
         reply = self.ask(self.wp.apply_command(WINDOW))
         self.expect("apply", reply.error, None)
-        for _ in range(14):
+        for _ in range(16):
             time.sleep(2)
             reply = self.ask(self.wp.status_command())
             self.seen.update(r.status for r in reply.radios)
+            print("     ", [r.status for r in reply.radios])
             if reply.on_air:
                 break
         return reply

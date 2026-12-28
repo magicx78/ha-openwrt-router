@@ -151,11 +151,14 @@ _STATUS_OF: Final = (
     'jsonfilter -q -e "@.*.interfaces[@.section=\\"$1\\"].ifname"; }; '
 )
 # Restart a radio with a silent access point; a mesh on it is back in seconds.
+# Silent for a moment is normal while a radio starts, so it is seen twice.
 _CURE: Final = (
-    "cure() { for t in 1 2 3; do sleep 5; while read -r c; do "
-    'i=$(ifname_of "$c"); [ "$(status_of "${i:-none}")" = silent ] && '
-    'uci -q get "wireless.$c.device"; done <"$W/up" | sort -u | '
-    'while read -r d; do wifi up "$d"; done; done; }; '
+    'silent() { while read -r c; do i=$(ifname_of "$c"); '
+    '[ "$(status_of "${i:-none}")" = silent ] && '
+    'uci -q get "wireless.$c.device"; done <"$W/up" | sort -u; }; '
+    'cure() { for t in 1 2 3; do sleep 6; a=$(silent); [ -n "$a" ] || continue; '
+    'sleep 5; for d in $(silent); do case "$a" in *"$d"*) wifi up "$d";; '
+    "esac; done; sleep 6; done; }; "
 )
 
 
