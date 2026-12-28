@@ -19,13 +19,14 @@ export function portControl(p: PortSwitch | null, api: OpeningsApi, onDone: () =
 }
 
 /** Where to switch it on, or that there is nothing to switch. */
-export function PortSwitchHint({ router }: { router: OpeningsRouter }) {
-  if (router.state !== 'ok') return null;
+export function PortSwitchHint({ router, assistant = false }: { router: OpeningsRouter; assistant?: boolean }) {
+  // the assistant asks for the permission itself and is the way to the first one
+  if (router.state !== 'ok' || (assistant && !router.switches?.length)) return null;
   if (router.switches === null) {
     return (
       <div className="simple-note">
         Du kannst Portfreigaben auch hier ein- und ausschalten. Dafür in Home Assistant unter „Einstellungen“ → „Geräte &amp; Dienste“ →
-        „OpenWrt Router“ beim Router {router.name} die Option „Portfreigaben als Schalter“ einschalten.
+        „OpenWrt Router“ beim Router {router.name} die Option „Portfreigaben schalten, anlegen und löschen“ einschalten.
       </div>
     );
   }

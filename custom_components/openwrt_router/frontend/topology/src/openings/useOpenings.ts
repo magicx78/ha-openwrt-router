@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { onUndone } from '../changes/changeApi';
 import { TopologyFetchError } from '../api';
 import type { OpeningsApi, OpeningsData } from './openingsApi';
 import { openingsError } from './openingsModel';
@@ -27,7 +28,8 @@ export function useOpenings(api: OpeningsApi, initial: OpeningsData | null = nul
   useEffect(() => {
     alive.current = true;
     void load(false);
-    return () => { alive.current = false; };
+    const quiet = onUndone(() => void load(false));
+    return () => { alive.current = false; quiet(); };
   }, [load]);
 
   const refresh = useCallback(() => void load(true), [load]);

@@ -299,7 +299,7 @@ def test_unknown_direction_does_not_follow_the_id_order():
 
 
 def test_real_fleet_lldp_links_have_a_backed_direction():
-    # aP5 <-> aPclient1 is anchored by aPclient1's WAN link, aP3 by its WAN port
+    # aP5 <-> aProuter2 is anchored by aProuter2's WAN link, aP3 by its WAN port
     edges = _edges()
     for edge in edges:
         if edge["relationship"] == "router_uplink":

@@ -3,7 +3,7 @@
 Off by default. Switched on, the internet router's firewall settings are read
 every ten minutes, and each existing port forward gets a switch. A press reads
 the settings again, finds the entry by what it is, changes only its
-``enabled`` and checks the result. Nothing is created or deleted.
+``enabled`` and checks the result. New ones, changes and removals: port_edit.py.
 
 With every reading Home Assistant opens a TCP connection to the devices behind
 the forwards and closes it again. A service that answered before and is silent
@@ -15,14 +15,16 @@ from __future__ import annotations
 import asyncio
 import contextlib
 import logging
-from collections.abc import Callable
+from collections.abc import Awaitable, Callable
 from datetime import timedelta
 from typing import Any, Final
 
 from homeassistant.core import Context, HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.event import async_track_time_interval
 
 from .api import OpenWrtResponseError
+from .change_log import KIND_PORT, Change
 from .const import DOMAIN, OPTION_PORT_SWITCHES
 from .heal_guard import ManualAction, async_manual_action
 from .port_openings import switchable
@@ -48,6 +50,23 @@ _DATA_KEY: Final = f"{DOMAIN}_port_switches"
 
 class PortRuleGoneError(OpenWrtResponseError):
     """The port forward is no longer on the router as it was."""
+
+
+def firewall_on_trial(hass: HomeAssistant, entry_id: str) -> bool:
+    """A change of the firewall (fw_engine.py) is tried out on this router.
+
+    Its way back fails when somebody else writes the file meanwhile. The
+    commands over SSH look for themselves; over ubus nobody can.
+    """
+    run = getattr(hass.data.get(f"{DOMAIN}_firewall"), "run", None)
+    return getattr(run, "state", None) == "running" and any(
+        r.entry_id == entry_id for r in run.routers
+    )
+
+
+def ports_allowed_signal(entry_id: str) -> str:
+    """Sent when the panel switched the option on for a running router."""
+    return f"{_DATA_KEY}_allowed_{entry_id}"
 
 
 def ports_enabled(options: Any) -> bool:
@@ -150,6 +169,7 @@ class PortController:
 
     def panel_rows(self) -> list[dict[str, Any]]:
         """What the panel needs to switch: name, state and the entity."""
+        from .port_edit import edit_row
         from .remote_entities import open_until, port_uid, switch_entity_id
 
         return [
@@ -159,6 +179,7 @@ class PortController:
                 "section": row["section"],
                 "name": row["name"],
                 "enabled": row["enabled"],
+                **edit_row(row["section"], row["values"]),
                 "silent": self.state(key).state == PROBLEM,
                 "switch": switch_entity_id(self.hass, port_uid(self.entry_id, key)),
                 "open_until": open_until(
@@ -168,18 +189,45 @@ class PortController:
             for key, row in self.rows.items()
         ]
 
+    async def async_edit(self, work: Callable[[], Awaitable[int]]) -> int:
+        """Run ``work``, which changes port forwards, and read them again."""
+        try:
+            async with self._lock:
+                rc = await work()
+                with contextlib.suppress(Exception):
+                    await self._read()
+                return rc
+        finally:
+            async_forget_openings(self.hass, self.entry_id)
+            self._notify()
+
     async def async_set(self, key: str, enabled: bool, context: Context | None) -> None:
         """Turn one port forward on or off and check it on the router."""
+        if firewall_on_trial(self.hass, self.entry_id):
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="firewall_trial"
+            )
+        from .remote_entities import port_uid
+
         action = ManualAction.PORT_OPEN if enabled else ManualAction.PORT_CLOSE
         try:
             async with (
                 async_manual_action(
                     self.hass, self.entry_id, action, TARGET_FIREWALL, context
-                ),
+                ) as outcome,
                 self._lock,
             ):
                 await self._read()
                 row = self._row(key)
+                outcome.note(
+                    Change(
+                        kind=KIND_PORT,
+                        ref=port_uid(self.entry_id, key),
+                        name=row["name"],
+                        before=row["enabled"],
+                        after=enabled,
+                    )
+                )
                 if row["enabled"] is not enabled:
                     await self._api.async_set_firewall_enabled(row["section"], enabled)
                     await self._read()

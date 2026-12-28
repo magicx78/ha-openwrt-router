@@ -19,6 +19,7 @@ from core_testkit import (
     USER_ID,
     FakeCoordinator,
     FakeEntry,
+    MemoryStore,
     add_users,
     make_hass,
 )
@@ -27,6 +28,7 @@ from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from test_port_openings import DEFAULTS, LAN, WAN, forward, rule, uci
 
 from custom_components.openwrt_router import api as api_module
+from custom_components.openwrt_router import change_log as cl
 from custom_components.openwrt_router import port_openings as po
 from custom_components.openwrt_router import remote_entities as re_
 from custom_components.openwrt_router import remote_model as rm
@@ -439,6 +441,7 @@ class World:
         add_users(self.hass)
         self.registry = MagicMock()
         self.old: list[Any] = []
+        self.made: list[Any] = []
 
     async def setup(self) -> tuple[dict[str, Any], dict[str, Any]]:
         sensors: list[Any] = []
@@ -450,8 +453,17 @@ class World:
             ),
             patch.object(rp, "async_track_time_interval", return_value=lambda: None),
         ):
-            re_.async_setup_remote_sensors(self.hass, self.entry, sensors.extend)
-            re_.async_setup_remote_switches(self.hass, self.entry, switches.extend)
+
+            def add(kind: list[Any]) -> Any:
+                def _add(found: Any) -> None:
+                    new = list(found)
+                    kind.extend(new)
+                    self.made.extend(new)
+
+                return _add
+
+            re_.async_setup_remote_sensors(self.hass, self.entry, add(sensors))
+            re_.async_setup_remote_switches(self.hass, self.entry, add(switches))
             await asyncio.gather(*self.tasks)
         for entity in (*sensors, *switches):
             entity.hass = self.hass
@@ -480,6 +492,8 @@ def answering() -> Any:
         patch.object(rp, "_answers", ask),
         patch.object(re_, "time", fake),
         patch.object(vs, "time", fake),
+        patch.object(re_.er, "async_get", MagicMock()),
+        patch.object(re_.er, "async_entries_for_config_entry", return_value=[]),
     ):
         yield silent
 
@@ -716,6 +730,24 @@ async def test_one_vpn_access_off_and_on() -> None:
         ("wg0 HHHHHHHH", True),
     ]
     assert PHONE not in str(rows) and controller.panel_rows("wg1") == []
+
+
+async def test_single_switches_write_the_list_of_changes() -> None:
+    world, phone, *_ = await peers_world()
+    log = world.hass.data[cl.DATA_KEY] = cl.ChangeLog(world.hass, store=MemoryStore())
+    await phone.async_turn_off()
+    item = log.items[-1]
+    assert (item.kind, item.ref, item.name) == ("vpn.access", phone.unique_id, "Handy")
+    assert (item.before, item.after, item.final) == (True, False, False)
+    assert cl._switch_confirm(item) is True  # lets somebody in again
+
+    world = World(Router(), poll(ddns(), ddns("duck2")))
+    one = (await world.setup())[1]["gw_remote_ddnsentry_duck2"]
+    log = world.hass.data[cl.DATA_KEY] = cl.ChangeLog(world.hass, store=MemoryStore())
+    await one.async_turn_off()
+    item = log.items[-1]
+    assert (item.kind, item.ref, item.name) == ("ddns", one.unique_id, "DuckDNS: duck2")
+    assert (item.before, item.after) == (True, False)
 
 
 async def test_only_the_access_in_use_is_protected() -> None:

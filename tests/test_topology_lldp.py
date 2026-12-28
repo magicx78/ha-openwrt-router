@@ -75,7 +75,7 @@ def _associated_sta(ifname: str = "wlan1-sta") -> dict:
         "mode": "sta",
         "mac": "RP:STA:00",
         "bssid": "GW:AP:00",
-        "ssid": "sECUREaP",
+        "ssid": "Beispiel",
         "signal": -58,
     }
 
@@ -349,7 +349,7 @@ class TestSnapshotHaNamesAndPing:
     def _snapshot(self, gw):
         from unittest.mock import patch
 
-        mac = "dc:e5:5b:44:8d:9f"
+        mac = "dc:e5:5b:00:00:01"
         device = SimpleNamespace(
             name="Google Nest Hub", name_by_user=None, manufacturer="Google", model="Nest Hub"
         )
@@ -372,7 +372,7 @@ class TestSnapshotHaNamesAndPing:
         return _router(
             mac="aa:bb:cc:00:00:01",
             wan_status={"connected": True, "proto": "dhcp", "ipv4": "1.2.3.4"},
-            clients=[{"mac": "DC:E5:5B:44:8D:9F", "signal": -50, "radio": "phy0-ap0"}],
+            clients=[{"mac": "DC:E5:5B:00:00:01", "signal": -50, "radio": "phy0-ap0"}],
             **kwargs,
         )
 
@@ -559,31 +559,31 @@ class TestChainOrientation:
             lldp=[_neigh("wan", mgmt_ip="10.10.10.2", port_id="lan3")],
         )
         # Router ids deliberately sort ap4 BEFORE ap2, like the real fleet
-        # ("sECUREaP-aP4..." < "sECUREaP-aPclient1...").
+        # ("Beispiel-aP4..." < "Beispiel-aProuter2...").
         return [
-            ("sECUREaP-gATEWAy", "10.10.10.1", gw),
-            ("sECUREaP-aP4", "10.10.10.4", ap4),
-            ("sECUREaP-aPclient1", "10.10.10.2", ap2),
+            ("Beispiel-gateway", "10.10.10.1", gw),
+            ("Beispiel-aP4", "10.10.10.4", ap4),
+            ("Beispiel-aProuter2", "10.10.10.2", ap2),
         ]
 
     def test_edges_point_away_from_the_gateway(self):
         edges = _router_uplinks(_detect_inter_router_edges([], self._chain()))
         arrows = {(e["from"], e["to"]) for e in edges}
-        assert arrows == {("sECUREaP-gATEWAy", "sECUREaP-aPclient1"), ("sECUREaP-aPclient1", "sECUREaP-aP4")}
+        assert arrows == {("Beispiel-gateway", "Beispiel-aProuter2"), ("Beispiel-aProuter2", "Beispiel-aP4")}
 
     def test_every_downstream_router_is_a_target_exactly_once(self):
         """What the panel relies on: one uplink per AP, keyed by `to`."""
         edges = _router_uplinks(_detect_inter_router_edges([], self._chain()))
         targets = [e["to"] for e in edges]
-        assert sorted(targets) == ["sECUREaP-aP4", "sECUREaP-aPclient1"]
+        assert sorted(targets) == ["Beispiel-aP4", "Beispiel-aProuter2"]
 
     def test_ports_follow_the_orientation(self):
         edges = _router_uplinks(_detect_inter_router_edges([], self._chain()))
         by_target = {e["to"]: e["attributes"] for e in edges}
-        assert by_target["sECUREaP-aPclient1"]["from_port"] == "lan3"
-        assert by_target["sECUREaP-aPclient1"]["to_port"] == "wan"
-        assert by_target["sECUREaP-aP4"]["from_port"] == "lan3"
-        assert by_target["sECUREaP-aP4"]["to_port"] == "wan"
+        assert by_target["Beispiel-aProuter2"]["from_port"] == "lan3"
+        assert by_target["Beispiel-aProuter2"]["to_port"] == "wan"
+        assert by_target["Beispiel-aP4"]["from_port"] == "lan3"
+        assert by_target["Beispiel-aP4"]["to_port"] == "wan"
 
     def test_isolated_pair_still_falls_back_to_stable_sort(self):
         """Two APs with no path to a gateway: deterministic, id-sorted."""
@@ -612,9 +612,9 @@ class TestLldpChainBeatsGatewayHeuristics:
     the LLDP chain and the port details with it.
     """
 
-    GW = "sECUREaP-gATEWAy"
-    AP2 = "sECUREaP-aPclient1"
-    AP4 = "sECUREaP-aP4"
+    GW = "Beispiel-gateway"
+    AP2 = "Beispiel-aProuter2"
+    AP4 = "Beispiel-aP4"
 
     def _chain_with_gateway_knowledge(self, *, dhcp: bool = True, arp: bool = True):
         gw = _router(

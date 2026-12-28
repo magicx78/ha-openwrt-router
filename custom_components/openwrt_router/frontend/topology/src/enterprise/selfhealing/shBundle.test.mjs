@@ -45,11 +45,14 @@ const count = word => (bundle.match(new RegExp(`["'\`]${word}["'\`]`, 'g')) ?? [
 // Devices that keep dropping out (trouble/, api.ts trouble()): + 1 GET.
 // New devices (newcomers/newApi.ts): + 1 GET + 3 POST (settings, decide, test).
 // What stops working without a router (whatif/whatifApi.ts): + 1 GET, read only.
+// 1.75.0, on top of the 55 GET and 42 POST of 1.74.0, in this order: the list of changes (changes/), addresses (dhcp/),
+// the assistant for port forwards (portassist/), the firewall (firewall/, 2 GET), the holiday mode (vacation/) and
+// replacing a router (replace/): one GET and one POST each, but for the firewall's second GET.
 test('the bundle has the tab, and no other method string than main had', () => {
   assert.ok(bundle.includes('/api/openwrt_router/enterprise/selfhealing/v1'), 'the tab is in the bundle');
   assert.deepEqual(
     { GET: count('GET'), POST: count('POST'), PUT: count('PUT'), DELETE: count('DELETE'), PATCH: count('PATCH') },
-    { GET: 29 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1, POST: 12 + 1 + 3 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 1 + 1 + 2 + 2 + 2 + 1 + 1 + 3, PUT: 0, DELETE: 0, PATCH: 0 },
+    { GET: 55 + 1 + 1 + 1 + 2 + 1 + 1, POST: 42 + 1 + 1 + 1 + 1 + 1 + 1, PUT: 0, DELETE: 0, PATCH: 0 },
   );
 });
 

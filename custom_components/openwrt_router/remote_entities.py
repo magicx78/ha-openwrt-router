@@ -24,12 +24,14 @@ from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.device_registry import DeviceInfo
+from homeassistant.helpers.dispatcher import async_dispatcher_connect
 from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from homeassistant.util import dt as dt_util
 
 from .action_errors import visible_action_errors
 from .api import OpenWrtAddressInUseError, OpenWrtMethodNotFoundError
+from .change_log import KIND_DDNS, KIND_TUNNEL, Change
 from .const import DOMAIN
 from .heal_guard import (
     TARGET_DDNS,
@@ -50,7 +52,12 @@ from .remote_model import (
     tunnels,
 )
 from .remote_peers import PeerController, PeerGoneError, async_setup_peers
-from .remote_ports import PortController, PortRuleGoneError, async_setup_ports
+from .remote_ports import (
+    PortController,
+    PortRuleGoneError,
+    async_setup_ports,
+    ports_allowed_signal,
+)
 from .remote_timer import async_timers
 from .vpn_status import async_forget_vpn_status, connected_peers
 
@@ -271,8 +278,11 @@ def async_setup_remote_sensors(
         lambda service: DdnsStatusSensor(entry, service),
         lambda name: TunnelStatusSensor(entry, name),
     )
-    if (controller := async_setup_ports(hass, entry)) is not None:
-        async_add_entities([PortsStatusSensor(entry, controller)])
+    _when_ports_allowed(
+        hass,
+        entry,
+        lambda controller: async_add_entities([PortsStatusSensor(entry, controller)]),
+    )
 
 
 # --- switches ---------------------------------------------------------------------
@@ -368,6 +378,21 @@ class _PolledSwitch(CoordinatorEntity, _RemoteSwitch):
         state = self._state().state
         return None if state is None else state != OFF
 
+    def _label_for_people(self) -> str:
+        """„DuckDNS“ or, for one entry of it, „DuckDNS: home“."""
+        words = self._attr_translation_placeholders
+        return ": ".join(words[k] for k in ("service", "name") if words.get(k))
+
+    def _change(self, kind: str, on: bool) -> Change:
+        """For the list of changes; pressed "on" while on is no change."""
+        return Change(
+            kind=kind,
+            ref=str(self.unique_id),
+            name=self._label_for_people(),
+            before=(not on) if self.is_on is None else self.is_on,
+            after=on,
+        )
+
 
 class DdnsSwitch(_PolledSwitch):
     """The DDNS service of a router."""
@@ -391,7 +416,8 @@ class DdnsSwitch(_PolledSwitch):
             ManualAction.SERVICE_START if on else ManualAction.SERVICE_STOP,
             TARGET_DDNS,
             self._context,
-        ):
+        ) as outcome:
+            outcome.note(self._change(KIND_DDNS, on))
             await self._router_call(on)
         await self.coordinator.async_request_refresh()
         async_forget_vpn_status(self.hass)
@@ -499,7 +525,8 @@ class TunnelSwitch(_PolledSwitch, _UsedSwitch):
             ManualAction.TUNNEL_UP if on else ManualAction.TUNNEL_DOWN,
             TARGET_WIREGUARD,
             self._context,
-        ):
+        ) as outcome:
+            outcome.note(self._change(KIND_TUNNEL, on))
             await self._entry.runtime_data.api.async_set_tunnel(self._name, on)
         self._refused_at = None
         await self.coordinator.async_request_refresh()
@@ -681,17 +708,55 @@ def async_setup_remote_switches(
         lambda section: DdnsEntrySwitch(entry, section),
     )
     _follow_peers(hass, entry, async_add_entities)
-    controller = async_setup_ports(hass, entry)
-    if controller is None:
-        return
+    _when_ports_allowed(
+        hass,
+        entry,
+        lambda controller: _follow_ports(hass, entry, controller, async_add_entities),
+    )
+
+
+@callback
+def _when_ports_allowed(
+    hass: HomeAssistant, entry: Any, start: Callable[[PortController], None]
+) -> None:
+    """Start now, or once the panel's assistant switches the option on."""
+    started = False
+
+    @callback
+    def _start() -> None:
+        nonlocal started
+        if started or (controller := async_setup_ports(hass, entry)) is None:
+            return
+        started = True
+        start(controller)
+
+    _start()
+    if not started:
+        entry.async_on_unload(
+            async_dispatcher_connect(hass, ports_allowed_signal(entry.entry_id), _start)
+        )
+
+
+@callback
+def _follow_ports(
+    hass: HomeAssistant,
+    entry: Any,
+    controller: PortController,
+    async_add_entities: AddEntitiesCallback,
+) -> None:
+    """A switch for each port forward the controller knows."""
     seen: set[str] = set()
-    cleaned = False
+    first = True
 
     @callback
     def _add() -> None:
-        nonlocal cleaned
-        if controller.known and not cleaned:
-            cleaned = True
+        nonlocal first
+        if not controller.readable:
+            return
+        # One that is gone takes its switch along.
+        if first or seen - set(controller.rows):
+            first = False
+            seen.intersection_update(controller.rows)
             async_remove_port_entities(hass, entry.entry_id, controller.rows)
             entry.async_create_background_task(
                 hass,

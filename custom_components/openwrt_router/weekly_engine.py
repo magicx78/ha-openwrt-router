@@ -420,7 +420,10 @@ class WeeklyReport:
                 "coverage": report["coverage"]["ratio"],
             },
         )
-        if self.notify:
+        from .vacation_engine import vacation_active
+
+        # on a holiday only what matters is told; the report waits in the panel
+        if self.notify and not vacation_active(self.hass):
             from homeassistant.components.persistent_notification import async_create
 
             title, message = notification_text(

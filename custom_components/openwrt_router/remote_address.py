@@ -38,6 +38,8 @@ _LOGGER = logging.getLogger(__name__)
 CHECK_EVERY: Final = timedelta(minutes=30)
 FIRST_CHECK_S: Final = 180
 FAILS_FOR_PROBLEM: Final = 3
+# Three checks missed: the address may be another one by now.
+PUBLIC_KEEP_S: Final = 3 * CHECK_EVERY.total_seconds()
 # ip_source values of ddns-scripts that read the router's own interface
 _OWN_SOURCES: Final = frozenset({"network", "interface"})
 _DATA_KEY: Final = f"{DOMAIN}_ddns_address"
@@ -124,6 +126,19 @@ class AddressWatch:
         # section -> (address of the name at that check, verdict, how often)
         self._found: dict[str, tuple[Any, str, int]] = {}
         self._listeners: list[Callable[[], None]] = []
+        self._public: tuple[str, float] | None = None
+
+    def public_address(self) -> dict[str, Any] | None:
+        """Address of the line found by the last checks, with its time.
+
+        Only for showing; nothing is asked here.
+        """
+        if self._public is None or not address_check_enabled(self._entry.options):
+            return None
+        address, at = self._public
+        if time.time() - at > PUBLIC_KEEP_S:
+            return None
+        return {"ip": address, "checked_at": round(at)}
 
     @callback
     def async_add_listener(self, listener: Callable[[], None]) -> Callable[[], None]:
@@ -185,6 +200,7 @@ class AddressWatch:
             if public is None:
                 return  # the service did not answer: keep what is known
             actual = {public}
+            self._public = (public, time.time())
         before, self._found = self._found, {}
         for entry in entries:
             section = str(entry.get("section"))

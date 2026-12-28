@@ -25,6 +25,8 @@ export interface SwitchLine {
   noControl?: string;
   /** One per column; the first is the name of the line. */
   cells: React.ReactNode[];
+  /** A question or a form about this line, right below it. */
+  below?: React.ReactNode;
 }
 
 interface LineProps { line: SwitchLine; columns: SwitchColumn[]; all: boolean; first: React.ReactNode }
@@ -73,9 +75,14 @@ export function SwitchTable({ label, columns, lines }: { label: string; columns:
           <tbody>
             {lines.map(line => {
               const rest = { line, columns, all };
-              return line.control
-                ? <Switched key={line.key} {...rest} control={line.control} span={shown.length + 1} />
-                : <Cells key={line.key} {...rest} first={switches && <td className="switch-cell">{line.noControl ?? '—'}</td>} />;
+              return (
+                <React.Fragment key={line.key}>
+                  {line.control
+                    ? <Switched {...rest} control={line.control} span={shown.length + 1} />
+                    : <Cells {...rest} first={switches && <td className="switch-cell">{line.noControl ?? '—'}</td>} />}
+                  {line.below && <tr className="switch-ask"><td colSpan={shown.length + 1}>{line.below}</td></tr>}
+                </React.Fragment>
+              );
             })}
           </tbody>
         </table>
