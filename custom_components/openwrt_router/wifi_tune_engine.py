@@ -470,6 +470,7 @@ class AutoChannel:
         from .fleet import fleet_complete, wifi_tuning_steps
         from .night_engine import night_rest_dark
         from .vacation_engine import vacation_active
+        from .replace_engine import replace_running
         from .wifi_pass_engine import wifi_password_running
 
         if not self._released():
@@ -481,7 +482,11 @@ class AutoChannel:
         if trigger == TRIGGER_NIGHT and vacation_active(self.hass):
             # nobody is at home to help when a change goes wrong
             return self._record(trigger, RESULT_VACATION, keep=False)
-        if self.running or wifi_password_running(self.hass):
+        if (
+            self.running
+            or wifi_password_running(self.hass)
+            or replace_running(self.hass)
+        ):
             return self._record(trigger, RESULT_BUSY, keep=False)
         self.running = True
         try:

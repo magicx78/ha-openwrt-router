@@ -372,6 +372,10 @@ class FirmwareUpdater:
                 raise FirmwareError("not_released")
             if not backup:
                 raise FirmwareError("trial_backup")
+        from .replace_engine import replace_running
+
+        if replace_running(self.hass):
+            raise FirmwareError("router_replaced")
         if self.run is not None and self.run.state == "running":
             raise FirmwareError("busy")
         if self.check is not None and self.check.state == "running":

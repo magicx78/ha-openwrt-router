@@ -396,12 +396,15 @@ class WifiPassword:
     def _others_at_work(self) -> bool:
         """A router update or the automatic channel choice is writing."""
         from .firmware_engine import DATA_KEY as FIRMWARE_KEY
+        from .replace_engine import replace_running
         from .wifi_tune_engine import async_get_auto_channel
 
         update = getattr(self.hass.data.get(FIRMWARE_KEY), "run", None)
         tuning = async_get_auto_channel(self.hass)
-        return getattr(update, "state", None) == "running" or bool(
-            tuning is not None and tuning.running
+        return (
+            getattr(update, "state", None) == "running"
+            or replace_running(self.hass)
+            or bool(tuning is not None and tuning.running)
         )
 
     async def async_dismiss(self) -> None:

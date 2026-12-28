@@ -9,7 +9,7 @@ export const PANEL_TABS: Record<string, string> = {
   'enterprise/wifitune': 'WLAN-Abstimmung', 'enterprise/placement': 'Aufstellen', 'enterprise/nightrest': 'WLAN-Nachtruhe', 'enterprise/whatif': 'Was wäre, wenn', 'enterprise/changes': 'Änderungen', 'enterprise/vacation': 'Urlaubsmodus', 'enterprise/traffic': 'Traffic Analytics',
   'enterprise/timemachine': 'Zeitreise', 'enterprise/selfhealing': 'Selbstheilung',
   'enterprise/weekly': 'Wochenbericht', 'enterprise/vpn': 'VPN & DynDNS', 'enterprise/openings': 'Portfreigaben', 'enterprise/firewall': 'Firewall',
-  'enterprise/firmware': 'Updates', 'enterprise/wifipass': 'WLAN-Passwort', 'enterprise/newdevices': 'Neue Geräte', 'enterprise/dhcp': 'Adressen (DHCP)',
+  'enterprise/firmware': 'Updates', 'enterprise/wifipass': 'WLAN-Passwort', 'enterprise/newdevices': 'Neue Geräte', 'enterprise/dhcp': 'Adressen (DHCP)', 'enterprise/replace': 'Router ersetzen',
 };
 
 export interface PanelConfig { view: 'simple' | 'expert'; tab: string; height: number | null }

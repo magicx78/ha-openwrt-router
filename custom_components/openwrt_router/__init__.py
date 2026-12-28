@@ -226,6 +226,15 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await async_setup_vacation(hass)
     except Exception as err:  # noqa: BLE001 - the routers work without it
         _LOGGER.warning("No holiday mode (%s)", type(err).__name__)
+    # Replace a broken router (locked: replace_engine.REPLACE_RELEASED).
+    try:
+        from .replace_engine import async_setup_replace_router
+        from .replace_views import async_register_replace_views
+
+        async_register_replace_views(hass)
+        await async_setup_replace_router(hass)
+    except Exception as err:  # noqa: BLE001 - the routers work without it
+        _LOGGER.warning("No replacing of a router (%s)", type(err).__name__)
     # Wi-Fi night rest: off until an administrator switches it on.
     try:
         from .night_engine import async_setup_night_rest

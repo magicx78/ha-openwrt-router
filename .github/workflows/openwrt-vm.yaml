@@ -1,7 +1,7 @@
 name: OpenWrt VM
 
 # Tests what runs on the routers (rpcd plugin, firmware update, remote access,
-# Wi-Fi password, DHCP, firewall) on real OpenWrt
+# Wi-Fi password, DHCP, firewall, replacing a router) on real OpenWrt
 # in a virtual machine. Runs only when that changes; no release gate.
 on:
   pull_request:
@@ -16,12 +16,15 @@ on:
       - custom_components/openwrt_router/fw_shell.py
       - custom_components/openwrt_router/fw_model.py
       - custom_components/openwrt_router/port_openings.py
+      - custom_components/openwrt_router/replace_shell.py
+      - custom_components/openwrt_router/replace_model.py
       - scripts/openwrt_vm_test.py
       - scripts/openwrt_vm_firmware_test.py
       - scripts/openwrt_vm_remote_test.py
       - scripts/openwrt_vm_wifi_password_test.py
       - scripts/openwrt_vm_dhcp_test.py
       - scripts/openwrt_vm_firewall_test.py
+      - scripts/openwrt_vm_replace_test.py
       - .github/workflows/openwrt-vm.yaml
   workflow_dispatch:
 
@@ -34,7 +37,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        script: [openwrt_vm_test.py, openwrt_vm_firmware_test.py, openwrt_vm_remote_test.py, openwrt_vm_wifi_password_test.py, openwrt_vm_dhcp_test.py, openwrt_vm_firewall_test.py]
+        script: [openwrt_vm_test.py, openwrt_vm_firmware_test.py, openwrt_vm_remote_test.py, openwrt_vm_wifi_password_test.py, openwrt_vm_dhcp_test.py, openwrt_vm_firewall_test.py, openwrt_vm_replace_test.py]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:

@@ -41,6 +41,8 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   richtige Karte in der App (iPhone und Android), und geht „Erlauben“ direkt? (Neue Geräte)
 - [ ] **Erste Änderung an einem echten Router zurücknehmen** (docs/changes.md): nur mit Ja des Nutzers, am besten das
   Gäste-WLAN aus und mit „Rückgängig“ wieder an. (Änderungen zurücknehmen)
+- [ ] **Router ersetzen, erster echter Lauf** (docs/replace-router.md): nur mit Ja des Nutzers, am besten mit einem übrigen
+  Router oder einem unwichtigen AP. Danach `replace_engine.REPLACE_RELEASED` öffnen. (Router ersetzen)
 - [ ] **Karten in der App ansehen.** (Dashboard-Karten)
 - [ ] **In der Companion-App ansehen.** Als normaler Benutzer im Test-Home-Assistant in Ordnung (2026-12-28).
   (Ansichten „Einfach“ und „Experte“)
@@ -339,6 +341,9 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 - [ ] **DHCP: feste IPv6-Adressen in „Einfach“, Netze anlegen und `odhcpd` als Verteiler für IPv4** (`maindhcp`) werden nicht
   unterstützt. (DHCP)
 - [ ] **Neue Netze (Zonen) anlegen** geht nur in der Oberfläche des Routers, nicht hier. (Firewall)
+- [ ] **Router ersetzen: fehlende Pakete selbst installieren.** Heute nennt die Vorschau sie nur. (Router ersetzen)
+- [ ] **Router ersetzen: DSL-Modem, alte Switch-Aufteilung, Zusatzprogramme, SSH-Schlüssel und Cron** werden genannt, nicht
+  übertragen. (Router ersetzen)
 - [ ] **WLAN-Passwort, wenn ein Router über genau dieses WLAN angebunden ist** (Repeater, WDS): wird abgelehnt. Dafür
   müssten beide Enden zugleich wechseln. (WLAN-Passwort)
 - [ ] **Schon eingerichtete Router auf fehlendes Passwort prüfen** (Reparaturhinweis). Die Prüfung ist ein
@@ -864,6 +869,14 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
   Geprüft mit simulierten Routern (`tests/test_wifi_password.py`), auf OpenWrt in einer virtuellen Maschine
   (`scripts/openwrt_vm_wifi_password_test.py`) und im Browser mit Beispieldaten. Freigeschaltet am 28.12.2026
   (`wifi_pass_engine.WIFI_PASSWORD_RELEASED`).
+
+### Router ersetzen (2026-12-28, docs/replace-router.md)
+
+- [x] Ein neuer Router übernimmt die Aufgaben eines kaputten, auch als anderes Modell: Vorschau, Startdatei, Umstellen mit
+  Rückweg auf dem Router, Zurücknehmen. Karte in „Einfach“, Tab in „Experte“. Gesperrt mit
+  `replace_engine.REPLACE_RELEASED = False`; die Vorschau geht. Geprüft mit simulierten Routern
+  (`tests/test_replace_router.py`, `tests/test_replace_model.py`), auf OpenWrt in einer virtuellen Maschine
+  (`scripts/openwrt_vm_replace_test.py`) und im Browser mit Beispieldaten (Rechner, iPad, Handy).
 
 ### Router-Updates per Klick (2026-12-27, docs/firmware-update.md)
 

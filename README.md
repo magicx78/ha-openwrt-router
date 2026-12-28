@@ -85,6 +85,8 @@ Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetB
 
 **Adressen im Netz (DHCP):** Welches Gerät hat welche Adresse, über alle Router zusammen, mit Warnungen bei zwei Verteilern, knappem Bereich oder doppelten Adressen. „Immer dieselbe Adresse“ ist ein Schalter in der Zeile des Geräts; Experten stellen Bereich, Gültigkeit, DNS, Optionen und IPv6 je Netz und Router ein. Das Ändern ist eingebaut, aber noch gesperrt. Mehr dazu: [`docs/dhcp.md`](docs/dhcp.md).
 
+**Router ersetzen (Umstellen noch gesperrt):** Geht ein Router kaputt, übernimmt ein neuer seine Aufgaben aus der letzten Sicherung, auch wenn er ein anderes Modell ist: Netze, WLANs mit Passwörtern, Adressen, Portfreigaben. Vorher zeigt eine Vorschau, was übernommen wird und was von Hand bleibt; klappt es nicht, geht der neue Router von selbst zurück. Name, Verlauf und Automationen bleiben erhalten. Mehr dazu: [`docs/replace-router.md`](docs/replace-router.md).
+
 **WLAN-Nachtruhe:** Gewählte WLANs, zum Beispiel das Gäste-WLAN, gehen nachts aus und morgens von selbst wieder an, auch wenn Home Assistant oder ein Router zwischendurch aus war. Ab Werk aus. Vor dem Einschalten warnt die Karte, wenn Kameras oder andere Smart-Home-Geräte in dem WLAN hängen; Verbindungen zwischen Routern bleiben immer an. Mehr dazu: [`docs/wifi-night-rest.md`](docs/wifi-night-rest.md).
 
 **Neues Gerät klopft an:** Kommt ein unbekanntes Gerät ins Netz, fragt dich dein Handy: Erlauben, Gäste-WLAN oder Sperren? Handys, die nur ihre Adresse wechseln, melden sich nicht ständig neu. Ab Werk aus, jede Antwort lässt sich zurücknehmen. „Sperren“ braucht die Internet-Pause, sonst wird das Gerät nur vermerkt. Mehr dazu: [`docs/new-devices.md`](docs/new-devices.md).

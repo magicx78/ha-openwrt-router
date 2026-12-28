@@ -43,6 +43,8 @@ import type { WifiPassApi } from '../wifipass/wifiPassApi';
 import { DhcpCard } from '../dhcp/DhcpCard';
 import { FixedAddress } from '../dhcp/FixedAddress';
 import type { DhcpApi } from '../dhcp/dhcpApi';
+import { ReplaceRouterCard } from '../replace/ReplaceRouter';
+import type { ReplaceApi } from '../replace/replaceApi';
 import { FirmwareCard } from '../firmware/FirmwareUpdates';
 import type { FirmwareApi } from '../firmware/firmwareApi';
 import { UsageCard } from '../usage/UsageCard';
@@ -91,10 +93,12 @@ interface Props {
   firewall?: FirewallApi;
   /** Security Center; the card hides itself without the right to read it. */
   security?: SecurityCardApi;
-  /** Router updates; shown to administrators only. */
   wifiPass?: WifiPassApi;
   /** Addresses (DHCP); shown to administrators only. */
   dhcp?: DhcpApi;
+  /** Replacing a broken router; the card shows itself to administrators only. */
+  replace?: ReplaceApi;
+  /** Router updates; shown to administrators only. */
   firmware?: FirmwareApi;
   /** Internet usage; absent in tests and without a backend. */
   usage?: UsageApi;
@@ -217,7 +221,7 @@ const HELP: ReadonlyArray<readonly [string, string]> = [
   ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Der Hersteller ist oft der des Funkchips und nicht die Marke auf dem Gerät. „Privat-MAC“ heißt: Das Gerät versteckt seine echte Adresse, das machen viele Handys. Dann ist kein Hersteller erkennbar. Weißt du, was es ist, gib ihm einen Namen (nur Administratoren). Unter „Neue Geräte“ kann dich dein Handy künftig fragen. Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, firewall, security, wifiPass, dhcp, firmware, usage, heal, tune, backups, links, choice, trouble, placement, help, night, sheet, newDevices, newFocus, whatIf, changes, vacation, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, firewall, security, wifiPass, dhcp, replace, firmware, usage, heal, tune, backups, links, choice, trouble, placement, help, night, sheet, newDevices, newFocus, whatIf, changes, vacation, onViewChange, onOpenAlerts }: Props) {
   const [query, setQuery] = useState('');
   const [showAll, setShowAll] = useState(false);
   const [showOthers, setShowOthers] = useState(false);
@@ -349,6 +353,8 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
             <RouterRows routers={routers} api={data.noRouters ? undefined : whatIf} />
           </Fold>
         )}
+
+        {replace && <Fold hint="Ein neuer übernimmt die Aufgaben eines kaputten"><ReplaceRouterCard api={replace} /></Fold>}
 
         {placement && !data.noRouters && <Fold hint="Mit dem Handy durchs Haus: wo ist der Empfang gut?"><PlacementCard api={placement} /></Fold>}
 
