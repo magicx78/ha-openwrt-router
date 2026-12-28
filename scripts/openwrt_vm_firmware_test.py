@@ -121,9 +121,24 @@ class FirmwareChecks(vmt.Checks):
     def ask(self, command: str) -> Any:
         """One command over SSH, read like Home Assistant reads it."""
         reply = self.fw.parse_output(self.vm.over_ssh(command))
-        if not reply.values:
-            raise vmt.VmError("no answer")
-        return reply
+        # Every answer ends with "ok" or "error". The serial console can lose
+        # a line: read the answer again, the command does not run twice.
+        for _ in range(5):
+            if "ok" in reply.values or reply.error:
+                return reply
+            print("     incomplete:", sorted(reply.values), flush=True)
+            reply = self.fw.parse_output(self.vm.sh("sleep 1; cat /tmp/answer"))
+        raise vmt.VmError(f"incomplete answer: {sorted(reply.values)}")
+
+    def change_image(self) -> None:
+        """Append two bytes; the console can lose characters of a command."""
+        size = f"wc -c <{self.fw.IMAGE}"
+        before = int(self.vm.sh(size))
+        for _ in range(5):
+            self.vm.sh(f"echo x >>{self.fw.IMAGE}")
+            if int(self.vm.sh(size)) > before:
+                return
+        raise vmt.VmError("the image could not be changed")
 
     def download(self) -> Any:
         self.expect(
@@ -206,8 +221,8 @@ class FirmwareChecks(vmt.Checks):
             "nothing to install", self.ask(fw.install_command(OLD)).error, "no_image"
         )
         Relay.damage = False
-        self.download()
-        vm.sh(f"echo x >>{fw.IMAGE}")
+        self.expect("a new download works", self.download().values.get("state"), "done")
+        self.change_image()
         bad = self.ask(fw.install_command(OLD))
         self.expect("an image changed on the router is refused", bad.error, "bad_image")
         reply = self.download()

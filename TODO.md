@@ -65,10 +65,9 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   (Ideen aus dem Vergleich mit ähnlicher Software)
 - [ ] **WLAN-Passwort: erster echter Lauf mit dem Gäste-WLAN.** Freigeschaltet mit Ja des Nutzers (28.12.2026); das neue
   Passwort gibt er selbst ein. Danach ansehen: Dauer, Mesh auf 2,4 GHz, Liste der fehlenden Geräte. (WLAN-Passwort)
-- [ ] **Router-Updates per Klick, nächste Stufe:** Zwei echte Router verschiedener Modelle sind gelungen
-  (`FIRMWARE_TRIAL`). Das Ja des Nutzers für die drei nächsten liegt vor (2026-12-28), sie sind im Code offen: erst der
-  Router mit dem Mesh-Nachbarn, dann der mit weiteren am Kabel, zuletzt der Hauptrouter. Danach ein Gerät mit nur 64 MB Arbeitsspeicher
-  über Funk, vom Nutzer trotz Risiko gewünscht (`FIRMWARE_SMALL_MEMORY`). Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
+- [ ] **Router-Updates per Klick, nächste Stufe:** Fünf echte Router sind gelungen (`FIRMWARE_TRIAL`), auch der Hauptrouter.
+  Offen ist ein Gerät mit nur 64 MB Arbeitsspeicher über Funk, vom Nutzer trotz Risiko gewünscht
+  (`FIRMWARE_SMALL_MEMORY`). Danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
   (Router-Updates per Klick)
 
 ### Braucht die echte Anlage (71)
@@ -283,12 +282,15 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
-### Machbar ohne echte Hardware (2)
+### Machbar ohne echte Hardware (3)
 
-Zurzeit nichts offen.
 - [ ] **Reihenfolge bei „Alle“ mit den Port-Tabellen abgleichen:** Hängt ein Access Point am Kabel hinter einem anderen und
   sieht der Hauptrouter beide am selben Port, kennt `firmware_model.place` das Hintereinander nicht.
   `whatif_model.best_order` kann es schon. (Router-Updates per Klick)
+- [ ] **Autostart eigener Dienste geht beim Update verloren, ohne dass die Prüfung es sagt:** Stehen eigene Skripte in
+  `/etc/sysupgrade.conf`, bleiben sie erhalten, ihr Link in `/etc/rc.d` aber nicht. `check_command` lässt `/etc/rc.d`
+  bei der Liste der verlorenen Dateien bewusst weg. Eingeschaltete Dienste, die zu keinem Paket gehören, nennen.
+  (Router-Updates per Klick)
 - [ ] **Liste „eigene Dateien gehen verloren“ genauer:** Sie zählt auch Dateien nachinstallierter Pakete, die das Update
   wieder mitbringt (beim ersten echten Router 19 von 41). Diese abziehen, veränderte Paketdateien aber weiter nennen.
   (Router-Updates per Klick)
@@ -830,6 +832,11 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
 - [x] **Zweiter echter Router, anderes Modell** (2026-12-28 Ortszeit, AVM FRITZ!Repeater 3000, 25.12.6 auf 25.12.7): Backup,
   Update und Neustart in 3 min 43 s. Pakete, alle WLAN-Netze und Dienste danach in Ordnung, 5 GHz nach der
   Radar-Wartezeit.
+- [x] **Hauptrouter, Router mit Mesh-Nachbar und Router mit weiteren am Kabel** (2026-12-28, Cudy WR3000 v1, 25.12.1 auf
+  25.12.7): alle drei gelungen, „owut“ jeweils per Knopf, Dienste und WLAN danach in Ordnung, der Mesh-Nachbar kam von
+  selbst zurück (docs/firmware-update.md, „Vor der Freigabe“).
+- [x] VM-Test zum veränderten Image zuverlässiger: prüft, dass die Änderung wirklich in der Datei steht, und liest eine
+  unvollständige Antwort noch einmal. Keine Lücke im Ablauf gefunden, 18 von 18 veränderten Images abgelehnt.
 
 ### Prüfung vor Home-Assistant-Updates (2026-12-27, docs/ha-update-check.md)
 
