@@ -457,7 +457,7 @@ async def test_switch_without_private_mib_has_no_profile_entities(tmp_path) -> N
 
 
 async def test_router_unique_ids_unchanged_with_a_loaded_switch(tmp_path) -> None:
-    """The 1.49.4 router snapshot (110 ids, modules off) while a real,
+    """The 1.49.4 router snapshot (111 ids, modules off) while a real,
     loaded switch entry (its own platforms set up) is in the entry list."""
     async with switch_hass(tmp_path) as h:
         assert h.entry.state is ConfigEntryState.LOADED
@@ -484,6 +484,6 @@ async def test_router_unique_ids_unchanged_with_a_loaded_switch(tmp_path) -> Non
             if platform.value != "event" or added:  # event: only with vpn_events
                 found[platform.value] = [_uid(e) for e in added]
         assert found == ROUTER_EXPECTED
-        assert sum(len(v) for v in found.values()) == 110
+        assert sum(len(v) for v in found.values()) == 111
         # and the switch's own ids are untouched by the router setup
         assert _found(h) == _union()

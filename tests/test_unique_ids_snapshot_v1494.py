@@ -14,14 +14,16 @@ three procd services. The real ``OpenWrtAPI`` and ``OpenWrtCoordinator``
 poll twice without SSH fallback (SSH raises), then every platform is set
 up. ``{entry}`` stands for the config entry id.
 
-Covered (131 unique_ids; the lists equal those of origin/main = 1.49.3,
+Covered (132 unique_ids; the lists equal those of origin/main = 1.49.3,
 except the traffic router sensors, which 1.49.3 did not create here, and
-the later update entity ``<entry>_openwrt_release``):
+the later update entity ``<entry>_openwrt_release`` and
+the network light ``openwrt_router_fleet_network_light``):
 
-* ``EXPECTED``, 110 entities, Enterprise modules off: sensor 92 (33 static
+* ``EXPECTED``, 111 entities, Enterprise modules off: sensor 93 (33 static
   incl. WAN, router status and channel plan; 16 interface byte/rate for
   ``br-lan``, ``lo``, ``wan``, ``wan6``; 8 port for ``lan1``, ``wan``; 32 AP
-  detail for three APs and one STA; 1 DHCP pool; 2 topology), switch 7
+  detail for three APs and one STA; 1 DHCP pool; 2 topology;
+  1 network light), switch 7
   (4 Wi-Fi with UCI section keys, 3 services), device_tracker 1 (the Wi-Fi
   client), button 6, binary_sensor 3, update 1. Entities created disabled count too;
   with ``extended_wifi_sensors`` on the ids are the same and only the port
@@ -35,7 +37,7 @@ the later update entity ``<entry>_openwrt_release``):
 * ``EXPECTED_SELF_HEALING``, 8 (1.53.0, package K1): Self-Healing running
   (its default): 6 fleet sensors and 1 fleet binary sensor
   ``openwrt_router_fleet_*`` plus the router's ``<entry>_self_healing_mode``,
-  appended after the 131 above, which stay the same; with Self-Healing off
+  appended after the 132 above, which stay the same; with Self-Healing off
   the lists are exactly ``EXPECTED``.
 
 Not covered: the Enterprise modules WiFi RF, Diagnose, Security Center and
@@ -165,6 +167,8 @@ EXPECTED: dict[str, list[str]] = {
         "{entry}_dhcp_pool-lan",
         "{entry}_network_topology",
         "{entry}_topology_status",
+        # one for the whole network (lamp_entities.py)
+        "openwrt_router_fleet_network_light",
     ],
     "switch": [
         "{entry}_wifi_ssid_lan_2g",

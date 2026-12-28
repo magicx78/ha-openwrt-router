@@ -1493,7 +1493,13 @@ async def async_unload_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> 
     """Unload a switch entry on its own, a router entry through the chain."""
     if is_switch_entry(entry):
         return await _switch_setup.async_unload_switch_entry(hass, entry)
-    return await _async_unload_entry_router(hass, entry)
+    ok = await _async_unload_entry_router(hass, entry)
+    if ok:
+        # Network light: another router hosts the sensor now
+        from .lamp_entities import async_unload_network_light
+
+        async_unload_network_light(hass, entry.entry_id)
+    return ok
 
 
 @wraps(_async_remove_entry_router)
