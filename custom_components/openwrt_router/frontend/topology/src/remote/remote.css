@@ -1,6 +1,7 @@
 /* Switches for WireGuard, DynDNS and port forwards (remote/). */
 
 .remote-switch .simple-link { margin-top: 8px; }
+.remote-switch > .simple-link { min-width: 128px; }
 .remote-ask { margin-top: 8px; padding: 10px 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-xs); }
 .remote-ask p { margin: 0; font-size: 15px; line-height: 1.45; color: var(--text-primary); }
 .remote-ports { list-style: none; margin: 0; padding: 0; max-width: 640px; }
@@ -18,7 +19,7 @@
 /* a table with a button in every line (SwitchTable): text wraps instead of running out of a tablet */
 .switch-table th, .switch-table td { white-space: normal; overflow-wrap: break-word; vertical-align: middle; }
 .switch-table .switch-cell { width: 1%; white-space: nowrap; color: var(--text-secondary); }
-.switch-table .switch-cell .simple-link { margin: 0; min-width: 112px; }
+.switch-table .switch-cell .simple-link { margin: 0; min-width: 128px; }
 .switch-until, .switch-sub { display: block; margin-top: 2px; font-size: 12px; font-weight: 400; color: var(--text-secondary); }
 .switch-line--off th, .switch-line--off td:not(.switch-cell) { opacity: 0.65; }
 .switch-label { display: none; }

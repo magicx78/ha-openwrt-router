@@ -192,6 +192,8 @@ BUNDLE_VERSIONS = {
     # 1.79.0: all parts of the release together
     "3e762bdaba047d1c2c0d703b8d00b607bcbabe664b0c8251510cb5bb33d7f4f0": "20261228-r179-1",
     "208919e85f1a52d0d88a334a1a193d72e9279c97c2a5d7f9d1d718f3169e95cd": "20261228-look-2",
+    # after 1.80.0: buttons of equal width under a short text
+    "23f6cf17e963128692c579b827539db9cb93f6423c737c9971f4ffe2308a6ee1": "20261228-look-3",
 }
 
 CDN_HOSTS = (

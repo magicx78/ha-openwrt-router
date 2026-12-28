@@ -132,6 +132,8 @@
 
 .simple-problem { display: flex; gap: 14px; padding: 14px 0; }
 .simple-problem:first-child { padding-top: 0; }
+/* the text fills the line, so a button below a short text is as wide as the others */
+.simple-problem > :not(.simple-sign) { flex: 1; min-width: 0; }
 .simple-problem__title { font-size: 16px; font-weight: 600; color: var(--text-strong); }
 .simple-problem__names { margin-top: 2px; font-size: 14px; color: var(--text-secondary); overflow-wrap: anywhere; }
 .simple-problem__advice { margin-top: 6px; font-size: 15px; line-height: 1.45; color: var(--text-primary); }

@@ -4,6 +4,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Fixed
+
+- **„Aus dem Internet erreichbar“ am Handy:** Der Knopf „Einschalten“ war nur halb so breit wie „Ausschalten“ bei den anderen
+  Einträgen. Jetzt sind alle gleich breit.
+
 ## [1.80.0] - 2026-12-28
 
 ### Changed
