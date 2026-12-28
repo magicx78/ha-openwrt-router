@@ -278,6 +278,18 @@ async def test_one_press_on_several_routers_is_one_row(w: World) -> None:
     assert w.truth[("ap", "r7")] is None and w.truth[("gw", "r1")] == "b"
 
 
+async def test_a_named_group_is_one_row_with_other_values_per_router(w: World) -> None:
+    for entry, before, after in (("gw", "sha256:1", "sha256:2"), ("ap", "3", "4")):
+        w.truth[(entry, "config")] = before
+        await w.write(entry, "config", after, by(), group="press-1")
+    await w.write("gw", "config", "5", by(), group="press-2")
+    rows = await w.rows()
+    assert [r["routers"] for r in rows] == [["Gateway"], ["AP Keller", "Gateway"]]
+    await w.log.async_undo(rows[0]["id"], by(), confirmed=True)
+    await w.log.async_undo(rows[1]["id"], by(), confirmed=True)
+    assert w.truth == {("gw", "config"): "sha256:1", ("ap", "config"): "3"}
+
+
 async def test_the_master_router_passes_the_way_back_on_itself(w: World) -> None:
     together = by()
     await w.write("gw", "r1", "a", together)
