@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-28 · Version: v1.78.0
+Stand: 2026-12-28 · Version: v1.79.0
 
 Hier steht nur, was noch offen ist. Was fertig ist, steht im [Änderungsprotokoll](CHANGELOG.md), Hintergrund und
 abgehakte Punkte im [Archiv](docs/TODO-ARCHIV.md), Wünsche ohne Termin und bekannte Grenzen in [Ideen](docs/IDEEN.md).
@@ -33,10 +33,10 @@ Nutzers, in einem eigenen Pull-Request:
 
 Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe braucht.
 
-- [ ] **Rundgang mit dem iPad noch einmal machen** (Karte „Router richtig aufstellen“), nach den Router-Updates: Beim
-  ersten Versuch am 2026-12-28 scheiterte die Geräteauswahl, beim zweiten (1.73.0) war danach kein Raum gespeichert.
-  Vermutet: Die Karte sagte nicht deutlich, dass nur gemessene Räume zählen; das ist geändert. Passt „schwach“ zu dem,
-  was man im Raum merkt, und hilft der Hinweis? (Hilfe beim Aufstellen)
+- [ ] **Rundgang an einem Ort ohne WLAN prüfen** (Karte „Router richtig aufstellen“): Am 2026-12-28 brach die Messung an
+  einer Stelle mit sehr schwachem WLAN ab. Jetzt soll dort „Kein stabiles WLAN“ stehen, und der Rundgang nach einem Wechsel
+  der App weitergehen. Bisher nur mit simulierten Routern geprüft. Dazu: Passt „schwach“ zu dem, was man im Raum merkt?
+  (Hilfe beim Aufstellen)
 - [ ] **Netz-Ampel beim nächsten echten Ausfall ansehen:** Werden die Lampen gelb oder rot, und ist danach alles wieder
   wie vorher? (Netz-Ampel)
 - [ ] **Notfallblatt vom iPad und Handy drucken** (docs/emergency-sheet.md): im Browser mit „Drucken“, in der

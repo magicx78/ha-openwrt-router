@@ -7,7 +7,7 @@
 import React, { useState } from 'react';
 import type { Found, Overview, PlacementApi, Room, Sample, WalkDevice } from './placementApi';
 import {
-  QUALITY_TONE, QUALITY_WORD, adviceText, bandText, deviceName, deviceWhere, foundText, keptText, neighbours, placementHead, sampleHint, sortedRooms,
+  QUALITY_TONE, QUALITY_WORD, adviceText, bandText, deviceName, deviceWhere, foundText, joinNames, keptText, neighbours, receptionText, placementHead, sampleHint, sortedRooms,
 } from './placementModel';
 import { useWalk } from './useWalk';
 
@@ -103,8 +103,8 @@ export function RoomRow({ room, rooms, expert, busy, onNear, onAgain, onRemove }
         <span className="simple-device__text">
           <span className="simple-device__name">{room.name}</span>
           <span className="simple-device__sub">
-            Empfang {QUALITY_WORD[room.quality]} · {room.router}
-            {expert && ` · ${room.signal} dBm · ${bandText(room.band)}`}
+            {receptionText(room)}{room.router && ` · ${room.router}`}
+            {expert && !room.lost && ` · ${room.signal} dBm · ${bandText(room.band)}`}
           </span>
         </span>
         {onAgain && <button type="button" className="simple-link" disabled={busy} aria-label={`${room.name} noch einmal messen`} onClick={onAgain}>Neu messen</button>}
@@ -196,7 +196,7 @@ export function PlacementCard({ api, expert = false, initial = null }: { api: Pl
                   <button type="button" className="simple-link" disabled={busy} onClick={walk.forget}>Anderes Gerät</button>
                 </div>
                 <LiveLevel sample={sample} expert={expert} />
-                {!busy && <KeptLine kept={kept ?? []} rooms={data.rooms} walking />}
+                {!busy && walk.pending.length === 0 && <KeptLine kept={kept ?? []} rooms={data.rooms} walking />}
               </>
             )}
           {walk.device !== null && (
@@ -214,10 +214,16 @@ export function PlacementCard({ api, expert = false, initial = null }: { api: Pl
           {busy && (
             <div className="place-progress" role="status">
               {`${measuring} wird gemessen. Bleib kurz stehen: ${Math.min(sample?.samples ?? 0, sample?.needed ?? 6)} von ${sample?.needed ?? 6}`}
-              {walk.slow && <div className="simple-note">Das dauert länger als sonst. Lass den Bildschirm an und bleib am selben Platz: Wechselt dein Handy gerade den Router, beginnt die Messung neu.</div>}
+              {walk.slow && <div className="simple-note">Das dauert länger als sonst. Lass den Bildschirm an und bleib am selben Platz: Klappt es nicht, speichert die Karte gleich, dass hier kein stabiles WLAN ist.</div>}
             </div>
           )}
           <button type="button" className="simple-link" onClick={walk.stop}>Rundgang beenden</button>
+        </div>
+      )}
+
+      {walk.pending.length > 0 && (
+        <div className="place-kept place-kept--none" role="status">
+          {`${joinNames(walk.pending)}: kein stabiles WLAN. Auch das ist ein Ergebnis. Geh weiter, es wird gespeichert, sobald dein Gerät wieder verbunden ist.`}
         </div>
       )}
 

@@ -46,7 +46,7 @@ auf dem Router, der in diesem Netz verteilt.
 | Ein Router hält sich zurück, weil beim Start schon jemand verteilte | Achtung |
 | Bereich zu 85 % belegt / ganz belegt | Achtung / Problem |
 | Eine Adresse ist für zwei Geräte reserviert | Problem |
-| Eine reservierte Adresse benutzt ein anderes Gerät | Achtung |
+| Eine reservierte Adresse benutzt ein anderes Gerät, oft dasselbe mit neuer Netzwerkkarte (Eintrag veraltet) | Achtung |
 | Eine am Gerät selbst eingestellte Adresse liegt im Bereich | Hinweis |
 
 Nach einem Neustart hat ein Router vergessen, wem er Adressen gegeben hat. Bis die Gültigkeit einmal abgelaufen ist (ab Werk 12

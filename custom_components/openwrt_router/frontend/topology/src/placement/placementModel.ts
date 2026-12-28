@@ -27,6 +27,10 @@ export function joinNames(names: string[]): string {
   return `${names.slice(0, -1).join(', ')} und ${names[names.length - 1]}`;
 }
 
+/** "Empfang gut"; a room without steady Wi-Fi says that instead. */
+export const receptionText = (room: Pick<Room, 'quality' | 'lost'>): string =>
+  room.lost ? 'Kein stabiles WLAN' : `Empfang ${QUALITY_WORD[room.quality]}`;
+
 export interface Head { tone: Tone; title: string; sub: string }
 
 /** The one sentence of the card. It only asks for attention when there is something to do. */
@@ -66,6 +70,12 @@ export function adviceText(advice: PlacementAdvice, rooms: Room[]): AdviceText {
       text: better && advice.rooms.length === 1
         ? `Dein Handy hing noch an einem anderen Router, obwohl „${better}“ es besser hört. Schalte dort das WLAN am Handy kurz aus und wieder ein und miss dann neu.`
         : 'Handys bleiben oft am alten Router hängen, auch wenn ein anderer näher ist. Schalte dort das WLAN am Handy kurz aus und wieder ein und miss dann neu.',
+    };
+  }
+  if (advice.kind === 'place_near') {
+    return {
+      title: `Kein stabiles WLAN: ${names}`,
+      text: `Bis dorthin reicht kein Router richtig. Ein weiterer Router hilft, wenn er näher an ${names} steht, aber noch dort, wo der Empfang mindestens mittel ist. Miss dazu Stellen auf dem Weg dorthin.`,
     };
   }
   const place = advice.place ? byId.get(advice.place)?.name : undefined;
@@ -108,7 +118,7 @@ export function keptText(kept: string[], rooms: Room[], walking: boolean): strin
   }
   if (!walking) return kept.length === 1 ? 'Rundgang beendet. 1 Raum gemessen.' : `Rundgang beendet. ${kept.length} Räume gemessen.`;
   const room = rooms.find(r => r.name.toLowerCase() === last.toLowerCase());
-  return `Gespeichert: ${last}, Empfang ${QUALITY_WORD[room?.quality ?? 'unknown']}. Geh jetzt in den nächsten Raum.`;
+  return `Gespeichert: ${last}, ${room ? receptionText(room) : 'gemessen'}. Geh jetzt in den nächsten Raum.`;
 }
 
 /** Weakest first. */

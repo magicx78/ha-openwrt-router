@@ -362,6 +362,7 @@ async def test_weak_room_first_measured_again_then_a_place(home) -> None:
         ("sample", {"mac": PHONE, "restart": 1}),
         ("room", {"mac": PHONE, "name": " "}),
         ("room", {"mac": PHONE, "name": "a", "signal": -30}),
+        ("room", {"mac": PHONE, "name": "a", "unsteady": 1}),
         ("remove", {}),
         ("remove", {"id": ""}),
     ],
@@ -376,3 +377,35 @@ async def test_unknown_neighbours_are_refused(home) -> None:
     body = {"id": "a", "near": "b"}
     response = await home.post(f"{pl.URL}/near", json=body, headers=ADMIN)
     assert response.status == 404
+
+
+async def unsteady(home: Any, name: str) -> dict[str, Any]:
+    body = {"mac": PHONE, "name": name, "unsteady": True}
+    response = await home.post(f"{pl.URL}/room", json=body, headers=ADMIN)
+    assert response.status == 200
+    return (await response.json())["rooms"][-1]
+
+
+async def test_a_place_without_wifi_is_kept_as_a_result(home) -> None:
+    await sample(home, 3)  # nobody hears the phone
+    room = await unsteady(home, "Laube")
+    assert (room["lost"], room["quality"], room["router"]) == (True, "poor", "")
+    saved = home.store.async_save.await_args.args[0]["rooms"]
+    assert PHONE not in json.dumps(saved).lower()
+
+
+async def test_changing_routers_all_the_time_is_judged_by_what_was_heard(home) -> None:
+    async def hop(levels: list[int]) -> None:
+        await sample(home, restart=True)
+        for i, level in enumerate(levels):
+            router = ("gateway", "dach")[i % 2]
+            home.fleet.heard = {(router, "phy1-ap0"): (level, 10, 1)}
+            await sample(home)
+
+    await hop([-78, -95, -84, -86])
+    room = await unsteady(home, "Laube")
+    assert (room["lost"], room["signal"], room["router"]) == (True, -85, "Dach")
+    home.fleet.heard = {}
+    await hop([-55, -60, -58, -57])  # between two good routers all is well
+    room = await unsteady(home, "Diele")
+    assert (room["lost"], room["quality"]) == (False, "good")
