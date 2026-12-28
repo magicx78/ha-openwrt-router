@@ -7,7 +7,7 @@ Registers (idempotent, once per HA session):
      /api/openwrt_topology/intelligence/ (summary, events, incidents,
      incidents/{id}, settings) and the internet log
      (/api/openwrt_topology/internet_log)
-  3. Sidebar panel:       "Network Topology" with mesh visualization
+  3. Sidebar panel:       "Network" / "Netzwerk" with mesh visualization
 
 Lifecycle (v1.18.0 — F3):
   Setup and teardown use **reference counting** — each ``async_setup_entry``
@@ -565,6 +565,16 @@ def _api_views() -> tuple[HomeAssistantView, ...]:
     )
 
 
+def _sidebar_title(hass: HomeAssistant) -> str:
+    """ "Netzwerk" on a German Home Assistant, else "Network".
+
+    Home Assistant shows the text as it is, the same for every user, so the
+    language of the installation decides, not the one of the profile.
+    """
+    language = str(getattr(hass.config, "language", None) or "")
+    return "Netzwerk" if language.lower().split("-")[0] == "de" else "Network"
+
+
 async def _async_register_sidebar_panel(
     hass: HomeAssistant, require_admin: bool
 ) -> None:
@@ -573,7 +583,7 @@ async def _async_register_sidebar_panel(
         hass,
         frontend_url_path=_PANEL_URL_PATH,
         webcomponent_name="openwrt-topology-panel",
-        sidebar_title="Network Topology",
+        sidebar_title=_sidebar_title(hass),
         sidebar_icon="mdi:graph-outline",
         module_url=f"{_STATIC_URL}/dist/topology-panel.js?v={_PANEL_VERSION}",
         require_admin=require_admin,

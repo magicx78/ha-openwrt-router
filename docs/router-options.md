@@ -194,7 +194,7 @@ Home Assistant sucht selbst nach neuen OpenWrt-Routern und bietet sie unter „E
 
 Auch Benutzer ohne Administratorrechte sehen dann das Panel mit allen Geräten und Adressen im Heimnetz. Ein Router mit dieser Wahl genügt, zum Schließen muss sie bei allen aus sein. Empfehlung: aus.
 
-**Einzelheiten:** Macht das Seitenleisten-Panel „Network Topology“ und seine Snapshot-API für alle Home-Assistant-Benutzer verfügbar, nicht nur für Administratoren. Die Topologie enthält DHCP-Leases, ARP-/Switch-Tabellen, die WAN-IP und DDNS-Angaben. Das Panel gilt für alle Router gemeinsam: Es ist für alle Benutzer offen, sobald ein Router diese Option aktiviert hat.
+**Einzelheiten:** Macht das Seitenleisten-Panel „Netzwerk“ und seine Snapshot-API für alle Home-Assistant-Benutzer verfügbar, nicht nur für Administratoren. Die Topologie enthält DHCP-Leases, ARP-/Switch-Tabellen, die WAN-IP und DDNS-Angaben. Das Panel gilt für alle Router gemeinsam: Es ist für alle Benutzer offen, sobald ein Router diese Option aktiviert hat.
 
 ### Zeitreise: Ereignisse aufzeichnen (`time_machine_enabled`)
 

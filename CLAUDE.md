@@ -6,7 +6,7 @@ Home Assistant custom integration für OpenWrt Router via ubus/rpcd JSON-RPC.
 GitHub: https://github.com/magicx78/ha-openwrt-router
 Domain: `openwrt_router`
 HACS: Custom Repository (Ziel: Default Store)
-Stand: Version 1.72.0 (2026-12-28)
+Stand: Version 1.73.0 (2026-12-28)
 
 ## Doku-Pflege (gilt für jede Änderung, ohne Aufforderung)
 
@@ -59,7 +59,7 @@ ha-openwrt-router/
 │   ├── enterprise_core.py, core_*.py     # Core: Router-Identität, Registry, Audit, Guard, Maskierung (core_masking)
 │   ├── config_*.py             # Config Manager: Backups, Diff, Restore (config_manager, config_provider, config_views); Archiv-Verschlüsselung: config_crypto (Format und Programm zum Öffnen, ohne HA-Import), config_vault (Schlüssel, Entsperren); config_fleet_compare (Vergleich zweier Router, reine Logik)
 │   ├── security_*.py           # Security Center (security_center, security_model, security_rules, security_views); security_polllog = eingebauter Collector aus dem Log des Polls, ohne Router-Aufruf (Vorgabe); Karte „Sicherheit“ in frontend/…/enterprise/security/SecurityCard.tsx
-│   ├── diag_*.py               # Netzwerkdiagnose (diag_runtime, diag_core, diag_chain, diag_views); diag_router_tests = Tests vom Router aus (Regeln und Ablauf, Option router_tests, ab Werk aus), dauerhaft einziger Nutzer von api.async_diag_router_ping (dazu einmalig auf Knopfdruck internet_help); Karte in frontend/…/links
+│   ├── diag_*.py               # Netzwerkdiagnose (diag_runtime, diag_core, diag_chain, diag_views); diag_auto = automatische Prüfung von Home Assistant aus (Option auto_checks, an mit dem Modul; Selbstheilung wertet sie nicht aus); diag_router_tests = Tests vom Router aus (Regeln und Ablauf, Option router_tests, ab Werk aus), dauerhaft einziger Nutzer von api.async_diag_router_ping (dazu einmalig auf Knopfdruck internet_help); Karte in frontend/…/links
 │   ├── rf_*.py, wifi_rf_entities.py  # WiFi RF Intelligence (rf_center, rf_collector, rf_privacy, rf_views)
 │   ├── channel_plan.py, channel_suggest.py  # Kanalplan (reine Logik): Befunde, ab 1.59.12 bewiesene Mesh-Paare (mesh_pairs) und Flotten-Kanalvorschlag mit vermeidbar/unvermeidbar (fleet_plan); fleet.fleet_channel_plan für Repair, Sensor und Panel-Route `enterprise/wifi/channel_plan`; nur Anzeige, nie ein Kanalwechsel
 │   ├── wifi_tune*.py, wifi_balance.py, wifi_neighbours.py, wifi_scan.py  # WLAN-Abstimmung (docs/wifi-tuning.md): Schritte, Klassen, Reihenfolge (wifi_tune, reine Logik); automatischer Lauf (wifi_tune_run, reine Logik); automatische Kanalwahl für echte Router (wifi_tune_engine: Schalter ab Werk aus, nächtlicher Lauf, Pause, einziger Nutzer von api.async_set_radio_channel und api.async_set_radio_htmode (160 auf 80 MHz), Riegel WIFI_AUTO_RELEASED); Nachbar-WLANs nur als Kanal und Stärke im Speicher (wifi_neighbours); gemessene Überschneidungen und Hinweise zu Breite, Leistung, Roaming (wifi_balance, reine Logik); Suche nur auf Knopf eines Administrators, einziger Nutzer von api.async_rf_scan (wifi_scan); fleet.wifi_tuning_output für die Routen `enterprise/wifi/tuning`, `tuning/automation` und `neighbours/scan`; Frontend in frontend/…/wifitune
@@ -87,6 +87,7 @@ ha-openwrt-router/
 │   ├── port_openings*.py       # Portfreigaben (docs/port-openings.md): reine Logik nach den Regeln von fw4 (port_openings), Lesen auf Abruf mit 10 min Speicher + Admin-Route (port_openings_views); Router-Aufrufe in api.async_read_port_openings, nur lesend, nie im Poll
 │   ├── port_assist.py, port_edit.py  # Portfreigaben anlegen, ändern, löschen, zurückholen (docs/port-openings.md): Regeln (port_assist, reine Logik), Ablauf, Speicher der gelöschten und Admin-Route (port_edit); einziger Nutzer von api.async_add_forwards, async_change_forward, async_remove_forwards; Erlaubnis ist die Option port_switches; schreibt nie in uci dhcp; Shell-Befehle mit Rückweg in remote_shell, geprüft auf echtem OpenWrt mit scripts/openwrt_vm_remote_test.py; Assistent in frontend/…/portassist
 │   ├── internet_log.py, internet_log_engine.py  # Internet-Protokoll (docs/internet-log.md): einzige Ausfallrechnung (reine Logik) + Speicher; Quelle ist der Internet-Test jedes Polls (attach_poll_observer), kein Router-Aufruf
+│   ├── device_names.py         # Namen für Geräte, denen der Router keinen gibt (früherer Name, Cast-Gerät, Home Assistant selbst); letzter Schritt von topology_mesh._apply_ha_names, nur Speicher
 │   ├── placement*.py          # Hilfe beim Aufstellen (docs/router-placement.md): Rundgang mit dem Handy; Regeln (placement_model, reine Logik), Messung, Speicher und Admin-Routen (placement); liest nur auf Abruf über api.async_rf_assoclist, speichert Räume, kein Gerät
 │   ├── internet_help.py        # Knopf „Mein Internet geht nicht“ (docs/internet-help.md): Regeln für den einen Satz (reine Logik), Sammeln nur auf Knopfdruck, Route `internet_help`; Prüfungen in api.async_help_*, nur lesend
 │   ├── panel_layout.py        # Router-Positionen der Topologie für alle: Speicher + Route /layout (POST nur Administratoren)

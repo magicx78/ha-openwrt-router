@@ -5,6 +5,7 @@ one reading after the other. Each request is itself a frame from the phone, so
 the level the router then reports belongs to the present place.
 
 * ``GET  /api/openwrt_router/placement``         devices, rooms, advice; memory only
+* ``POST /api/openwrt_router/placement/find``    who has just joined the Wi-Fi
 * ``POST /api/openwrt_router/placement/sample``  one reading, read-only calls
 * ``POST /api/openwrt_router/placement/room``    keep the readings as a room
 * ``POST /api/openwrt_router/placement/near``    which measured room is next door
@@ -27,10 +28,11 @@ from typing import Any, Final
 from uuid import uuid4
 
 from aiohttp import web
-from homeassistant.components.http import HomeAssistantView
+from homeassistant.components.http import KEY_HASS_USER, HomeAssistantView
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import area_registry as ar
+from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers.storage import Store
 
 from .api import RfReadError, async_rf_assoclist
@@ -39,27 +41,38 @@ from .const import (
     CLIENT_KEY_IP,
     CLIENT_KEY_MAC,
     CLIENT_KEY_RADIO,
+    CLIENT_KEY_SIGNAL,
     CONF_HOST,
     DATA_PLACEMENT,
+    DOMAIN,
     PLACEMENT_STORE_KEY,
     RADIO_KEY_IFNAME,
 )
+from .device_records import async_get_device_records, mac_key
 from .fleet import usteer_node_info
+from .mac_utils import is_locally_administered
+from .oui import lookup_vendor
 from .placement_model import (
+    CARRIED,
+    JUST_JOINED_S,
+    LIKELY,
     MAX_ROOMS,
     MAX_SAMPLES,
     MIN_SAMPLES,
+    OTHER,
     POOR,
     Reading,
     Room,
     advice,
     clean_name,
     current_run,
+    device_group,
     is_confirmed,
     is_fresh,
     pick_station,
     room_from_store,
     room_level,
+    valid_signal,
     with_room,
     without_room,
 )
@@ -76,6 +89,8 @@ READ_TIMEOUT_S: Final = 4.0
 # Two open panels, or a hasty one, do not multiply the router calls.
 MIN_GAP_S: Final = 0.7
 MAX_DEVICES: Final = 200
+MAX_FOUND: Final = 8
+_GROUP_ORDER: Final = {LIKELY: 0, CARRIED: 1, OTHER: 2}
 
 Point = tuple[str, str]  # config entry id, interface
 
@@ -106,6 +121,39 @@ def _ifaces(coordinator: Any) -> dict[str, dict[str, Any]]:
         if ifname := client.get(CLIENT_KEY_RADIO):
             out.setdefault(str(ifname), {})
     return out
+
+
+def _points(routers: dict[str, tuple[Any, Any]]) -> list[Point]:
+    """Every access point interface of every router that answers."""
+    return [
+        (entry_id, ifname)
+        for entry_id, (_entry, coordinator) in routers.items()
+        for ifname in _ifaces(coordinator)
+    ]
+
+
+def _device_order(row: dict[str, Any]) -> tuple[int, bool, str]:
+    """Phones first, devices without a name last."""
+    name = row["name"]
+    return (_GROUP_ORDER[row["group"]], name is None, (name or row["mac"]).casefold())
+
+
+def _trackers_of(hass: HomeAssistant, user_id: str | None) -> list[str]:
+    """MACs of this integration's trackers that belong to the reader's person."""
+    if user_id is None:
+        return []
+    registry = er.async_get(hass)
+    macs: list[str] = []
+    for person in hass.states.async_all("person"):
+        if person.attributes.get("user_id") != user_id:
+            continue
+        for entity_id in person.attributes.get("device_trackers") or ():
+            entity = registry.async_get(entity_id)
+            if entity is None or entity.platform != DOMAIN:
+                continue
+            if mac := mac_key(entity.unique_id.rsplit("_", 1)[-1]):
+                macs.append(mac)
+    return list(dict.fromkeys(macs))
 
 
 def _mac(value: Any) -> str:
@@ -156,6 +204,7 @@ class Placement:
         self._readings: list[Reading] = []
         self._last: tuple[float, dict[str, Any]] | None = None
         self._point: Point | None = None
+        self._found: tuple[float, dict[str, Any]] | None = None
         self.rooms: list[Room] = []
         self.loaded = False
 
@@ -171,35 +220,119 @@ class Placement:
         await self._store.async_save({"rooms": [asdict(r) for r in rooms]})
         self.rooms = rooms
 
-    def overview(self, remote: str | None) -> dict[str, Any]:
+    def overview(
+        self, remote: str | None, user_id: str | None = None, user_agent: str = ""
+    ) -> dict[str, Any]:
         """Everything the card shows, from memory."""
         hass = self._hass
         routers = _routers(hass)
-        known = _known_devices(hass, _entries(hass))
-        devices: dict[str, dict[str, Any]] = {}
-        mine: str | None = None
-        for _entry, coordinator in routers.values():
-            for client in getattr(coordinator.data, "clients", None) or ():
-                mac = str(client.get(CLIENT_KEY_MAC) or "").lower()
-                if not mac or not client.get(CLIENT_KEY_RADIO):
-                    continue
-                attrs = known.get(mac.upper()) or {}
-                name = attrs.get("ha_name") or attrs.get("hostname")
-                devices[mac] = {"mac": mac, "name": name or None}
-                if _same_address(client.get(CLIENT_KEY_IP), remote):
-                    mine = mac
-        rows = sorted(
-            devices.values(), key=lambda d: (d["name"] is None, d["name"] or d["mac"])
+        rows = self._devices(routers, user_agent)
+        by_address = [m for m, row in rows.items() if _same_address(row["ip"], remote)]
+        owned = [m for m in _trackers_of(hass, user_id) if m in rows]
+        # The person's own device counts when it is of the kind the browser
+        # names: the tracker of the iPhone says nothing about the iPad.
+        fitting = [m for m in owned if rows[m]["group"] == LIKELY]
+        mine = next(
+            (found[0] for found in (by_address, fitting) if len(found) == 1), None
         )
+        for mac in owned:
+            if rows[mac]["group"] == CARRIED:
+                rows[mac]["group"] = LIKELY
         areas = ar.async_get(hass).async_list_areas()
         return {
             "device": mine,
-            "devices": rows[:MAX_DEVICES],
+            "devices": [
+                {k: v for k, v in row.items() if k != "ip"}
+                for row in sorted(rows.values(), key=_device_order)[:MAX_DEVICES]
+            ],
             "areas": sorted(area.name for area in areas),
             "routers": len(routers),
             "rooms": [room.as_dict() for room in self.rooms],
             "advice": advice(self.rooms),
         }
+
+    def _devices(
+        self, routers: dict[str, tuple[Any, Any]], user_agent: str
+    ) -> dict[str, dict[str, Any]]:
+        """Every device in the Wi-Fi with what helps to recognise it."""
+        known = _known_devices(self._hass, _entries(self._hass))
+        records = async_get_device_records(self._hass)
+        heard: dict[str, tuple[int, Any, dict[str, Any]]] = {}
+        for entry, coordinator in routers.values():
+            for client in getattr(coordinator.data, "clients", None) or ():
+                mac = str(client.get(CLIENT_KEY_MAC) or "").lower()
+                if not mac or not client.get(CLIENT_KEY_RADIO):
+                    continue
+                # A router left behind lists the device for some minutes
+                # more: the one that hears it best has it.
+                level = valid_signal(client.get(CLIENT_KEY_SIGNAL)) or -121
+                if mac not in heard or level > heard[mac][0]:
+                    heard[mac] = (level, entry, client)
+        rows: dict[str, dict[str, Any]] = {}
+        for mac, (level, entry, client) in heard.items():
+            attrs = known.get(mac.upper()) or {}
+            record = None if records is None else records.get(mac)
+            private = attrs.get("random_mac")
+            if not isinstance(private, bool):
+                private = is_locally_administered(mac)
+            name = attrs.get("ha_name") or attrs.get("hostname") or None
+            rows[mac] = {
+                "mac": mac,
+                "name": name,
+                "vendor": attrs.get("ha_manufacturer") or lookup_vendor(mac),
+                "private": private,
+                "router": entry.title,
+                "quality": _signal_quality(level if level > -121 else None),
+                "group": device_group(
+                    name,
+                    record_kind=None if record is None else record.kind,
+                    private=private,
+                    user_agent=user_agent,
+                ),
+                "ip": client.get(CLIENT_KEY_IP) or attrs.get("ip"),
+            }
+        return rows
+
+    async def async_find(self, user_agent: str) -> dict[str, Any]:
+        """Who has just joined? The user switched the phone's Wi-Fi off and on."""
+        async with self._lock:
+            now = self._clock()
+            if self._found is not None and now - self._found[0] < MIN_GAP_S:
+                return self._found[1]
+            routers = _routers(self._hass)
+            found, failed = await self._read_all(routers, _points(routers))
+            joined: dict[str, tuple[int, str]] = {}
+            for (entry_id, _ifname), stations in found:
+                for mac, station in stations.items():
+                    seconds = station.connected_time_s
+                    if seconds is None or not 0 <= seconds <= JUST_JOINED_S:
+                        continue
+                    if mac not in joined or seconds < joined[mac][0]:
+                        joined[mac] = (seconds, entry_id)
+            rows = self._devices(routers, user_agent)
+            devices = []
+            for mac, (seconds, entry_id) in joined.items():
+                private = is_locally_administered(mac)
+                # The last poll may be older than the phone's return.
+                row = rows.get(mac) or {
+                    "mac": mac,
+                    "name": None,
+                    "vendor": lookup_vendor(mac),
+                    "private": private,
+                    "quality": "unknown",
+                    "group": CARRIED if private else OTHER,
+                }
+                devices.append(
+                    {
+                        **{k: v for k, v in row.items() if k != "ip"},
+                        "router": routers[entry_id][0].title,
+                        "joined_s": seconds,
+                    }
+                )
+            devices.sort(key=lambda d: (_GROUP_ORDER[d["group"]], d["joined_s"]))
+            answer = {"devices": devices[:MAX_FOUND], "unreadable": failed}
+            self._found = (self._clock(), answer)
+            return answer
 
     async def async_sample(self, mac: str, restart: bool) -> dict[str, Any]:
         """One reading of the phone; ``restart`` begins a new room."""
@@ -223,12 +356,7 @@ class Placement:
         if self._point is not None:
             found, _failed = await self._ask(routers, mac, [self._point])
         if not found or not is_fresh(found[0][1]):
-            points = [
-                (entry_id, ifname)
-                for entry_id, (_e, coordinator) in routers.items()
-                for ifname in _ifaces(coordinator)
-            ]
-            found, failed = await self._ask(routers, mac, points)
+            found, failed = await self._ask(routers, mac, _points(routers))
         best = pick_station(found)
         if best is None:
             self._point = None
@@ -263,10 +391,14 @@ class Placement:
     async def _ask(
         self, routers: dict[str, tuple[Any, Any]], mac: str, points: list[Point]
     ) -> tuple[list[tuple[Point, AssocCounters]], int]:
-        """Where the phone is listed, and how many routers did not answer.
+        """Where the phone is listed, and how many routers did not answer."""
+        found, failed = await self._read_all(routers, points)
+        return [(p, stations[mac]) for p, stations in found if mac in stations], failed
 
-        Routers in parallel, the interfaces of one router in turn.
-        """
+    async def _read_all(
+        self, routers: dict[str, tuple[Any, Any]], points: list[Point]
+    ) -> tuple[list[tuple[Point, dict[str, AssocCounters]]], int]:
+        """Who is listed where; routers in parallel, their interfaces in turn."""
         by_router: dict[str, list[str]] = {}
         for entry_id, ifname in points:
             if entry_id in routers:
@@ -274,8 +406,8 @@ class Placement:
 
         async def one(
             entry_id: str, ifnames: list[str]
-        ) -> tuple[list[tuple[Point, AssocCounters]], bool]:
-            hits: list[tuple[Point, AssocCounters]] = []
+        ) -> tuple[list[tuple[Point, dict[str, AssocCounters]]], bool]:
+            lists: list[tuple[Point, dict[str, AssocCounters]]] = []
             bad = False
             api = routers[entry_id][1].api
             try:
@@ -286,15 +418,16 @@ class Placement:
                         except RfReadError:
                             bad = True
                             continue
-                        station = assoc_counters_from_assoclist(raw).get(mac)
-                        if station is not None:
-                            hits.append(((entry_id, ifname), station))
+                        stations = assoc_counters_from_assoclist(raw)
+                        lists.append(((entry_id, ifname), stations))
             except TimeoutError:
                 bad = True
-            return hits, bad
+            return lists, bad
 
         answers = await asyncio.gather(*(one(e, i) for e, i in by_router.items()))
-        return [h for hits, _bad in answers for h in hits], sum(b for _h, b in answers)
+        return [x for lists, _bad in answers for x in lists], sum(
+            b for _l, b in answers
+        )
 
     async def async_keep(self, mac: str, name: str) -> None:
         """The readings since the last restart become a room."""
@@ -388,6 +521,10 @@ def _placement(hass: HomeAssistant) -> Placement:
     return placement
 
 
+def _agent(request: web.Request) -> str:
+    return request.headers.get("User-Agent", "")[:500]
+
+
 class _PlacementView(HomeAssistantView):
     """Common part: administrators only, errors by type."""
 
@@ -400,7 +537,10 @@ class _PlacementView(HomeAssistantView):
             placement = _placement(_check(request, write=True))
             body = await work(placement)
             if body is None:
-                body = placement.overview(request.remote)
+                user = request.get(KEY_HASS_USER)
+                body = placement.overview(
+                    request.remote, getattr(user, "id", None), _agent(request)
+                )
         except RequestError as err:
             return error_response(err)
         except Exception as err:  # noqa: BLE001 - logged by type, a 500
@@ -420,6 +560,21 @@ class PlacementOverviewView(_PlacementView):
 
         async def work(_placement: Placement) -> None:
             return None
+
+        return await self._run(request, work)
+
+
+class PlacementFindView(_PlacementView):
+    """The phone whose Wi-Fi was just switched off and on."""
+
+    url = f"{URL}/find"
+    name = "api:openwrt_router:placement:find"
+
+    async def post(self, request: web.Request) -> web.Response:
+        """No body; reads each router's Wi-Fi list once."""
+
+        async def work(placement: Placement) -> dict[str, Any]:
+            return await placement.async_find(_agent(request))
 
         return await self._run(request, work)
 
@@ -498,6 +653,7 @@ class PlacementRemoveView(_PlacementView):
 
 VIEWS: Final = (
     PlacementOverviewView,
+    PlacementFindView,
     PlacementSampleView,
     PlacementRoomView,
     PlacementNearView,

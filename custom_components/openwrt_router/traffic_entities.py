@@ -165,7 +165,12 @@ def _total(engine: Any, point: Any, key: str) -> Reading:
 
 
 def _wan_total(engine: Any, router_id: str) -> Reading:
-    return _total(engine, engine.wan_point(router_id), "bytes")
+    # Not the total of the point: with a fallback connection the WAN device
+    # changes and comes back, and Home Assistant would count the jump.
+    value = None
+    if engine.wan_point(router_id) is not None:
+        value = engine.wan_bytes.get(router_id)
+    return value, {"since": "module_start", "source": SOURCE}
 
 
 def _bucket_bps(bucket: Any, attr: str) -> float | None:

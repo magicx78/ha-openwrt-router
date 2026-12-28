@@ -461,7 +461,7 @@
       "discovery_off": "Die automatische Suche nach neuen Routern ist ausgeschaltet."
     },
     "create_entry": {
-      "router_added": "Der Router ist hinzugefügt. Nach etwa einer Minute sind die ersten Werte da. Den Überblick über alle Router findest du links in der Seitenleiste unter „Network Topology“."
+      "router_added": "Der Router ist hinzugefügt. Nach etwa einer Minute sind die ersten Werte da. Den Überblick über alle Router findest du links in der Seitenleiste unter „Netzwerk“."
     }
   },
   "entity": {

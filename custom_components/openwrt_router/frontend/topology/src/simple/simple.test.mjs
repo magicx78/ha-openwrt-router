@@ -207,7 +207,9 @@ test('plain problems add up to the number of the expert view', () => {
   ];
   for (const data of nets) {
     const p = M.collectProblems(data);
-    assert.equal(plain(data).reduce((n, g) => n + g.count, 0), p.total);
+    const sum = groups => groups.reduce((n, g) => n + g.count, 0);
+    assert.equal(sum(plain(data).filter(g => g.key !== 'reception')), p.total);
+    assert.equal(sum(plain(data).filter(g => g.key === 'reception')), p.hints.length + p.hintClients.length);
     const alerts = M.collectAlerts(data).filter(a => a.severity !== 'info');
     for (const a of alerts) assert.notEqual(M.kindOfAlert(a), 'other', `${a.id} has no plain text`);
   }
@@ -232,7 +234,9 @@ test('headline: worst first, poor reception alone is no alarm', () => {
 
 test('the page uses no jargon and the same problem number', () => {
   const html = simple(M.MOCK_DATA);
-  assert.match(html, /3 Probleme</);
+  assert.match(html, /2 Probleme</);
+  assert.match(html, /Was ist los\?/);
+  assert.match(simple(net({ clients: [client('a', -85)] })), /Keine[^]*Gut zu wissen[^]*keinen guten Empfang/);
   const text = html.replace(/<[^>]*>/g, ' ');
   assert.doesNotMatch(text, /dBm|VLAN|\bCPU\b|\bRAM\b|\bWAN\b|Backhaul|Topologie|\bping\b/i);
 });

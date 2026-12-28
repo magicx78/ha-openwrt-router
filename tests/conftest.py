@@ -576,6 +576,17 @@ def _reset_root_warning_latch(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _diag_auto_checks_off(monkeypatch):
+    """The diagnosis tests count every packet of the targets they set up.
+
+    ``test_diag_auto.py`` switches the automatic checks on itself.
+    """
+    from custom_components.openwrt_router import diag_runtime
+
+    monkeypatch.setattr(diag_runtime, "AUTO_CHECKS_DEFAULT", False)
+
+
+@pytest.fixture(autouse=True)
 def _reset_gateway_memory(monkeypatch):
     """Isolate tests from the process-wide topology gateway-role memory."""
     from custom_components.openwrt_router import topology_mesh

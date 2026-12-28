@@ -8,6 +8,7 @@ const BLOCKED: Record<string, string> = {
   current: 'Aktuell',
   new_series: 'Neue Hauptversion. Dieser Sprung geht nur von Hand.',
   too_old: 'Zu alt für das Update per Klick. Bitte einmal von Hand aktualisieren.',
+  no_memory: 'Update vorhanden, aber nicht per Klick: Dieses Gerät hat zu wenig Arbeitsspeicher. Es geht nur von Hand.',
   not_released: 'Update vorhanden, noch nicht freigegeben',
   offline: 'Gerade nicht erreichbar',
   snapshot: 'Läuft mit einer Vorabversion, die sich nicht vergleichen lässt',
@@ -110,7 +111,7 @@ export const isBusy = (state: FirmwareState | null): boolean =>
 export function headline(state: FirmwareState): string {
   if (state.routers.length === 0) return 'Es ist kein Router eingerichtet.';
   const open = updatable(state);
-  const all = open.length + state.routers.filter(r => r.blocked === 'not_released').length;
+  const all = open.length + state.routers.filter(r => r.blocked === 'not_released' || r.blocked === 'no_memory').length;
   if (all === 0) {
     return state.routers.every(r => r.blocked === 'current')
       ? 'Alle Router sind aktuell.'
@@ -118,6 +119,13 @@ export function headline(state: FirmwareState): string {
   }
   const verb = all === 1 ? 'hat' : 'haben';
   return `${all} von ${countLabel(state.routers.length, 'Router', 'Routern')} ${verb} ein Update.`;
+}
+
+/** Sign of the line in "Einfach"; null while a check or run has its own, or there is nothing to say. */
+export function headTone(state: FirmwareState): 'ok' | 'warn' | null {
+  if (state.run || state.check || state.routers.length === 0) return null;
+  if (state.routers.every(r => r.blocked === 'current')) return 'ok';
+  return updatable(state).length > 0 || state.routers.some(r => r.blocked === 'not_released') ? 'warn' : null;
 }
 
 /** Rough span: 5 to 20 minutes for each router (build queue, flash, restart). */

@@ -18,6 +18,6 @@ registerEnterpriseTab({
   id: 'nightrest',
   title: 'WLAN-Nachtruhe',
   order: 46,
-  component: () => (api ? React.createElement('div', { className: 'night-tab' }, React.createElement(NightRestCard, { api })) : null),
+  component: () => (api ? React.createElement('div', { className: 'night-tab' }, React.createElement(NightRestCard, { api, always: true })) : null),
   isAvailable: () => api !== null,
 });

@@ -91,6 +91,7 @@ def _devices(hass: HomeAssistant, loaded: list[tuple[Any, Any]]) -> dict[str, di
         attrs = by_mac.setdefault(mac.upper(), {"mac": mac.upper(), "hostname": None})
         attrs["hostname"] = attrs["hostname"] or hostname or None
         if isinstance(ip, str) and ip:
+            attrs.setdefault("ip", ip)
             mac_of.setdefault(ip, mac.upper())
 
     for _entry, coordinator in loaded:

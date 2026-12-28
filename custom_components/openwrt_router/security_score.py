@@ -55,6 +55,11 @@ MAX_PARTIAL_SCORE: Final = 99
 # (1.46.2): a source that arrives with a limitation always raises the
 # coverage, so neither coverage nor cap can drop.
 LIMITATION_SHARE_CAP: Final = 0.5
+# Plain information never adds up to an alarm: all info hints together weigh
+# half a warning. Devices nobody confirmed weigh little and at most this much.
+INFO_LOAD_MAX: Final = 0.5
+UNRECOGNIZED_WEIGHT: Final = 0.2
+UNRECOGNIZED_LOAD_MAX: Final = 2.0
 
 
 @dataclass(frozen=True, kw_only=True, slots=True)
@@ -266,15 +271,28 @@ def score_cap(coverage: int) -> int:
 
 
 def incident_load(severities: Iterable[Severity | str]) -> float:
-    """Weighted incident count: critical 3, warning 1, info 0.25."""
-    weights = {Severity.CRITICAL: 3.0, Severity.WARNING: 1.0, Severity.INFO: 0.25}
-    total = 0.0
+    """Weighted incident count: critical 3, warning 1, info 0.25.
+
+    All info hints together count at most ``INFO_LOAD_MAX``.
+    """
+    weights = {Severity.CRITICAL: 3.0, Severity.WARNING: 1.0}
+    total = info = 0.0
     for sev in severities:
         try:
-            total += weights[Severity(sev)]
+            known = Severity(sev)
         except ValueError:
             total += 1.0  # unknown severity: count as warning, never as 0
-    return total
+            continue
+        if known is Severity.INFO:
+            info += 0.25
+        else:
+            total += weights[known]
+    return total + min(INFO_LOAD_MAX, info)
+
+
+def device_load(suspicious: int, unrecognized: int) -> float:
+    """Weighted devices: a suspicious one counts 1, an unconfirmed one little."""
+    return suspicious + min(UNRECOGNIZED_LOAD_MAX, UNRECOGNIZED_WEIGHT * unrecognized)
 
 
 def _factor(
