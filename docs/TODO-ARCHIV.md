@@ -16,7 +16,8 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
 - [x] Liste aller Änderungen mit „Rückgängig“ in der Zeile, in „Einfach“ und „Experte“.
 - [x] Im Test-Home-Assistant gegen OpenWrt 25.12.7 in der VM geprüft: WLAN, WireGuard, DynDNS, VPN-Zugang, Portfreigabe, Dienst;
   Ansicht auf Rechner, iPad und Handy.
-- **Offen:** Am echten Router (in TODO.md unter „Braucht den Nutzer“).
+- [x] Am echten Router (1.76.0, mit Ja des Nutzers): Gäste-WLAN an einem Access Point aus und im Panel mit „Rückgängig“
+  wieder an. Danach meldete der Router das WLAN mit Trägersignal, alle verbundenen Geräte waren noch da.
 
 ### Urlaubsmodus (2026-12-28, docs/vacation-mode.md)
 

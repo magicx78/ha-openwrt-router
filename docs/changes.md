@@ -89,4 +89,5 @@ async_register_undo(hass, "firewall.rule", state=lese_heute, undo=stelle_zurueck
 Geprüft am 2026-12-28 mit einem Test-Home-Assistant gegen OpenWrt 25.12.7 in einer virtuellen Maschine: WLAN,
 WireGuard, einzelner VPN-Zugang, DynDNS im Ganzen und ein Eintrag, Portfreigabe, Dienst und neues VPN-Gerät geändert,
 zurückgenommen und am Router nachgelesen. Kanal, Kanalbreite, Internet-Pause und Master-Router nur mit simulierten
-Routern. An einem echten Router noch nicht.
+Routern. Am echten Router am 2026-12-28 mit 1.76.0: Gäste-WLAN an einem Access Point aus und mit „Rückgängig“ wieder an,
+am Router nachgelesen. Die übrigen Arten dort noch nicht.
