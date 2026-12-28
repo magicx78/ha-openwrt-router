@@ -741,9 +741,10 @@ async def test_fdb_toggle_saved() -> None:
 # export_second_admin) and for the actions of the LLM connector (box
 # llm_actions_enabled, written through together with llm_connector_enabled).
 # Updated for the port forwards as switches (box port_switches, saved before
-# the reload it schedules).
+# the reload it schedules), the VPN events and the check of the DDNS address
+# (vpn_events with the same reload, ddns_address_check).
 ROUTER_OPTIONS_SOURCE_SHA256 = (
-    "d0ec35d63b94bea7b2c7a9c8547a1ee678743fab05557eca7f49adecb4bf7571"
+    "5c45484560117c511c5dc239bde86ca113727d4a2921b6cbe74dfa2421b6d3b6"
 )
 ROUTER_OPTIONS_PARTS = (
     "OpenWrtOptionsFlow",

@@ -31,6 +31,7 @@ from custom_components.openwrt_router import port_openings as po
 from custom_components.openwrt_router import remote_entities as re_
 from custom_components.openwrt_router import remote_model as rm
 from custom_components.openwrt_router import remote_ports as rp
+from custom_components.openwrt_router import remote_timer as rt
 from custom_components.openwrt_router import vpn_status as vs
 from custom_components.openwrt_router.api import (
     OpenWrtAPI,
@@ -361,6 +362,37 @@ async def test_a_refused_write_leaves_nothing_staged() -> None:
 # --- entities -----------------------------------------------------------------------
 
 
+class MemoryStore:
+    """Store of remote_timer that survives a new RemoteTimers."""
+
+    saved: Any = None
+
+    def __init__(self, *_: Any) -> None:
+        pass
+
+    async def async_load(self) -> Any:
+        return copy.deepcopy(MemoryStore.saved)
+
+    async def async_save(self, data: Any) -> None:
+        MemoryStore.saved = copy.deepcopy(data)
+
+
+class Later:
+    """async_call_later by hand: ``waits`` are the open ones."""
+
+    def __init__(self) -> None:
+        self.waits: list[tuple[float, Any]] = []
+
+    def __call__(self, _hass: Any, seconds: float, action: Any) -> Any:
+        item = (seconds, action)
+        self.waits.append(item)
+        return lambda: item in self.waits and self.waits.remove(item)
+
+    async def run(self) -> None:
+        """The next one is due."""
+        await self.waits.pop(0)[1](None)
+
+
 class World:
     def __init__(self, router: Router, data: Any, **options: Any) -> None:
         self.router = router
@@ -411,7 +443,12 @@ def answering() -> Any:
         return (address, port) not in silent
 
     fake = SimpleNamespace(time=lambda: float(NOW), monotonic=time.monotonic)
+    MemoryStore.saved = None
     with (
+        patch.object(rt, "Store", MemoryStore),
+        patch.object(rt, "async_call_later", Later()),
+        patch.object(rt, "ir", MagicMock()),
+        patch.object(rt, "time", fake),
         patch.object(rp, "_answers", ask),
         patch.object(re_, "time", fake),
         patch.object(vs, "time", fake),
@@ -639,7 +676,10 @@ async def test_switches_go_with_the_option_and_with_the_forward() -> None:
     world = World(Router(forward()), poll(), port_switches=True)
     gone = SimpleNamespace(unique_id="gw_remote_port_old", entity_id="switch.old")
     other = SimpleNamespace(unique_id="gw_remote_ddns", entity_id="switch.ddns")
-    world.old = [gone, other]
+    status = SimpleNamespace(
+        unique_id="gw_remote_ports_status", entity_id="sensor.ports"
+    )
+    world.old = [gone, other, status]
     await world.setup()
     world.registry.async_remove.assert_called_once_with("switch.old")
 
@@ -649,7 +689,8 @@ async def test_switches_go_with_the_option_and_with_the_forward() -> None:
         patch.object(re_.er, "async_entries_for_config_entry", return_value=world.old),
     ):
         re_.async_remove_port_entities(world.hass, "gw")
-    registry.async_remove.assert_called_once_with("switch.old")
+    removed = [c.args[0] for c in registry.async_remove.call_args_list]
+    assert removed == ["switch.old", "sensor.ports"]
 
 
 async def test_the_real_question_opens_and_closes_a_connection() -> None:

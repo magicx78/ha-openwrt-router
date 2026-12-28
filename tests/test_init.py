@@ -277,7 +277,8 @@ class TestRuntimeData:
         assert Platform.BUTTON in PLATFORMS
         assert Platform.BINARY_SENSOR in PLATFORMS
         assert Platform.UPDATE in PLATFORMS
-        assert len(PLATFORMS) == 6
+        assert Platform.EVENT in PLATFORMS
+        assert len(PLATFORMS) == 7
 
 
 # ---------------------------------------------------------------------------

@@ -4,6 +4,21 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **VPN oder Portfreigabe nur für eine Zeit öffnen:** im Panel „Nur 1 Stunde“, „Nur 4 Stunden“ oder „Nur 24 Stunden“, in
+  Automationen die neue Aktion `openwrt_router.open_for`. Home Assistant schaltet danach von selbst wieder aus, auch nach
+  einem Neustart, und meldet unter „Reparaturen“, wenn das nicht klappt.
+- **Zeigt DuckDNS auf deinen Anschluss?** Home Assistant vergleicht den Namen alle 30 Minuten mit der wirklichen
+  Internet-Adresse (Option `ddns_address_check`, ab Werk an). Neue Gründe am Sensor: `wrong_address`, `private_address`.
+- **Nachricht, wenn sich jemand per VPN verbindet:** Option `vpn_events` (ab Werk aus), Ereignis-Entität je Tunnel und
+  Blueprint „VPN-Verbindung melden“.
+
+### Fixed
+
+- **Der Sensor „Status der Portfreigaben“ blieb übrig,** wenn man die Option „Portfreigaben als Schalter“ ausschaltete.
+  Jetzt verschwindet er mit den Schaltern.
+
 ## [1.70.0] - 2026-12-28
 
 ### Added

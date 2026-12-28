@@ -75,8 +75,9 @@ from .net_engine import (
     async_remove_router_data,
     async_unload_net_intelligence,
 )
-from .remote_entities import async_remove_port_entities
+from .remote_entities import async_forget_port_ends, async_remove_port_entities
 from .remote_ports import ports_enabled
+from .remote_timer import async_register_open_for
 from .ssl_util import ssl_context_for_protocol
 from .wifi_id_repair import async_remove_duplicate_wifi_entities
 
@@ -123,6 +124,7 @@ PLATFORMS: list[Platform] = [
     Platform.BUTTON,
     Platform.BINARY_SENSOR,
     Platform.UPDATE,
+    Platform.EVENT,
 ]
 
 # --- Configuration manager (plan 2026-11-18, section 4): the action
@@ -162,6 +164,11 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await async_get_updater(hass)  # a run cut off by a restart is reported
     except Exception as err:  # noqa: BLE001 - the routers work without it
         _LOGGER.warning("No firmware updates in the panel (%s)", type(err).__name__)
+    # Remote access for a limited time: the action openwrt_router.open_for.
+    try:
+        async_register_open_for(hass)
+    except Exception as err:  # noqa: BLE001 - the routers work without it
+        _LOGGER.warning("No remote access by time (%s)", type(err).__name__)
     # Weekly report: one recorder for the fleet, it reads memory only.
     try:
         from .weekly_engine import async_setup_weekly_report
@@ -744,6 +751,7 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> b
     if not ports_enabled(entry.options):
         try:
             async_remove_port_entities(hass, entry.entry_id)
+            await async_forget_port_ends(hass, entry.entry_id)
         except Exception as err:  # noqa: BLE001 - cleanup must not fail setup
             _LOGGER.warning(
                 "Cleanup of port forward switches skipped (%s)", type(err).__name__
