@@ -301,6 +301,10 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
   `replace_engine.REPLACE_RELEASED = False`; die Vorschau geht. Geprüft mit simulierten Routern
   (`tests/test_replace_router.py`, `tests/test_replace_model.py`), auf OpenWrt in einer virtuellen Maschine
   (`scripts/openwrt_vm_replace_test.py`) und im Browser mit Beispieldaten (Rechner, iPad, Handy).
+- [x] Der ganze Weg mit echtem Home Assistant und OpenWrt in einer virtuellen Maschine (2026-12-28): Router einrichten, sichern,
+  ausfallen lassen, Startdatei, umstellen, zurücknehmen, abschließen, neuer Router als eigener Eintrag, Home Assistant fällt mitten
+  im Umstellen aus. Dabei gefunden und behoben: War der einzige Router kaputt, fehlten nach einem Neustart von Home Assistant
+  die OpenWrt-Seite und die Sicherung.
 
 ### Router-Updates per Klick (2026-12-27, docs/firmware-update.md)
 

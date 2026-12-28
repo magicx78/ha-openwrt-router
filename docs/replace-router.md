@@ -6,13 +6,17 @@ anderes Modell sein. Karte „Router ersetzen“ in „Einfach“, Tab „Router
 
 **Stand:** Die Vorschau geht, sie liest nur. Startdatei, Umstellen und Zurücknehmen sind gesperrt
 (`replace_engine.REPLACE_RELEASED = False`), bis ein echter Router einmal ersetzt wurde. Geprüft ist alles mit
-simulierten Routern und auf OpenWrt in einer virtuellen Maschine.
+simulierten Routern und der ganze Weg mit echtem Home Assistant und OpenWrt in einer virtuellen Maschine
+([Ergebnis](#in-der-virtuellen-maschine-geprüft)).
 
 ## Vorher: eine Sicherung
 
 Ohne Sicherung geht es nicht, denn der kaputte Router antwortet nicht mehr. Die Karte zeigt je Router, ob er
 vorbereitet ist. Nötig ist eine vollständige Sicherung (mit Archiv) aus dem
 [Configuration Manager](configuration-manager.md). Ist sie verschlüsselt, musst du sie zuerst entsperren.
+
+Seite und Sicherung sind auch da, wenn es nur diesen einen Router gibt, er kaputt ist und Home Assistant inzwischen
+neu gestartet wurde.
 
 ## So geht es
 
@@ -119,3 +123,20 @@ Alle Routen nur für Administratoren. Tests: `tests/test_replace_model.py`, `tes
 `scripts/openwrt_vm_replace_test.py` (echtes OpenWrt in QEMU: Startdatei, Umstellen, Internet über den neuen
 Router, WLANs, Stromausfall, Rückweg, Zurücknehmen), `src/replace/replace.test.mjs`. Im Browser ansehen:
 `npm run dev`, dann `?replacemock` (oder `=locked`, `=fail`, `=unclear`, `=ap`, `=none`).
+
+## In der virtuellen Maschine geprüft
+
+Am 28.12.2026 lief der ganze Weg mit Home Assistant 2026.2 und OpenWrt 25.12.7 in QEMU, mit geöffnetem Riegel nur in
+der Kopie für den Test. Der „neue“ Router hatte seine Funkmodule vertauscht (5 GHz vor 2,4 GHz).
+
+| Geprüft | Ergebnis |
+|---|---|
+| Alten Router einrichten, sichern, ausfallen lassen, Home Assistant neu starten | Karte und Sicherung sind da |
+| Startdatei einspielen, umstellen | fertig nach 55 Sekunden: Name, Netze, WLANs auf dem richtigen Band, Internet; alle 55 Entitäten behalten |
+| Zurücknehmen | der neue Router ist wieder wie vorher |
+| Noch einmal umstellen, „Alles gut“ | die Kopie auf dem Router ist gelöscht |
+| Neuer Router als eigener Eintrag | übernimmt die Adresse; sein Eintrag wird ausgeschaltet und mit „Alles gut“ entfernt |
+| Home Assistant fällt mitten im Umstellen aus | der Router geht nach knapp 8 Minuten von selbst zurück, danach geht eine neue Vorschau |
+
+Nicht prüfbar ohne Gerät: ein anderes Modell mit anderen Buchsen, echter Funk mit Radar-Prüfung, ein Anbieter mit PPPoE oder
+VLAN und das Hochladen der Startdatei von Hand in LuCI.

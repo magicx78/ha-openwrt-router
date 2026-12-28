@@ -32,7 +32,7 @@
   "de-DE": "en-GB",
   "{0} (noch {1}h {2}m)": "{0} ({1}h {2}m left)",
   "{0} (noch {1}m)": "{0} ({1}m left)",
-  "No routers online": null,
+  "Kein Router antwortet": "No router answering",
   "TopologyFetchError": null,
   "Bearer {0}": null,
   "Home Assistant not connected": null,

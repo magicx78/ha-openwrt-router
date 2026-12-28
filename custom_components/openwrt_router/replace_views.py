@@ -66,6 +66,7 @@ class _ReplaceView(HomeAssistantView):
                 if body
                 else {}
             )
+            await engine.async_ready()
             answer = await self._act(engine, data, user.id)
             return self.json(
                 engine.view() if answer is None else answer, headers=dict(NO_STORE)
