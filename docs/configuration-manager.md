@@ -769,7 +769,7 @@ und Größenangaben oben sind Grenzwerte aus dem Code, keine Messwerte.
 **Nicht unterstützt in Phase 1:**
 
 - **Keine automatische Wiederherstellung**, weder des Archivs noch auf UCI-Ebene. Kein
-  Rollback. (Geplant als spätere Phase, siehe `TODO.md`.)
+  Rollback. (Geplant als spätere Phase, siehe `docs/IDEEN.md`.)
 - **Restore nur auf den Router, von dem die Version stammt.** Das Panel prüft immer gegen
   den eigenen Router; ein Restore auf ein anderes Modell oder eine andere Hardware ist
   nicht vorgesehen. Die Prüfung **blockiert** bei anderem Board, anderem Switch-Modell
