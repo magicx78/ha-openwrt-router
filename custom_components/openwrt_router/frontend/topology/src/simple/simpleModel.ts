@@ -23,7 +23,7 @@ const PING_SLOW_MS = 100; // same limit as rule 3 in useAlerts.ts
 export function internetInfo(data: TopologyData): InternetInfo {
   const gw = data.gateway;
   if (data.noRouters) {
-    return { tone: 'unknown', label: 'Unbekannt', detail: 'Es ist noch kein Router eingerichtet.' };
+    return { tone: 'unknown', label: 'Unbekannt', detail: 'Gerade antwortet kein Router.' };
   }
   if (gw.status === 'offline') {
     return { tone: 'unknown', label: 'Unbekannt', detail: 'Home Assistant erreicht den Hauptrouter nicht.' };
@@ -221,7 +221,7 @@ export interface Headline { tone: Tone; title: string; sub: string }
 export function headline(data: TopologyData, plain: readonly PlainProblem[]): Headline {
   const net = internetInfo(data);
   if (data.noRouters) {
-    return { tone: 'unknown', title: 'Noch kein Router gefunden', sub: 'Sobald ein Router eingerichtet ist, siehst du hier dein Heimnetz.' };
+    return { tone: 'unknown', title: 'Gerade antwortet kein Router', sub: 'Sobald einer antwortet, siehst du hier dein Heimnetz.' };
   }
   if (net.tone === 'bad') return { tone: 'bad', title: 'Kein Internet', sub: net.detail };
   const first = plain[0];

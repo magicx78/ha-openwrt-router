@@ -264,8 +264,8 @@ export function collectProblems(data: TopologyData): Problems {
     return n.status === 'offline' || !withWarning.has(key(type, n.id));
   };
 
-  // A placeholder gateway (no routers in the snapshot) is not "offline".
-  const statusGateway = !data.noRouters && open('gateway', data.gateway) ? data.gateway : null;
+  // No router in the snapshot: one is set up (else there is no panel), but silent.
+  const statusGateway = open('gateway', data.gateway) ? data.gateway : null;
   const statusAPs = data.accessPoints.filter(ap => open('ap', ap));
   const statusClients = data.clients.filter(c => c.status === 'offline' && open('client', c));
   const hints = alerts.filter(a => a.severity === 'info');

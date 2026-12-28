@@ -183,6 +183,8 @@ BUNDLE_VERSIONS = {
     "2b1874ce105cbb956b8ab007d436b367595f0618f1c9c48e6d5d430c1a312be0": "20261228-dhcpfix-2",
     # 1.77.0: all parts of the release together
     "5731d33351078d6c86f1211d831b3ff83a3d8fc88ffe636dea13d6c2ca7ea601": "20261228-r177-1",
+    # no router answers: the page says so
+    "3f3a389106b9627b331401ec83f7dc78891f22171a0822e594bb2d9ecc57adc7": "20261228-rr2-2",
 }
 
 CDN_HOSTS = (

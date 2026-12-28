@@ -57,8 +57,11 @@ from custom_components.openwrt_router.enterprise_core import (
     async_setup_entry_core,
     async_unload_entry_core,
 )
+from custom_components.openwrt_router.replace_engine import ReplaceRouter
 from custom_components.openwrt_router.router_identity import router_id_for_entry
 from custom_components.openwrt_router.router_registry import RouterRegistry
+
+CORE = "custom_components.openwrt_router.enterprise_core"
 
 REGISTERED = CoreEventType.ROUTER_REGISTERED.value
 CORE = "custom_components.openwrt_router.enterprise_core"
@@ -192,6 +195,24 @@ async def test_case15_failed_setup_unload_hook_releases(disks: FakeDisks) -> Non
         "01JA"
     )
     assert len(bus_events(hass, REGISTERED)) == 1
+
+
+async def test_the_backups_of_a_single_dead_router_are_found(disks: FakeDisks) -> None:
+    """Replacing a router: after a restart of Home Assistant no core is left."""
+    entry = FakeEntry("01JA")
+    hass = make_hass([entry])
+    await async_setup_entry_core(hass, entry)  # then ConfigEntryNotReady
+    await entry.run_on_unload()
+    await drain(hass)
+    engine = ReplaceRouter(hass, store=MagicMock())
+    assert engine._core() is None
+    await engine.async_ready()
+    core = engine._core()
+    assert core is not None and core.versions.loaded
+    assert core.registry.router_id_for_entry("01JA") == router_id_for_entry("01JA")
+    # not readable: "no backup" is shown, the page works
+    with patch(f"{CORE}.async_get_enterprise_core", side_effect=OSError):
+        await engine.async_ready()
 
 
 async def test_case15_double_unload_and_double_setup_are_safe(disks: FakeDisks) -> None:

@@ -165,7 +165,7 @@ export function helpAnswer({ cause, names }: Pick<HelpResult, 'cause' | 'names'>
       };
     case 'no_router':
       return {
-        tone: 'unknown', title: 'Es ist noch kein Router eingerichtet, deshalb lässt sich nichts prüfen.',
+        tone: 'unknown', title: 'Gerade antwortet kein Router, deshalb lässt sich nichts prüfen.',
         todo: [],
       };
     case 'unclear':
