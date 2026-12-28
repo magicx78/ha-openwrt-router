@@ -4,6 +4,16 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.69.2] - 2026-12-28
+
+### Fixed
+
+- **Automatische Kanalwahl plante einen Schritt, den sie selbst nicht schreiben darf.** Waren die erlaubten
+  Kanäle eines Geräts bekannt, galt auch ein Ziel wie Kanal 149 als „sicher automatisch“. Geschrieben werden
+  aber nur die Kanäle 1, 6, 11 und 36 bis 48. Der Lauf endete darum mit „vom Router abgelehnt“ und die
+  Automatik pausierte; am Router änderte sich nichts (gesehen am 28.12.2026 nach der ersten Umstellung auf
+  80 MHz). Solche Schritte haben jetzt die Klasse „Fachperson“ mit dem Grund „Kanal außerhalb der Automatik“.
+
 ## [1.69.1] - 2026-12-28
 
 ### Fixed

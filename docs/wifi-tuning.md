@@ -40,6 +40,7 @@ Gründe, warum ein Schritt nicht automatisch ist:
 | Router zurückgestellt | Fachperson | Der Router ist im Wartungsmodus (Schalter „Wartungsmodus“ am Router-Gerät oder das Wartungsfenster der Flotte in der Netzwerkdiagnose) |
 | Radarkanal (DFS) | Fachperson | Mindestens eine Minute Funkstille, der Router kann den Kanal wieder verlassen |
 | Kanal nicht sicher erlaubt | Fachperson | Erlaubte Kanäle des Geräts unbekannt und Ziel nicht überall erlaubt |
+| Kanal außerhalb der Automatik | Fachperson | Das Gerät darf das Ziel benutzen, die Automatik schreibt aber nur 1, 6, 11 und 36 bis 48 (seit 1.69.2; vorher galt so ein Schritt als automatisch und wurde beim Schreiben abgelehnt) |
 | Plan nicht bewiesen | Fachperson | Die Suche hat das Minimum des Bands nicht bewiesen |
 | Mehr Nachbarn auf dem Zielkanal | Fachperson | Der Router hört dort deutlich mehr fremde WLANs |
 | Nur zusammen sinnvoll | Fachperson | Allein schafft der Wechsel eine neue Überschneidung |
@@ -201,7 +202,10 @@ wer 160 MHz behalten will, schaltet sie aus.
 Router-Aufrufe gegen ihre Aufrufliste und der Schreiber gegen einen simulierten Router
 (`tests/test_wifi_auto_channel_v1680.py`), dasselbe für die Kanalbreite
 (`tests/test_wifi_auto_width_v1690.py`). **Erster echter Lauf am 28.12.2026 (1.69.0):** vom Router abgelehnt, weil `uci commit` nicht erlaubt
-war; nichts geändert, Automatik pausiert. Daraus entstand der SSH-Weg (1.69.1). An der Anlage des Betreibers stand am 27.12.2026 2,4 GHz am Minimum (sieben Stationen auf
+war; nichts geändert, Automatik pausiert. Daraus entstand der SSH-Weg (1.69.1). **Erste echte Umstellung am
+28.12.2026 (1.69.1):** ein Access Point von 160 auf 80 MHz über SSH, Kanal 60 (Radarkanal), nach der ersten
+Lesung bestätigt, Geräte wieder verbunden. Der nächste Lauf wollte denselben Access Point auf Kanal 149 legen
+und wurde abgelehnt (siehe „Kanal außerhalb der Automatik“, 1.69.2). An der Anlage des Betreibers stand am 27.12.2026 2,4 GHz am Minimum (sieben Stationen auf
 drei Kanälen), dort gibt es keinen Schritt. Auf 5 GHz senden vier Funkmodule 160 MHz breit und teilen
 sich zwei Blöcke: vier Schritte auf 80 MHz, danach sieben statt elf Überschneidungen. Mehr geht nur über
 Radarkanäle, und das entscheidet eine Fachperson.

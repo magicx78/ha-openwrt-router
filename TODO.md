@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-28 · Version: v1.69.1
+Stand: 2026-12-28 · Version: v1.69.2
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
@@ -72,7 +72,9 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
   Der Administrator startet sie selbst im Panel. (WLAN-Abstimmung)
 - [ ] **Automatische Kanalwahl: erste echte Umstellung.** Der erste Lauf (28.12.2026, 1.69.0) wurde vom
   Router abgelehnt (`uci commit` nicht erlaubt), nichts geändert; seit 1.69.1 geht das Schreiben über SSH.
-  An der Anlage stehen fünf Schritte von 160 auf 80 MHz an (ap3, Gateway, ap4, ap5, ap2). Bei jedem Benachrichtigung, „Letzte Läufe“ und Audit-Log ansehen und prüfen, wie
+  ap3 ist am 28.12.2026 umgestellt (1.69.1, über SSH, Geräte wieder verbunden). Der zweite Lauf wollte ap3
+  auf Kanal 149 legen und wurde abgelehnt, nichts geändert (behoben in 1.69.2). Offen sind vier Schritte von
+  160 auf 80 MHz (Gateway, ap4, ap5, ap2). Bei jedem Benachrichtigung, „Letzte Läufe“ und Audit-Log ansehen und prüfen, wie
   lange das Funkmodul auf dem Radarkanal wirklich still ist. (WLAN-Abstimmung)
 - [ ] **Nach den 80 MHz:** Gateway, ap5 und ap7 liegen dann noch gemeinsam auf Kanal 36 bis 48. Besser geht
   es nur über Radarkanäle; das entscheidet eine Fachperson. (WLAN-Abstimmung)

@@ -35,6 +35,9 @@ reason                      class    why
                                      least a minute and may be moved again
 ``channel_not_universal``   admin    the device's allowed channels are unknown
                                      and the target is not allowed everywhere
+``channel_outside_auto``    admin    the device may use the target, but the
+                                     automatic only writes 1, 6, 11 and 36–48
+                                     (:data:`api.TUNE_CHANNELS`); since 1.69.2
 ``band_not_proven``         admin    the search did not prove the minimum
 ``neighbours_worse``        admin    clearly more neighbours on the target
 ``needs_whole_plan``        admin    alone it would add a conflict
@@ -97,6 +100,7 @@ R_HELD: Final = "router_held"
 R_AMBIGUOUS: Final = "ambiguous_radio"
 R_DFS: Final = "dfs_target"
 R_NOT_UNIVERSAL: Final = "channel_not_universal"
+R_OUTSIDE_AUTO: Final = "channel_outside_auto"
 R_NOT_PROVEN: Final = "band_not_proven"
 R_NEIGHBOURS_WORSE: Final = "neighbours_worse"
 R_WHOLE_PLAN: Final = "needs_whole_plan"
@@ -284,8 +288,10 @@ def _static_reasons(
         pass  # inside the block the radio sends on today: no channel is new
     elif target.band == BAND_5 and is_dfs(target.subchannels()):
         reasons.append(R_DFS)
-    elif not allowed_known and not _universal(target):
-        reasons.append(R_NOT_UNIVERSAL)
+    elif not _universal(target):
+        # the writer only takes the universal channels: a step it would
+        # refuse must never be automatic, whatever the device allows
+        reasons.append(R_OUTSIDE_AUTO if allowed_known else R_NOT_UNIVERSAL)
     if not proven:
         reasons.append(R_NOT_PROVEN)
     now, then = load(radio, heard), load(target, heard)
