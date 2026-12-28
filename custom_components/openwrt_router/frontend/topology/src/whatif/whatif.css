@@ -1,0 +1,43 @@
+/* What stops working without a router: rows in "Einfach", detail panel, Enterprise tab. */
+.whatif-hint { padding: 12px 0 4px; }
+.simple-routers.whatif-rows { grid-template-columns: repeat(auto-fill, minmax(min(330px, 100%), 1fr)); }
+.whatif-row { min-width: 0; }
+.whatif-row--open { grid-column: 1 / -1; }
+.simple-router.whatif-button {
+  width: 100%; padding: 8px 4px; border: 0; background: none; font: inherit; text-align: left; color: inherit; cursor: pointer;
+}
+.whatif-button:hover { background: var(--surface-hover); }
+.whatif-button:focus-visible, .whatif summary:focus-visible, .whatif-order summary:focus-visible, .whatif-toggle:focus-visible { outline: 2px solid var(--border-focus); outline-offset: -2px; }
+.whatif-more { flex-shrink: 0; font-size: 14px; white-space: nowrap; text-align: right; color: var(--text-secondary); text-decoration: underline; text-underline-offset: 3px; }
+.simple-routers .whatif { margin: 0 0 14px; padding: 14px; border: 1px solid var(--border-strong); border-radius: var(--radius-xs); }
+.whatif-head { display: flex; align-items: flex-start; gap: 12px; }
+.whatif-text { margin-top: 2px; font-size: 15px; line-height: 1.45; color: var(--text-primary); }
+.whatif ul, .whatif-order ol { margin: 0; padding: 0; }
+.whatif .whatif-facts, .whatif .whatif-gaps, .whatif-facts, .whatif-gaps { margin: 12px 0 0; padding-left: 20px; list-style: disc; font-size: 15px; line-height: 1.45; color: var(--text-primary); }
+.whatif-facts li + li, .whatif-gaps li + li { margin-top: 4px; }
+.whatif .whatif-gaps, .whatif-gaps { font-size: 14px; color: var(--text-secondary); }
+ol.whatif-facts, .whatif-order ol { padding-left: 24px; list-style: decimal; font-size: 15px; line-height: 1.7; color: var(--text-primary); }
+.whatif-group, .whatif-order { margin-top: 12px; border-top: 1px solid var(--border); }
+.whatif-group summary, .whatif-order summary { min-height: 44px; padding: 12px 0 8px; font-size: 16px; font-weight: 600; color: var(--text-strong); cursor: pointer; }
+.whatif-group .simple-note, .whatif-order .simple-note { padding: 0 0 6px; }
+.whatif-group li { display: flex; align-items: center; gap: 12px; padding: 8px 0; }
+.whatif-group li + li { border-top: 1px solid var(--border); }
+.whatif-name { font-size: 15px; color: var(--text-strong); overflow-wrap: anywhere; }
+.whatif-sure { flex-shrink: 0; padding: 2px 8px; border: 1px dashed var(--border-strong); border-radius: 999px; font-size: 13px; color: var(--text-secondary); white-space: nowrap; }
+.whatif-sure--yes { border-style: solid; border-color: var(--text-secondary); color: var(--text-strong); }
+
+.whatif-tab { display: flex; flex-direction: column; gap: 14px; }
+.whatif-tab .cfg-section { flex-shrink: 0; }
+.whatif-toggle { align-self: flex-start; min-height: 40px; padding: 6px 12px; border: 1px solid var(--border-strong); border-radius: var(--radius-xs); background: transparent; color: var(--text-primary); font: inherit; font-size: 13px; text-align: left; cursor: pointer; }
+.whatif-toggle:hover { border-color: var(--acid); }
+.whatif-scroll { overflow-x: auto; }
+.whatif-table { width: 100%; border-collapse: collapse; font-size: 13px; color: var(--text-primary); }
+.whatif-table th, .whatif-table td { padding: 8px 12px 8px 0; text-align: left; vertical-align: middle; border-bottom: 1px solid var(--border); }
+.whatif-table th { font-weight: 600; color: var(--text-secondary); }
+.whatif-table__open .whatif-toggle { border-color: var(--acid); }
+.whatif-tab .whatif-facts, .whatif-tab .whatif-gaps { font-size: 13px; }
+.whatif-tab .whatif-scroll + .cfg-hint { margin-top: 10px; }
+
+@media (max-width: 350px) {
+  .whatif-more { white-space: normal; max-width: 34%; }
+}

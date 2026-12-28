@@ -55,5 +55,5 @@ test('every module of the panel has a group', () => {
     assert.ok(named.has(id), `${dir}: ${id}`);
     seen += 1;
   }
-  assert.equal(seen, 15);
+  assert.equal(seen, 17);
 });

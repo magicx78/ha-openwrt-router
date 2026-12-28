@@ -15,10 +15,13 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 | Gäste-WLAN | an/aus, QR-Code nach Freigabe ([guest-wifi.md](guest-wifi.md)) | – |
 | WLAN-Passwort ändern | einmal für alle Router, danach die fehlenden Geräte, nur Administratoren ([wifi-password.md](wifi-password.md)) | Enterprise-Tab „WLAN-Passwort“, gleicher Inhalt |
 | WLAN-Nachtruhe | WLANs, Uhrzeiten und Tage wählen, für eine Nacht aussetzen ([wifi-night-rest.md](wifi-night-rest.md)) | dieselbe Karte als Tab unter „Enterprise“ |
+| Neue Geräte (nur Administratoren) | Karte: unbekanntes Gerät erlauben, ins Gäste-WLAN bitten, sperren; Handys wählen ([new-devices.md](new-devices.md)) | dieselbe Karte als Tab unter „Enterprise“ |
 | Internet-Pause (noch gesperrt) | Geräte pausieren und freigeben ([internet-pause.md](internet-pause.md)) | dieselbe Karte im Tab „Clients“ |
 | „Mein Internet geht nicht“ | Knopf unter den Kacheln: ein Satz, woran es liegt, und was zu tun ist ([internet-help.md](internet-help.md)) | – |
+| Notfallblatt | eine Seite zum Ausdrucken: neu starten, Orte, Telefonnummern ([emergency-sheet.md](emergency-sheet.md)) | – |
 | Internet-Protokoll | Ausfälle, Datei für den Anbieter | Tab „Alarme“: dazu Verfügbarkeit, nicht gezählte Zeiten, CSV |
 | WLAN-Abstimmung | Karte: ein Satz, sieben Angaben, Stand der automatischen Kanalwahl, kein Knopf ([wifi-tuning.md](wifi-tuning.md)) | Tab unter „Enterprise“: Schalter der automatischen Kanalwahl, Schritte, Gründe, Nachbar-WLANs, Suche |
+| Sorgenkinder | Karte: welche Geräte immer wieder rausfliegen, Grund oder Vermutung, Rat ([trouble-devices.md](trouble-devices.md)) | Diagnose, „Stabilität“: dazu Messwerte und Fehlerzahlen, Antippen öffnet das Gerät |
 | Geräte am besten Router | Karte: welches Gerät woanders besser verbunden wäre, mit Rat ([router-choice.md](router-choice.md)) | Abschnitt im Tab „WLAN-Abstimmung“: Messwerte, mögliche Ursache, Lücken an den Routern |
 | Aufstellen (nur Administratoren) | Karte „Router richtig aufstellen“: Rundgang mit dem Handy, Empfang je Raum, Platz für einen weiteren Router ([router-placement.md](router-placement.md)) | dieselbe Karte als Tab „Aufstellen“ unter „Enterprise“, mit dBm, Router und Band |
 | Router-Sicherungen | Karte, nur für Administratoren: gesichert oder nicht, beschreiben, löschen, zwei Router vergleichen, verschlüsseln ([configuration-manager.md](configuration-manager.md)) | Tab „Konfiguration“: dazu sichern, prüfen, Export, Drift, Anleitung zum Wiederherstellen |
@@ -30,6 +33,7 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 | Verbindung der Router | Karte: wo es klemmt, was zu tun ist; ein Administrator schaltet die Prüfung ein | „Netzwerkdiagnose“ unter „Enterprise“: Antwortzeit, Jitter, Verlust, Grund ohne Test ([network-diagnostics.md](network-diagnostics.md), Abschnitt 16) |
 | VPN und DynDNS (zwei Zeilen) | läuft oder nicht, wer verbunden ist, für Administratoren ein und aus, zusammen und einzeln; nur wenn es das gibt | Tab unter „Enterprise“: Handshake, Mengen, Gegenstellen, DuckDNS-Einträge ([vpn-status.md](vpn-status.md), [remote-access.md](remote-access.md)) |
 | Router-Updates | einzeln oder alle, mit oder ohne Backup, nur Administratoren; noch gesperrt | Enterprise-Tab „Updates“: dazu die Reihenfolge ([firmware-update.md](firmware-update.md)) |
+| Was wäre, wenn ein Router ausfällt? | in der Zeile „Router“ einen Router antippen: Internet weg?, was fällt aus, was wechselt, beste Reihenfolge ([router-outage.md](router-outage.md)) | Seitenfenster eines Routers und Tab „Was wäre, wenn“ unter „Enterprise“: alle Router nebeneinander, Sicherheit und Grundlage je Gerät |
 | Router | läuft / antwortet nicht, Zahl der Geräte | CPU, RAM, Ports, Firmware, Kanäle |
 
 ## Aufbau von „Einfach“ (seit 2026-12-28)
@@ -87,5 +91,6 @@ Administrator und landete vorher ungefragt in „Experte“.
 `mockData.ts`, erfundene Portfreigaben mit `/?openingsmock` (auch `=none`, `=low`, `=unreadable`, `=nogateway`), für die Selbstheilung mit `?healmock=locked|ask|open|auto|manual|off`,
 für die Router-Sicherungen mit `?configmock` (auch `=encrypted`, `=empty`, `=conflict`),
 für die Hilfe „Mein Internet geht nicht“ mit `?helpmock=provider|main_down|router_down|weak|device|offline`,
+für das Notfallblatt mit `?sheetmock=filled|empty|nomodem`,
 für die Verbindung der Router mit `?linksmock=off|good|stuck|waiting`, für die
 Router-Updates mit `?firmwaremock=default|locked|trial|owut|fail`.

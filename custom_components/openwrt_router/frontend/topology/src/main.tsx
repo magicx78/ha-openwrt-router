@@ -24,10 +24,14 @@ import usageCSS from './usage/usage.css?inline';
 import healingCSS from './healing/healing.css?inline';
 import tuneCSS from './wifitune/tune.css?inline';
 import choiceCSS from './choice/choice.css?inline';
+import troubleCSS from './trouble/trouble.css?inline';
 import linksCSS from './links/links.css?inline';
 import placementCSS from './placement/placement.css?inline';
 import helpCSS from './helpcheck/help.css?inline';
+import newcomersCSS from './newcomers/newcomers.css?inline';
 import nightCSS from './nightrest/night.css?inline';
+import sheetCSS from './emergency/sheet.css?inline';
+import whatIfCSS from './whatif/whatif.css?inline';
 import recordsCSS from './records/records.css?inline';
 import { brandCss, installBrandFonts, OWL_SCOPE_CLASS } from './brand/owlBrand';
 import { PanelRoot } from './simple/PanelRoot';
@@ -70,6 +74,7 @@ import { createLayoutApi, type LayoutApi } from './routercard/layoutApi';
 import { createLinksApi } from './links/linksApi';
 import { createChoiceApi } from './choice/choiceApi';
 import type { ChoiceApi } from './choice/choiceModel';
+import type { TroubleApi } from './trouble/troubleModel';
 import { createPlacementApi, type PlacementApi } from './placement/placementApi';
 import { installPlacement } from './placement/register';
 import type { LinksApi } from './links/linksModel';
@@ -78,13 +83,20 @@ import type { HelpApi } from './helpcheck/helpModel';
 import { installNight } from './nightrest/register';
 import { installHaLink } from './utils/haLink';
 import { createNightApi, type NightApi } from './nightrest/nightApi';
+import { createSheetApi, type SheetApi } from './emergency/sheetApi';
+import { installNewDevices } from './newcomers/register';
+import { createNewApi, type NewApi } from './newcomers/newApi';
+import { focusOf, type NewFocus } from './newcomers/newModel';
+import { installWhatIf } from './whatif/register';
+import { createWhatIfApi } from './whatif/whatifApi';
+import type { WhatIfApi } from './whatif/whatifModel';
 
 // ── HA Webcomponent ──────────────────────────────────────────────────────
 
 const REFRESH_MS = 30_000;
 
 /** Brand tokens + theme layer, then the panel's own stylesheet (one <style>). */
-const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${usageCSS}\n${healingCSS}\n${tuneCSS}\n${recordsCSS}\n${vpnCSS}\n${openingsCSS}\n${remoteCSS}\n${backupsCSS}\n${linksCSS}\n${choiceCSS}\n${placementCSS}\n${helpCSS}\n${nightCSS}\n${firmwareCSS}\n${wifiPassCSS}`;
+const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${usageCSS}\n${healingCSS}\n${tuneCSS}\n${recordsCSS}\n${vpnCSS}\n${openingsCSS}\n${remoteCSS}\n${backupsCSS}\n${linksCSS}\n${choiceCSS}\n${troubleCSS}\n${placementCSS}\n${helpCSS}\n${nightCSS}\n${sheetCSS}\n${newcomersCSS}\n${whatIfCSS}\n${firmwareCSS}\n${wifiPassCSS}`;
 
 /** Why requests are paused / refused: 401 waits for a new token, 403 for rights. */
 type AuthBlock = 'expired' | 'forbidden' | null;
@@ -136,6 +148,17 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private readonly _help = createHelpApi(() => this._hass);
   // Wi-Fi night rest: card in "Einfach", Enterprise tab in "Experte".
   private readonly _night = createNightApi(() => this._hass);
+  // Printed emergency sheet: card in "Einfach".
+  private readonly _sheet = createSheetApi(() => this._hass);
+  // New devices: card in "Einfach", Enterprise tab in "Experte" (administrators only).
+  private readonly _newDevices = createNewApi(() => this._hass);
+  /** The device of a message tapped on the phone (?new=…). */
+  private _newFocus: NewFocus | null = null;
+  private readonly _onLocation = () => {
+    if (this._takeFocus() && this._lastData) this._renderTopology(this._lastData, null);
+  };
+  // What stops working without a router: rows in "Einfach", tab and detail panel in "Experte".
+  private readonly _whatIf = createWhatIfApi(() => this._hass);
   // Names and notes of the devices; a saved one shows without waiting for the poll.
   private readonly _records = createRecordApi(() => this._hass, () => this._reload());
   private _refreshTimer: ReturnType<typeof setInterval> | null = null;
@@ -184,6 +207,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
     installTune(this._tune, this._choice);
     installNight(this._night);
     installHaLink(() => this._hass, this);
+    installWhatIf(this._whatIf);
   }
 
   connectedCallback() {
@@ -211,6 +235,9 @@ class OpenWrtTopologyPanel extends HTMLElement {
 
     this._root = createRoot(reactContainer);
     document.addEventListener('visibilitychange', this._onVisibility);
+    // The app opens a tapped message in a panel that is already there.
+    window.addEventListener('location-changed', this._onLocation);
+    this._takeFocus();
 
     // Re-attached while the session is expired: show that, request nothing
     // until the token changes or the tab becomes visible again.
@@ -229,6 +256,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
 
   disconnectedCallback() {
     document.removeEventListener('visibilitychange', this._onVisibility);
+    window.removeEventListener('location-changed', this._onLocation);
     this._stopPolling();
     if (this._retryTimer) clearTimeout(this._retryTimer);
     this._retryTimer = null;
@@ -341,15 +369,26 @@ class OpenWrtTopologyPanel extends HTMLElement {
     }
   }
 
+  /** Reads ?new=… once and takes it out of the address, so a reload does not ask again. */
+  private _takeFocus(): boolean {
+    const focus = location.pathname?.startsWith('/openwrt-topology') ? focusOf(location.search) : null;
+    if (!focus) return false;
+    this._newFocus = focus;
+    history.replaceState(history.state, '', location.pathname + location.hash);
+    return true;
+  }
+
   private _renderTopology(data: TopologyData, staleError: string | null) {
     if (this.start?.module) {
       openEnterpriseTab({ tab: this.start.module, objectType: null, objectId: null, versionId: null, routerId: null });
       this.start = { ...this.start, module: null };
     }
+    const admin = this._hass?.user?.is_admin === true;
+    installNewDevices(admin ? this._newDevices : null, this._guest);
     installPlacement(this._hass?.user?.is_admin === true ? this._placement : null);
     this._root?.render(
       <React.StrictMode>
-        <PanelRoot data={data} intel={this._intel} guest={this._guest} pause={this._pause} layout={this._layout} internetLog={this._internetLog} weekly={this._weekly} openings={this._openings} security={securityCardApi} vpn={this._vpn} wifiPass={this._wifiPass} firmware={this._firmware} usage={this._usage} heal={this._heal} tune={this._tune} records={this._records} backups={this._hass?.user?.is_admin === true ? this._backups : undefined} links={this._links} choice={this._choice} placement={this._hass?.user?.is_admin === true ? this._placement : undefined} help={this._help} night={this._night} isAdmin={this._hass?.user?.is_admin === true} start={this.start} language={this._hass?.language} />
+        <PanelRoot data={data} intel={this._intel} guest={this._guest} pause={this._pause} layout={this._layout} internetLog={this._internetLog} weekly={this._weekly} openings={this._openings} security={securityCardApi} vpn={this._vpn} wifiPass={this._wifiPass} firmware={this._firmware} usage={this._usage} heal={this._heal} tune={this._tune} records={this._records} backups={this._hass?.user?.is_admin === true ? this._backups : undefined} links={this._links} choice={this._choice} trouble={this._intel} placement={this._hass?.user?.is_admin === true ? this._placement : undefined} help={this._help} night={this._night} sheet={this._sheet} newDevices={admin ? this._newDevices : undefined} newFocus={this._newFocus} whatIf={this._whatIf} isAdmin={this._hass?.user?.is_admin === true} start={this.start} language={this._hass?.language} />
         {staleError && (
           <div role="status" title={staleError} className="owl-stale">
             Aktualisierung fehlgeschlagen — letzter Stand wird angezeigt ({staleError})
@@ -466,13 +505,18 @@ if (rootEl) {
   let devBackups: ConfigApi | undefined;
   let devLinks: LinksApi | undefined;
   let devChoice: ChoiceApi | undefined;
+  let devTrouble: TroubleApi | undefined;
   let devPlacement: PlacementApi | undefined;
   let devHelp: HelpApi | undefined;
   let devNight: NightApi | undefined;
+  let devSheet: SheetApi | undefined;
+  let devNew: NewApi | undefined;
+  let devWhatIf: WhatIfApi | undefined;
   let devRecords: RecordApi | undefined;
+  const devFocus = focusOf(location.search);
   const renderDev = (data: TopologyData) => devRoot.render(
     <React.StrictMode>
-      <PanelRoot data={data} intel={devIntel} guest={devGuest} pause={devPause} layout={devLayout} internetLog={devLog} weekly={devWeekly} openings={devOpenings} security={devSecurity} vpn={devVpn} wifiPass={devWifiPass} firmware={devFirmware} usage={devUsage} heal={devHeal} tune={devTune} records={devRecords} backups={devBackups} links={devLinks} choice={devChoice} placement={devPlacement} help={devHelp} night={devNight} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
+      <PanelRoot data={data} intel={devIntel} guest={devGuest} pause={devPause} layout={devLayout} internetLog={devLog} weekly={devWeekly} openings={devOpenings} security={devSecurity} vpn={devVpn} wifiPass={devWifiPass} firmware={devFirmware} usage={devUsage} heal={devHeal} tune={devTune} records={devRecords} backups={devBackups} links={devLinks} choice={devChoice} trouble={devTrouble} placement={devPlacement} help={devHelp} night={devNight} sheet={devSheet} newDevices={devNew} newFocus={devFocus} whatIf={devWhatIf} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
     </React.StrictMode>,
   );
   renderDev(MOCK_DATA);
@@ -514,12 +558,27 @@ if (rootEl) {
       renderDev(MOCK_DATA);
     });
   }
+  // DEV ONLY — ?whatifmock[=gaps|single] shows what stops working without a router.
+  if (import.meta.env.DEV && devParams.has('whatifmock')) {
+    void import('./whatif/whatifMock').then(m => {
+      devWhatIf = m.createMockWhatIfApi(devParams.get('whatifmock') || 'default');
+      installWhatIf(devWhatIf);
+      renderDev(MOCK_DATA);
+    });
+  }
   // DEV ONLY — ?choicemock[=hints|ok|single|unknown] shows devices on the wrong router.
   if (import.meta.env.DEV && devParams.has('choicemock')) {
     void Promise.all([import('./choice/choiceMock'), import('./wifitune/tuneMock')]).then(([m, t]) => {
       devChoice = m.createMockChoiceApi(devParams.get('choicemock') || 'hints');
       devTune = t.createMockTuneApi(!devParams.has('nonadmin'), devParams.get('tune') ?? 'auto');
       installTune(devTune, devChoice);
+      renderDev(MOCK_DATA);
+    });
+  }
+  // DEV ONLY — ?troublemock[=hints|ok|learning|empty] shows devices that keep dropping out.
+  if (import.meta.env.DEV && devParams.has('troublemock')) {
+    void import('./trouble/troubleMock').then(m => {
+      devTrouble = m.createMockTroubleApi(devParams.get('troublemock') || 'hints');
       renderDev(MOCK_DATA);
     });
   }
@@ -553,11 +612,26 @@ if (rootEl) {
       renderDev(MOCK_DATA);
     });
   }
+  // DEV ONLY — ?sheetmock[=filled|empty|nomodem] shows the emergency sheet.
+  if (import.meta.env.DEV && devParams.has('sheetmock')) {
+    void import('./emergency/sheetMock').then(m => {
+      devSheet = m.createMockSheetApi(devParams.get('sheetmock') || 'filled', !devParams.has('nonadmin'));
+      renderDev(MOCK_DATA);
+    });
+  }
   // DEV ONLY — ?nightmock[=off|waiting|resting|skipped|late] shows the Wi-Fi night rest.
   if (import.meta.env.DEV && devParams.has('nightmock')) {
     void import('./nightrest/nightMock').then(m => {
       devNight = m.createMockNightApi(devParams.get('nightmock') || 'off', !devParams.has('nonadmin'));
       installNight(devNight);
+      renderDev(MOCK_DATA);
+    });
+  }
+  // DEV ONLY — ?newmock[=off|default|block|quiet|outside] shows new devices (&new=d1&do=block: a tapped message).
+  if (import.meta.env.DEV && devParams.has('newmock') && !devParams.has('nonadmin')) {
+    void import('./newcomers/newMock').then(m => {
+      devNew = m.createMockNewApi(devParams.get('newmock') || 'default');
+      installNewDevices(devNew, devGuest);
       renderDev(MOCK_DATA);
     });
   }

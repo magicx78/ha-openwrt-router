@@ -423,6 +423,14 @@ class InternetLog:
             "others": others,
         }
 
+    def state_at(self, now: float) -> tuple[str | None, float | None]:
+        """What is true now: a code, "online" or None (not known); since when."""
+        if self._fresh or now > self._valid_until:
+            return None, None
+        if self.current is not None:
+            return self.current.code, self.current.start
+        return (ONLINE if self.online else None), None
+
     def _state_now(self, live: bool) -> str:
         if not live:
             return UNMEASURED

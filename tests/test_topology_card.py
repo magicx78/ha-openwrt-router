@@ -55,6 +55,7 @@ BUNDLE_VERSIONS = {
     # offline list: one sentence while no time is known
     "16deb4083dd93704ffe4a2fdd4114a1f22ff8c3ca480f45c391c817ed60a084a": "20261228-paneltest-1",
     "91d7638e80b1ef94cef853ebb9acb2ebfd1ff00d574f1cdc026d07261e5be091": "20261228-names-1",
+    "020da1152785b574b0826d883008eec51683457f0873074b4789bf3217dd575f": "20261228-r174-1",
 }
 
 

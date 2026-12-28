@@ -6,6 +6,7 @@
  * This module maps that to the flat TopologyData shape consumed by TopologyView.
  */
 
+import type { TroubleData } from './trouble/troubleModel';
 import type { DeviceRecord } from './records/recordApi';
 import { kindCategory } from './records/recordModel';
 import type {
@@ -1086,6 +1087,8 @@ export interface IntelApi {
   clients(query?: IntelQuery): Promise<StabilityTable>;
   client(mac: string, window: StabilityWindow): Promise<ClientStabilityDetail>;
   clientAps(window: StabilityWindow): Promise<StabilityApView>;
+  /** Devices that keep dropping out, last seven days. */
+  trouble(): Promise<TroubleData>;
   clientSettings(): Promise<StabilitySettingsResponse>;
   saveClientSettings(patch: Record<string, unknown>): Promise<StabilitySettingsResponse>;
 }
@@ -1109,6 +1112,7 @@ export function createIntelApi(getHass: () => HassLike | null): IntelApi {
     client: (mac, window) =>
       intelRequest(getHass, 'GET', `clients/${encodeURIComponent(mac)}${queryString({ window })}`),
     clientAps: (window) => intelRequest(getHass, 'GET', `clients/aps${queryString({ window })}`),
+    trouble: () => intelRequest(getHass, 'GET', 'clients/trouble'),
     clientSettings: () => intelRequest(getHass, 'GET', 'clients/settings'),
     saveClientSettings: (patch) => intelRequest(getHass, 'POST', 'clients/settings', patch),
   };

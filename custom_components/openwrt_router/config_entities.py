@@ -260,6 +260,8 @@ class ConfigDriftBinarySensor(_ConfigEntity, BinarySensorEntity):
             "drift_id": drift.get("drift_id"),
             "critical_count": drift.get("critical_count"),
             "unknown_count": drift.get("unknown_count"),
+            "changes": drift.get("changes"),
+            "own_count": drift.get("own_count"),
             "comparison": drift.get("comparison"),
             "checked_at": _iso(drift.get("checked_at")),
         }

@@ -280,6 +280,7 @@ unload; POST admin only):
 | GET | `clients` | table; `router`, `band` (`2.4g`/`5g`/`6g`), `ssid`, `class`, `state`, `q` (search), `sort` (`score`, `name`, `availability`, `coverage`, `reconnects`, `last_disconnect`, `last_seen`, `router`, `availability_7d`, `trend`, `last_problem`; `-` = descending), `limit` ≤ 500 (default 100), `cursor` |
 | GET | `clients/{mac}?window=1h\|24h\|7d\|30d` | detail with series (≤ 720 points), `strip` (7 d: 168 hours, 30 d: 30 days), `routers` (id → name) |
 | GET | `clients/aps?window=24h\|7d\|30d` | AP comparison |
+| GET | `clients/trouble` | devices that keep dropping out, with reason ([trouble-devices.md](trouble-devices.md)) |
 | GET / POST | `clients/settings` | settings, defaults, limits, status; POST takes a partial change and answers 400 with `errors` |
 
 ## Settings
@@ -307,6 +308,9 @@ packed as short strings; the score is computed on request and never stored. Sinc
 file also keeps the **last SSID** of each tracked client (at most 32 characters, only for
 clients in the history), so the SSID filter works after a restart. Files of 1.42.0 load
 unchanged; the new fields start empty.
+
+Since the version after 1.72.0 each client also keeps its drops per hour and access point (`dr`, 7 days) and the file the
+start of that count (`drops_since`); older versions ignore both.
 
 Memory only (empty after a restart): the per-poll ring of the last hour and an event ring
 of at most 64 entries per client for the real last 60 minutes. The 7-day values of the table

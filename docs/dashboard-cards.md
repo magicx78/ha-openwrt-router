@@ -95,7 +95,7 @@ views:
 | Option | Werte |
 |---|---|
 | `view` | `simple` oder `expert`; mit `tab` ist `expert` die Vorgabe |
-| `tab` | `topology`, `devices`, `clients`, `traffic`, `alerts`, `diagnose`, `compare`, `wiring`, `settings` oder `enterprise/` und `config`, `security`, `diagnostics`, `wifi`, `wifitune`, `nightrest`, `traffic`, `timemachine`, `selfhealing`, `weekly`, `vpn`, `openings`, `firmware` |
+| `tab` | `topology`, `devices`, `clients`, `traffic`, `alerts`, `diagnose`, `compare`, `wiring`, `settings` oder `enterprise/` und `config`, `security`, `diagnostics`, `wifi`, `wifitune`, `placement`, `nightrest`, `wifipass`, `newdevices`, `whatif`, `traffic`, `timemachine`, `selfhealing`, `weekly`, `vpn`, `openings`, `firmware` |
 | `height` | Höhe in Pixeln, 300 bis 8000. Ohne Angabe so hoch wie der Bildschirm |
 
 Die Karte ist das echte Panel: Seine Knöpfe wirken, und es gelten dieselben Rechte. Deine gemerkte Wahl „Einfach“ oder „Experte“
