@@ -63,6 +63,9 @@ def _seconds_since(value: Any) -> int | None:
     return None
 
 
+_BANDS = frozenset({"2.4g", "5g", "6g"})
+
+
 def _band_for_radio(ifname: str, band_map: dict[str, str]) -> str:
     """Resolve band for a client's radio interface name.
 
@@ -76,8 +79,8 @@ def _band_for_radio(ifname: str, band_map: dict[str, str]) -> str:
     band = band_map.get(ifname, "")
     if band:
         return band
-    # UCI fallback: phy0-ap0 → extract phy index → radio<N>
-    m = re.match(r"^phy(\d+)", ifname)
+    # UCI fallback: phy0-ap0 (or wl0-ap0) → extract the index → radio<N>
+    m = re.match(r"^(?:phy|wl)(\d+)", ifname)
     if m:
         band = band_map.get(f"radio{m.group(1)}", "")
         if band:
@@ -118,8 +121,8 @@ def _classify_iface_type(ifname: str, wan_ifname: str = "") -> str:
     """
     if not ifname:
         return "unknown"
-    # WiFi AP virtual interfaces: phy0-ap0, phy1-ap1, etc.
-    if re.match(r"^phy\d+-ap\d+$", ifname):
+    # WiFi AP virtual interfaces: phy0-ap0, phy1-ap1, on some routers wl0-ap0
+    if re.match(r"^(?:phy|wl)\d+-ap\d+$", ifname):
         return "wifi"
     # WAN uplink: matched by name from wan_status or common patterns
     if ifname == wan_ifname or ifname in ("wan", "wan6") or ifname.startswith("pppoe-"):
@@ -409,6 +412,15 @@ def build_topology_snapshot(
         # Also key by radio name (UCI path: 'radio0', 'radio1')
         if _rname and _rname not in _radio_band_map:
             _radio_band_map[_rname] = _band
+    # An AP interface knows its band itself; wifi_radios may lack that name.
+    for _ap in data.ap_interfaces or []:
+        _aif = _ap.get("ifname")
+        if (
+            _aif
+            and _ap.get("band") in _BANDS
+            and _radio_band_map.get(_aif) not in _BANDS
+        ):
+            _radio_band_map[_aif] = _ap["band"]
 
     # ── AP interface nodes ─────────────────────────────────────────
     for ap in data.ap_interfaces or []:

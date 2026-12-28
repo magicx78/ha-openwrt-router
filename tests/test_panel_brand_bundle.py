@@ -165,6 +165,8 @@ BUNDLE_VERSIONS = {
     "b9b89298c6dd2f52f991a2c95ebb3f7c4b13f399d89b8ed9b96ddbd2afd74798": "20261228-r171-1",
     # a new device for the VPN with a QR code
     "b8e7a46df03e8153530ba5ce5139f65ce838ddda2ad15bea3be3695d3aec5dbb": "20261228-vpndevice-2",
+    # browser check of 1.72.0: wrong and unclear texts
+    "dd43adf5fe001d4c9e798c82004055b65d31f9edc32064cc88f834f24588c416": "20261228-paneltest-1",
 }
 
 CDN_HOSTS = (

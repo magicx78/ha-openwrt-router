@@ -3161,8 +3161,7 @@ Von oben nach unten:
   `observe_only` und `write_path: false`, steht das darunter.
 - **Übersicht:** Kacheln aus `counts.by_state` (offen, laufend, wartende Freigaben, erfolgreich,
   fehlgeschlagen, ohne Aktion abgeschlossen), letzte Aktivität, Zahl der Datensätze und Router,
-  wartende Vorfälle, die Zeile zum automatischen Rollback. Die Kachel „Blockierte riskante
-  Aktionen“ steht auf „unbekannt“ mit Grund: keine Route liefert diese Zahl.
+  wartende Vorfälle, die Zeile zum automatischen Rollback.
 - **Router und Modus:** Flotten-Pause und Flotten-Hold mit Grund und Restzeit; je Router
   eingestellter und geltender Modus (mit dem Grund, den der Server erkennen lässt), Hold mit
   Grund und Ende, geladen, offene Datensätze. Router heißen wie in den anderen Tabs „Router

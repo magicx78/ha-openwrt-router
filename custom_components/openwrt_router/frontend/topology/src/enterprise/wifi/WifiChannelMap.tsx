@@ -51,7 +51,7 @@ export function WifiChannelMap({ map, radios }: { map: ChannelMap; radios: Radio
       ))}
       <SectionBox title="Kanalkonflikte" hint="„Möglich“ kommt nur aus dem Kanalplan; „gemessen“ ist durch Messwerte bestätigt.">
         {map.conflicts.length === 0
-          ? <Unknown text={map.status === 'ready' && bands.length > 0 ? 'Keine Konflikte im Kanalplan gefunden (nur eigene Radios geprüft).' : `${DASH} keine Auswertung`} />
+          ? <Unknown text={map.status === 'ready' && bands.length > 0 ? 'Keine Konflikte zwischen den Routern mit eingeschalteter Funkanalyse. Alle Router zusammen prüft der Reiter „Kanalplan“.' : `${DASH} keine Auswertung`} />
           : (
             <ul className="wifi-cards">
               {map.conflicts.map((c, i) => (

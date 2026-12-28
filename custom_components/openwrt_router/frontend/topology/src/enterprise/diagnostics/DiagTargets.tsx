@@ -158,7 +158,7 @@ export function DiagTargets({ api, view, onSaved }: Props) {
   };
   return (
     <>
-      <SectionBox title="Messziele" hint="Diese Ziele misst Home Assistant. Die Adresse eines gespeicherten Ziels wird nicht mehr angezeigt. Zum Ändern entfernen Sie das Ziel und legen es unter einem neuen Namen an.">
+      <SectionBox title="Messziele" hint="Diese Ziele misst Home Assistant. Die Adresse eines gespeicherten Ziels wird nicht mehr angezeigt. Zum Ändern das Ziel entfernen und unter einem neuen Namen anlegen.">
         {view.targets.length === 0
           ? <Unknown text="Noch keine eingerichtet" />
           : (

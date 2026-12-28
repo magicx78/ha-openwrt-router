@@ -157,10 +157,10 @@ function DeviceRow({ type, name, model, ip, status, badge, badgeMod, signal, det
               Ø {clientDistribution.avg} dBm
             </span>
           )}
-          <div className="dist-bar">
+          <div className="dist-bar" title="Anzahl der Geräte im Vergleich zum Access Point mit den meisten Geräten">
             <div className="dist-bar__fill" style={{ width: `${clientDistribution.loadPct}%` }} />
           </div>
-          <span className="dist-load">{clientDistribution.loadPct}%</span>
+          <span className="dist-load">{clientDistribution.loadPct} % vom vollsten AP</span>
         </div>
       )}
     </div>

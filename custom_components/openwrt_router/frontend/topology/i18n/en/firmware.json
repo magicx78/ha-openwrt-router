@@ -123,5 +123,7 @@
   "{0} Freigegeben ist nur der Router mit dem Knopf „Aktualisieren“, und nur mit Backup. Die anderen folgen, wenn das geklappt hat.": "{0} Only the router with the “Update” button is released, and only with a backup. The others follow once that has worked.",
   "Erster Einsatz.": "First run.",
   "Update vorhanden, noch nicht freigegeben": "Update available, not released yet",
-  "Beim ersten Einsatz geht das Update nur mit Backup.": "On the first run, the update only works with a backup."
+  "Beim ersten Einsatz geht das Update nur mit Backup.": "On the first run, the update only works with a backup.",
+  "Hier gerade nicht möglich.": "Not possible here right now.",
+  "{0} Updates per Klick sind erst für einzelne Router freigegeben. Die anderen folgen mit einer späteren Version der Integration. Du musst nichts tun.": "{0} One-click updates are only released for a few routers so far. The others follow with a later version of the integration. You do not have to do anything."
 }

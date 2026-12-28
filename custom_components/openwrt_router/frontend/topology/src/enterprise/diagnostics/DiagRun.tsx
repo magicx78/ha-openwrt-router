@@ -32,7 +32,7 @@ function RunResultView({ result }: { result: RunResult }) {
     <SectionBox title="Ergebnis">
       <div className="dg-finding">
         <ToneBadge tone={status.tone}>{status.text}</ToneBadge>
-        {result.probes !== null && <span className="dg-muted">{result.probes} Messungen</span>}
+        {result.probes !== null && <span className="dg-muted">{result.probes === 1 ? '1 Messung' : `${result.probes} Messungen`}</span>}
       </div>
       {result.results.length === 0 && result.refused.length === 0 && <Unknown text="Keine Messergebnisse geliefert" />}
       {result.results.length > 0 && (
@@ -112,8 +112,8 @@ export function DiagRun({ api, rev, onDone }: { api: DiagApi; rev: number; onDon
     <div className="cfg-stack">
       <SectionBox
         title="Manuelle Diagnose"
-        hint="Home Assistant misst die gewählten, bestätigten Ziele einmal sofort. Es werden nur Ziele aus Ihrer Zielliste verwendet; freie Adressen sind nicht möglich.">
-        {view.state === 'off' && <Notice tone="warn">Die Netzwerkdiagnose ist aus. Schalten Sie sie unter „Einstellungen“ ein.</Notice>}
+        hint="Home Assistant misst die gewählten, bestätigten Ziele einmal sofort. Es werden nur Ziele aus deiner Zielliste verwendet; freie Adressen sind nicht möglich.">
+        {view.state === 'off' && <Notice tone="warn">Die Netzwerkdiagnose ist aus. Schalte sie unter „Einstellungen“ ein.</Notice>}
         {view.targets.length === 0 ? (
           <Notice tone="info">Es sind noch keine Messziele eingerichtet. Ohne Ziele ist keine Diagnose möglich.</Notice>
         ) : (

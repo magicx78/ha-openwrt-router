@@ -155,12 +155,12 @@ export function ConfigExportFlow({ api, version, resume, readOnly, onFinished }:
           {waiting && (
             <Notice tone="info">
               <strong>Ein anderer Administrator muss zustimmen.</strong> Er findet den Antrag im Panel bei diesem Router unter
-              „Offene Freigaben“. Dieses Fenster fragt alle 10 Sekunden nach. Danach laden Sie die Datei hier herunter.
+              „Offene Freigaben“. Dieses Fenster fragt alle 10 Sekunden nach. Danach lädst du die Datei hier herunter.
             </Notice>
           )}
           {foreign && state.step === 'requested' && (
             <Notice tone="warn">
-              <strong>Ein anderer Administrator möchte diese Version herunterladen.</strong> Nur freigeben, wenn Sie davon wissen.
+              <strong>Ein anderer Administrator möchte diese Version herunterladen.</strong> Nur freigeben, wenn du davon weißt.
             </Notice>
           )}
           {foreign && state.step === 'approved' && (

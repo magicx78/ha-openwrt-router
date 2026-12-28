@@ -244,7 +244,7 @@ export function RouterCard({
               title={`${p.label} · Details`}
             >
               <span className="rc-tile__head"><b>{p.label}</b><i className="rc-tile__dot" aria-hidden="true" /></span>
-              <span>Verbindung: <em>{p.up ? 'aktiv' : 'getrennt'}</em></span>
+              <span>Kabel: <em>{p.up ? 'aktiv' : 'getrennt'}</em></span>
               <span title="Geschwindigkeit">Tempo: <em>{p.speed}</em></span>
               <span className="rc-tile__vlan" title={p.vlanTitle || undefined}>VLAN: {p.vlan}</span>
             </button>

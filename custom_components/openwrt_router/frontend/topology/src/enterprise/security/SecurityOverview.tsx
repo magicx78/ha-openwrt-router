@@ -154,7 +154,7 @@ function SourceGroup({ title, tone, sources, coverage, empty }: {
         : (
           <div className="sec-chips">
             {sources.map(s => {
-              // Fleet sources (firewall / DNS log): honest "von N von M Routern".
+              // Fleet sources (firewall / DNS log): honest "N von M Routern".
               const fleet = coverageFleetText(coverage, s);
               return (
                 <ToneBadge key={s} tone={tone}>

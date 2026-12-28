@@ -48,7 +48,7 @@ function OffState({ admin, api, onEnabled }: { admin: boolean; api: DiagApi; onE
             </button>
           </div>
           {action.error !== null && <ErrorBox error={action.error} />}
-          <div className="cfg-hint">Messziele und Intervall stellen Sie danach unter „Einstellungen“ ein. Anfangs ist nichts davon aktiv.</div>
+          <div className="cfg-hint">Messziele und Intervall stellst du danach unter „Einstellungen“ ein. Anfangs ist nichts davon aktiv.</div>
         </>
       ) : (
         <Notice tone="info">Nur ein Administrator kann die Netzwerkdiagnose einschalten.</Notice>

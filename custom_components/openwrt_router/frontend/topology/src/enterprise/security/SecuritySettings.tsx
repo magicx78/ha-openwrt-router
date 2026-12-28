@@ -27,7 +27,7 @@ const PATHS: Array<{ id: string; label: string; help: string }> = [
   { id: 'off', label: LOG_PATH_LABEL.off, help: 'Firewall- und DNS-Erkennungen bleiben dann nicht verfügbar. Anmeldungen am Router und das WLAN werden weiter geprüft.' },
   {
     id: 'syslog', label: LOG_PATH_LABEL.syslog,
-    help: 'Für Router mit sehr vielen Logzeilen. Home Assistant nimmt Syslog-Zeilen der Router entgegen. Die Router werden dabei nicht verändert; die Weiterleitung auf den Routern richten Sie selbst ein.',
+    help: 'Für Router mit sehr vielen Logzeilen. Home Assistant nimmt Syslog-Zeilen der Router entgegen. Die Router werden dabei nicht verändert; die Weiterleitung auf den Routern richtest du selbst ein.',
   },
 ];
 
@@ -67,7 +67,7 @@ export function SecuritySettings({ api, rev, onChanged }: { api: SecurityApi; re
 
   return (
     <div className="cfg-stack">
-      {!canEdit && <Notice tone="info">Einstellungen kann nur ein Administrator ändern. Hier sehen Sie die aktuellen Werte.</Notice>}
+      {!canEdit && <Notice tone="info">Einstellungen kann nur ein Administrator ändern. Hier siehst du die aktuellen Werte.</Notice>}
       {res.error !== null && <ErrorBox error={res.error} onRetry={res.reload} />}
 
       <form className="cfg-stack" onSubmit={e => { e.preventDefault(); void save(); }}>

@@ -9,7 +9,7 @@ import { Fact, Table } from '../weekly/WeeklyReportView';
 import type { Comparison, UsageApi, UsageData } from './usageApi';
 import { DayBars, EnableDevices } from './UsageParts';
 import { useUsage } from './useUsage';
-import { causeText, dayTitle, deviceNotes, today, unusualText, usageDeviceName, usageHead } from './usageModel';
+import { causeText, dayTitle, deviceNotes, measuredDays, today, unusualText, usageDeviceName, usageHead } from './usageModel';
 
 const pair = (down: number | null | undefined, up: number | null | undefined, format: (v: number | null | undefined) => string): string =>
   `↓ ${format(down)}  ↑ ${format(up)}`;
@@ -56,7 +56,7 @@ function Body({ data }: { data: UsageData }) {
           title="Internet je Tag"
           head={['Tag', '↓', '↑', 'Gemessen', 'Im Vergleich']}
           empty="Noch keine Daten."
-          rows={[...data.day.days].reverse().map((d, i) => ({
+          rows={measuredDays(data.day.days).reverse().map((d, i) => ({
             key: d.date,
             cells: [
               dayTitle(d.date), formatBytes(d.down), formatBytes(d.up), hours(d.measured_s),

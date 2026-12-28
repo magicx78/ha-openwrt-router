@@ -203,7 +203,7 @@ function TrafficBlock({ routers }: { routers: RouterState[] }) {
               <span className="tm-item__meta">
                 Funkauslastung: {r.utilization.state !== 'ok'
                   ? <PartNote p={r.utilization} />
-                  : r.utilization.radios.length ? r.utilization.radios.map(utilizationText).join(' / ') : '—'}
+                  : r.utilization.radios.some(u => u.state === 'measured') ? r.utilization.radios.map(utilizationText).join(' / ') : 'nicht gemessen'}
               </span>
             </span>
           </li>
