@@ -13,7 +13,7 @@ Stand: 2026-12-28 · Version: v1.69.2
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (15)
+### Braucht den Nutzer (14)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
@@ -40,9 +40,6 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **Alte Zweige und Testordner aufräumen** (Liste:
   `docs/plans/2026-12-21-loeschliste-worktrees-branches.md`; am 2026-12-27 sind 20 vollständig
   gemergte Zweige auf GitHub gelöscht, 49 bleiben; offen sind Testordner und Sicherungen der Abnahmen auf dem HA-Host). (frühere Arbeitssitzungen)
-- [ ] **KI-Zugang, erstes Schalten am echten Router:** ein leeres WLAN aus und wieder an (vom Nutzer freigegeben) und den
-  Eintrag im Audit-Log ansehen. Neu-Abfragen, Netzwerkdiagnose und die Rückfrage vor dem Ausschalten liefen dort am
-  2026-12-27 fehlerfrei. (LLM-Konnektor, Aktionen)
 - [ ] Positivprobe mit einem echten neuen Router. (Automatische Erkennung)
 - [ ] **Verschlüsselung an der echten Instanz einschalten** (macht der Nutzer selbst, er wählt die
       Passphrase): danach ältere Archive umwandeln und einmal mit dem Notfall-Code entsperren.
@@ -858,6 +855,10 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
   bei den Geräten je WLAN-Netz, „firewall“ als gestoppt, `truncated` bei erreichter Höchstzahl.
 - [x] **Panel als Dashboard-Karte** für Bildschirmfotos (`custom:openwrt-panel-card`). Am 2026-12-27 am echten Home
   Assistant mit der Screenshot-App aufgenommen: acht Ansichten, eine davon in Handy-Breite.
+- [x] **Erstes Schalten am echten Router** (2026-12-28, 1.69.2, über claude.ai): ein leeres WLAN an einem Access Point aus und
+  wieder an, beides vom nächsten Abruf bestätigt, die übrigen Netze blieben an. Neu-Abfragen, Netzwerkdiagnose und die
+  Rückfrage vor dem Ausschalten liefen ebenfalls fehlerfrei. Dabei gefunden und behoben: Aktionen fehlten im
+  Audit-Log des Routers, „neu abfragen“ meldete kurz nach einem anderen Abruf alte Daten als fertig.
 - [x] **Anmeldung nach einem Neustart** bei nur einem Router (im selben Test gefunden und behoben).
 
 ### Offen aus 1.59.6 (LLM-Konnektor #149, NI-Router-Adressen #150)

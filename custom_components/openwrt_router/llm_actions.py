@@ -219,7 +219,10 @@ async def refresh_routers(
     else:
         router, answer = _router(hass, args["router"], ctx)
         routers = [router]
-    await asyncio.gather(*(r.coordinator.async_request_refresh() for r in routers))
+    before = {r.router_id: getattr(r.data, "last_seen", None) for r in routers}
+    # Not async_request_refresh: within its cooldown that returns at once, with
+    # the old data. The action limit keeps the number of polls small.
+    await asyncio.gather(*(r.coordinator.async_refresh() for r in routers))
     wanted = {r.router_id for r in routers}
     fresh = [r for r in base._fleet(hass)[0] if r.router_id in wanted]
     base._mark_offline(fresh, answer)
@@ -229,6 +232,8 @@ async def refresh_routers(
             "router_id": r.router_id,
             "online": r.online,
             "polled_at": out.iso_time(getattr(r.data, "last_seen", None), ctx.tz),
+            # False: the router did not answer, the data is the old one
+            "new_data": getattr(r.data, "last_seen", None) != before[r.router_id],
         }
         for r in fresh
     ]
@@ -366,6 +371,16 @@ async def name_device(
 # --- actions that interrupt something --------------------------------------------------------
 
 
+def _enabled_now(router: Any, network: str | None) -> bool | None:
+    """The state of a network in the newest poll; None if that poll failed."""
+    if not router.coordinator.last_update_success:
+        return None
+    for radio in getattr(router.coordinator.data, "wifi_radios", None) or []:
+        if isinstance(radio, Mapping) and _network_id(radio) == network:
+            return base._flag(radio.get(RADIO_KEY_ENABLED))
+    return None
+
+
 async def set_wifi_network(
     hass: HomeAssistant, args: dict[str, Any], ctx: ToolContext
 ) -> dict[str, Any]:
@@ -393,6 +408,12 @@ async def set_wifi_network(
         [f"{prefix}{key}" for key in keys if key],
     )
     item["requested_state"] = args["state"]
+    if _enabled_now(router, item["network"]) is not on:
+        # The entity asks for a poll too, but within the cooldown of an earlier
+        # one it comes seconds later. Poll now, so that the answer is the truth.
+        await router.coordinator.async_refresh()
+    # what the router reports; null: it did not answer after the switching
+    item["enabled"] = _enabled_now(router, item["network"])
     return _result(item, answer, [router], ctx)
 
 
@@ -541,7 +562,8 @@ ACTIONS: Final[dict[str, ToolSpec]] = {
             "Switch Wi-Fi network",
             "Switches one Wi-Fi network of one router on or off. Networks that "
             "connect routers with each other are refused unless the owner allowed "
-            "it. Switching off needs confirm.",
+            "it. Switching off needs confirm. enabled in the answer is what the "
+            "router reports afterwards.",
             (
                 _ROUTER,
                 Param(
