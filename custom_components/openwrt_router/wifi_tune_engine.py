@@ -79,6 +79,7 @@ RESULT_OFF: Final = "switched_off"
 RESULT_PAUSED: Final = "paused"
 RESULT_BUSY: Final = "already_running"
 RESULT_INCOMPLETE: Final = "fleet_incomplete"
+RESULT_NIGHT_REST: Final = "night_rest"
 
 # A run with one of these results pauses the automatic: a person looks first.
 _PAUSING: Final = frozenset(
@@ -369,6 +370,7 @@ class AutoChannel:
     ) -> dict[str, Any]:
         """One run under all rules of the module; returns its record."""
         from .fleet import fleet_complete, wifi_tuning_steps
+        from .night_engine import night_rest_dark
 
         if not self._released():
             return self._record(trigger, RESULT_LOCKED, keep=False)
@@ -382,6 +384,9 @@ class AutoChannel:
         try:
             if not fleet_complete(self.hass):
                 return self._record(trigger, RESULT_INCOMPLETE)
+            if night_rest_dark(self.hass):
+                # a silent radio is missing in the plan: its channel looks free
+                return self._record(trigger, RESULT_NIGHT_REST)
             steps = [s for s in wifi_tuning_steps(self.hass) if s.cls == CLASS_AUTO]
             kwargs: dict[str, Any] = {}
             if self._sleep is not None:

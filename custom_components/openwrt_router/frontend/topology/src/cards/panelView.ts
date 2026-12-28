@@ -6,7 +6,7 @@ export const PANEL_TABS: Record<string, string> = {
   diagnose: 'Diagnose', compare: 'Vergleich', wiring: 'Verkabelung', settings: 'Einstellungen',
   'enterprise/config': 'Configuration Manager', 'enterprise/security': 'Security Center',
   'enterprise/diagnostics': 'Netzwerkdiagnose', 'enterprise/wifi': 'WiFi Intelligence',
-  'enterprise/wifitune': 'WLAN-Abstimmung', 'enterprise/traffic': 'Traffic Analytics',
+  'enterprise/wifitune': 'WLAN-Abstimmung', 'enterprise/nightrest': 'WLAN-Nachtruhe', 'enterprise/traffic': 'Traffic Analytics',
   'enterprise/timemachine': 'Zeitreise', 'enterprise/selfhealing': 'Selbstheilung',
   'enterprise/weekly': 'Wochenbericht', 'enterprise/vpn': 'VPN', 'enterprise/openings': 'Portfreigaben',
   'enterprise/firmware': 'Updates',

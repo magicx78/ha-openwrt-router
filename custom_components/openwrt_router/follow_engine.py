@@ -520,6 +520,43 @@ class FollowController:
             queued += 1
         return queued
 
+    # --- night rest (night_engine.py) -------------------------------------------
+
+    @callback
+    def note_change(self, entry_id: str, ssid: str, band: str, enabled: bool) -> None:
+        """The night rest switches this network itself, followers included.
+
+        The next polls of a master are then no edge to pass on: a follower
+        whose network was off before the night must not come on with it.
+        """
+        if self.groups().is_master(entry_id):
+            self._expect_state((entry_id, ssid, band), enabled)
+
+    def followers_of(self, entry_id: str, ssid: str) -> tuple[str, ...]:
+        """The routers that take over a change of ``ssid`` at this master."""
+        followers = self.groups().followers.get(entry_id, ())
+        if not followers or ssid not in self._networks(
+            entry_id, self._config_of(entry_id)
+        ):
+            return ()
+        return followers
+
+    def owes(self, entry_id: str, ssid: str) -> bool:
+        """A change of its master for ``ssid`` has not reached this router yet."""
+        if any(k[1] == entry_id and k[2] == ssid for k in self._pending):
+            return True
+        master_id = self.groups().master_of.get(entry_id)
+        if master_id is None:
+            return False
+        running = self._running.get(master_id)
+        if (
+            running is not None
+            and running[0].ssid == ssid
+            and entry_id not in running[1]
+        ):
+            return True
+        return any(key[0] == ssid for key in self._queues.get(master_id, {}))
+
     # --- polls ----------------------------------------------------------------
 
     @callback

@@ -75,6 +75,7 @@ from .heal_guard import (
 )
 from .issues import async_raise_link_off_blocked
 from .net_entities import async_setup_switches as async_setup_intel_switches
+from .night_engine import async_night_after_switch
 from .pause_entities import async_setup_pause_switches
 from .wifi_clients import clients_of_radio, mode_of, service_running
 
@@ -467,6 +468,10 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
         band = (radio.get(RADIO_KEY_BAND, "") if radio else "") or self._band
         async_after_manual_switch(
             self.hass, self._entry.entry_id, ssid, band, enabled, self._context
+        )
+        # Night rest: a network switched by hand is no longer its business.
+        async_night_after_switch(
+            self.hass, self._entry.entry_id, self._uci_section, ssid, band, enabled
         )
 
     def _get_current_radio(self) -> dict[str, Any] | None:
