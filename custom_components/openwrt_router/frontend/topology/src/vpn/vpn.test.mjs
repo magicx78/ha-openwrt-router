@@ -101,6 +101,16 @@ test('one VPN access or one DuckDNS entry of several has a button of its own', (
   assert.match(render('VpnCard', 'missing'), /per SSH auf den Router/);
 });
 
+test('"Experte": the button stands in the line, also for an access the running tunnel does not know', () => {
+  const html = renderToStaticMarkup(React.createElement(M.VpnView, { api: M.createMockVpnApi('ddnsone', true), initial: M.mockVpn('ddnsone') }));
+  const line = name => html.split('<tr ').find(l => l.includes(`scope="row">${name}`));
+  assert.match(line('Ferienhaus'), /aria-label="VPN-Zugang Ferienhaus ausschalten".*verbunden/s);
+  assert.match(line('Laptop'), /switch-line--off.*aria-label="VPN-Zugang Laptop einschalten".*dieselbe Adresse wie Ferienhaus.*ausgeschaltet/s);
+  assert.match(line('duckdns_garten'), /aria-label="DuckDNS duckdns_garten einschalten"/);
+  assert.doesNotMatch(html, /remote-ports/);
+  assert.match(render('VpnView', 'off'), /Laptop/);
+});
+
 test('a single entry needs no second button; with all of them off there is none for all', () => {
   const card = entries => {
     const data = M.mockVpn('ddns');
@@ -150,7 +160,7 @@ test('"Experte": figures for all, addresses for administrators only', () => {
   }
   const user = render('VpnView', 'usual', false);
   assert.match(user, /8,4 GB/);
-  assert.match(user, /Ohne Namen 4 nicht verbunden/);
+  assert.match(user, /Ohne Namen 4 Zustand nicht verbunden/);
   assert.doesNotMatch(user, /198\.51|192\.0\.2|Key0|51820|Endpunkt/);
 });
 

@@ -23,16 +23,16 @@ const device = (mac: string, hostname: string | null, ha_name: string | null = n
 const FULL = mockRouter({
   openings: [
     mockOpening({
-      name: 'PC von unterwegs', outside_ports: '13389', inside_ports: '3389', service: { kind: 'remote_desktop', name: 'RDP' },
+      key: 'a', name: 'PC von unterwegs', outside_ports: '13389', inside_ports: '3389', service: { kind: 'remote_desktop', name: 'RDP' },
       risk: 'high', reasons: ['service'], device: device('02:00:00:00:00:20', 'beispiel-pc'),
     }),
     mockOpening({
       id: 'rule:b', origin: 'rule', name: 'Fernwartung', outside_ports: '443', inside_ports: '443', target: 'router', ip: null, family: 'any',
       service: { kind: 'web', name: 'HTTPS' }, risk: 'medium', reasons: ['service', 'router_admin', 'restricted'], sources: ['203.0.113.7'],
     }),
-    mockOpening({ id: 'redirect:c', name: 'Alter Test', ip: '192.168.1.77' }),
+    mockOpening({ id: 'redirect:c', key: 'c', name: 'Alter Test', ip: '192.168.1.77' }),
     mockOpening({
-      id: 'rule:d', origin: 'rule', name: 'WireGuard', protocols: ['udp'], outside_ports: '51820', inside_ports: '51820', target: 'router',
+      id: 'rule:d', key: 'd', origin: 'rule', name: 'WireGuard', protocols: ['udp'], outside_ports: '51820', inside_ports: '51820', target: 'router',
       ip: null, family: 'any', service: { kind: 'vpn', name: 'WireGuard' }, risk: 'low', reasons: ['service'],
     }),
     mockOpening({
@@ -41,12 +41,13 @@ const FULL = mockRouter({
       device: device('02:00:00:00:00:30', 'konsole', 'Spielkonsole'),
     }),
   ],
+  closed: [mockOpening({ id: 'redirect:z', key: 'z', section: 'cfg113837', name: 'Webseite', outside_ports: '80', inside_ports: '8080', ip: '192.168.1.40', service: { kind: 'web_plain', name: 'HTTP' }, reasons: ['service'], device: device('02:00:00:00:00:40', 'beispiel-nas') })],
   disabled: 1, blocking: 1, upstream: 'router', upnp: { state: 'on', readable: true, secure: true },
   switches: [
-    { origin: 'redirect', section: 'a', name: 'PC von unterwegs', enabled: true, silent: false, switch: 'switch.beispiel_pc' },
-    { origin: 'redirect', section: 'c', name: 'Alter Test', enabled: true, silent: true, switch: 'switch.beispiel_test' },
-    { origin: 'redirect', section: 'z', name: 'Webseite', enabled: false, silent: false, switch: 'switch.beispiel_web' },
-    { origin: 'rule', section: 'd', name: 'WireGuard', enabled: true, silent: false, switch: null },
+    { origin: 'redirect', key: 'a', section: 'a', name: 'PC von unterwegs', enabled: true, silent: false, switch: 'switch.beispiel_pc' },
+    { origin: 'redirect', key: 'c', section: 'c', name: 'Alter Test', enabled: true, silent: true, switch: 'switch.beispiel_test' },
+    { origin: 'redirect', key: 'z', section: 'z', name: 'Webseite', enabled: false, silent: false, switch: 'switch.beispiel_web' },
+    { origin: 'rule', key: 'd', section: 'd', name: 'WireGuard', enabled: true, silent: false, switch: null },
   ],
 });
 

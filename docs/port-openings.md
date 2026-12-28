@@ -40,7 +40,7 @@ Die Auswertung folgt den Regeln von OpenWrt (`fw4`):
 - von Geräten selbst geöffnete Ports (UPnP, NAT-PMP).
 
 Die Standardregeln von OpenWrt (DHCP, Ping, IGMP, ICMPv6, IPsec-Durchleitung) zählen nicht mit; „Experte“
-nennt sie. Ausgeschaltete Freigaben werden nur gezählt.
+nennt sie. Ausgeschaltete Freigaben stehen als „Ausgeschaltet“ mit in der Liste und zählen nicht zum Risiko.
 
 ## Einschätzung
 

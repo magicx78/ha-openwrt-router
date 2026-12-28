@@ -157,6 +157,26 @@ def test_disabled_is_not_open(off: str) -> None:
     found = report(forward(enabled=off), rule("x", "tcp", dest_port="22", enabled=off))
     assert found["openings"] == []
     assert found["disabled"] == 2
+    # listed apart with everything a line needs, and the switch finds its line
+    assert [(o["origin"], o["inside_ports"]) for o in found["closed"]] == [
+        ("redirect", "40000"),
+        ("rule", "22"),
+    ]
+
+
+def test_a_switch_and_its_line_have_the_same_key() -> None:
+    sections = [
+        forward(),
+        forward(name=None, src_dport="41000", enabled="0"),
+        rule("Allow-Test", "tcp udp icmp", dest_port="22"),
+    ]
+    found = report(*sections)
+    lines = found["openings"] + found["closed"]
+    rows = po.switchable(uci(*DEFAULTS, *sections), [LAN, WAN])
+    assert len(rows) == 3
+    assert {r["key"]: r["enabled"] for r in rows} == {
+        o["key"]: o in found["openings"] for o in lines
+    }
 
 
 @pytest.mark.parametrize(
