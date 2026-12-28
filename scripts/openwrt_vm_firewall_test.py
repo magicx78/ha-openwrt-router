@@ -16,6 +16,7 @@ Exit code 0 when every check passed.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import importlib
 import itertools
 import json
@@ -197,7 +198,7 @@ class FirewallChecks(vmt.Checks):
         self.expect("read", got, want)
         self.expect("the SSH port", reply.values.get("sshport"), "22")
         self.expect("a device is named", bool(reply.values.get("device")), True)
-        same = reply.file.rstrip("\n") == self.vm.sh("cat /etc/config/firewall")
+        same = hashlib.md5(reply.file.encode()).hexdigest() == reply.values.get("md5")
         self.expect("the file arrives whole", same, True)
         self.agree("at the start")
         report = self.model.analyse(
