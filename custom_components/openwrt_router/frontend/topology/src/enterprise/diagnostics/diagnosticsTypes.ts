@@ -91,6 +91,8 @@ export interface PointView {
   downInterfaces: number | null;
   gateway: GatewayView | null;
   routerTest: RouterTestView | null;
+  /** Why points are missing (HINT_VIEW); null = nothing to say or an older backend. */
+  hint: string | null;
 }
 
 export interface Fleet {
@@ -178,6 +180,8 @@ export interface Settings {
   periodic: boolean | null;
   intervalS: number | null;
   haResolverInternal: boolean | null;
+  /** Checks nobody has to set up; null: a backend without them. */
+  autoChecks: boolean | null;
   /** null: a backend without tests from the router. */
   routerTests: boolean | null;
   routerTestIntervalS: number | null;
@@ -223,6 +227,7 @@ export interface SettingsUpdate {
   periodic?: boolean;
   interval_s?: number;
   ha_resolver_internal?: boolean;
+  auto_checks?: boolean;
   router_tests?: boolean;
   router_test_interval_s?: number;
   add_targets?: NewTarget[];
@@ -239,6 +244,7 @@ export interface SettingsDraft {
   periodic: boolean;
   intervalS: string;
   haResolverInternal: boolean;
+  autoChecks: boolean;
   routerTests: boolean;
   routerTestIntervalS: string;
 }

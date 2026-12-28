@@ -10174,6 +10174,72 @@ async def async_help_dns(
     return await _help_dns_rcode(host, name, transport) in (0, 3)
 
 
+# --- automatic checks of the network diagnosis (diag_auto.py) -----------------------
+# From Home Assistant only. IPv4 asks what every poll asks anyway, the second
+# host only after silence of the first.
+
+DIAG_AUTO_HOSTS = {
+    4: HELP_INTERNET_HOSTS,
+    6: ("2001:4860:4860::8888", "2606:4700:4700::1111"),
+}
+
+
+def diag_has_ipv6() -> bool:
+    """Has Home Assistant a public IPv6 address with a way out? Sends nothing."""
+    try:
+        with socket.socket(socket.AF_INET6, socket.SOCK_DGRAM) as sock:
+            sock.connect((DIAG_AUTO_HOSTS[6][0], DIAG_DNS_PORT))
+            own = _diag_ip(sock.getsockname()[0])
+    except OSError:
+        return False
+    return own is not None and own.is_global
+
+
+async def async_diag_auto_internet(
+    version: int, *, transport: DiagTransport = DIAG_DEFAULT_TRANSPORT
+) -> float | None:
+    """Answer time of the internet, None after silence of both hosts."""
+    for host in DIAG_AUTO_HOSTS[version]:
+        elapsed = await async_help_reaches(
+            host, DIAG_DNS_PORT, refused_counts=False, transport=transport
+        )
+        if elapsed is not None:
+            return elapsed
+    return None
+
+
+async def async_diag_auto_dns(
+    host: str, *, transport: DiagTransport = DIAG_DEFAULT_TRANSPORT
+) -> tuple[str, float | None] | None:
+    """``(outcome, ms)`` of a name nobody has cached; None: no resolver there."""
+    if await _help_dns_rcode(host, "localhost", transport) is None:
+        return None
+    started = transport.monotonic()
+    name = f"{secrets.token_hex(6)}.{HELP_DNS_ZONE}"
+    rcode = await _help_dns_rcode(host, name, transport)
+    elapsed = _diag_ms(transport.monotonic() - started)
+    if rcode in (0, 3):  # "does not exist" is a good answer to it
+        # a repeated question is no answer time
+        return "ok", elapsed if elapsed < DIAG_DNS_TIMEOUT * 1000 else None
+    return {None: "timeout", 2: "servfail"}.get(rcode, "refused"), None
+
+
+async def async_diag_auto_lookup(
+    *, transport: DiagTransport = DIAG_DEFAULT_TRANSPORT
+) -> tuple[str, float | None]:
+    """``(outcome, ms)`` of a name asked of Home Assistant's own resolver."""
+    started = transport.monotonic()
+    try:
+        found = await asyncio.wait_for(
+            transport.getaddrinfo(HELP_DNS_ZONE, 0), timeout=DIAG_RESOLVE_TIMEOUT
+        )
+    except (TimeoutError, OSError):
+        return "failed", None
+    if not found:
+        return "failed", None
+    return "ok", _diag_ms(transport.monotonic() - started)
+
+
 # --- end Network Diagnostics
 
 
