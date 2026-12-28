@@ -910,6 +910,8 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
   25.12.7): kam ohne Kabel von selbst zurück. Autostart eines eigenen Dienstes vorher in `/etc/sysupgrade.conf` eingetragen.
 - [x] VM-Test zum veränderten Image zuverlässiger: prüft, dass die Änderung wirklich in der Datei steht, und liest eine
   unvollständige Antwort noch einmal. Keine Lücke im Ablauf gefunden, 18 von 18 veränderten Images abgelehnt.
+- [x] Alle VM-Tests warten nach jedem Befehl, bis die Shell ihre Eingabezeile wieder zeigt. Vorher ging nach einem Neustart
+  der Test-VM selten ein Befehl verloren (rot bei 1.76.0, nach neuem Start grün).
 
 ### Prüfung vor Home-Assistant-Updates (2026-12-27, docs/ha-update-check.md)
 
