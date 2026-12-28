@@ -67,9 +67,11 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **Geräte am besten Router: nach dem Einspielen ansehen.** Erscheinen die am 2026-12-28 gemessenen Fälle (ein
   Smart Display zwischen ap3 und Gateway, ein Handy an ap5)? Passt der Startwert von 20 Anmeldungen in
   24 Stunden? (Geräte am besten Router)
-- [ ] **Lücken an den Routern schließen,** jeweils nur mit Ja des Nutzers und mit Messung danach: usteer auf ap3 (fehlt dort),
-  usteer auf ap4 (nennt auf 2,4 GHz falsche Nachbarn), Haupt-WLAN an ap5 nur auf einem 5-GHz-Funkmodul.
-  Erst danach über die Schwelle −78 dBm entscheiden. (Geräte am besten Router)
+- [ ] **Router-Wechsel nach den Anpassungen beobachten:** Bleibt der usteer-Fehler auf ap4 nach dem nächsten Neustart
+  des WLANs weg? Das Handy an ap5 meldete sich in 13 Minuten noch 28-mal an (vorher 46-mal), überall mit schwachem
+  Empfang (−74 bis −86 dBm). Das Smart Display hängt im IoT-Netz, das usteer auf ap3 nicht steuert, und blieb nach einem
+  Neustart zehn Minuten ruhig. Springt es wieder: DTIM und U-APSD dort an das Gateway angleichen, nur mit Ja des
+  Nutzers. Erst danach über die Schwelle −78 dBm entscheiden. (Geräte am besten Router)
 - [ ] **Geräte am besten Router, automatischer Teil:** Hängt ein Gerät lange am schlechteren Router, könnte die Integration
   es selbst zum Wechsel auffordern (802.11v), ab Werk aus, mit Grenze je Tag. Vorher an einem Testgerät prüfen;
   Geräte ohne 802.11v müssten getrennt werden und landen dann nicht sicher am besseren Router. (Geräte am besten Router)
@@ -552,6 +554,12 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
   IP-Adresse“ da.
 - [x] **Gefunden und behoben:** Am Kabel zum Switch lief die Zeile „Herkunft“ aus dem Feld; „Vertrauen“ stand auf
   Englisch.
+
+### Geräte am besten Router (2026-12-28, docs/router-choice.md)
+
+- [x] Lücken an drei Routern geschlossen, mit Ja des Nutzers, nach jedem Schritt nachgemessen (2026-12-28): usteer auf ap4
+  neu gestartet (nennt auf 2,4 GHz jetzt die richtigen Nachbarn), usteer auf ap3 nur für das Haupt-WLAN
+  eingerichtet (die anderen Router sehen ap3), Haupt-WLAN an ap5 auf 5 GHz nur noch auf Kanal 100. Kein Gerät verloren.
 
 ### WLAN-Abstimmung (2026-12-27, docs/wifi-tuning.md)
 
