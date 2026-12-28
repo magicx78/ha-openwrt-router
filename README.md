@@ -78,7 +78,7 @@ Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetB
 
 **Gäste-WLAN mit QR-Code:** „Einfach“ zeigt vorhandene Gäste-WLANs. Gibt ein Administrator eines frei, erscheint auf Antippen ein QR-Code zum Verbinden, auf Wunsch auch für andere Benutzer des Panels. Für WLANs, die ins Heimnetz führen, gibt es keinen. Mehr dazu: [`docs/guest-wifi.md`](docs/guest-wifi.md).
 
-**WLAN-Passwort überall ändern (noch gesperrt):** Einmal eingeben, alle Router übernehmen es, und das Panel zeigt, welche Geräte danach noch fehlen. Klappt es nicht auf allen Routern, holt jeder von selbst das alte Passwort zurück. Mehr dazu: [`docs/wifi-password.md`](docs/wifi-password.md).
+**WLAN-Passwort überall ändern:** Einmal eingeben, alle Router übernehmen es, und das Panel zeigt, welche Geräte danach noch fehlen. Klappt es nicht auf allen Routern, holt jeder von selbst das alte Passwort zurück. Mehr dazu: [`docs/wifi-password.md`](docs/wifi-password.md).
 
 **WLAN-Nachtruhe:** Gewählte WLANs, zum Beispiel das Gäste-WLAN, gehen nachts aus und morgens von selbst wieder an, auch wenn Home Assistant oder ein Router zwischendurch aus war. Ab Werk aus. Vor dem Einschalten warnt die Karte, wenn Kameras oder andere Smart-Home-Geräte in dem WLAN hängen; Verbindungen zwischen Routern bleiben immer an. Mehr dazu: [`docs/wifi-night-rest.md`](docs/wifi-night-rest.md).
 

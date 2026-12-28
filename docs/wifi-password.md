@@ -4,8 +4,9 @@ Einmal eingeben, alle Router übernehmen es, und das Panel zeigt, welche Geräte
 Karte „WLAN-Passwort ändern“ in „Einfach“, Tab „WLAN-Passwort“ unter Enterprise in „Experte“, nur für
 Administratoren.
 
-**Noch gesperrt:** Das Ändern ist eingebaut und getestet, aber noch nicht freigegeben
-(`wifi_pass_engine.WIFI_PASSWORD_RELEASED = False`). Bis dahin fragt und ändert die Funktion keinen Router.
+**Zuerst mit einem unwichtigen WLAN probieren,** am besten mit dem Gäste-WLAN. Die Funktion ist mit simulierten Routern
+und auf OpenWrt in einer virtuellen Maschine geprüft, der erste Lauf an echten Routern steht noch aus. Der Riegel dafür ist
+`wifi_pass_engine.WIFI_PASSWORD_RELEASED`.
 
 ## So geht es
 
@@ -38,6 +39,8 @@ weiter; verbinde dich mit dem neuen Passwort und öffne das Panel wieder.
   demselben Funkmodul, kann es ein paar Sekunden weg sein und kommt von selbst wieder: OpenWrt 25.12.7 lässt
   dort nach einem Passwortwechsel das WLAN stumm, obwohl es als aktiv gemeldet wird. Der Router merkt das und
   startet nur dieses Funkmodul neu, beim Umstellen und beim Rückweg.
+- **Die WLAN-Nachtruhe wartet,** bis die Änderung vorbei ist. Ein WLAN, das gerade ausgeschaltet ist, bekommt das neue
+  Passwort trotzdem und hat es nach dem Einschalten.
 - **Verschwindet ein Router genau beim Speichern,** kann er das alte Passwort behalten, während die anderen das
   neue haben. Das Panel sagt es. Ändere es dann noch einmal, mit demselben neuen Passwort.
 

@@ -62,6 +62,7 @@ direkt am Router.
 
 - **Master-Router:** Die Nachtruhe schaltet jeden Router selbst. Die Änderung wird nicht noch einmal an
   die folgenden Router weitergegeben.
+- **[WLAN-Passwort ändern](wifi-password.md):** Solange eine Änderung läuft, schaltet die Nachtruhe nicht. Sie holt es danach nach.
 - **Automatische Kanalwahl:** Legt die Nachtruhe ein Funkmodul ganz still, lässt der nächtliche Lauf um
   03:30 Uhr in dieser Nacht alles, wie es ist („nichts geändert“ im Verlauf). Siehe [wifi-tuning.md](wifi-tuning.md).
 
