@@ -4,7 +4,7 @@
 ``?refresh=1`` asks the routers again, ``?status=1`` only the running change.
 ``POST …/firewall/settings`` ``{"enabled"?, "roles"?}``
 ``POST …/firewall/preview`` ``{"routers", "ops"}``: what a change would do
-``POST …/firewall/apply`` ``{"token"}`` tries a previewed change
+``POST …/firewall/apply`` ``{"token", "title"?}`` tries a previewed change
 ``POST …/firewall/decide`` ``{"run", "keep"}``
 ``POST …/firewall/undo``, ``…/firewall/dismiss``
 
@@ -51,6 +51,12 @@ def _word(field: str) -> Any:
         return value
 
     return check
+
+
+def _title(value: Any) -> str:
+    if not isinstance(value, str) or len(value) > 200 or not value.isprintable():
+        raise _bad("title")
+    return value
 
 
 def _roles(value: Any) -> dict[str, str | None]:
@@ -174,8 +180,9 @@ class FirewallApplyView(_Post):
     async def _act(
         self, request: web.Request, engine: Firewall, context: Context
     ) -> dict[str, Any]:
-        body = await read_body(request, {"token": _word("token")}, required=("token",))
-        engine.start(body["token"], context)
+        fields = {"token": _word("token"), "title": _title}
+        body = await read_body(request, fields, required=("token",))
+        engine.start(body["token"], context, body.get("title", ""))
         return engine.status()
 
 

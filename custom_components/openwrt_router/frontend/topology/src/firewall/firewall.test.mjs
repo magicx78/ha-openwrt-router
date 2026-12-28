@@ -90,6 +90,12 @@ test('names of networks and sentences', () => {
   assert.equal(M.changeLines([{ src: 'guest', dest: 'lan', allowed: false }, { src: 'guest', dest: 'lan', allowed: false, router: 'x' }], roles).length, 1);
 });
 
+test('a change without a new way names what was asked', () => {
+  assert.deepEqual(M.runLines({ changes: [], title: 'Regel „X“ anlegen', undo: false }, {}), ['Regel „X“ anlegen']);
+  assert.deepEqual(M.runLines({ changes: [], title: 'Regel „X“ anlegen', undo: true }, {}), ['Zurückgenommen: Regel „X“ anlegen']);
+  assert.deepEqual(M.runLines({ changes: [], title: '', undo: false }, {}), []);
+});
+
 test('the same finding on several routers is one entry', () => {
   const data = M.mockFirewall('open');
   data.routers[1].findings = [structuredClone(data.routers[0].findings[0])];

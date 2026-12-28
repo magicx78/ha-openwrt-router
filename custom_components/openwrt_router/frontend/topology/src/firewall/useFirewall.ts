@@ -120,8 +120,8 @@ export function useFirewall(api: FirewallApi, initial: FirewallData | null = nul
     }), [api, run, loaded, look, request]),
     setRole: useCallback((zone, role) => void run(() => api.settings({ roles: { [zone]: role } }), loaded), [api, run, loaded]),
     start: useCallback(() => {
-      if (preview?.token) void run(() => api.apply(preview.token!), status => { taken(status); setRequest(null); setPreview(null); });
-    }, [api, run, taken, preview]),
+      if (preview?.token) void run(() => api.apply(preview.token!, request?.title.replace(/\?$/, '') ?? ''), status => { taken(status); setRequest(null); setPreview(null); });
+    }, [api, run, taken, preview, request]),
     decide: useCallback((keep: boolean) => {
       const id = data?.run?.id;
       if (id) void run(() => api.decide(id, keep), taken);

@@ -972,8 +972,12 @@ async def test_the_routes_from_preview_to_the_end(env: Env) -> None:
     body = {"routers": ["r0"], "ops": [{"op": "rule", "values": RULE}]}
     answer = await fv.FirewallPreviewView().post(request(env, body))
     token = json.loads(answer.body)["token"]
-    answer = await fv.FirewallApplyView().post(request(env, {"token": token}))
+    answer = await fv.FirewallApplyView().post(request(env, {"token": token, "title": "a\nb"}))
+    assert answer.status == 400
+    body = {"token": token, "title": "Regel anlegen"}
+    answer = await fv.FirewallApplyView().post(request(env, body))
     run = json.loads(answer.body)["run"]
+    assert run["title"] == "Regel anlegen"
     await env.until("waiting")
     decide = {"run": run["id"], "keep": True}
     assert (await fv.FirewallDecideView().post(request(env, decide))).status == 200

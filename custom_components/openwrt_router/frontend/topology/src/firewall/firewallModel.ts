@@ -88,6 +88,12 @@ export function changeLines(changes: Change[], roles: Roles): string[] {
   return [...new Set(changes.map(c => changeText(c, roles)))];
 }
 
+/** What a change is about: who may go where now, or what the person asked for. */
+export function runLines(run: Pick<FirewallRun, 'changes' | 'title' | 'undo'>, roles: Roles): string[] {
+  if (run.changes.length > 0) return changeLines(run.changes, roles);
+  return run.title ? [run.undo ? `Zurückgenommen: ${run.title}` : run.title] : [];
+}
+
 // --- all routers as one network ---------------------------------------------------------
 
 export interface FleetException {

@@ -168,7 +168,7 @@ BUNDLE_VERSIONS = {
     # browser check of 1.72.0: wrong and unclear texts
     "dd43adf5fe001d4c9e798c82004055b65d31f9edc32064cc88f834f24588c416": "20261228-paneltest-1",
     # firewall for all routers: who may go where
-    "7a9024c53253c7efb1efe84f0ec5279120aa2136119308d067e82165e2bbea1f": "20261228-firewall-1",
+    "2ef3d08d2d3563a6fe2c0a2a34314db8e3674419a057db342ea17ddb6d71e62f": "20261228-firewall-1",
 }
 
 CDN_HOSTS = (

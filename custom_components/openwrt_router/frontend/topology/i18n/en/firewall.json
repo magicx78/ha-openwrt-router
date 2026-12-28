@@ -246,6 +246,7 @@
   "Zielport (leer = alle){0}": "Target port (empty = all){0}",
   "Zum Ändern braucht der hinterlegte Benutzer alle Rechte auf dem Router (root).": "Changes need a stored user with all rights on the router (root).",
   "Zurück zu den alten Regeln": "Back to the old rules",
+  "Zurückgenommen: {0}": "Taken back: {0}",
   "Zurückgenommen und gespeichert": "Taken back and saved",
   "Zwischen Zonen": "Between zones",
   "ab {0} Uhr": "from {0}",

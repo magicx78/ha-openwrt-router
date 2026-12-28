@@ -126,6 +126,7 @@ class Run:
     started_at: float
     routers: list[RouterItem]
     changes: list[dict[str, Any]] = field(default_factory=list)
+    title: str = ""  # what the person asked for, as the panel said it
     undo: bool = False
     state: str = RUNNING
     phase: str = APPLYING
@@ -530,13 +531,13 @@ class Firewall:
             self.hass
         )
 
-    def start(self, token: str, context: Context) -> None:
+    def start(self, token: str, context: Context, title: str = "") -> None:
         """Try a previewed change; :meth:`status` shows how it goes."""
         self._check_free()
         preview = self._previews.pop(token, None)
         if preview is None or time.monotonic() - preview.made_at > PREVIEW_S:
             raise FirewallError("preview_expired")
-        self._begin(preview.plans, preview.changes, context)
+        self._begin(preview.plans, preview.changes, context, title=title)
 
     def _begin(
         self,
@@ -544,6 +545,7 @@ class Firewall:
         changes: list[dict[str, Any]],
         context: Context,
         *,
+        title: str = "",
         unattended: bool = False,
     ) -> asyncio.Task[None]:
         if self._others_at_work():
@@ -554,6 +556,7 @@ class Firewall:
             self._clock(),
             [RouterItem(p.entry_id, p.title) for p in plans],
             changes,
+            title=title,
             undo=any(p.restore for p in plans),
         )
         self._decision = self.hass.loop.create_future()
@@ -608,7 +611,7 @@ class Firewall:
         )
         self._check_free()
         changes = [{**c, "allowed": not c["allowed"]} for c in run.changes]
-        self._begin(list(plans), changes, context)
+        self._begin(list(plans), changes, context, title=run.title)
 
     async def _async_restore_plan(
         self, entry_id: str, kept: Mapping[str, str]

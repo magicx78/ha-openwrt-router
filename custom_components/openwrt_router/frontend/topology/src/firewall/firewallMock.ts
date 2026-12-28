@@ -71,9 +71,9 @@ export function createMockFirewallApi(scenario = 'open', admin = true, pace = 15
     if (run?.state === 'running' && run.until !== null && now() > run.until) end(false, 'not_confirmed');
     return copy({ enabled: data.enabled, now: now(), run: data.run, can_undo: data.can_undo });
   };
-  const begin = (routers: string[], changes: Change[], undo: boolean) => {
+  const begin = (routers: string[], changes: Change[], undo: boolean, title = '') => {
     data.run = {
-      id: 'run1', started_at: now(), finished_at: null, changes, undo, state: 'running', phase: 'applying', reason: null, until: now() + 180,
+      id: 'run1', started_at: now(), finished_at: null, changes, title, undo, state: 'running', phase: 'applying', reason: null, until: now() + 180,
       routers: data.routers.filter(r => routers.includes(r.id)).map(r => ({ entry_id: r.id, title: r.name, state: 'tried', reason: null })),
     };
     data.can_undo = false;
@@ -115,9 +115,9 @@ export function createMockFirewallApi(scenario = 'open', admin = true, pace = 15
       planned = { routers, ops, changes: rows.flatMap(r => r.changes) };
       return { token: ok ? 'token' : null, routers: rows };
     },
-    apply: async () => { begin(planned!.routers, planned!.changes, false); return status(); },
+    apply: async (_token, title) => { begin(planned!.routers, planned!.changes, false, title); return status(); },
     decide: async (_run, keep) => { end(keep, keep ? null : 'taken_back'); return status(); },
-    undo: async () => { begin(data.run!.routers.map(r => r.entry_id), data.run!.changes.map(c => ({ ...c, allowed: !c.allowed })), true); return status(); },
+    undo: async () => { begin(data.run!.routers.map(r => r.entry_id), data.run!.changes.map(c => ({ ...c, allowed: !c.allowed })), true, data.run!.title); return status(); },
     dismiss: async () => { data.run = null; data.can_undo = false; return status(); },
   };
 }

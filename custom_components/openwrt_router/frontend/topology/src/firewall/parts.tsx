@@ -3,7 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import type { FirewallRun, Role } from './firewallApi';
 import {
-  changeLines, CHOOSABLE, leftText, PHASE_TEXT, refusalText, resultText, ROLE_LABEL, RUN_ROUTER_TEXT, SIGN, warningText, type Roles,
+  changeLines, CHOOSABLE, leftText, PHASE_TEXT, refusalText, resultText, ROLE_LABEL, RUN_ROUTER_TEXT, runLines, SIGN, warningText, type Roles,
 } from './firewallModel';
 import type { Firewall } from './useFirewall';
 
@@ -102,7 +102,7 @@ function Running({ fw, run, roles }: { fw: Firewall; run: FirewallRun; roles: Ro
   }, []);
   const waiting = run.phase === 'waiting';
   const left = run.until === null ? null : run.until - (Date.now() / 1000 + fw.offset);
-  const lines = changeLines(run.changes, roles);
+  const lines = runLines(run, roles);
   return (
     <>
       <strong role="status">{PHASE_TEXT[run.phase]}</strong>
@@ -126,7 +126,7 @@ function Running({ fw, run, roles }: { fw: Firewall; run: FirewallRun; roles: Ro
 
 function Result({ fw, run, roles }: { fw: Firewall; run: FirewallRun; roles: Roles }) {
   const head = resultText(run);
-  const lines = run.state === 'done' ? changeLines(run.changes, roles) : [];
+  const lines = run.state === 'done' ? runLines(run, roles) : [];
   const detail = run.state !== 'done' && run.state !== 'interrupted' && (run.routers.length > 1 || run.routers.some(r => r.reason));
   return (
     <>

@@ -139,6 +139,8 @@ export interface FirewallRun {
   finished_at: number | null;
   routers: RunRouter[];
   changes: Change[];
+  /** What the person asked for; '' for a change of an older version. */
+  title: string;
   undo: boolean;
   state: 'running' | 'done' | 'failed' | 'reverted' | 'mixed' | 'interrupted';
   phase: 'applying' | 'checking' | 'waiting' | 'saving' | 'going_back';
@@ -170,7 +172,7 @@ export interface FirewallApi {
   status(): Promise<FirewallStatus>;
   settings(change: { enabled?: boolean; roles?: Record<string, Role | null> }): Promise<FirewallData>;
   preview(routers: string[], ops: Op[]): Promise<Preview>;
-  apply(token: string): Promise<FirewallStatus>;
+  apply(token: string, title: string): Promise<FirewallStatus>;
   decide(run: string, keep: boolean): Promise<FirewallStatus>;
   undo(): Promise<FirewallStatus>;
   dismiss(): Promise<FirewallStatus>;
@@ -186,7 +188,7 @@ export function createFirewallApi(getHass: () => HassLike | null): FirewallApi {
     status: () => apiRequest(getHass, 'GET', `${PATH}?status=1`),
     settings: change => post('settings', change),
     preview: (routers, ops) => post('preview', { routers, ops }),
-    apply: token => post('apply', { token }),
+    apply: (token, title) => post('apply', { token, title }),
     decide: (run, keep) => post('decide', { run, keep }),
     undo: () => post('undo', {}),
     dismiss: () => post('dismiss', {}),
