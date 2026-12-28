@@ -70,9 +70,9 @@ Ansehen und Messen an echten Routern, im echten Home Assistant oder über mehrer
 - [ ] **Erste Suche nach Nachbar-WLANs an echten Routern:** Antworten die Funkmodule überhaupt
   (viele Treiber lehnen eine Suche auf einem sendenden Funkmodul ab)? Wie lange stockt das WLAN?
   Der Administrator startet sie selbst im Panel. (WLAN-Abstimmung)
-- [ ] **Automatische Kanalwahl: erste echte Umstellung.** Die Automatik hat an einem echten Router noch
-  nichts umgestellt (Stand 2026-12-27). An der Anlage stehen vier Schritte von 160 auf 80 MHz an (ap3,
-  Gateway, ap2, ap4). Bei jedem Benachrichtigung, „Letzte Läufe“ und Audit-Log ansehen und prüfen, wie
+- [ ] **Automatische Kanalwahl: erste echte Umstellung.** Der erste Lauf (28.12.2026, 1.69.0) wurde vom
+  Router abgelehnt (`uci commit` nicht erlaubt), nichts geändert; seit 1.69.1 geht das Schreiben über SSH.
+  An der Anlage stehen fünf Schritte von 160 auf 80 MHz an (ap3, Gateway, ap4, ap5, ap2). Bei jedem Benachrichtigung, „Letzte Läufe“ und Audit-Log ansehen und prüfen, wie
   lange das Funkmodul auf dem Radarkanal wirklich still ist. (WLAN-Abstimmung)
 - [ ] **Nach den 80 MHz:** Gateway, ap5 und ap7 liegen dann noch gemeinsam auf Kanal 36 bis 48. Besser geht
   es nur über Radarkanäle; das entscheidet eine Fachperson. (WLAN-Abstimmung)

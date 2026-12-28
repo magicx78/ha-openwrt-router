@@ -141,6 +141,10 @@ Schritt:
    eingeschaltetes Funkmodul dieses Bands mit genau diesem fest eingestellten Kanal. Bei `auto`, bei
    zwei Treffern oder keinem wird nichts geschrieben.
 5. Kanal setzen (`uci set`, `uci commit`, nur der Wert `channel`), 90 Sekunden warten, Router neu abfragen.
+   Vorher fragt die Integration mit einem leeren `uci commit`, ob sie speichern darf. Die eigenen Rechte der
+   Integration erlauben das nicht; dann gehen dieselben Befehle über SSH (`uci set`, `uci commit wireless`,
+   `wifi reload`), wie bei den WLAN-Schaltern. Über rpcd wird in dem Fall nichts vorgemerkt: Ein
+   vorgemerkter, nie gespeicherter Wert stünde sonst in jeder späteren Abfrage. Ohne SSH: „abgelehnt“.
 6. Steht das Funkmodul nicht auf dem neuen Kanal, wird der alte in jedem Fall zurückgeschrieben, auch wenn
    das Funkmodul noch auf dem alten sendet: Sonst stünde der neue Kanal in der Konfiguration und der Router
    wechselte beim nächsten Neustart.
@@ -196,8 +200,8 @@ wer 160 MHz behalten will, schaltet sie aus.
 **Was geprüft ist.** Der Lauf gegen die simulierte Flotte (`tests/wifi_tune_sim.py`), die zwei
 Router-Aufrufe gegen ihre Aufrufliste und der Schreiber gegen einen simulierten Router
 (`tests/test_wifi_auto_channel_v1680.py`), dasselbe für die Kanalbreite
-(`tests/test_wifi_auto_width_v1690.py`). **An einem echten Router hat die Automatik noch nichts
-umgestellt.** An der Anlage des Betreibers stand am 27.12.2026 2,4 GHz am Minimum (sieben Stationen auf
+(`tests/test_wifi_auto_width_v1690.py`). **Erster echter Lauf am 28.12.2026 (1.69.0):** vom Router abgelehnt, weil `uci commit` nicht erlaubt
+war; nichts geändert, Automatik pausiert. Daraus entstand der SSH-Weg (1.69.1). An der Anlage des Betreibers stand am 27.12.2026 2,4 GHz am Minimum (sieben Stationen auf
 drei Kanälen), dort gibt es keinen Schritt. Auf 5 GHz senden vier Funkmodule 160 MHz breit und teilen
 sich zwei Blöcke: vier Schritte auf 80 MHz, danach sieben statt elf Überschneidungen. Mehr geht nur über
 Radarkanäle, und das entscheidet eine Fachperson.
