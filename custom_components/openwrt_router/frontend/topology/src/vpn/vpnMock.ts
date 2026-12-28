@@ -20,7 +20,9 @@ export function mockVpn(scenario = 'usual', admin = true): VpnData {
     peer('Laptop', 9_800, 22_000_000, 310_000_000, 13, now),
     peer(null, null, 0, 0, 14, now),
   ];
-  const wg0 = { name: 'wg0', up: true as boolean | null, problem: false, switch: 'switch.beispiel_wireguard_wg0', open_until: null as string | null, status: 'ok' as VpnStatus, listen_port: 51820, peers: peers as VpnPeer[] | null };
+  const wg0 = { name: 'wg0', up: true as boolean | null, problem: false, switch: 'switch.beispiel_wireguard_wg0', open_until: null as string | null,
+    devices: { allowed: scenario !== 'usual', hosts: ['beispiel1.example.org'], made_here: [{ id: 'ha_vpn_00000001', name: 'Tablet Beispiel', created: now - 864_000 }] },
+    status: 'ok' as VpnStatus, listen_port: 51820, peers: peers as VpnPeer[] | null };
   const ddns: Ddns = {
     name: 'DuckDNS', state: 'running', reason: null, switch: 'switch.beispiel_duckdns',
     entries: ['duckdns_haus', 'duckdns_garten'].map((name, i) => ({
@@ -62,7 +64,7 @@ export function mockVpn(scenario = 'usual', admin = true): VpnData {
     routers: routers.map(r => ({
       ...r,
       ddns: r.ddns && { ...r.ddns, switch: undefined, entries: r.ddns.entries.map(({ domain: _d, ip: _i, ...e }) => e) },
-      tunnels: r.tunnels.map(({ listen_port: _port, switch: _switch, open_until: _until, ...t }) => ({
+      tunnels: r.tunnels.map(({ listen_port: _port, switch: _switch, open_until: _until, devices: _devices, ...t }) => ({
         ...t, peers: t.peers && t.peers.map(({ key_hint: _k, endpoint: _e, allowed_ips: _a, ...p }) => p),
       })),
     })),
@@ -72,4 +74,9 @@ export function mockVpn(scenario = 'usual', admin = true): VpnData {
 export const createMockVpnApi = (scenario: string, admin: boolean): VpnApi => ({
   load: () => Promise.resolve(mockVpn(scenario, admin)),
   setSwitch: () => (scenario === 'usual' ? Promise.reject({ translation_key: 'tunnel_in_use' }) : Promise.resolve()),
+  addDevice: ({ name, host }) => Promise.resolve({
+    id: 'ha_vpn_00000002', name,
+    config: `[Interface]\nPrivateKey = ${'x'.repeat(43)}=\nAddress = 192.0.2.20/32\n\n[Peer]\nPublicKey = ${'y'.repeat(43)}=\nAllowedIPs = 192.0.2.0/24\nEndpoint = ${host}:51820\n`,
+  }),
+  removeDevice: () => Promise.resolve({}),
 });

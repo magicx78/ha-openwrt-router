@@ -75,7 +75,7 @@ _LOGGER = logging.getLogger(__name__)
 # Cache-busting query for the bundle URL — bump on every frontend rebuild.
 # dist/topology-panel.js is a small loader: it picks topology-bundle.js (German)
 # or topology-bundle.en.js by the user's language and hands the query on.
-_PANEL_VERSION = "20261228-r171-1"
+_PANEL_VERSION = "20261228-vpndevice-2"
 # Master flag: set ONLY after every registration step completed.  Until then,
 # a partial setup must still allow re-entry to register the missing pieces.
 _PANEL_REGISTERED_KEY = f"{DOMAIN}_panel_registered"
@@ -541,6 +541,7 @@ def _api_views() -> tuple[HomeAssistantView, ...]:
     from .internet_help import OpenWrtInternetHelpView
     from .pause_views import internet_pause_views
     from .port_openings_views import OpenWrtPortOpeningsView
+    from .vpn_devices import OpenWrtVpnDeviceRemoveView, OpenWrtVpnDevicesView
     from .vpn_status import OpenWrtVpnView
 
     return (
@@ -557,6 +558,8 @@ def _api_views() -> tuple[HomeAssistantView, ...]:
         *guest_wifi_views(),
         *internet_pause_views(),
         OpenWrtVpnView(),
+        OpenWrtVpnDevicesView(),
+        OpenWrtVpnDeviceRemoveView(),
     )
 
 

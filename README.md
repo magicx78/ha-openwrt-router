@@ -78,13 +78,13 @@ Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetB
 
 **Gäste-WLAN mit QR-Code:** „Einfach“ zeigt vorhandene Gäste-WLANs. Gibt ein Administrator eines frei, erscheint auf Antippen ein QR-Code zum Verbinden, auf Wunsch auch für andere Benutzer des Panels. Für WLANs, die ins Heimnetz führen, gibt es keinen. Mehr dazu: [`docs/guest-wifi.md`](docs/guest-wifi.md).
 
-**WLAN-Passwort überall ändern (noch gesperrt):** Einmal eingeben, alle Router übernehmen es, und das Panel zeigt, welche Geräte danach noch fehlen. Klappt es nicht auf allen Routern, holt jeder von selbst das alte Passwort zurück. Mehr dazu: [`docs/wifi-password.md`](docs/wifi-password.md).
+**WLAN-Passwort überall ändern:** Einmal eingeben, alle Router übernehmen es, und das Panel zeigt, welche Geräte danach noch fehlen. Klappt es nicht auf allen Routern, holt jeder von selbst das alte Passwort zurück. Mehr dazu: [`docs/wifi-password.md`](docs/wifi-password.md).
 
 **WLAN-Nachtruhe:** Gewählte WLANs, zum Beispiel das Gäste-WLAN, gehen nachts aus und morgens von selbst wieder an, auch wenn Home Assistant oder ein Router zwischendurch aus war. Ab Werk aus. Vor dem Einschalten warnt die Karte, wenn Kameras oder andere Smart-Home-Geräte in dem WLAN hängen; Verbindungen zwischen Routern bleiben immer an. Mehr dazu: [`docs/wifi-night-rest.md`](docs/wifi-night-rest.md).
 
 **Anwesenheit am Kabel:** Auch Fernseher, PC oder NAS können in Home Assistant als „zu Hause“ oder „abwesend“ erscheinen. Du wählst die Geräte in den Router-Optionen aus; ohne Auswahl entsteht nichts Neues. Mehr dazu: [`docs/wired-presence.md`](docs/wired-presence.md).
 
-**VPN-Status:** Hat ein Router WireGuard, zeigt „Einfach“, ob das VPN läuft und wer verbunden ist. „Experte“ nennt je Gegenstelle letzten Handshake und Datenmengen. Administratoren schalten es dort ein und aus, ebenso DuckDNS ([`docs/remote-access.md`](docs/remote-access.md)). Schlüssel werden nie ausgelesen. Mehr dazu: [`docs/vpn-status.md`](docs/vpn-status.md).
+**VPN-Status:** Hat ein Router WireGuard, zeigt „Einfach“, ob das VPN läuft und wer verbunden ist. „Experte“ nennt je Gegenstelle letzten Handshake und Datenmengen. Administratoren schalten es dort ein und aus, ebenso DuckDNS ([`docs/remote-access.md`](docs/remote-access.md)). Ein neues Handy kommt per QR-Code ins VPN ([`docs/vpn-devices.md`](docs/vpn-devices.md)). Schlüssel werden nie ausgelesen. Mehr dazu: [`docs/vpn-status.md`](docs/vpn-status.md).
 
 **„Mein Internet geht nicht“:** Ein Knopf in „Einfach“ prüft dein Gerät, WLAN, Router und Internet und sagt in einem Satz, woran es liegt und was du tun kannst. Mehr dazu: [`docs/internet-help.md`](docs/internet-help.md).
 

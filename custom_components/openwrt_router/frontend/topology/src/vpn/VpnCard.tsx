@@ -5,6 +5,7 @@ import { TermLabel } from '../glossary/Glossary';
 import type { VpnApi, VpnData } from './vpnApi';
 import { useVpn } from './useVpn';
 import { allDdns, allTunnels, ddnsHead, tunnelHead, tunnelTitle, type VpnHead } from './vpnModel';
+import { VpnDevices } from './VpnDevices';
 import { DdnsSwitch, TunnelSwitch } from './VpnSwitches';
 
 const SIGN = { ok: '✓', warn: '!', unknown: '?' } as const;
@@ -53,6 +54,7 @@ export function VpnCard({ api, initial = null, wrap: Wrap = Plain }: Props) {
             {tunnels.map(({ router, tunnel }) => (
               <Item key={`${router.id}-${tunnel.name}`} head={tunnelHead(tunnel)} title={tunnels.length > 1 ? tunnelTitle(data, router, tunnel) : null}>
                 <TunnelSwitch tunnel={tunnel} api={api} onDone={again} />
+                <VpnDevices router={router.id} tunnel={tunnel} api={api} onDone={again} />
               </Item>
             ))}
           </ul>

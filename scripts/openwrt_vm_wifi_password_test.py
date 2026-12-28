@@ -332,13 +332,24 @@ class WifiChecks(vmt.Checks):
         self.expect("the same password again", reply.values.get("changes"), "no")
         self.ask(wp.cancel_command())
 
+        # switched off, as the night rest does: changed all the same
+        off = "uci set wireless.home0.disabled=%d; uci set wireless.home1.disabled=%d; "
+        vm.sh(off % (1, 1) + "uci commit wireless; wifi reload; sleep 8")
+        self.arm(new=OLD)
+        reply = self.apply()
+        self.expect("a network that is off", (reply.on_air, reply.radios), (True, ()))
+        self.expect("confirm it", self.ask(wp.confirm_command()).error, None)
+        self.expect("saved while off", self.saved(), [OLD, OLD])
+        vm.sh(off % (0, 0) + "uci commit wireless; wifi up; sleep 12")
+        self.passwords("switched on it has the new password", OLD, NEW)
+
         # power cut before the confirmation
         self.arm(new=OTHER)
         self.apply()
         vm.power_cycle()
         vm.sh("sleep 15")
         self.expect(
-            "a power cut drops it", (self.state(), self.saved()), ("none", [NEW, NEW])
+            "a power cut drops it", (self.state(), self.saved()), ("none", [OLD, OLD])
         )
 
 

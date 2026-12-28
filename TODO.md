@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-28 · Version: v1.71.0
+Stand: 2026-12-28 · Version: v1.72.0
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10,
@@ -13,7 +13,7 @@ Stand: 2026-12-28 · Version: v1.71.0
 Sortiert danach, was für den nächsten Schritt fehlt. In Klammern steht das Thema; Hintergrund und
 erledigte Punkte dazu stehen unten unter „Themen“.
 
-### Braucht den Nutzer (19)
+### Braucht den Nutzer (20)
 
 Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe braucht.
 
@@ -23,7 +23,11 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
 - [ ] **Jemand ohne Technikwissen probiert Einrichtung und „Einfach“ aus** und sagt, wo er hängen bleibt.
   (Ansichten „Einfach“ und „Experte“)
 - [ ] **Fernzugriff, erstes Schalten am echten Router** (docs/remote-access.md): nur mit Ja des Nutzers, zu Hause und
-  nicht über das VPN. DuckDNS aus und an, dann WireGuard, dann eine unwichtige Portfreigabe. (Fernzugriff)
+  nicht über das VPN. WireGuard ist geprüft (2026-12-28: Warnung bei verbundenem Gerät kam, 11 s aus, Gerät
+  verband sich von selbst wieder). DuckDNS ebenso, mit allen Einträgen.
+  Offen: eine unwichtige Portfreigabe. (Fernzugriff)
+- [ ] **Erstes Handy per QR-Code ins echte VPN holen** (docs/vpn-devices.md): nur mit Ja des Nutzers; danach das
+  Test-Gerät wieder entfernen. (Fernzugriff)
 - [ ] **Karten in der App ansehen.** (Dashboard-Karten)
 - [ ] **Als normaler Benutzer („Einfach“ beim Start) und in der Companion-App ansehen.**
   (Ansichten „Einfach“ und „Experte“)
@@ -53,8 +57,8 @@ Entscheidungen, eigene Geräte und Konten oder ein Eingriff, der eine Freigabe b
   (Configuration Manager)
 - [ ] **7. Übersicht offener Türen:** Einträge mit LuCI vergleichen (braucht eine Anmeldung am Router).
   (Ideen aus dem Vergleich mit ähnlicher Software)
-- [ ] **WLAN-Passwort ändern freigeben:** erster echter Lauf mit einem unwichtigen WLAN (Gäste), nur mit Ja des
-  Nutzers; das Passwort gibt er selbst ein. Danach `WIFI_PASSWORD_RELEASED = True`. (WLAN-Passwort)
+- [ ] **WLAN-Passwort: erster echter Lauf mit dem Gäste-WLAN.** Freigeschaltet mit Ja des Nutzers (28.12.2026); das neue
+  Passwort gibt er selbst ein. Danach ansehen: Dauer, Mesh auf 2,4 GHz, Liste der fehlenden Geräte. (WLAN-Passwort)
 - [ ] **Router-Updates per Klick, nächste Stufe:** Zwei echte Router verschiedener Modelle sind gelungen
   (`FIRMWARE_TRIAL`). Danach, jeweils nur mit neuem Ja des Nutzers, ein Router, an dem ein anderer per Mesh hängt, zuletzt der
   Hauptrouter. Erst danach `FIRMWARE_RELEASED = True` in einem eigenen Pull-Request.
@@ -724,8 +728,8 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist.
 
 - [x] Eine Eingabe für alle Router mit Rückweg auf jedem Router, Liste der fehlenden Geräte, Karte und Tab.
   Geprüft mit simulierten Routern (`tests/test_wifi_password.py`), auf OpenWrt in einer virtuellen Maschine
-  (`scripts/openwrt_vm_wifi_password_test.py`) und im Browser mit Beispieldaten. Gesperrt durch
-  `wifi_pass_engine.WIFI_PASSWORD_RELEASED`.
+  (`scripts/openwrt_vm_wifi_password_test.py`) und im Browser mit Beispieldaten. Freigeschaltet am 28.12.2026
+  (`wifi_pass_engine.WIFI_PASSWORD_RELEASED`).
 
 ### Router-Updates per Klick (2026-12-27, docs/firmware-update.md)
 
@@ -1435,6 +1439,8 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
   Test-Home-Assistant und auf OpenWrt 25.12.7 in einer VM; echte Router offen.
 - [x] **Fernzugriff, Ideen 1 bis 3** (2026-12-28, vom Nutzer gewählt): DynDNS-Name gegen die echte Internet-Adresse
   prüfen, VPN-Verbindung melden, VPN oder Portfreigabe nur für eine Zeit öffnen (docs/remote-access.md).
+- [x] **Fernzugriff, Idee 4: neues Handy per QR-Code ins VPN** (2026-12-28, vom Nutzer gewählt, docs/vpn-devices.md).
+  Geprüft mit simulierten Routern, im Test-Home-Assistant und auf OpenWrt 25.12.7 in einer VM; echter Router offen.
 
 ---
 

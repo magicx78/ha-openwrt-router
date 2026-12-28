@@ -248,7 +248,9 @@ class SimRouter:
         return ["ok"]
 
     def _status(self, _data: Any) -> list[str]:
-        radio = [f"radio {self.radio}"] if self.state == ws.STATE_APPLIED else []
+        radio = [f"radio {self.radio}"] if self.radio else []
+        if self.state != ws.STATE_APPLIED:
+            radio = []
         return [f"state {self.state}", *radio, "ok"]
 
     def _confirm(self, _data: Any) -> list[str]:
@@ -507,6 +509,18 @@ async def test_a_radar_channel_is_no_failure(world: World) -> None:
     assert (await world.change()).state == "done"
 
 
+async def test_a_network_the_night_rest_switched_off(world: World) -> None:
+    """It is off on both routers: changed all the same, for the morning."""
+    for name in ("e1", "e2"):
+        world.routers[name].config["main"]["disabled"] = "1"
+        world.routers[name].radio = ""
+        for radio in world.coords[name].data.wifi_radios:
+            radio["enabled"] = radio["ssid"] != NET
+    assert world.engine.networks()[1]["active"] is False
+    assert (await world.change()).state == "done"
+    assert world.keys() == {(NEW_KEY, NEW_KEY)}
+
+
 async def test_a_router_behind_a_lost_link_takes_it_back(world: World) -> None:
     """e3 does not have the network but is no longer reachable."""
     far = world.routers["e3"]
@@ -669,8 +683,9 @@ async def test_not_during_an_update_or_a_channel_change(world: World) -> None:
     assert world.log == []
 
 
-def test_delivered_locked() -> None:
-    assert we.WIFI_PASSWORD_RELEASED is False
+def test_delivered_released() -> None:
+    """Released with the owner's approval; back to False stops everything."""
+    assert we.WIFI_PASSWORD_RELEASED is True
 
 
 async def test_locked_nothing_reaches_a_router(world: World) -> None:

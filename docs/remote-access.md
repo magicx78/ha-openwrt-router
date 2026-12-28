@@ -2,7 +2,8 @@
 
 Home Assistant zeigt, ob dein VPN (WireGuard), dein Internet-Name (DuckDNS oder ein anderer DynDNS-Dienst) und deine
 Portfreigaben funktionieren, und schaltet sie ein und aus: im Panel, auf Dashboards und in Automationen. Es wird
-nichts angelegt und nichts gelöscht. Geschaltet wird nur, was auf dem Router schon eingerichtet ist.
+nichts angelegt und nichts gelöscht. Geschaltet wird nur, was auf dem Router schon eingerichtet ist. Einzige Ausnahme:
+[ein neues Gerät ins VPN holen](vpn-devices.md), nur auf deinen Knopfdruck.
 
 ## Was du bekommst
 
@@ -117,6 +118,10 @@ Blueprint: **[VPN-Verbindung melden](../blueprints/automation/openwrt_vpn_connec
 - WireGuard kennt keine Abmeldung: „Getrennt“ kommt, wenn sich ein Gerät 10 Minuten nicht gemeldet hat. Ein Handy, das
   schläft, kann deshalb als getrennt gelten und sich danach neu melden.
 - Wer beim Start von Home Assistant schon verbunden ist, wird nicht gemeldet.
+
+## Ein neues Handy ins VPN holen
+
+Per QR-Code im Panel, mit der Option `vpn_add_devices`: [vpn-devices.md](vpn-devices.md).
 
 ## Automationen
 
