@@ -46,7 +46,7 @@
 | 📍 **Geräte am besten Router** | Welche Geräte an einem anderen Router besseren Empfang hätten oder sich ständig neu anmelden, was man tun kann, und ob es am Router oder am Gerät liegt; nur Anzeige ([docs/router-choice.md](docs/router-choice.md)). |
 | 🚶 **Hilfe beim Aufstellen** | Mit dem Handy durchs Haus gehen: Empfang je Raum in Worten, und wo ein weiterer Router hilft. Gemessen vom Router, nur lesend, nur für Administratoren ([docs/router-placement.md](docs/router-placement.md)). |
 | 🚪 **Portfreigaben** | Was ist aus dem Internet erreichbar, und ist das ein Risiko? Portweiterleitungen, Firewall-Regeln und UPnP des Internet-Routers in Alltagssprache und mit allen Einzelheiten; nur für Administratoren ([docs/port-openings.md](docs/port-openings.md)). |
-| 🔌 **Fernzugriff schalten** | WireGuard, DuckDNS (DynDNS) und vorhandene Portfreigaben: läuft, gestört oder aus, dazu Schalter für Panel, Dashboards und Automationen und fertige Benachrichtigungen, Öffnen nur für eine Zeit, Prüfung, ob der Internet-Name stimmt ([docs/remote-access.md](docs/remote-access.md)) |
+| 🔌 **Fernzugriff schalten** | WireGuard, DuckDNS (DynDNS) und vorhandene Portfreigaben: läuft, gestört oder aus, dazu Schalter für Panel, Dashboards und Automationen, für alles zusammen und einzeln je DuckDNS-Eintrag, VPN-Zugang und Portfreigabe, und fertige Benachrichtigungen, Öffnen nur für eine Zeit, Prüfung, ob der Internet-Name stimmt ([docs/remote-access.md](docs/remote-access.md)) |
 | 🕰️ **Zeitreise** | Optionaler Verlauf über alle Module: Ereignisse, Zustand zu einem Zeitpunkt und Vergleich (ab 1.50.0). |
 | 🩹 **Self-Healing** | Zeigt, welche Reparatur zu einem Vorfall passen würde; nur beobachten (ab 1.53.0). Eine Wahl für alle Router; Reparieren ist gesperrt, außer für einzelne Router im überwachten Test. |
 | 🔌 **Verwalteter Switch** | Optional ein Switch per SNMP v2c, nur lesend: Ports, Link, Raten, Platz in der Topologie (ab 1.54.0). |
@@ -84,7 +84,7 @@ Das Panel trägt das IoT-OWL-Design (dunkel, Acid-Grün, Syncopate, Barlow, JetB
 
 **Anwesenheit am Kabel:** Auch Fernseher, PC oder NAS können in Home Assistant als „zu Hause“ oder „abwesend“ erscheinen. Du wählst die Geräte in den Router-Optionen aus; ohne Auswahl entsteht nichts Neues. Mehr dazu: [`docs/wired-presence.md`](docs/wired-presence.md).
 
-**VPN-Status:** Hat ein Router WireGuard, zeigt „Einfach“, ob das VPN läuft und wer verbunden ist. „Experte“ nennt je Gegenstelle letzten Handshake und Datenmengen. Administratoren schalten es dort ein und aus, ebenso DuckDNS ([`docs/remote-access.md`](docs/remote-access.md)). Ein neues Handy kommt per QR-Code ins VPN ([`docs/vpn-devices.md`](docs/vpn-devices.md)). Schlüssel werden nie ausgelesen. Mehr dazu: [`docs/vpn-status.md`](docs/vpn-status.md).
+**VPN-Status:** Hat ein Router WireGuard, zeigt „Einfach“, ob das VPN läuft und wer verbunden ist. „Experte“ nennt je Gegenstelle letzten Handshake und Datenmengen. Administratoren schalten es dort ein und aus, auch jeden Zugang einzeln, ebenso DuckDNS ([`docs/remote-access.md`](docs/remote-access.md)). Ein neues Handy kommt per QR-Code ins VPN ([`docs/vpn-devices.md`](docs/vpn-devices.md)). Schlüssel werden nie ausgelesen. Mehr dazu: [`docs/vpn-status.md`](docs/vpn-status.md).
 
 **„Mein Internet geht nicht“:** Ein Knopf in „Einfach“ prüft dein Gerät, WLAN, Router und Internet und sagt in einem Satz, woran es liegt und was du tun kannst. Mehr dazu: [`docs/internet-help.md`](docs/internet-help.md).
 
@@ -123,7 +123,7 @@ Das optionale Security Center sagt, ob im Netzwerk etwas aufgefallen ist und was
 
 ### 🔎 Network Diagnostics (Netzwerkdiagnose, ab 1.47.0)
 
-Prüft die Kette Router → Gateway → WAN → Internet → DNS und nennt je Glied „gesund“, „beeinträchtigt“, „ausgefallen“ oder „unbekannt“; fehlende Daten gelten nie als gesund. Das Modul ist standardmäßig ausgeschaltet; dann gibt es keine Messung und keine Schreibvorgänge. Gemessen wird von Home Assistant aus (TCP, DNS, HTTP) gegen Ziele, die ein Administrator einrichtet. Auf Wunsch prüft zusätzlich jeder Router selbst kurz den Weg zu seiner nächsten Station, ab Werk ausgeschaltet und höchstens alle 15 Minuten mit drei kleinen Paketen. So bekommen auch Access Points eine echte Bewertung. In „Einfach“ sagt die Karte „Verbindung der Router“, wo es klemmt und was man tun kann. Neue Router-Rechte sind mit LuCI und der Anmeldung als `root` nicht nötig.
+Prüft die Kette Router → Gateway → WAN → Internet → DNS und nennt je Glied „gesund“, „beeinträchtigt“, „ausgefallen“ oder „unbekannt“; fehlende Daten gelten nie als gesund. Das Modul ist standardmäßig ausgeschaltet; dann gibt es keine Messung und keine Schreibvorgänge. Eingeschaltet prüft Home Assistant die Kette von selbst, einzurichten ist nichts; eigene Messziele (TCP, DNS, HTTP) sind zusätzlich möglich. Auf Wunsch prüft zusätzlich jeder Router selbst kurz den Weg zu seiner nächsten Station, ab Werk ausgeschaltet und höchstens alle 15 Minuten mit drei kleinen Paketen. So bekommen auch Access Points eine echte Bewertung. In „Einfach“ sagt die Karte „Verbindung der Router“, wo es klemmt und was man tun kann. Neue Router-Rechte sind mit LuCI und der Anmeldung als `root` nicht nötig.
 
 ➡️ [Zur Netzwerkdiagnose](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/network-diagnostics.md)
 

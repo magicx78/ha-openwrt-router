@@ -4625,7 +4625,7 @@ ap4). Ohne Regel wäre die Zahl zu niedrig gewesen, ohne dass es jemand merkt.
 | Mindestwert | Jeder andere Router ohne Platz oder mit einer abgeleiteten Kante auf seinem Weg nach oben könnte hinter dem Ziel hängen. Dann ist `dependants` nur ein Mindestwert |
 | Fakt | `PreflightFacts.dependants_unconfirmed`: die sortierten Kennungen dieser Router (`neighbour_token`, wie in 18.10). Unbekannt (`placement_unknown`), wenn die Eintragsliste nicht lesbar ist oder der Router selbst keinen Platz hat. Der Fingerabdruck nimmt eine nicht leere oder unbekannte Menge auf, eine leere bleibt draußen (ältere Fingerabdrücke bleiben gleich) |
 | Kontext | `RiskContext.dependants_unconfirmed` = Anzahl. Ist die Menge unbekannt, ist auch `dependants` unbekannt (`context_missing`, Risiko HIGH). Ein Mindestwert 0 gilt nie als „trägt keinen Router“ (`target_carries_dependants`, Funk- und Schnittstellenprüfung) |
-| Richtlinie | Bei jeder Aktion, die `dependants` braucht, hebt `dependants_unconfirmed` > 0 das Risiko auf mindestens MEDIUM, Grund `dependants_lower_bound`. Keine Automatik |
+| Richtlinie | Bei jeder Aktion, die `dependants` braucht, hebt `dependants_unconfirmed` > 0 das Risiko auf mindestens MEDIUM, Grund `dependants_lower_bound`. Keine Automatik, außer beim Neustart von dnsmasq (19.3) |
 | Freigabe | Eine gemeinsame Liste „Router, deren Lage oder Zustand ich bestätige“ (`heal_engine.routers_to_confirm`): die Router aus 18.10 (Grund `dns`, nur beim Neustart eines beobachteten DNS-Dienstes) und die Router dieser Regel (Grund `placement`, bei jeder Aktion mit `dependants`). Ein Router mit beiden Gründen steht einmal da. Dieselbe Mechanik wie 18.10: Die Freigabe braucht genau diese Menge (`neighbours_not_acknowledged`), die Menge wird mit der Freigabe gespeichert, die letzte Vorabprüfung und das Gate direkt vor dem Aufruf vergleichen sie neu (`neighbours_changed`). Nicht lesbar: keine Freigabe (`neighbours_unknown`) und kein Aufruf |
 | Ohne andere Router | Gibt es keinen anderen Router-Eintrag, ist nichts zu bestätigen (auch ohne Network Intelligence); die Zahl selbst braucht trotzdem den Baum |
 | Sichtbar | Aktionsansicht: `neighbours_to_confirm` je Router mit `reasons` (`dns`, `placement`). Das Häkchen heißt „Router „X“ hängt nicht hinter diesem Router.“. Route `facts`: `dependants` (Zahl), `dependants_sure` (`true` gesichert, `false` Mindestwert) und `dependants_unconfirmed` (Kennung und Name je Router). Plan/Begründung: `impact.dependants_unconfirmed` und der Grund `dependants_lower_bound` |
@@ -4766,7 +4766,10 @@ Genau eine Reparatur: der Neustart eines stehen gebliebenen dnsmasq (`heal_auto.
 Alle Bedingungen müssen belegt sein. **Ist eine unbekannt, wird gefragt, nie „trotzdem versucht“.**
 
 - Kein aktiver DHCP-Bereich auf dem Router. Ein Gateway mit DHCP ist damit ausgeschlossen.
-- Kein anderer Router und kein Gerät braucht ihn, und die Lage der Nachbarn ist lesbar.
+- Kein anderer Router und kein Gerät braucht ihn. Das muss für jeden Router aus seinen eigenen, frischen
+  Daten belegt sein. Ein Router, dessen **Platz im Baum** nur abgeleitet ist (18.12), hält die Automatik nicht
+  mehr auf: Ein Neustart von dnsmasq unterbricht keinen Weg, wo der andere Router hängt, ist dafür egal. Ist der
+  Baum gar nicht lesbar oder ändert er sich vor dem Aufruf, hält die Automatik weiter an.
 - Die Störung besteht seit mindestens 10 Minuten und trifft nur diesen Router.
 - Keine Wartung, keine Handbedienung in den letzten 30 Minuten vor der Störung oder danach.
 - Keine geänderte, noch nicht aktive Konfiguration; keine offene Warnung im Security Center.
@@ -4803,8 +4806,18 @@ antwortet die Route mit `write_path_not_released` oder `auto_heal_not_released`.
 ### 19.6 Was vor einer Freigabe fehlt
 
 1. **Überwachter Lauf an einem Access Point** (ap5, über `HEAL_TRIAL`). Der Nutzer hat am 2026-12-27
-   zugestimmt und die Wahl von Zeitpunkt und Weg überlassen. Beginn erst nach dem OpenWrt-Update dieses
-   Routers und einer ruhigen Zeit danach.
+   zugestimmt und die Wahl von Zeitpunkt und Weg überlassen. Eingeschaltet am 2026-12-28 um 00:11 UTC, nach
+   dem OpenWrt-Update dieses Routers. Gelesen um 07:13 UTC: dnsmasq läuft, keine Reparatur, keine Sperre,
+   die Einstellung hat mehrere Neustarts von Home Assistant überstanden.
+   **Absichtliche Störung am 2026-12-28** (Freigabe des Nutzers; dnsmasq mehrmals beendet, bis procd um
+   08:14:26 UTC aufgab): Home Assistant erkannte die Störung nach rund zwei Minuten und **reparierte nicht,
+   sondern fragte.** Es gab zwei Ursachen:
+   - Zwei andere Router haben im Baum nur einen abgeleiteten Platz. Das ist in diesem Netz immer so, die Automatik
+     hätte dort also nie gearbeitet. Behoben, siehe 19.3.
+   - Im Security Center stand eine offene Warnung zu einem einzelnen Gerät ohne Router. Sie zählt für alle Router.
+     Das ist so gewollt und bleibt (12.3).
+     Beendet um 08:28 UTC: dnsmasq von Hand wieder gestartet. Der Router blieb dabei erreichbar.
+   **Offen bleibt der Beleg:** Eine automatische Reparatur an echter Hardware gab es noch nicht.
 2. **Dann die übrigen Access Points,** auf denen dnsmasq läuft, einzeln über dieselbe Liste.
 3. **Zuletzt beide Riegel** in einem eigenen Pull-Request. Das Gateway bleibt ausgenommen, solange dort
    kein Neustart abgenommen ist; die Regeln aus 19.3 schließen es ohnehin aus.
@@ -4813,6 +4826,10 @@ antwortet die Route mit `write_path_not_released` oder `auto_heal_not_released`.
 diesem Tag, und eine passende Störung gab es seitdem nicht. Auf zwei Access Points ist dnsmasq bewusst
 aus, dort gibt es nichts zu reparieren. Echte Ausfälle sind so selten, dass Warten allein wenig
 beweist. Deshalb der überwachte Lauf an einem Router statt eines längeren Probelaufs.
+
+**Rechte am Router:** Der Neustart braucht `rc/init`. Das steht nicht in der Rechte-Datei der Integration,
+sondern kommt aus LuCI (`luci-mod-system-init` im Paket `luci-mod-system`). Ohne LuCI fehlt es; die
+Vorabprüfung fragt es vor jedem Lauf ab und hält dann an (`session_access_denied`).
 
 **Rückweg:** im Panel „Nur zuschauen“ wählen. Das wirkt sofort, auch bei einer schon begonnenen Prüfung.
 Ein Neustart des Dienstes selbst lässt sich nicht zurücknehmen.

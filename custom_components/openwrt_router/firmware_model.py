@@ -29,6 +29,7 @@ from .release_check import (
 
 BLOCK_CURRENT: Final = "current"
 BLOCK_NEW_SERIES: Final = "new_series"
+BLOCK_NO_MEMORY: Final = "no_memory"
 BLOCK_NOT_RELEASED: Final = "not_released"
 BLOCK_OFFLINE: Final = "offline"
 BLOCK_TOO_OLD: Final = "too_old"
@@ -67,6 +68,16 @@ class Candidate:
     blocked: str | None
     gateway: bool = False
     hops: int | None = None  # None: its place in the network is not known
+
+
+def too_small(tmpfs: Any, need_kb: int) -> bool:
+    """Whether the image can never fit into /tmp, not even right after a restart.
+
+    ``tmpfs`` is what the poll read; an unknown size (0 or missing) is no
+    verdict, the check on the router then decides.
+    """
+    total = tmpfs.get("total_mb") if isinstance(tmpfs, Mapping) else None
+    return isinstance(total, int | float) and 0 < total * 1024 < need_kb
 
 
 def judge(facts: RouterFacts, verdict: Verdict, online: bool) -> str | None:

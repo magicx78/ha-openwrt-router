@@ -184,7 +184,7 @@ test('mock scenario default: score, coverage, findings, devices and detections p
   assert.equal(o.adminView, true);
   assert.equal(o.score.score, 78);
   assert.equal(o.score.factors.find(f => f.id === 'network_activity').deduction, null);
-  assert.equal(o.incidents.length, 6);
+  assert.equal(o.incidents.length, 7);
   assert.equal(o.devices.find(d => d.state === 'suspicious').indicators.length, 2);
   // every log format was seen on OpenWrt: no "Format unbestätigt" mark any more
   assert.ok(o.detections.every(d => !d.formatUnconfirmed));

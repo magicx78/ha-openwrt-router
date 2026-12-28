@@ -134,6 +134,7 @@ class RemoteChecks(vmt.Checks):
         """A new device: added, survives everything, removed."""
         vm, shell = self.vm, self.shell
         phone = "xTIBA5rboUvnH4htodjb6e697QjLERt1NAB4mZqp8Dg="
+        spare = "gN61RkIlcePhQFWcTV5GrDFMqkvWDsXoXx5BcSUnwEw="
         old = "TrMvSoP4jYQlY6RIzBgbssQqY3vxI2Pi+y71lOWWXX0="
         for line in (
             "uci add network wireguard_wg0",
@@ -141,7 +142,7 @@ class RemoteChecks(vmt.Checks):
             "uci add_list network.@wireguard_wg0[0].allowed_ips=203.0.113.2/32",
             "uci add network wireguard_wg0",
             "uci set network.@wireguard_wg0[1].disabled=1",
-            "uci set network.@wireguard_wg0[1].public_key=" + phone[::-1][1:] + "=",
+            f"uci set network.@wireguard_wg0[1].public_key={spare}",
             "uci add_list network.@wireguard_wg0[1].allowed_ips=203.0.113.3/32",
             "uci commit network; ifup wg0",
         ):
@@ -157,6 +158,8 @@ class RemoteChecks(vmt.Checks):
         )
         secret = vm.sh("uci get network.wg0.private_key")
         self.expect("facts: no private key", secret in " ".join(facts), False)
+
+        self.one_by_one(old, spare, secret)
 
         section = shell.PEER_SECTION_PREFIX + "0123abcd"
         name = "Handy von Zoë & Co (neu)"
@@ -199,15 +202,104 @@ class RemoteChecks(vmt.Checks):
         self.ssh(shell.tunnel_command("wg0", True))
         self.wait("only the old one", self.allowed, {"203.0.113.2/32"}, 30)
 
+    def one_by_one(self, first: str, second: str, secret: str) -> None:
+        """Each peer off and on, with everything a peer can have."""
+        vm, shell = self.vm, self.shell
+        psk = vm.sh("wg genpsk")
+        for line in (
+            "uci set network.@wireguard_wg0[0].description='Zweites Haus'",
+            f"uci set network.@wireguard_wg0[0].preshared_key={psk}",
+            "uci add_list network.@wireguard_wg0[0].allowed_ips=192.168.77.0/24",
+            "uci set network.@wireguard_wg0[0].route_allowed_ips=1",
+            "uci set network.@wireguard_wg0[0].endpoint_host=198.51.100.9",
+            "uci set network.@wireguard_wg0[0].endpoint_port=51999",
+            "uci set network.@wireguard_wg0[0].persistent_keepalive=25",
+            "uci commit network; ifdown wg0; sleep 2; ifup wg0",
+        ):
+            vm.sh(line)
+        full = {"203.0.113.2/32", "192.168.77.0/24"}
+        self.wait("a peer with everything runs", self.allowed, full, 60)
+        listed = vm.over_ssh(shell.peers_command())
+        self.expect("list: both peers", listed.count("=wireguard_wg0"), 2)
+        self.expect("list: names", "description='Zweites Haus'" in listed, True)
+        self.expect("list: off is said", listed.count(".disabled='1'"), 1)
+        self.expect("list: no secret", secret in listed or psk in listed, False)
+
+        def state() -> str:
+            """The peer as the router runs it, and its route."""
+            line = vm.sh(f"wg show wg0 dump | grep -F '{first}'").split()
+            return " ".join([*line[1:4], *line[7:]])
+
+        def route() -> str:
+            return vm.sh("ip route show 192.168.77.0/24 | cut -d' ' -f1-3")
+
+        def switch(key: str, on: bool) -> int:
+            return self.ssh(shell.peer_command("wg0", key, on))
+
+        before = state()
+        self.expect("it has its secret", before.startswith(psk), True)
+        self.expect("it has its route", route(), "192.168.77.0/24 dev wg0")
+        self.expect("one peer off", switch(first, False), 0)
+        self.expect("out at once", self.allowed(), set())
+        self.expect("a second time is fine", switch(first, False), 0)
+        self.expect("the other peer on", switch(second, True), 0)
+        self.expect("only that one is in", self.allowed(), {"203.0.113.3/32"})
+        vm.sh("reload_config; sleep 8")
+        self.expect("so also after a reload", self.allowed(), {"203.0.113.3/32"})
+        vm.power_cycle()
+        self.wait("and after a restart", self.allowed, {"203.0.113.3/32"}, 90)
+        self.expect("no route for the one that is off", route(), "")
+        self.expect("on again", switch(first, True), 0)
+        self.expect("as it was", state(), before)
+        self.expect("with its route", route(), "192.168.77.0/24 dev wg0")
+        self.expect("the other off again", switch(second, False), 0)
+        self.expect("only the first", self.allowed(), full)
+        twin = "uci {} network.@wireguard_wg0[1].allowed_ips=203.0.113.2"
+        vm.sh(f"{twin.format('add_list')}; uci commit network")
+        self.expect("same address as a running one", switch(second, True), 10)
+        self.expect("that one keeps it", self.allowed(), full)
+        self.expect("first off, then on", switch(first, False), 0)
+        self.expect("now it may", switch(second, True), 0)
+        self.expect("the way back is refused", switch(first, True), 10)
+        self.expect("until the other is off", switch(second, False), 0)
+        self.expect("first on again", switch(first, True), 0)
+        self.expect("all its networks", self.allowed(), full)
+        vm.sh(f"{twin.format('del_list')}; uci commit network")
+        self.expect("an unknown key", switch(first[:20][::-1] + first[20:], True), 11)
+        vm.sh("uci set network.wg0.mtu=1400")
+        self.expect("somebody's unsaved change stops it", switch(first, False), 9)
+        vm.sh("uci revert network")
+        self.expect("still in", self.allowed(), full)
+        bad = "uci set network.@wireguard_wg0[0].endpoint_host"
+        vm.sh(f"{bad}=gibt-es-nicht.invalid; uci commit network")
+        switch(first, False)
+        self.expect("a name nobody knows is an error", switch(first, True), 1)
+        self.expect("and it stays off", self.allowed(), set())
+        vm.sh(f"{bad}=198.51.100.9; uci commit network")
+        self.ssh(shell.tunnel_command("wg0", False))
+        self.wait("tunnel off", self.tunnel, (False, False))
+        self.expect("on while the tunnel is off", switch(first, True), 0)
+        self.ssh(shell.tunnel_command("wg0", True))
+        self.wait("counts when it starts", self.allowed, full, 30)
+        vm.sh(
+            "uci del_list network.@wireguard_wg0[0].allowed_ips=192.168.77.0/24;"
+            " uci commit network; ifdown wg0; sleep 2; ifup wg0"
+        )
+        self.wait("back to before", self.allowed, {"203.0.113.2/32"}, 60)
+
     # --- DDNS
 
-    def updater(self) -> str:
-        """What procd says about the entry: running, ended or none."""
+    def instances(self) -> dict[str, Any]:
+        """The updaters as procd lists them."""
         text = self.vm.sh("""ubus call service list '{"name":"ddns"}'""")
-        found = json.loads(text or "{}").get("ddns", {}).get("instances", {})
-        if "probe" not in found:
+        return json.loads(text or "{}").get("ddns", {}).get("instances", {})
+
+    def updater(self, name: str = "probe") -> str:
+        """What procd says about the entry: running, ended or none."""
+        found = self.instances()
+        if name not in found:
             return "none"
-        return "running" if found["probe"].get("running") else "ended"
+        return "running" if found[name].get("running") else "ended"
 
     def file(self, ending: str) -> bool:
         return self.vm.sh(f"[ -e /var/run/ddns/probe.{ending} ] && echo ja") == "ja"
@@ -248,6 +340,40 @@ class RemoteChecks(vmt.Checks):
         self.ssh(shell.ddns_command(False))
         vm.sh("ifdown wan; sleep 2; ifup wan")
         self.wait("a new connection starts it again", self.updater, "running", 60)
+
+        vm.sh("uci set ddns.zwei=service")
+        for line in vm.sh("uci show ddns.probe | grep '^ddns.probe[.]'").splitlines():
+            vm.sh("uci set " + line.replace("ddns.probe.", "ddns.zwei.", 1))
+        vm.sh("uci commit ddns; service ddns restart")
+        both = lambda: (self.updater(), self.updater("zwei"))  # noqa: E731
+        self.wait("two entries run", both, ("running", "running"))
+        # procd's own number: pgrep also finds helpers of the updater, or nothing
+        # in the moment before the new process has its name
+        pid = lambda: self.instances().get("zwei", {}).get("pid")  # noqa: E731
+        kept = pid()
+        off = shell.ddns_entry_command("probe", False)
+        self.expect("one entry off", self.ssh(off), 0)
+        self.wait("only that one stopped", both, ("none", "running"))
+        self.expect("the other one has a process", kept is not None, True)
+        self.expect("the other one was not touched", pid(), kept)
+        vm.sh("ifdown wan; sleep 2; ifup wan; sleep 15")
+        self.wait("off also with a new connection", both, ("none", "running"), 60)
+        self.expect(
+            "one entry on", self.ssh(shell.ddns_entry_command("probe", True)), 0
+        )
+        self.wait("both run again", both, ("running", "running"))
+        vm.sh("uci set ddns.zwei.enabled=0")
+        self.expect("somebody's unsaved change stops it", self.ssh(off), 9)
+        vm.sh("uci revert ddns")
+        gone = shell.ddns_entry_command("drei", False)
+        self.expect("an entry that is not there", self.ssh(gone), 11)
+        self.ssh(shell.ddns_command(False))
+        self.wait("all off", both, ("none", "none"))
+        self.expect(
+            "on for one only", self.ssh(shell.ddns_entry_command("zwei", True)), 0
+        )
+        self.wait("the other stays off", both, ("none", "running"))
+        vm.sh("uci delete ddns.zwei; uci commit ddns; service ddns restart")
 
         Provider.accept = False
         answer = "cat /var/run/ddns/probe.dat 2>/dev/null"

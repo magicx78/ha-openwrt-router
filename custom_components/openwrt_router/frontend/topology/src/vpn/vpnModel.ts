@@ -135,11 +135,13 @@ export const DDNS_STATE: Record<string, string> = { running: 'läuft', problem: 
 
 /** The one sentence about the DDNS service in "Einfach". */
 export function ddnsHead(ddns: Ddns): VpnHead {
+  const off = ddns.entries.filter(e => e.state === 'off');
   const bad = ddns.entries.filter(e => e.state === 'problem');
   switch (ddns.state) {
     case 'running':
       return {
-        tone: 'ok', title: `${ddns.name} läuft`, names: '',
+        tone: 'ok', title: `${ddns.name} läuft`,
+        names: off.length ? `Ausgeschaltet: ${namesText(off.map(e => e.name ?? 'ohne Namen'))}` : '',
         advice: ddns.entries.every(e => e.address_ok || e.state === 'off')
           ? 'Geprüft: Dein Internet-Name zeigt auf deinen Anschluss.'
           : 'Der Router meldet deine Internet-Adresse an den Anbieter, auch wenn sie sich ändert.',
@@ -161,6 +163,10 @@ export function ddnsHead(ddns: Ddns): VpnHead {
 export const allDdns = (data: VpnData): Array<{ router: VpnRouter; ddns: Ddns }> =>
   data.routers.flatMap(router => (router.ddns ? [{ router, ddns: router.ddns }] : []));
 
+/** Buttons for single entries: only where one is not the same as all. */
+export const singleEntries = (ddns: Ddns): boolean =>
+  ddns.entries.some(e => e.switch) && (ddns.entries.length > 1 || ddns.entries.some(e => !e.enabled));
+
 export const addressText = (entry: DdnsEntry): string => (entry.address_ok == null ? 'nicht geprüft' : entry.address_ok ? 'ja' : 'nein');
 
 export const ddnsStateText = (entry: DdnsEntry): string => (entry.state === null ? 'unbekannt' : DDNS_STATE[entry.state]);
@@ -170,6 +176,13 @@ export const ddnsStateText = (entry: DdnsEntry): string => (entry.state === null
 export const VPN_OFF = 'Geräte unterwegs kommen dann nicht mehr über das VPN in dein Netz. Nach einem Neustart des Routers ist es wieder an.';
 export const VPN_ON = 'Das VPN startet auf dem Router. Deine eingerichteten Geräte können sich dann wieder verbinden.';
 export const DDNS_OFF = 'Ändert sich die Adresse deines Anschlusses, stimmt dein Internet-Name nicht mehr. Nach einem Neustart des Routers, oder wenn er sich neu mit dem Internet verbindet, ist der Dienst wieder an.';
+export const DDNS_ALL_OFF = 'Das gilt für alle Einträge. Ändert sich die Adresse deines Anschlusses, stimmen deine Internet-Namen nicht mehr. Nach einem Neustart des Routers, oder wenn er sich neu mit dem Internet verbindet, laufen die eingeschalteten Einträge wieder.';
+export const DDNS_ALL_ON = 'Der Router meldet deine Internet-Adresse dann wieder für alle Einträge, die nicht einzeln ausgeschaltet sind.';
+export const ENTRY_OFF = 'Nur dieser Eintrag hört auf, die anderen laufen weiter. Ändert sich die Adresse deines Anschlusses, stimmt sein Internet-Name nicht mehr. Das bleibt auch nach einem Neustart des Routers so, bis du wieder einschaltest.';
+export const ENTRY_ON = 'Der Router meldet deine Internet-Adresse dann wieder für diesen Eintrag.';
+export const ACCESS_OFF = 'Nur dieser Zugang ist dann gesperrt, die anderen gehen weiter. Führt er zu einem anderen Standort, ist der ganze Standort getrennt. Das bleibt auch nach einem Neustart des Routers so, bis du wieder einschaltest.';
+export const ACCESS_ON = 'Das Gerät oder der Standort dahinter kommt dann wieder über das VPN in dein Netz.';
+export const ACCESS_USED = 'Dieser Zugang ist gerade verbunden. Bist du das selbst, sperrst du dich aus, und auch ein Neustart des Routers ändert das nicht.';
 export const DDNS_ON = 'Der Router meldet deine Internet-Adresse dann wieder an den Anbieter.';
 
 // ── New devices ─────────────────────────────────────────────────────────────

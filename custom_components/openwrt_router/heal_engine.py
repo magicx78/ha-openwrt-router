@@ -2463,7 +2463,13 @@ class MemoryExecutionSource:
         if decision is None or decision.action_type != snap.action_type or risk is None:
             return ha.AutoFacts()
         model_risk = decision.risk.to_model()
-        unconfirmed = (risk.service_neighbours_unconfirmed, risk.dependants_unconfirmed)
+        # an unsure place in the tree does not matter for this repair (docs
+        # 19.3), but an unreadable tree still refuses
+        unconfirmed = (
+            None
+            if risk.dependants_unconfirmed is None
+            else risk.service_neighbours_unconfirmed
+        )
         pf = replace(snap.preflight_facts, run_path=hpf.known("auto", "heal_auto"))
         return ha.AutoFacts(
             action_type=snap.action_type,
@@ -2477,9 +2483,7 @@ class MemoryExecutionSource:
             dependant_routers=risk.service_dependant_routers,
             dependant_clients=risk.service_dependant_clients,
             dependants_behind=risk.dependants,
-            routers_to_confirm=(
-                None if None in unconfirmed else sum(n or 0 for n in unconfirmed)
-            ),
+            routers_to_confirm=unconfirmed,
             dhcp_pools=pf.dhcp_pools_active.value,
             config_unapplied=risk.service_config_unapplied,
             config_change_24h=snap.facts.config_change_24h,
@@ -5137,12 +5141,20 @@ class HealEngine:
         the state just checked and valid for a few minutes only."""
         if not self._auto_still_safe(record):
             return False
+        # Only routers with an unsure place can be in this set now (the
+        # verdict just refused every other one); bound to the call like an
+        # admin's confirmation, so a change until then still stops it.
+        neighbours = self.neighbours_to_confirm(record)
+        if neighbours is None:
+            self._cancel(record.action_id, AUTO_NOT_SAFE)
+            return False
         approval = Approval(
             status=ApprovalStatus.APPROVED,
             binding_hash=binding,
             requested_by=Actor.ENGINE,
             decided_by=Actor.ENGINE,
             expires_at=self.clock() + AUTO_APPROVAL_TTL_S,
+            neighbours_confirmed=tuple(sorted(neighbours)),
         )
         done = self._transition(
             record.action_id,

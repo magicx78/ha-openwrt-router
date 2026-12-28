@@ -76,6 +76,7 @@ import type { LinksApi } from './links/linksModel';
 import { createHelpApi } from './helpcheck/helpApi';
 import type { HelpApi } from './helpcheck/helpModel';
 import { installNight } from './nightrest/register';
+import { installHaLink } from './utils/haLink';
 import { createNightApi, type NightApi } from './nightrest/nightApi';
 
 // ── HA Webcomponent ──────────────────────────────────────────────────────
@@ -182,6 +183,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
     installUsage(this._usage);
     installTune(this._tune, this._choice);
     installNight(this._night);
+    installHaLink(() => this._hass, this);
   }
 
   connectedCallback() {

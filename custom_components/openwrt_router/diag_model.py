@@ -410,6 +410,14 @@ class ChainResult:
             if s.applicable and not (s.measured and s.basis == Basis.DIRECT)
         )
 
+    def unknown(self) -> tuple[str, ...]:
+        """``family:stage`` of applicable stages nobody measured at all."""
+        return tuple(
+            f"{s.family}:{s.stage}"
+            for s in self.stages
+            if s.applicable and not s.measured
+        )
+
     def to_dict(self) -> dict[str, Any]:
         data = plain(self)
         data["coverage"] = self.coverage

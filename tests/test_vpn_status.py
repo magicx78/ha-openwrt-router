@@ -18,7 +18,11 @@ from homeassistant.components.http import KEY_HASS_USER
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers.http import KEY_HASS
 
-from custom_components.openwrt_router import remote_entities, vpn_devices
+from custom_components.openwrt_router import (
+    remote_entities,
+    remote_peers,
+    vpn_devices,
+)
 from custom_components.openwrt_router import vpn_status as vs
 from custom_components.openwrt_router.api import OpenWrtAPI
 from custom_components.openwrt_router.topology_panel import (
@@ -251,6 +255,7 @@ async def test_full_answer_for_an_administrator() -> None:
         "problem": False,
         "switch": "a_remote_wg_wg0",
         "open_until": None,
+        "access": None,
         "devices": {"allowed": False, "hosts": [], "made_here": []},
         "peers": [
             {
@@ -261,6 +266,7 @@ async def test_full_answer_for_an_administrator() -> None:
                 "rx": 1500,
                 "tx": 2500,
                 "keepalive": 25,
+                "id": remote_peers.access_id("wg0", PHONE_KEY),
                 "key_hint": "PHONEpub",
                 "endpoint": "198.51.100.7:51820",
                 "allowed_ips": ["192.0.2.10/32"],

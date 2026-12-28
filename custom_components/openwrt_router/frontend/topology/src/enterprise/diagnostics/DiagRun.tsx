@@ -8,7 +8,7 @@
 import React, { useEffect, useState } from 'react';
 import type { DiagApi, RunResult, SettingsView } from './diagnosticsTypes';
 import {
-  MAX_RUN_TARGETS, NO_VALUE, buildRunBody, errorInfo, findingView, outcomeView, rttText, runStatusView,
+  MAX_RUN_TARGETS, NO_VALUE, buildRunBody, errorInfo, findingView, outcomeView, resultName, rttText, runStatusView,
   targetReasonText, usableTargets,
 } from './diagnosticsLogic.ts';
 import { ErrorBox, Notice, SectionBox, Skeleton, Spinner, ToneBadge, Unknown, useAction, useResource } from './diagUi';
@@ -42,7 +42,7 @@ function RunResultView({ result }: { result: RunResult }) {
             const rtt = rttText(r);
             return (
               <li key={`${r.targetId}-${i}`} className="dg-row">
-                <span className="dg-row__title">{r.targetId}</span>
+                <span className="dg-row__title">{resultName(r)}</span>
                 <ToneBadge tone={o.tone}>{o.text}</ToneBadge>
                 <span className="dg-muted">{rtt === NO_VALUE ? <Unknown text="Zeit k. A." /> : rtt}</span>
               </li>
@@ -84,6 +84,7 @@ export function DiagRun({ api, rev, onDone }: { api: DiagApi; rev: number; onDon
   if (view === null) return res.error !== null ? <ErrorBox error={res.error} onRetry={res.reload} /> : <Skeleton rows={4} />;
 
   const usable = usableTargets(view.targets);
+  const auto = view.settings.autoChecks === true;
   const blocked = Date.now() < blockedUntil;
   const toggle = (id: string) => {
     setSelected(sel => (sel.includes(id) ? sel.filter(x => x !== id) : [...sel, id]));
@@ -91,7 +92,7 @@ export function DiagRun({ api, rev, onDone }: { api: DiagApi; rev: number; onDon
   };
 
   const start = async () => {
-    const body = buildRunBody(selected, view.targets);
+    const body = buildRunBody(selected, view.targets, auto);
     if (body.error) { setFormError(body.error); return; }
     setResult(null);
     const ok = await action.run(async () => {
@@ -115,7 +116,9 @@ export function DiagRun({ api, rev, onDone }: { api: DiagApi; rev: number; onDon
         hint="Home Assistant misst die gewählten, bestätigten Ziele einmal sofort. Es werden nur Ziele aus deiner Zielliste verwendet; freie Adressen sind nicht möglich.">
         {view.state === 'off' && <Notice tone="warn">Die Netzwerkdiagnose ist aus. Schalte sie unter „Einstellungen“ ein.</Notice>}
         {view.targets.length === 0 ? (
-          <Notice tone="info">Es sind noch keine Messziele eingerichtet. Ohne Ziele ist keine Diagnose möglich.</Notice>
+          <Notice tone="info">{auto
+            ? 'Hauptrouter, Internet und Namensauflösung prüft Home Assistant von selbst. Eigene Messziele kannst du unter „Einstellungen“ zusätzlich anlegen.'
+            : 'Es sind noch keine Messziele eingerichtet. Ohne Ziele ist keine Diagnose möglich.'}</Notice>
         ) : (
           <fieldset className="dg-fieldset" disabled={action.busy}>
             <legend className="dg-sr-only">Messziele</legend>
@@ -137,7 +140,7 @@ export function DiagRun({ api, rev, onDone }: { api: DiagApi; rev: number; onDon
         )}
         <div className="dg-actions">
           <button type="button" className="diag-btn diag-btn--primary cfg-btn"
-            disabled={action.busy || blocked || usable.length === 0 || selected.length === 0 || selected.length > MAX_RUN_TARGETS}
+            disabled={action.busy || blocked || (!auto && selected.length === 0) || selected.length > MAX_RUN_TARGETS}
             onClick={() => void start()}>
             {action.busy ? 'Diagnose läuft…' : 'Diagnose starten'}
           </button>

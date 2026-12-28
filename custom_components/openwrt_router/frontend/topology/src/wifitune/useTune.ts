@@ -61,7 +61,8 @@ export function useTune(api: TuneApi, initial: TuneData | null = null) {
     }
   }, [load]);
   const setAuto = useCallback((on: boolean) => act(() => api.setAuto(on)), [act, api]);
+  const setNarrow = useCallback((on: boolean) => act(() => api.setNarrow(on)), [act, api]);
   const runAuto = useCallback(() => act(() => api.runAuto()), [act, api]);
 
-  return { data, error, status, busy, reload: load, scan, setAuto, runAuto };
+  return { data, error, status, busy, reload: load, scan, setAuto, setNarrow, runAuto };
 }
