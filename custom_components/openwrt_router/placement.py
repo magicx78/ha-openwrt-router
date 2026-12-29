@@ -6,6 +6,8 @@ the level the router then reports belongs to the present place.
 
 * ``GET  /api/openwrt_router/placement``         devices, rooms, advice; memory only
 * ``POST /api/openwrt_router/placement/find``    who has just joined the Wi-Fi
+* ``POST /api/openwrt_router/placement/address`` the phone by its typed address
+* ``GET  /api/openwrt_router/placement/load``    filler bytes to time a download
 * ``POST /api/openwrt_router/placement/sample``  one reading, read-only calls
 * ``POST /api/openwrt_router/placement/room``    keep the readings as a room
 * ``POST /api/openwrt_router/placement/near``    which measured room is next door
@@ -21,6 +23,7 @@ from __future__ import annotations
 import asyncio
 import ipaddress
 import logging
+import os
 import time
 from collections.abc import Callable
 from dataclasses import asdict, replace
@@ -47,6 +50,7 @@ from .const import (
     DOMAIN,
     PLACEMENT_STORE_KEY,
     RADIO_KEY_IFNAME,
+    RADIO_KEY_SSID,
 )
 from .device_records import async_get_device_records, mac_key
 from .fleet import usteer_node_info
@@ -70,10 +74,13 @@ from .placement_model import (
     device_group,
     is_confirmed,
     is_fresh,
+    link_mbps,
+    parse_address,
     pick_station,
     room_from_store,
     room_level,
     unsteady_level,
+    valid_measure,
     valid_signal,
     with_room,
     without_room,
@@ -92,7 +99,13 @@ READ_TIMEOUT_S: Final = 4.0
 MIN_GAP_S: Final = 0.7
 MAX_DEVICES: Final = 200
 MAX_FOUND: Final = 8
+# One timed download. Random, so that nothing on the way makes it smaller.
+LOAD_MAX_BYTES: Final = 4 * 1024 * 1024
+LOAD_BLOCK: Final = os.urandom(64 * 1024)
+LOAD_TIMEOUT_S: Final = 10.0
 _GROUP_ORDER: Final = {LIKELY: 0, CARRIED: 1, OTHER: 2}
+
+TEMPO_KEYS: Final = ("speed_mbps", "ping_ms", "jitter_ms")
 
 Point = tuple[str, str]  # config entry id, interface
 
@@ -172,6 +185,18 @@ def _name(value: Any) -> str:
     if (name := clean_name(value)) is None:
         raise RequestError(400, "invalid_request", field="name", reason="invalid")
     return name
+
+
+def _address(value: Any) -> tuple[str, str]:
+    if (address := parse_address(value)) is None:
+        raise RequestError(400, "invalid_request", field="address", reason="invalid")
+    return address
+
+
+def _measure(value: Any) -> float | None:
+    if value is not None and valid_measure(value) is None:
+        raise RequestError(400, "invalid_request", field="measure", reason="invalid")
+    return valid_measure(value)
 
 
 def _bool(value: Any) -> bool:
@@ -336,6 +361,26 @@ class Placement:
             self._found = (self._clock(), answer)
             return answer
 
+    def resolve(self, address: tuple[str, str]) -> str:
+        """The MAC of the phone whose address the user typed; no router call.
+
+        A MAC is taken as it is: the readings tell whether a router sees it.
+        """
+        kind, value = address
+        if kind == "mac":
+            return value
+        known = _known_devices(self._hass, _entries(self._hass))
+        hits = [
+            m.lower() for m, a in known.items() if _same_address(a.get("ip"), value)
+        ]
+        if not hits:
+            raise RequestError(
+                404, "invalid_request", field="address", reason="unknown"
+            )
+        # An old lease may name the same address: who is in the Wi-Fi now wins.
+        present = self._devices(_routers(self._hass), "")
+        return next((m for m in hits if m in present), hits[0])
+
     async def async_sample(self, mac: str, restart: bool) -> dict[str, Any]:
         """One reading of the phone; ``restart`` begins a new room."""
         async with self._lock:
@@ -379,13 +424,17 @@ class Placement:
             )
             del self._readings[:-MAX_SAMPLES]
         signal = station.signal_dbm
+        iface = _ifaces(coordinator).get(point[1], {})
         return {
             "status": "ok" if fresh else "stale",
             "signal": signal,
             "quality": _signal_quality(signal),
             "age_ms": station.inactive_ms,
             "router": entry.title,
-            "band": iface_band(_ifaces(coordinator).get(point[1], {})),
+            "band": iface_band(iface),
+            "ssid": iface.get(RADIO_KEY_SSID) or None,
+            "down_mbps": link_mbps(station.tx_rate_kbps),
+            "up_mbps": link_mbps(station.rx_rate_kbps),
             "samples": len(current_run(self._readings, now)),
             "needed": MIN_SAMPLES,
         }
@@ -431,8 +480,13 @@ class Placement:
             b for _l, b in answers
         )
 
-    async def async_keep(self, mac: str, name: str) -> None:
-        """The readings since the last restart become a room."""
+    async def async_keep(
+        self, mac: str, name: str, tempo: dict[str, float | None] | None = None
+    ) -> None:
+        """The readings since the last restart become a room.
+
+        ``tempo`` is what the browser timed there; it is shown, not judged.
+        """
         async with self._lock:
             run = current_run(self._readings, self._clock())
             level = room_level(run) if mac == self._mac else None
@@ -456,6 +510,7 @@ class Placement:
                 at=time.time(),
                 confirmed=is_confirmed(run, len(routers)),
                 better=better,
+                **(tempo or {}),
             )
             await self._keep(room)
 
@@ -612,6 +667,62 @@ class PlacementFindView(_PlacementView):
         return await self._run(request, work)
 
 
+class PlacementAddressView(_PlacementView):
+    """The phone by hand, when the card does not recognise it."""
+
+    url = f"{URL}/address"
+    name = "api:openwrt_router:placement:address"
+
+    async def post(self, request: web.Request) -> web.Response:
+        """``{"address"}``, an IP or MAC address; answers ``{"mac"}``."""
+
+        async def work(placement: Placement) -> dict[str, Any]:
+            body = await read_body(
+                request, {"address": _address}, required=("address",)
+            )
+            return {"mac": placement.resolve(body["address"])}
+
+        return await self._run(request, work)
+
+
+class PlacementLoadView(HomeAssistantView):
+    """Filler bytes: the browser times how fast they arrive.
+
+    Nothing is read or kept, no router is asked. One byte is the answer time.
+    """
+
+    url = f"{URL}/load"
+    name = "api:openwrt_router:placement:load"
+    requires_auth = True
+
+    async def get(self, request: web.Request) -> web.StreamResponse:
+        """``?bytes=N``, at most LOAD_MAX_BYTES."""
+        try:
+            _check(request, write=True)
+            text = request.query.get("bytes", "1")
+            if not (text.isascii() and text.isdigit() and len(text) <= 9):
+                raise RequestError(
+                    400, "invalid_request", field="bytes", reason="invalid"
+                )
+        except RequestError as err:
+            return error_response(err)
+        size = min(max(int(text), 1), LOAD_MAX_BYTES)
+        response = web.StreamResponse(headers=dict(NO_STORE))
+        response.content_type = "application/octet-stream"
+        response.content_length = size
+        try:
+            async with asyncio.timeout(LOAD_TIMEOUT_S):
+                await response.prepare(request)
+                for start in range(0, size, len(LOAD_BLOCK)):
+                    await response.write(LOAD_BLOCK[: size - start])
+                await response.write_eof()
+        except (TimeoutError, ConnectionError) as err:
+            # The phone lost its Wi-Fi or had seen enough.
+            _LOGGER.debug("Timed download ended early: %s", type(err).__name__)
+            response.force_close()
+        return response
+
+
 class PlacementSampleView(_PlacementView):
     """One reading."""
 
@@ -639,18 +750,24 @@ class PlacementRoomView(_PlacementView):
     name = "api:openwrt_router:placement:room"
 
     async def post(self, request: web.Request) -> web.Response:
-        """``{"mac", "name", "unsteady"?}``; answers with the overview."""
+        """``{"mac", "name", "unsteady"?, measures?}``; answers with the overview."""
 
         async def work(placement: Placement) -> None:
             body = await read_body(
                 request,
-                {"mac": _mac, "name": _name, "unsteady": _bool},
+                {
+                    "mac": _mac,
+                    "name": _name,
+                    "unsteady": _bool,
+                    **dict.fromkeys(TEMPO_KEYS, _measure),
+                },
                 required=("mac", "name"),
             )
             if body.get("unsteady") is True:
                 await placement.async_keep_unsteady(body["mac"], body["name"])
             else:
-                await placement.async_keep(body["mac"], body["name"])
+                tempo = {key: body.get(key) for key in TEMPO_KEYS}
+                await placement.async_keep(body["mac"], body["name"], tempo)
 
         return await self._run(request, work)
 
@@ -692,6 +809,8 @@ class PlacementRemoveView(_PlacementView):
 VIEWS: Final = (
     PlacementOverviewView,
     PlacementFindView,
+    PlacementAddressView,
+    PlacementLoadView,
     PlacementSampleView,
     PlacementRoomView,
     PlacementNearView,

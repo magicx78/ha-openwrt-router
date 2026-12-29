@@ -2,6 +2,7 @@
 
 import { clientDisplayName, macTail } from '../utils/clientName';
 import type { Tone } from '../simple/simpleModel';
+import { numberText } from './tempo';
 import type { Found, Overview, PlacementAdvice, Quality, Room, Sample, WalkDevice } from './placementApi';
 
 /** The same three words as in the device list of "Einfach". */
@@ -30,6 +31,36 @@ export function joinNames(names: string[]): string {
 /** "Empfang gut"; a room without steady Wi-Fi says that instead. */
 export const receptionText = (room: Pick<Room, 'quality' | 'lost'>): string =>
   room.lost ? 'Kein stabiles WLAN' : `Empfang ${QUALITY_WORD[room.quality]}`;
+
+/** "210 Mbit/s · 4 ms": what was timed there, nothing when it was not. */
+export function tempoText(room: Pick<Room, 'speed_mbps' | 'ping_ms'>): string {
+  return [
+    room.speed_mbps == null ? '' : `${numberText(room.speed_mbps)} Mbit/s`,
+    room.ping_ms == null ? '' : `${numberText(room.ping_ms)} ms`,
+  ].filter(Boolean).join(' · ');
+}
+
+const CHANGE = { better: 'Besser als vorher', same: 'Etwa wie vorher', worse: 'Schlechter als vorher' } as const;
+
+export interface ChangeText { tone: Tone; title: string; from: string }
+
+/** Before and after, once a room was measured again. */
+export function changeText(room: Room, expert: boolean): ChangeText | null {
+  const old = room.before;
+  if (!old || !room.change) return null;
+  const when = new Date(old.at * 1000).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+  const facts = [receptionText(old), old.router, expert && !old.lost ? `${old.signal} dBm` : '', tempoText(old)].filter(Boolean).join(' · ');
+  return { tone: room.change === 'better' ? 'ok' : room.change === 'worse' ? 'warn' : 'unknown', title: CHANGE[room.change], from: `Vorher (${when}): ${facts}` };
+}
+
+/** How fast router and phone may talk to each other; empty when the router does not say. */
+export function linkText(sample: Sample): string {
+  const { down_mbps: down, up_mbps: up } = sample;
+  if (down == null && up == null) return '';
+  if (down == null) return `Verbindung Handy – Router: ${up} Mbit/s zum Router`;
+  if (up == null) return `Verbindung Handy – Router: ${down} Mbit/s zum Handy`;
+  return `Verbindung Handy – Router: ${down} Mbit/s zum Handy, ${up} Mbit/s zurück`;
+}
 
 export interface Head { tone: Tone; title: string; sub: string }
 
@@ -128,6 +159,12 @@ export function placementError(status: number | null, reason?: 'keep'): string {
   if (reason === 'keep' && status === 409) return 'Das waren zu wenige Messwerte. Bleib kurz stehen und miss noch einmal.';
   if (status === 403) return 'Das dürfen nur Administratoren.';
   return 'Home Assistant antwortet gerade nicht. Es geht von selbst weiter, sobald die Verbindung wieder da ist.';
+}
+
+export function addressError(status: number | null): string {
+  if (status === 400) return 'Das ist keine gültige Adresse. Sie sieht zum Beispiel so aus: 192.168.1.23';
+  if (status === 404) return 'Diese Adresse kennt kein Router. Prüfe, ob das Handy im WLAN ist, oder trag seine WLAN-Adresse (MAC) ein.';
+  return placementError(status);
 }
 
 // ── Which device is in the hand? ─────────────────────────────────────────

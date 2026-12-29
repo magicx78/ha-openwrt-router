@@ -729,12 +729,19 @@ export function scoreView(score: Score, ready = true): ScoreView {
   return { known: true, value: score.score, tone, headline: String(score.score), note };
 }
 
-/** The backend's English reason string as German text (null if not recognised). */
-export function scoreReasonText(reason: string | null): string | null {
+/**
+ * The backend's English reason string as German text (null if not recognised).
+ * `allDeliver`: no source is stale or missing, so only parts of their data are.
+ */
+export function scoreReasonText(reason: string | null, allDeliver = false): string | null {
   if (!reason) return null;
   if (reason === 'complete') return 'Alle erwarteten Datenquellen liefern.';
   let m = /^capped at (\d+): partial coverage/.exec(reason);
-  if (m) return `Auf ${m[1]} begrenzt: nicht alle erwarteten Datenquellen liefern.`;
+  if (m) {
+    return allDeliver
+      ? `Auf ${m[1]} begrenzt: Alle Datenquellen liefern, aber ein Teil ihrer Daten fehlte zuletzt. Welcher, steht unter „Wie die Bewertung entsteht“.`
+      : `Auf ${m[1]} begrenzt: nicht alle erwarteten Datenquellen liefern.`;
+  }
   m = /^capped at (\d+): a factor is not assessable/.exec(reason);
   if (m) return `Auf ${m[1]} begrenzt: mindestens ein Faktor ist nicht bewertbar.`;
   if (reason.startsWith('unknown')) return 'Keine nutzbare Datenquelle.';

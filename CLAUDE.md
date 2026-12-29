@@ -6,7 +6,7 @@ Home Assistant custom integration für OpenWrt Router via ubus/rpcd JSON-RPC.
 GitHub: https://github.com/magicx78/ha-openwrt-router
 Domain: `openwrt_router`
 HACS: Custom Repository (Ziel: Default Store)
-Stand: Version 1.82.3 (2026-12-29)
+Stand: Version 1.83.0 (2026-12-29)
 
 ## Doku-Pflege (gilt für jede Änderung, ohne Aufforderung)
 
@@ -100,7 +100,7 @@ ha-openwrt-router/
 │   ├── internet_log.py, internet_log_engine.py  # Internet-Protokoll (docs/internet-log.md): einzige Ausfallrechnung (reine Logik) + Speicher; Quelle ist der Internet-Test jedes Polls (attach_poll_observer), kein Router-Aufruf
 │   ├── device_names.py         # Namen für Geräte, denen der Router keinen gibt (früherer Name, Cast-Gerät, Home Assistant selbst); letzter Schritt von topology_mesh._apply_ha_names, nur Speicher
 │   ├── lamp_*.py               # Netz-Ampel (docs/network-light.md): Regeln und Beruhigung (lamp_model, reine Logik), ein Sensor für alle Router (lamp_entities, feste Entitäts-ID sensor.openwrt_network_light, weil der Blueprint openwrt_network_light.yaml sie voreinstellt), liest nur Speicher; Rot heißt immer „kein Internet“
-│   ├── placement*.py          # Hilfe beim Aufstellen (docs/router-placement.md): Rundgang mit dem Handy; Regeln (placement_model, reine Logik), Messung, Speicher und Admin-Routen (placement); liest nur auf Abruf über api.async_rf_assoclist, speichert Räume, kein Gerät
+│   ├── placement*.py          # Hilfe beim Aufstellen (docs/router-placement.md): Rundgang mit dem Handy; Regeln (placement_model, reine Logik), Messung, Speicher und Admin-Routen (placement); liest nur auf Abruf über api.async_rf_assoclist, speichert Räume, kein Gerät; Tempo misst der Browser gegen /placement/load (Frontend tempo.ts)
 │   ├── internet_help.py        # Knopf „Mein Internet geht nicht“ (docs/internet-help.md): Regeln für den einen Satz (reine Logik), Sammeln nur auf Knopfdruck, Route `internet_help`; Prüfungen in api.async_help_*, nur lesend
 │   ├── emergency_sheet.py      # Notfallblatt zum Ausdrucken (docs/emergency-sheet.md): Orte und Telefonnummern, die nur der Haushalt kennt, Speicher + Route; nie ein Feld für Passwörter; Blatt, Reihenfolge und Druck in frontend/…/emergency
 │   ├── panel_layout.py        # Router-Positionen der Topologie für alle: Speicher + Route /layout (POST nur Administratoren)

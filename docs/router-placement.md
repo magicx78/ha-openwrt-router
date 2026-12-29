@@ -28,6 +28,8 @@ Sonst fragt die Karte, ohne dass man eine MAC-Adresse kennen muss:
 - **„Mein Handy suchen“:** WLAN am Handy aus und nach 5 Sekunden wieder ein, zurück auf die Seite, antippen. Gezeigt
   wird, was sich in den letzten 2 Minuten neu verbunden hat. Dafür liest Home Assistant einmal die WLAN-Liste
   jedes Routers. Meldet ein Router keine Verbindungsdauer, fehlen seine Geräte hier.
+- **„Von Hand eintragen“:** die IP-Adresse aus den WLAN-Einstellungen des Handys, ersatzweise seine WLAN-Adresse (MAC).
+  Home Assistant sucht die IP-Adresse in den bekannten Geräten; ein Router wird dafür nicht gefragt.
 - Alle übrigen Geräte stehen eingeklappt darunter.
 
 Hören mehrere Router dasselbe Gerät, steht der mit dem besten Empfang da: Nach einem Wechsel führt der alte es noch
@@ -56,6 +58,30 @@ Daraus folgen die Regeln (`placement_model.py`):
 - Stehen mehrere Router zur Wahl, gilt der, der das Handy zuletzt gehört hat.
 - Ein Raum ist der Median aus mindestens 6 Werten desselben Zugangspunkts, höchstens 30 Sekunden alt.
 - Stufen wie überall im Panel: gut ab −65 dBm, mittel ab −75 dBm, darunter schwach.
+
+## Live-Werte beim Laufen
+
+| Anzeige | Woher |
+|---|---|
+| WLAN, Router | der Zugangspunkt, der das Handy gerade bedient |
+| Verbindung Handy – Router in Mbit/s | die Rate, die beide gerade vereinbart haben (`tx.rate` und `rx.rate` aus `iwinfo assoclist`); im Ruhezustand oft niedrig |
+| Antwortzeit | Median aus 5 kleinen Anfragen an Home Assistant, eine davor zählt nicht (sie weckt das Funkmodul des Handys) |
+| Schwankung (Jitter) | mittlerer Unterschied zwischen zwei Antwortzeiten nacheinander |
+| Durchsatz | ein kurzer Download von Home Assistant, etwa eine Viertelsekunde lang, höchstens 4 MB und 1,5 Sekunden |
+
+- Das Tempo gilt vom Handy bis Home Assistant. Dazu gehören das WLAN, die Kabel, die Verbindungen zwischen den Routern und der
+  Rechner von Home Assistant. Über eine Adresse im Internet zählt der Weg dorthin mit.
+- Zwischen zwei Messungen liegen 2 Sekunden Pause. Je nach Tempo sind es bis zu etwa 1,5 GB in 15 Minuten, meist viel weniger.
+  „Tempo mitmessen“ schaltet das ab, das merkt sich der Browser. Über die Home Assistant Cloud ist es zuerst aus.
+- Gemessen wird nur, solange ein Router das Handy im WLAN hört, also nicht über mobile Daten.
+- Beim Speichern eines Raums kommen die Mediane dieser Werte dazu. Sie werden nur angezeigt, der Rat hängt allein am Empfang.
+- Sehr schnelle Netze (ab etwa 500 Mbit/s) misst der kurze Download nur grob.
+
+## Vorher und nachher
+
+Wird ein Raum erneut gemessen, bleibt die Messung davor als Vergleich stehen, genau eine. „Besser“ oder „schlechter“ heißt es ab
+5 dB Unterschied, darunter „etwa wie vorher“: Schon ohne Umstellen schwankt der Wert um einige dB. Wer mit demselben Handy an
+derselben Stelle misst, vergleicht am besten.
 
 ## Was die Karte rät
 
@@ -87,13 +113,15 @@ seine Werte sind; es ist nur ein Hinweis zur neuen Messung und ändert den Rat n
 |---|---|
 | `GET` | Geräte im WLAN, Räume, Rat; kein Router-Aufruf |
 | `POST /find` | wer sich gerade neu verbunden hat; liest einmal die WLAN-Liste jedes Routers |
+| `POST /address` | das Handy zur eingetippten Adresse; kein Router-Aufruf |
+| `GET /load?bytes=` | Fülldaten zum Messen des Tempos, höchstens 4 MB; kein Router-Aufruf |
 | `POST /sample` | ein Messwert; erst der zuletzt bekannte Zugangspunkt, sonst alle Router |
-| `POST /room` | die letzten Messwerte als Raum speichern; Werte vom Browser werden nicht angenommen. Mit `unsteady` sagt die Seite nur, dass keine Messung zustande kam: Es zählt der Median aller Router aus höchstens 60 Sekunden; unter 3 Werten oder bei schwachem Median heißt der Raum „kein stabiles WLAN“ |
+| `POST /room` | die letzten Messwerte als Raum speichern; der Empfang kommt nie vom Browser, nur `speed_mbps`, `ping_ms` und `jitter_ms` zum Anzeigen. Mit `unsteady` sagt die Seite nur, dass keine Messung zustande kam: Es zählt der Median aller Router aus höchstens 60 Sekunden; unter 3 Werten oder bei schwachem Median heißt der Raum „kein stabiles WLAN“ |
 | `POST /near`, `POST /remove` | Nachbarraum nennen, Räume löschen |
 
 An den Routern wird nichts geändert. Abfragen gibt es nur während eines Rundgangs, höchstens etwa eine je Sekunde;
 er endet 15 Minuten nach dem letzten Raum von selbst und ruht, solange die Seite nicht sichtbar ist. Gespeichert werden in
-Home Assistant nur Räume (Name, Stärke, Router, Band, Zeit), kein Gerät und keine Adresse. Der laufende Rundgang samt
+Home Assistant nur Räume (Name, Stärke, Router, Band, Tempo, Zeit und die Messung davor), kein Gerät und keine Adresse. Der laufende Rundgang samt
 Adresse des Handys steht nur im Browser dieses Handys und verfällt nach 15 Minuten.
 
 Ansehen ohne Router: `npm run dev`, dann `?placementmock`, `?placementmock=empty`, `?placementmock=nowifi` oder `?placementmock=good`.

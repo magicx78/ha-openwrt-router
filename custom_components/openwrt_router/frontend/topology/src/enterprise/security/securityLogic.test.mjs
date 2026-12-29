@@ -191,7 +191,8 @@ test('a known score is green only with full coverage; capped scores stay neutral
 });
 
 test('the backend reason strings map to German; unknown ones to nothing', () => {
-  assert.match(scoreReasonText('capped at 79: partial coverage'), /Auf 79 begrenzt/);
+  assert.match(scoreReasonText('capped at 79: partial coverage'), /Auf 79 begrenzt: nicht alle/);
+  assert.match(scoreReasonText('capped at 96: partial coverage', true), /Auf 96 begrenzt: Alle Datenquellen liefern/);
   assert.match(scoreReasonText('capped at 99: a factor is not assessable'), /nicht bewertbar/);
   assert.match(scoreReasonText('unknown: no usable data source'), /Keine nutzbare Datenquelle/);
   assert.match(scoreReasonText('complete'), /Alle erwarteten/);
