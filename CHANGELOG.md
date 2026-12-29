@@ -13,6 +13,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
   steht, ob der Empfang besser, schlechter oder etwa gleich ist, mit den Werten von vorher.
 - **Handy von Hand eintragen,** wenn die Karte es nicht erkennt: mit der IP-Adresse aus den WLAN-Einstellungen.
 
+### Changed
+
+- **Security Center: genauerer Grund, wenn die Bewertung begrenzt ist.** Liefern alle Datenquellen und fehlte nur ein Teil ihrer
+  Daten, etwa überschriebene Logzeilen, steht das jetzt da. Vorher hieß es, eine Datenquelle liefere nicht.
+
 ## [1.82.3] - 2026-12-29
 
 ### Fixed

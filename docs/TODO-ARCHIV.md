@@ -62,6 +62,9 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
   (`tests/test_security_false_alarms.py`, `tests/test_auth_backoff_arp.py`).
 - [x] **Bewertung neu gewichtet und erklärt:** Infos, bestätigte Hinweise und Geräte, die längst weg sind, drücken sie nicht
   mehr in den roten Bereich; das Panel sagt, was die Zahl senkt und was man tun kann (`tests/test_security_score.py`).
+- [x] Einen Tag nach dem Update angesehen (2026-12-29): Alle alten Hinweise sind weg, blockierte Verbindungen und „Gerät mit
+  mehreren Auffälligkeiten“ kamen nicht wieder. Die Bewertung stieg von 45 über 65 auf 93. Ein neuer DNS-Hinweis (nur Info)
+  steht in der TODO-Liste.
 
 ### Neue Geräte (2026-12-28, docs/new-devices.md)
 

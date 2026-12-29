@@ -270,6 +270,7 @@
   "Die Überwachung ist unvollständig; der Wert ist nur eingeschränkt aussagekräftig.": "Monitoring is incomplete; the value is only of limited significance.",
   "Alle erwarteten Datenquellen liefern.": "All expected data sources provide data.",
   "Auf {0} begrenzt: nicht alle erwarteten Datenquellen liefern.": "Limited to {0}: not all expected data sources provide data.",
+  "Auf {0} begrenzt: Alle Datenquellen liefern, aber ein Teil ihrer Daten fehlte zuletzt. Welcher, steht unter „Wie die Bewertung entsteht“.": "Limited to {0}: all data sources provide data, but part of it was missing recently. See “How the rating is made” for details.",
   "Auf {0} begrenzt: mindestens ein Faktor ist nicht bewertbar.": "Limited to {0}: at least one factor cannot be rated.",
   "Keine nutzbare Datenquelle.": "No usable data source.",
   "not ready": null,

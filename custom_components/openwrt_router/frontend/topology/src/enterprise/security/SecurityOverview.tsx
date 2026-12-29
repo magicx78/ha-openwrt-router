@@ -55,7 +55,9 @@ function Kpi({ name, value, sub, tone }: { name: string; value: React.ReactNode;
 
 function ScoreCard({ overview }: { overview: Overview }) {
   const view = scoreView(overview.score, overview.ready);
-  const reason = scoreReasonText(overview.score.reason);
+  const { coverage } = overview;
+  const allDeliver = coverage.available.length > 0 && coverage.stale.length + coverage.missing.length === 0;
+  const reason = scoreReasonText(overview.score.reason, allDeliver);
   const why = view.known ? scoreReasons(overview.score) : [];
   return (
     <SectionBox title="Sicherheits-Bewertung">
