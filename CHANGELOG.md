@@ -4,6 +4,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Changed
+
+- **Security Center: genauerer Grund, wenn die Bewertung begrenzt ist.** Liefern alle Datenquellen und fehlte nur ein Teil ihrer
+  Daten, etwa überschriebene Logzeilen, steht das jetzt da. Vorher hieß es, eine Datenquelle liefere nicht.
+
 ## [1.82.2] - 2026-12-29
 
 ### Changed
