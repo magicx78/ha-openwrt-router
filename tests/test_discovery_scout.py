@@ -21,7 +21,11 @@ from homeassistant.config_entries import SOURCE_INTEGRATION_DISCOVERY, ConfigEnt
 
 from custom_components.openwrt_router import config_flow as cf_module
 from custom_components.openwrt_router import discovery_scout as scout_module
-from custom_components.openwrt_router.api import UbusProbeResult, _parse_lldpcli_json
+from custom_components.openwrt_router.api import (
+    UbusProbeResult,
+    _parse_ip_addr_output,
+    _parse_lldpcli_json,
+)
 from custom_components.openwrt_router.config_flow import OpenWrtConfigFlow
 from custom_components.openwrt_router.const import (
     CONF_DEVICE_KIND,
@@ -400,6 +404,24 @@ class TestScout:
             gw.runtime_data.coordinator.data.arp_table = {AVM_MAC: "10.0.30.2"}
             scout.async_scan()
         create.assert_not_called()
+
+    @pytest.mark.parametrize("how", ["disabled", "no interface data"])
+    def test_own_router_known_only_by_name_holds_the_maker_search(self, how):
+        gw = _entry("gw", GW_IP, _data(arp_table={AVM_MAC: AP_IP}))
+        ap = _entry("ap", "ap-shed.lan", _data())
+        if how == "disabled":
+            ap.state, ap.runtime_data = ConfigEntryState.NOT_LOADED, None
+            ap.disabled_by = "user"
+        with patch.object(scout_module.discovery_flow, "async_create_flow") as create:
+            DiscoveryScout(_hass([gw, ap]))._scan()
+        create.assert_not_called()
+
+    def test_second_address_over_ssh_is_kept(self):
+        [row] = _parse_ip_addr_output(
+            f"7: br-lan    inet {AP_IP}/24 brd 192.168.60.255 scope global br-lan\n"
+            "7: br-lan    inet 10.0.20.2/24 brd 10.0.20.255 scope global br-lan\n"
+        )
+        assert (row["ipv4_addr"], row["ipv4_further"]) == (AP_IP, ["10.0.20.2"])
 
     def test_offline_router_that_was_loaded_does_not_stop_the_search(self):
         gw = _entry("gw", GW_IP, _data(arp_table={AVM_MAC: NEW_IP}))

@@ -1041,7 +1041,7 @@ def _parse_ip_addr_output(output: str) -> list[dict[str, Any]]:
             if len(parts) >= 2:
                 up_ifaces.add(parts[1].rstrip(":").split("@")[0])
 
-    seen: set[str] = set()
+    seen: dict[str, dict[str, Any]] = {}
     out: list[dict[str, Any]] = []
     for line in output.splitlines():
         if "inet " not in line:
@@ -1050,9 +1050,6 @@ def _parse_ip_addr_output(output: str) -> list[dict[str, Any]]:
         if len(parts) < 4:
             continue
         iface = parts[1].rstrip(":").split("@")[0]
-        if iface in seen:
-            continue
-        seen.add(iface)
         ipv4_addr: str | None = None
         prefix_len: int | None = None
         for i, p in enumerate(parts):
@@ -1065,16 +1062,19 @@ def _parse_ip_addr_output(output: str) -> list[dict[str, Any]]:
                     except ValueError:
                         pass
                 break
-        out.append(
-            {
-                "interface": iface,
-                "rx_bytes": 0,
-                "tx_bytes": 0,
-                "status": "up" if iface in up_ifaces else "down",
-                "ipv4_addr": ipv4_addr,
-                "prefix_len": prefix_len,
-            }
-        )
+        if iface in seen:
+            if ipv4_addr:
+                seen[iface].setdefault("ipv4_further", []).append(ipv4_addr)
+            continue
+        seen[iface] = {
+            "interface": iface,
+            "rx_bytes": 0,
+            "tx_bytes": 0,
+            "status": "up" if iface in up_ifaces else "down",
+            "ipv4_addr": ipv4_addr,
+            "prefix_len": prefix_len,
+        }
+        out.append(seen[iface])
     return out
 
 

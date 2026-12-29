@@ -4,6 +4,12 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Fixed
+
+- **Automatische Erkennung:** Ein eigener Router erscheint auch in drei seltenen Fällen nicht mehr als neu: mit zwei Adressen
+  an einem Anschluss, wenn Home Assistant ihn über SSH abfragt, und mit einem Namen statt einer IP-Adresse eingetragen,
+  solange seine Adresse unbekannt ist oder der Eintrag deaktiviert ist.
+
 ## [1.84.0] - 2026-12-29
 
 ### Added
