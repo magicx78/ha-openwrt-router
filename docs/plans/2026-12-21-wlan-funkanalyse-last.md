@@ -339,8 +339,19 @@ In der Zeit bekam ap3 auch OpenWrt 25.12.7 (2026-12-27 abends) und auf 5 GHz 80 
   Kernel-Takt passt zu 100 Hz, also zu den 8,35 Minuten. Eine Spitze fiel nicht in die Minute, und einen Vergleich
   mit dem Zustand vor dem WLAN-Schalten gibt es nicht.
 
-**Urteil:** Die Funkanalyse mit `get_status` und Listen, Abstand 10, belastet ap3 nicht messbar. Die Lastschübe sind sehr
-wahrscheinlich ein Messeffekt des Load-Werts und kein Grund, am Router etwas zu ändern. Welcher Prozess im Sekundentakt aufwacht,
+- **Vergleich mit der echten Auslastung (2026-12-28 23:25 bis 2026-12-29 09:00 UTC, aus dem Verlauf in Home Assistant):**
+  Kleinster, mittlerer und größter Wert von „CPU-Auslastung“, getrennt nach der Höhe von „CPU-Last“ in derselben Abfrage:
+
+  | Router | Zeitraum (UTC) | „CPU-Last“ niedrig | „CPU-Last“ hoch |
+  |---|---|---|---|
+  | ap3 | 23:25 bis 07:33 | unter 20 %: 7,2 / 8 / 11,4 % (357 Abfragen) | ab 40 %, höchstens 89 %: 7,5 / 8 / 9 % (59 Abfragen) |
+  | ap2 | 07:33 bis 09:00 | unter 30 %: 6 / 6,5 / 7,1 % (71 Abfragen) | ab 30 %, höchstens 70 %: 6,2 / 6,6 / 7,1 % (12 Abfragen) |
+
+  In den Schüben arbeitet der Prozessor also nicht mehr als sonst. ap7 hatte seine Schübe nur am 28.12. von etwa 07:40 bis
+  22:00 UTC, bevor er einen Wert lieferte; dort gibt es deshalb keinen Vergleich.
+
+**Urteil:** Die Funkanalyse mit `get_status` und Listen, Abstand 10, belastet ap3 nicht messbar. Die Lastschübe an ap3 und ap2
+sind ein Messeffekt des Load-Werts und kein Grund, am Router etwas zu ändern. Welcher Prozess im Sekundentakt aufwacht,
 ist nicht bewiesen (Vermutung usteer).
 
 ## 7. Empfehlung in drei Stufen

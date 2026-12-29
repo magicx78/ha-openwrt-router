@@ -4,18 +4,23 @@ Hintergrund und Erledigtes, nach Themen. **Was noch offen ist, steht nur in der 
 [Ideen](IDEEN.md); „Offen aus …“ in den Überschriften nennt, woher ein Punkt stammt. Was sich für Nutzer geändert hat,
 steht im [Änderungsprotokoll](../CHANGELOG.md).
 
-### Echte Prozessor-Auslastung (2026-12-28)
+### Echte Prozessor-Auslastung (2026-12-28 und 2026-12-29)
 
 - [x] Mit Ja des Nutzers gebaut: Rechenzeit aus `/proc/stat` zwischen zwei Abfragen, Leserecht in der Rechte-Datei (v9), Sensor
   „CPU-Auslastung“, Anzeige im Panel, Drosselung und Hinweise. Die Vorprüfung der Selbstheilung und die Pause der Funkanalyse
   gehen weiter nach dem Load, weil ihre Grenzen dafür gemessen und geprüft sind.
+- [x] Leserecht am 2026-12-29 mit Ja des Nutzers über den Reparaturhinweis ergänzt, zuerst an ap4, dann an den fünf übrigen
+  Routern mit eigens freigegebener Rechte-Datei. Alle sieben Router zeigen seitdem einen Wert, zwischen 2 und 13 %.
+- [x] Mit „CPU-Last“ verglichen: An ap3 sprang sie bis auf 89 %, an ap2 bis auf 70 %, die echte Auslastung blieb dabei bei
+  höchstens 9 und 7 %. Die Schübe sind dort ein Messeffekt. An ap7 traten seit 28.12. abends keine Schübe mehr auf, dort ist
+  der Vergleich deshalb nicht gemacht. (docs/plans/2026-12-21-wlan-funkanalyse-last.md, 6.1)
 
 ### Funkanalyse an ap3 (2026-12-28, docs/plans/2026-12-21-wlan-funkanalyse-last.md)
 
 - [x] Nach 24 Stunden ausgewertet, samt Gegenprobe ohne Funkanalyse (Abschnitt 6.1): Sie belastet den Router nicht messbar.
 - [x] **Lastschübe an Access Points:** sehr wahrscheinlich ein Messeffekt des Load-Werts, der nach dem Aus- und Einschalten
   von WLANs auftritt. An ap3 mit Ja des Nutzers eine Minute gelesen: 90 % Leerlauf, kein auffälliges Programm. Am Router ist
-  nichts zu tun; die Anzeige der echten Auslastung steht in der TODO-Liste.
+  nichts zu tun. Mit der echten Auslastung am 2026-12-29 an ap3 und ap2 bestätigt.
 - [x] WiFi-Status „Bereit“ an der echten Anlage in den Diagnosedaten gesehen, ohne Lesefehler.
 
 ### Urlaubsmodus (2026-12-28, docs/vacation-mode.md)
