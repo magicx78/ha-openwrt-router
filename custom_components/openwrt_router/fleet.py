@@ -806,14 +806,17 @@ def router_choice_output(hass: HomeAssistant) -> dict[str, Any]:
     """The panel answer "which device is not on its best router".
 
     Only what the last polls said (:mod:`router_choice`); no router call. A
-    device is named like everywhere else (own name, host name, manufacturer)
+    device is named like everywhere else (own name, host name, the name it
+    tells the home network, manufacturer)
     and carries the last two groups of its MAC, never the whole address.
     """
+    from .device_names import names_by_ip
     from .device_records import async_get_device_records
 
     views, vendors, hosts = _choice_views(hass)
     records = async_get_device_records(hass)
     leases = fleet_client_names(hass)
+    by_ip = names_by_ip(hass)
     names = {
         mac: name
         for mac in vendors
@@ -821,6 +824,7 @@ def router_choice_output(hass: HomeAssistant) -> dict[str, Any]:
             name := (records.name_of(mac) if records else None)
             or leases.get(mac, (None, None))[0]
             or hosts.get(mac)
+            or by_ip.get(leases.get(mac, (None, None))[1] or "")
             or vendors[mac]
         )
     }

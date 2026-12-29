@@ -1,7 +1,9 @@
 """Names for devices whose router names none (docs/device-records.md).
 
 Last resort of ``topology_mesh._apply_ha_names``, the one name source of the
-panel. Only a device without any name so far gets one here, best first:
+panel, and of the places that build their own rows (``names_by_ip``): Client
+Stability, router choice, Security Center and the router and switch ports.
+Only a device without any name so far gets one here, best first:
 
 * the host name the router gave earlier (Client Stability remembers it; a
   router drops it with the DHCP lease),
@@ -76,6 +78,20 @@ def _cast_names(cache: Any) -> dict[str, str]:
             for address in values(server, "address"):
                 names[str(ipaddress.ip_address(address))] = name
     return names
+
+
+def names_by_ip(hass: HomeAssistant) -> dict[str, str]:
+    """IP -> name of cast devices and of Home Assistant; empty on an error.
+
+    For callers that name several devices: read it once, not per device.
+    """
+    if not isinstance(getattr(hass, "data", None), dict):
+        return {}
+    try:
+        return _names_by_ip(hass)
+    except Exception as err:  # noqa: BLE001 - a name is a nicety, logged by type
+        _LOGGER.debug("Further device names unavailable (%s)", type(err).__name__)
+        return {}
 
 
 def _names_by_ip(hass: HomeAssistant) -> dict[str, str]:

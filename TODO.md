@@ -116,9 +116,9 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   Platz von Home Assistant erkannt, und passt die Reihenfolge? (Was wäre, wenn)
 - [ ] **Was wäre, wenn: mit einem echten Neustart vergleichen,** zum Beispiel beim nächsten Router-Update: Wechseln die Geräte,
   bei denen „wechselt vermutlich“ steht? Danach den Startwert −80 dBm anpassen. (Was wäre, wenn)
-- [ ] **Namen in Client-Stabilität, Router-Wahl und Security Center:** Sie kennen Geräteakte und DHCP-Namen, aber noch nicht die
-  Namen aus `device_names.py` (Cast-Geräte, Home Assistant selbst). Dasselbe gilt für die Port-Belegung am Switch: Home
-  Assistant steht dort mit dem Hersteller. (docs/device-records.md)
+- [ ] **Namen von Cast-Geräten und Home Assistant an der echten Anlage ansehen:** Client-Stabilität, „Geräte am besten
+  Router“, Security Center und die Ports von Router und Switch nutzen jetzt auch die Namen aus `device_names.py`. Bisher
+  nur mit Tests geprüft. (docs/device-records.md)
 - [ ] **Karten im neuen Aussehen am echten Dashboard ansehen** (Flächen statt Linien, größere Knöpfe).
   Mit Beispieldaten geprüft und Bilder neu aufgenommen (2026-12-28). (Dashboard-Karten)
 - [ ] **Grenze −70 dBm für den Platz eines weiteren Routers** an einem echten Beispiel prüfen: Router dort aufstellen,

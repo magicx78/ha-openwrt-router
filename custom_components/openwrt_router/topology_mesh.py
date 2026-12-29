@@ -1684,6 +1684,15 @@ def _switch_device_names(
     return out
 
 
+def _name_by_address(hass: Any, names: dict[str, dict[str, str | None]]) -> None:
+    """Give a switch port device without a name the one it tells the network."""
+    from .device_names import names_by_ip  # it imports this module's users
+
+    by_ip = names_by_ip(hass)
+    for found in names.values():
+        found["name"] = found.get("name") or by_ip.get(found.get("ip") or "")
+
+
 def _switch_client_parents(
     nodes: list[dict[str, Any]],
     edges: list[dict[str, Any]],
@@ -1838,11 +1847,13 @@ def _enrich_gateway_ports(
 def _apply_port_names(hass: Any, nodes: list[dict[str, Any]]) -> None:
     """Names from the device records for the devices on the router ports.
 
-    Runs after ``_enrich_gateway_ports``; a router keeps its own name.
+    A device without any name gets the one it tells the home network. Runs
+    after ``_enrich_gateway_ports``; a router keeps its own name.
     """
+    from .device_names import names_by_ip  # it imports this module's users
+
     records = async_get_device_records(hass)
-    if records is None:
-        return
+    by_ip = names_by_ip(hass)
     for node in nodes:
         if node.get("type") != "router":
             continue
@@ -1851,7 +1862,10 @@ def _apply_port_names(hass: Any, nodes: list[dict[str, Any]]) -> None:
             for device in devices:
                 if device.get("is_router"):
                     continue
-                if name := records.name_of(device.get("mac")):
+                name = records.name_of(device.get("mac")) if records else None
+                if not name and device.get("name") in (None, "", "*"):
+                    name = by_ip.get(device.get("ip") or "")
+                if name:
                     device["name"] = name
                     if device is devices[0]:
                         port["primary_device"] = device
@@ -2211,6 +2225,7 @@ def build_mesh_snapshot(hass: HomeAssistant) -> dict[str, Any]:
                     if name := records.name_of(mac):
                         found = fdb_device_names.setdefault(mac, {"ip": None})
                         found["name"] = name
+            _name_by_address(hass, fdb_device_names)
         result = build_switch_topology(
             all_nodes,
             all_edges,
