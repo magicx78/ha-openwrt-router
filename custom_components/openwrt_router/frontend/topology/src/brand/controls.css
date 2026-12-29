@@ -2,14 +2,15 @@
    Last stylesheet of the panel, so every card looks the same without own rules.
    How to use it: docs/panel-look.md. A tab must not restyle these itself.
 
-   --control: height of a control (48 px in "Einfach" and on phones, 40 px in the
-   dense tables of "Experte" on a computer). */
+   --control: height of a control, in proportion to the text around it: 32 px in
+   "Experte", 40 px there on a phone, 44 px in "Einfach". Not larger: the user
+   asked for the size from before 1.80.0. A finger gets more room, see below. */
 
-.owl-scope .topo-app { --control: 40px; --control-text: 14px; }
-.owl-scope .topo-app.simple-app { --control: 48px; --control-text: 16px; }
-@media (max-width: 640px), (pointer: coarse) {
-  .owl-scope .topo-app { --control: 48px; --control-text: 16px; }
+.owl-scope .topo-app { --control: 32px; --control-text: 13px; --control-pad: 12px; --switch-w: 72px; --switch-h: 36px; --knob-w: 16px; }
+@media (max-width: 640px) {
+  .owl-scope .topo-app { --control: 40px; --control-text: 14px; --control-pad: 14px; --switch-w: 80px; --switch-h: 40px; --knob-w: 20px; }
 }
+.owl-scope .topo-app.simple-app { --control: 44px; --control-text: 15px; --control-pad: 14px; --switch-w: 80px; --switch-h: 40px; --knob-w: 20px; }
 
 /* ── Buttons ─────────────────────────────────────────────────────────────── */
 .owl-scope :is(.simple-link, .weekly-button, .diag-btn, .record-edit, .ilog__btn, .whatif-toggle, .wall-text, .first-choice__go, .record-form__buttons button) {
@@ -20,7 +21,7 @@
   justify-content: center;
   gap: 8px;
   min-height: var(--control);
-  padding: 8px 18px;
+  padding: 4px var(--control-pad);
   border: 1px solid rgba(var(--rgb-acid), 0.4);
   border-radius: var(--radius-xs);
   background: rgba(var(--rgb-acid), 0.05);
@@ -36,6 +37,10 @@
   border-color: var(--acid);
   background: rgba(var(--rgb-acid), 0.12);
   color: var(--text-strong);
+}
+/* touch: the finger may miss by a little, without a larger button */
+@media (pointer: coarse) {
+  .owl-scope :is(.simple-link, .weekly-button, .diag-btn, .record-edit, .ilog__btn, .whatif-toggle, .wall-text, .big-switch)::after { content: ''; position: absolute; inset: -4px 0; }
 }
 
 /* The one thing to do here: slanted, filled, glowing. Drawn behind the text, because a clip-path would cut the glow. */
@@ -55,7 +60,7 @@
   content: '';
   position: absolute;
   z-index: -1;
-  inset: -1px 3px;
+  inset: -1px 2px;
   border-radius: var(--radius-xs);
   background: var(--fill);
   box-shadow: 0 0 16px rgba(var(--rgb-acid), 0.4);
@@ -71,15 +76,14 @@
 .owl-scope :is(.btn-go, .diag-btn--primary, .sh-action--primary):disabled::before { box-shadow: none; }
 .owl-scope :is(.simple-link, .weekly-button, .diag-btn, .record-edit, .ilog__btn, .whatif-toggle, .wall-text, .big-switch, .btn-go):focus-visible { outline: 2px solid var(--acid); outline-offset: 3px; }
 
-/* Several buttons side by side; on a phone they share the width */
+/* Several buttons side by side; on a phone two and more share the width */
 .owl-scope :is(.dhcp-actions, .rr-actions, .wp-actions, .fw-actions, .wall-buttons, .new-buttons, .night-buttons, .vacation-buttons, .nsheet-buttons,
   .heal-buttons, .assist-buttons, .assist-foot, .assist-start, .record-form__buttons, .backups-item__actions, .change-ask, .ilog__files, .tune-actions,
   .remote-ask, .sh-actions, .wifi-actions, .dg-actions, .sec-actions, .trf-actions) {
-  --lone: auto; /* see „One button on its own“ */
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px;
+  gap: 8px;
 }
 .owl-scope :is(.new-buttons, .night-buttons, .vacation-buttons, .nsheet-buttons) { margin-top: 14px; }
 .owl-scope :is(.new-buttons, .night-buttons, .vacation-buttons, .nsheet-buttons, .remote-ask, .assist-start, .tune-actions) > button { margin: 0; }
@@ -87,19 +91,18 @@
 @media (max-width: 640px) {
   .owl-scope :is(.dhcp-actions, .rr-actions, .wp-actions, .fw-actions, .wall-buttons, .new-buttons, .night-buttons, .vacation-buttons, .nsheet-buttons,
     .heal-buttons, .assist-buttons, .assist-foot, .assist-start, .record-form__buttons, .change-ask, .ilog__files, .tune-actions, .remote-ask,
-    .sh-actions, .wifi-actions, .dg-actions, .sec-actions, .trf-actions) > button { flex: 1 1 auto; }
+    .sh-actions, .wifi-actions, .dg-actions, .sec-actions, .trf-actions) > :is(button:has(~ button), button ~ button) { flex: 1 1 auto; }
 }
 
 /* ── Choices side by side (filters, sections, days) ──────────────────────── */
-.owl-scope :is(.wifi-nav__btn, .dg-nav__btn, .sec-nav__btn, .ent-group) { min-height: var(--control); padding: 6px 16px; border-radius: var(--radius-xs); font-size: var(--control-text); }
+.owl-scope :is(.wifi-nav__btn, .dg-nav__btn, .sec-nav__btn, .ent-group) { min-height: var(--control); padding: 4px var(--control-pad); border-radius: var(--radius-xs); font-size: var(--control-text); }
 .owl-scope :is(.wifi-nav__btn, .dg-nav__btn, .sec-nav__btn, .ent-group).active { box-shadow: 0 0 12px rgba(var(--rgb-acid), 0.25); }
 
-.owl-scope .topo-view .filter-btn { min-height: 36px; border-color: var(--border-strong); color: var(--text-secondary); }
+.owl-scope .topo-view .filter-btn { min-height: var(--control); border-color: var(--border-strong); color: var(--text-secondary); }
 .owl-scope .topo-app .filter-btn.active { border-color: var(--acid); background: var(--green-dim); color: var(--acid); }
-.owl-scope .status-bar__simple { min-height: 32px; }
+.owl-scope .status-bar__simple { min-height: var(--control); }
 @media (max-width: 640px) {
   .owl-scope .topo-app :is(.view-switch__btn, .topo-view .filter-btn) { min-height: 44px; padding: 6px 14px; font-size: 15px; }
-  .owl-scope .status-bar__simple { min-height: 44px; padding-inline: 14px; }
   .owl-scope .ent-groups { display: grid; grid-template-columns: 1fr 1fr; }
   .owl-scope .ent-group { padding: 6px; font-size: 15px; }
 }
@@ -114,13 +117,13 @@
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  width: 92px;
-  height: 48px;
-  padding: 0 16px;
+  width: var(--switch-w);
+  height: var(--switch-h);
+  padding: 0 12px;
   border: 0;
   background: none;
   color: var(--text-strong);
-  font-size: 16px;
+  font-size: var(--control-text);
   font-weight: 600;
   cursor: pointer;
 }
@@ -136,10 +139,10 @@
 }
 .owl-scope .big-switch__knob {
   position: absolute;
-  top: 9px;
+  top: 8px;
   left: 10px;
-  width: 24px;
-  height: 30px;
+  width: var(--knob-w);
+  height: calc(var(--switch-h) - 16px);
   border-radius: 1px;
   background: var(--edge);
   transform: skewX(-8deg);
@@ -147,10 +150,10 @@
 }
 .owl-scope .big-switch--on { --edge: var(--acid); --track: var(--acid); --fill: var(--acid); justify-content: flex-start; color: var(--on-acid); }
 .owl-scope .big-switch--on::before { box-shadow: 0 0 16px rgba(var(--rgb-acid), 0.4); }
-.owl-scope .big-switch--on .big-switch__knob { left: 58px; background: var(--on-acid); }
-.owl-scope .big-switch--mixed { --edge: var(--warn); padding-right: 14px; font-size: 14px; }
+.owl-scope .big-switch--on .big-switch__knob { left: calc(var(--switch-w) - var(--knob-w) - 10px); background: var(--on-acid); }
+.owl-scope .big-switch--mixed { --edge: var(--warn); padding-right: 11px; font-size: 13px; }
 .owl-scope .big-switch--mixed::before { border-style: dashed; }
-.owl-scope .big-switch--mixed .big-switch__knob { width: 14px; }
+.owl-scope .big-switch--mixed .big-switch__knob { width: 12px; }
 .owl-scope .big-switch:hover:not(:disabled)::before { border-color: var(--acid); }
 
 /* ── Tick boxes and round choices ────────────────────────────────────────── */
@@ -159,8 +162,8 @@
   flex: none;
   display: inline-grid;
   place-items: center;
-  width: 28px;
-  height: 28px;
+  width: 22px;
+  height: 22px;
   min-height: 0;
   margin: 0;
   padding: 0;
@@ -173,8 +176,8 @@
 .owl-scope input[type="radio"] { border-radius: 50%; }
 .owl-scope input:is([type="checkbox"], [type="radio"]):hover:not(:disabled) { border-color: var(--acid); }
 .owl-scope input:is([type="checkbox"], [type="radio"]):checked { border-color: var(--acid); background: var(--acid); box-shadow: 0 0 12px rgba(var(--rgb-acid), 0.4); }
-.owl-scope input[type="checkbox"]:checked::before { content: ''; width: 7px; height: 13px; margin-top: -3px; border: solid var(--on-acid); border-width: 0 3px 3px 0; transform: rotate(45deg); }
-.owl-scope input[type="radio"]:checked::before { content: ''; width: 12px; height: 12px; border-radius: 50%; background: var(--on-acid); }
+.owl-scope input[type="checkbox"]:checked::before { content: ''; width: 6px; height: 11px; margin-top: -3px; border: solid var(--on-acid); border-width: 0 3px 3px 0; transform: rotate(45deg); }
+.owl-scope input[type="radio"]:checked::before { content: ''; width: 10px; height: 10px; border-radius: 50%; background: var(--on-acid); }
 .owl-scope input:is([type="checkbox"], [type="radio"]):disabled { opacity: 0.45; box-shadow: none; cursor: default; }
 .owl-scope input:is([type="checkbox"], [type="radio"]):focus-visible { outline: 2px solid var(--acid); outline-offset: 3px; }
 
@@ -216,23 +219,16 @@
   min-height: var(--control);
   border-color: rgba(var(--rgb-ink), 0.35);
 }
-
-/* ── Dense tables of "Experte" ───────────────────────────────────────────── */
-.owl-scope :is(.wall-table, .weekly-table) .big-switch { width: 80px; height: 40px; padding: 0 12px; font-size: 14px; }
-.owl-scope :is(.wall-table, .weekly-table) .big-switch__knob { top: 8px; width: 20px; height: 24px; }
-.owl-scope :is(.wall-table, .weekly-table) .big-switch--on .big-switch__knob { left: 50px; }
-.owl-scope .wall-table .wall-text { padding: 4px 12px; }
+/* iPhone and iPad zoom into a page when a field with smaller text gets the focus */
+@media (pointer: coarse) {
+  .owl-scope .topo-app :is(input, textarea):not([type="checkbox"], [type="radio"]) { font-size: 16px; }
+}
 @media (prefers-reduced-motion: reduce) { .owl-scope .big-switch__knob { transition: none; } }
 
 /* ── Titles: the name of a tab in the brand's font, everything inside in one size ── */
 .owl-scope :is(.settings-card__heading, .cfg-section__title, .wall-router h4, .dhcp-title, .dhcp--expert h4) { margin-bottom: 4px; font-size: 16px; letter-spacing: 0; text-transform: none; color: var(--text-strong); }
 
-/* ── One button on its own: the whole width on a phone, as wide as its text otherwise ── */
-@media (max-width: 640px) {
-  .owl-scope :is(.guest-row__head, .pause-buttons, .switch-table td, .dhcp-row, .cfg-rrow, .cfg-vrow, .wall-cell, .wall-line, .view-header, .cfg-header) { --lone: auto; }
-  .owl-scope :is(.guest-row__head, .cfg-header) > button { flex: 1 1 auto; }
-  .owl-scope :is(.simple-link, .weekly-button, .diag-btn, .ilog__btn, .wall-text) { width: var(--lone, 100%); }
-}
+/* ── One button on its own: as wide as its text ─────────────────────────── */
 @media (min-width: 641px) { .owl-scope .settings-card > button { align-self: flex-start; } }
 
 /* ── Small print of the above ────────────────────────────────────────────── */
@@ -240,7 +236,7 @@
 .owl-scope .guest-row__head .simple-device__text { flex-basis: 150px; }
 .owl-scope .remote-ports > li > .simple-note:has(.remote-line) { grid-column: 1 / -1; }
 .owl-scope .whatif-more {
-  padding: 9px 12px;
+  padding: 4px var(--control-pad);
   border: 1px solid rgba(var(--rgb-acid), 0.4);
   border-radius: var(--radius-xs);
   background: rgba(var(--rgb-acid), 0.05);
@@ -269,7 +265,7 @@
     linear-gradient(to right, rgba(var(--rgb-ink), 0.3), transparent) left center / 14px 100% no-repeat scroll,
     linear-gradient(to left, rgba(var(--rgb-ink), 0.3), transparent) right center / 14px 100% no-repeat scroll;
 }
-.owl-scope .assist-tools { --lone: auto; display: flex; gap: 8px; }
+.owl-scope .assist-tools { display: flex; gap: 8px; }
 .owl-scope .assist-tools > button { margin: 0; padding-inline: 12px; }
 .owl-scope .cfg-diff__pick > button { align-self: end; }
 @media (max-width: 640px) { .owl-scope .whatif-more { max-width: 112px; white-space: normal; } }

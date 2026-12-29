@@ -16,18 +16,21 @@ Eine neue Karte benutzt diese Bausteine und schreibt keine eigenen Regeln dafür
 | Alles andere | nur die Knopf-Klasse: gleich hoch, mit Rahmen |
 | Einschalten und Ausschalten | Einschalten `btn-go`, Ausschalten ohne; das Bestätigen des Ausschaltens `btn-danger` |
 | Endgültig entfernen | `btn-danger`: Rahmen und Schrift in Pink |
-| Schalter | `BigSwitch`: groß, mit „An“, „Aus“ oder „Teils“ als Wort (nie nur Farbe) |
+| Schalter | `BigSwitch`: schräg, mit „An“, „Aus“ oder „Teils“ als Wort (nie nur Farbe) |
 | Kurzer Zustand | `StatePill` mit `on`, `off` oder `warn` |
 | Liste | jeder Eintrag ist eine eigene Fläche (`simple-list` und verwandte), keine Haarlinien |
 | Mehrere Knöpfe | in eine der Gruppen aus `controls.css` (zum Beispiel `wall-buttons`): Auf dem Handy teilen sie sich die Breite |
 
-- **Breite:** Ein Knopf, der allein steht, füllt auf dem Handy die ganze Breite, sonst ist er so breit wie sein Text. Steht er
-  neben Text oder anderen Knöpfen, setzt die Zeile `--lone: auto` (Liste in `controls.css`).
+- **Breite:** Ein Knopf, der allein steht, ist überall so breit wie sein Text, auch auf dem Handy. Zwei und mehr Knöpfe in einer
+  Gruppe teilen sich auf dem Handy die Breite.
 - **Tabellen mit Knöpfen** werden bis 900 px Breite zu Kacheln (`data-label` je Zelle oder `SwitchTable`), damit kein Knopf
   rechts verschwindet. Reine Zahlentabellen lassen sich schieben und zeigen das am Rand.
 - **Überschriften:** Name eines Tabs mit `view-title` (Markenschrift), alles darunter 16 px (`settings-card__heading`).
 - **Felder** sind so hoch wie Knöpfe. **Zeichen für „unbekannt“** ist überall „?“.
-- **Höhe:** `--control`, 48 px in „Einfach“, auf dem Handy und bei Bedienung mit dem Finger, sonst 40 px.
+- **Höhe:** `--control`, 32 px in „Experte“ (Rechner und iPad), 40 px dort auf dem Handy, 44 px in „Einfach“. Nicht größer: 48 px
+  auf dem iPad fand der Nutzer „überproportional groß“ (1.80.0). Für den Finger ist die Tippfläche oben und unten je 4 px größer
+  als der Knopf. Schalter (`--switch-w`, `--switch-h`) wachsen mit.
+- **Textfelder** haben bei Bedienung mit dem Finger 16 px Schrift, sonst vergrößern iPhone und iPad beim Tippen die Seite.
 - **Leuchten:** Die schräge Fläche liegt in `::before` und nimmt ihre Farbe aus `--fill`. Ein `clip-path` würde das Leuchten
   abschneiden. Die Kontrast-Prüfung (`textContrast.mjs`) rechnet mit `--fill`.
 - **Farben** bleiben in `owl-theme.css`.

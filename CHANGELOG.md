@@ -4,6 +4,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Changed
+
+- **Knöpfe und Schalter im Panel wieder kleiner:** Das neue Aussehen bleibt, die Größe passt jetzt zum Text daneben, wie vor
+  1.80.0. Besonders auf dem iPad waren sie zu groß. Am Handy ist ein einzelner Knopf nur noch so breit wie sein Text.
+
 ## [1.82.1] - 2026-12-28
 
 ### Fixed
