@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.84.0] - 2026-12-29
+
 ### Added
 
 - **Automatische Erkennung findet auch umbenannte Router mit fester Adresse hinter einem Switch**
