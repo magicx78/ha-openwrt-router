@@ -101,7 +101,7 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   mit Ja des Nutzers eine kleine Änderung an einem Router und zurück. (DHCP)
 - [ ] **DHCP: Anzeige mit LuCI vergleichen,** nur ansehend: Netze, Adressen, Warnungen über alle Router. (DHCP)
 - [ ] **DNS-Hinweise zu nicht vorhandenen Namen beobachten:** Am 2026-12-28 fragten zwei Access Points kurz nach vielen solchen
-  Namen, am 2026-12-29 ein weiteres Gerät am Kabel ohne Namen. Ursache offen. Kommt das wieder, die Namen im Log des Gateways
+  Namen, am 2026-12-29 ein frisch angeschlossener dritter. Ursache offen. Kommt das wieder, die Namen im Log des Gateways
   ansehen. (Security Center)
 - [ ] **„Mein Handy suchen“ an jedem Router:** Findet es ein Handy nach WLAN aus und an? Die Auswahl selbst ist mit 1.73.0
   angesehen. (docs/router-placement.md)
