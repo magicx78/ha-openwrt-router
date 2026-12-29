@@ -771,6 +771,8 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 
 ### Automatische Erkennung (Plan `docs/plans/2026-12-01-discovery.md`, 1.56.0)
 
+- [x] **Erkennung über den Hersteller an der echten Anlage** (1.84.0, 2026-12-29): Der neue Test-Router stand drei Minuten nach
+      dem Einspielen unter „Entdeckt“, von den eigenen Routern keiner.
 - [x] **Umbenannter Router mit fester Adresse hinter einem Switch ohne LLDP** (2026-12-29): blieb unsichtbar, an der echten
       Anlage aufgefallen. Geräte von Router-Herstellern aus der ARP-Tabelle werden jetzt auch gefragt. usteer hätte dort nicht
       geholfen: Der neue Router stand bei keinem der fünf befragten Router als Nachbar.

@@ -36,7 +36,7 @@ Der Hersteller allein sagt nichts über die Software. Deshalb werden solche Ger�
 
 ## Was nicht als neu gilt
 
-- **Eingerichtete Router und der Switch** erscheinen nicht noch einmal. Nach einem Neustart wartet die Suche bis zu zehn Minuten, bis alle Router geladen sind. Ist danach einer aus, wird er am Namen seines Eintrags erkannt. Solange ein Router seit dem Neustart noch gar nicht geladen wurde, fragt Home Assistant niemanden nur wegen des Herstellers, denn es könnte dieser Router sein. Dasselbe gilt für einen Router, der mit einem Namen statt einer IP-Adresse eingetragen ist und dessen Adresse Home Assistant noch nicht kennt, auch wenn er deaktiviert ist. Einen dauerhaft ausgeschalteten Router deaktivierst du deshalb am besten, oder du löschst ihn.
+- **Eingerichtete Router und der Switch** erscheinen nicht noch einmal. Nach einem Neustart wartet die Suche bis zu zehn Minuten, bis alle Router geladen sind. Ist danach einer aus, wird er am Namen seines Eintrags erkannt. Solange ein Router seit dem Neustart noch gar nicht geladen wurde, fragt Home Assistant niemanden nur wegen des Herstellers, denn es könnte dieser Router sein. Dasselbe gilt für einen Router, der mit einem Namen statt einer IP-Adresse eingetragen ist und dessen Adresse Home Assistant noch nicht kennt, auch wenn er deaktiviert ist. Einen dauerhaft ausgeschalteten Router deaktivierst du deshalb am besten; ist er mit einem Namen eingetragen, hilft nur Löschen.
 - **Abgelehnte Geräte:** Wähle auf der Karte „Ignorieren“. Das gilt dauerhaft, auch wenn sich der Router später mit einer anderen seiner MAC-Adressen meldet. Zurücknehmen kannst du es in Home Assistant unter „Ignorierte Integrationen anzeigen“.
 - **Von dir gelöschte Router** gelten wieder als neu, solange sie im Netz sind. Wähle auf der Karte „Ignorieren“, wenn du das nicht willst.
 
@@ -52,6 +52,6 @@ Bis Version 1.62.0 gab es dafür einen Schalter je Router (`discovery_suggest`).
 - Wurde ein Gerät ohne bekannte MAC-Adresse ignoriert, gilt das für seine IP-Adresse. Ein anderer Router mit derselben Adresse wird dann auch nicht angeboten.
 - Ein neuer Router mit verschiedenen MAC-Adressen in zwei Netzen kann zwei Karten bekommen. Richte ihn über eine ein und ignoriere die andere.
 - Damit die Suche etwas sieht, muss schon ein Router eingerichtet sein. Den ersten findet nur Home Assistant selbst, über den Namen `openwrt…` oder Zeroconf.
-- Geprüft mit simulierten Routern und OpenWrt in einer virtuellen Maschine, noch nicht mit einem echten neuen Gerät.
+- Geprüft mit simulierten Routern, mit OpenWrt in einer virtuellen Maschine und mit einem echten neuen Router hinter einem Switch (Erkennung über den Hersteller).
 
 Technik: `discovery_scout.py`, `discovery_candidates.py`, `discovery_model.py`, Plan in [`plans/2026-12-01-discovery.md`](plans/2026-12-01-discovery.md).
