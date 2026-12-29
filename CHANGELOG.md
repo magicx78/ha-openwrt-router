@@ -8,7 +8,7 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 - **Automatische Erkennung findet auch umbenannte Router mit fester Adresse hinter einem Switch**
   ([docs/discovery.md](docs/discovery.md)). Bisher fehlte dort jedes Zeichen. Jetzt fragt Home Assistant auch Geräte von
-  Router-Herstellern wie AVM, Cudy oder TP-Link einmal ohne Passwort, ob sie OpenWrt sind, danach höchstens einmal am Tag.
+  Router-Herstellern wie AVM, Cudy oder TP-Link ohne Passwort, ob sie OpenWrt sind: zweimal am Anfang, danach einmal am Tag.
   Wer das nicht will, schaltet „Neue OpenWrt-Router automatisch finden“ aus.
 
 ## [1.83.0] - 2026-12-29
