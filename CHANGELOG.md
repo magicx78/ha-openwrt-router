@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.82.3] - 2026-12-29
+
 ### Fixed
 
 - **Knöpfe, die etwas endgültig wegnehmen,** zum Beispiel „Ja, löschen“ und „Ja, aussperren“, haben wieder Rahmen und
