@@ -5622,6 +5622,11 @@ class OpenWrtAPI:
                 l3_device: str = iface.get("l3_device", "") or iface.get(
                     "interface", ""
                 )
+                further = [
+                    addr["address"]
+                    for addr in ipv4_list[1:]
+                    if isinstance(addr, dict) and addr.get("address")
+                ]
                 out.append(
                     {
                         "interface": l3_device,
@@ -5632,6 +5637,8 @@ class OpenWrtAPI:
                         "autostart": iface.get("autostart"),
                         "ipv4_addr": first_ipv4.get("address"),
                         "prefix_len": first_ipv4.get("mask"),
+                        # only when there are any (discovery: own addresses)
+                        **({"ipv4_further": further} if further else {}),
                     }
                 )
             return out

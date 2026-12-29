@@ -38,7 +38,9 @@ from custom_components.openwrt_router.const import (
 )
 from custom_components.openwrt_router.discovery_candidates import (
     SIGNAL_HOSTNAME,
+    ROUTER_VENDORS,
     SIGNAL_LLDP,
+    SIGNAL_VENDOR,
     Candidate,
     find_candidates,
 )
@@ -55,6 +57,9 @@ GW_IP = "192.168.60.1"
 AP_IP = "192.168.60.2"
 NEW_IP = "192.168.60.30"
 NEW_MAC = "02:aa:00:00:00:30"
+# Made-up devices under a maker's public prefix
+AVM_MAC = "e0:28:6d:00:00:30"
+CHIP_MAC = "24:0a:c4:00:00:30"  # Espressif: no maker of routers
 
 
 def _data(**kw: Any) -> SimpleNamespace:
@@ -148,7 +153,7 @@ class TestCandidates:
         assert find_candidates([gw], self._fleet()) == []
 
     def test_arp_only_without_signal_is_no_candidate(self):
-        """Weg 2 is no scanner: a bare ARP entry is never probed."""
+        """No scanner: an ARP entry of an unknown maker is never probed."""
         gw = _data(arp_table={NEW_MAC: NEW_IP})
         assert find_candidates([gw], self._fleet()) == []
 
@@ -222,6 +227,67 @@ class TestCandidates:
         assert [c.ip for c in find_candidates([data], fleet)] == [NEW_IP]
 
 
+class TestVendorCandidates:
+    """A renamed router with a fixed address behind a switch without LLDP."""
+
+    def _find(self, data: Any, *entries: Any) -> list[Candidate]:
+        fleet = build_known_fleet([_entry("gw", GW_IP, data), *entries])
+        return find_candidates([data], fleet)
+
+    def test_router_maker_in_arp(self):
+        gw = _data(arp_table={AVM_MAC.upper(): NEW_IP, CHIP_MAC: "192.168.60.40"})
+        assert self._find(gw) == [Candidate(NEW_IP, AVM_MAC, "", SIGNAL_VENDOR)]
+
+    def test_name_from_the_lease(self):
+        gw = _data(
+            arp_table={AVM_MAC: NEW_IP},
+            dhcp_leases={AVM_MAC: {"ip": NEW_IP, "hostname": "shed"}},
+        )
+        assert self._find(gw)[0].name == "shed"
+
+    def test_sign_of_openwrt_goes_first(self):
+        gw = _data(
+            arp_table={AVM_MAC: NEW_IP},
+            lldp_neighbors=[_lldp(NEW_IP, "OpenWrt", "shed", AVM_MAC)],
+        )
+        assert [c.signal for c in self._find(gw)] == [SIGNAL_LLDP]
+
+    @pytest.mark.parametrize("ip", ["8.8.8.8", "169.254.0.9", "fd00::30"])
+    def test_unsupported_address(self, ip):
+        assert self._find(_data(arp_table={AVM_MAC: ip})) == []
+
+    def test_own_offline_router_under_another_address(self):
+        """The MAC at its host address gives it away, loaded or not."""
+        gw = _data(arp_table={AVM_MAC: "192.168.61.2"})
+        ap2 = _data(arp_table={AVM_MAC: AP_IP})
+        fleet = build_known_fleet(
+            [_entry("gw", GW_IP, gw), _entry("b", "192.168.60.3", ap2),
+             _entry("ap", AP_IP)]
+        )
+        assert find_candidates([gw, ap2], fleet) == []
+
+    def test_ignored(self):
+        ignored = SimpleNamespace(source="ignore", unique_id=AVM_MAC, data={})
+        assert self._find(_data(arp_table={AVM_MAC: NEW_IP}), ignored) == []
+
+    def test_several_addresses_give_one_next_to_our_routers(self):
+        gw = _data(arp_table={AVM_MAC: "10.0.0.5"})
+        ap = _data(arp_table={AVM_MAC: NEW_IP})
+        fleet = build_known_fleet([_entry("gw", GW_IP, gw)])
+        for order in ([gw, ap], [ap, gw]):
+            assert [c.ip for c in find_candidates(order, fleet)] == [NEW_IP]
+
+    def test_makers_exist_in_the_list(self):
+        """A rebuilt manufacturer list must not silently drop one."""
+        from custom_components.openwrt_router import oui
+
+        starts, text = oui._TABLE._starts, oui._TABLE._text
+        names = {
+            text[a:b].decode() for a, b in zip(starts, starts[1:], strict=False)
+        }
+        assert names >= ROUTER_VENDORS
+
+
 # ---------------------------------------------------------------------------
 # scout (runtime)
 # ---------------------------------------------------------------------------
@@ -278,6 +344,88 @@ class TestScout:
         assert calls[:5] == [0, 300, 1200, 4800, 26400]
         assert len(calls) == 11
 
+    def test_maker_alone_is_asked_twice_then_daily(self):
+        scout = DiscoveryScout(
+            _hass([_entry("gw", GW_IP, _data(arp_table={AVM_MAC: NEW_IP}))])
+        )
+        calls = []
+        with (
+            patch.object(scout_module.discovery_flow, "async_create_flow") as create,
+            patch.object(scout_module.time, "monotonic") as clock,
+        ):
+            for now in range(0, 3 * 86400, 60):
+                clock.return_value = now
+                before = create.call_count
+                scout.async_scan()
+                if create.call_count > before:
+                    calls.append(now)
+        assert calls == [0, 900, 87300, 173700]
+
+    def test_maker_alone_a_few_per_poll(self):
+        arp = {f"e0:28:6d:00:01:{i:02x}": f"192.168.60.{100 + i}" for i in range(8)}
+        scout = DiscoveryScout(_hass([_entry("gw", GW_IP, _data(arp_table=arp))]))
+        counts = []
+        with patch.object(scout_module.discovery_flow, "async_create_flow") as create:
+            for _ in range(4):
+                scout.async_scan()
+                counts.append(create.call_count)
+        assert counts == [3, 6, 8, 8]
+
+    def test_maker_alone_with_changing_address_does_not_start_over(self):
+        gw = _entry("gw", GW_IP, _data(arp_table={AVM_MAC: NEW_IP}))
+        scout = DiscoveryScout(_hass([gw]))
+        with patch.object(scout_module.discovery_flow, "async_create_flow") as create:
+            for ip in (NEW_IP, "192.168.60.31") * 4:
+                gw.runtime_data.coordinator.data.arp_table = {AVM_MAC: ip}
+                scout.async_scan()
+        assert create.call_count == 2
+
+    @pytest.mark.parametrize("host", [AP_IP, "ap-shed.lan"])
+    @pytest.mark.parametrize("seen_loaded", [True, False])
+    def test_own_router_that_is_not_loaded_is_no_stranger(self, host, seen_loaded):
+        """ARP keeps one address per MAC: here the one in the other VLAN."""
+        gw = _entry("gw", GW_IP, _data(arp_table={AVM_MAC: "10.0.20.2"}))
+        ap_data = _data(
+            network_interfaces=[{"ipv4_addr": AP_IP}, {"ipv4_addr": "10.0.20.2"}]
+        )
+        ap = _entry("ap", host, ap_data if seen_loaded else None)
+        scout = DiscoveryScout(_hass([gw, ap]))
+        scout._started -= scout_module.STARTUP_WAIT + 1
+        with patch.object(scout_module.discovery_flow, "async_create_flow") as create:
+            scout.async_scan()
+            ap.state = ConfigEntryState.SETUP_ERROR
+            ap.runtime_data = None
+            scout.async_scan()
+            # and under an address nobody has seen before
+            gw.runtime_data.coordinator.data.arp_table = {AVM_MAC: "10.0.30.2"}
+            scout.async_scan()
+        create.assert_not_called()
+
+    def test_offline_router_that_was_loaded_does_not_stop_the_search(self):
+        gw = _entry("gw", GW_IP, _data(arp_table={AVM_MAC: NEW_IP}))
+        ap = _entry("ap", AP_IP, _data(network_interfaces=[{"ipv4_addr": AP_IP}]))
+        scout = DiscoveryScout(_hass([gw, ap]))
+        scout._started -= scout_module.STARTUP_WAIT + 1
+        with patch.object(scout_module.discovery_flow, "async_create_flow") as create:
+            scout.async_scan()
+            ap.state, ap.runtime_data = ConfigEntryState.SETUP_RETRY, None
+            gw.runtime_data.coordinator.data.arp_table = {AVM_MAC: "192.168.60.31"}
+            scout.async_scan()
+        assert create.call_count == 2
+
+    async def test_second_address_of_an_interface_is_own(self):
+        api = kit.make_api()
+        reply = {"interface": [{"interface": "lan", "up": True, "ipv4-address": [
+            {"address": AP_IP, "mask": 24}, {"address": "10.0.20.2", "mask": 24}]}]}
+        with patch.object(api, "_call", AsyncMock(return_value=reply)):
+            rows = await api._get_network_interfaces_raw()
+        gw = _data(arp_table={AVM_MAC: "10.0.20.2"})
+        fleet = build_known_fleet(
+            [_entry("gw", GW_IP, gw),
+             _entry("ap", AP_IP, _data(network_interfaces=rows))]
+        )
+        assert find_candidates([gw], fleet) == []
+
     def test_new_address_is_tried_at_once(self):
         gw = self._gw()
         scout = DiscoveryScout(_hass([gw]))
@@ -295,7 +443,7 @@ class TestScout:
         ignored = SimpleNamespace(source="ignore", unique_id=ignored_as, data={})
         scout = DiscoveryScout(_hass([gw, ignored]))
         with patch.object(scout_module.discovery_flow, "async_create_flow") as create:
-            scout.async_scan()
+            scout._scan()  # not the wrapper: it would hide an error
         create.assert_not_called()
 
     def test_waits_for_routers_that_are_still_loading(self):

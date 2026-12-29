@@ -771,6 +771,9 @@ Ergebnis: `docs/plans/2026-12-21-pruefliste-1.59.10-abnahme.md`, „Nachtrag: Er
 
 ### Automatische Erkennung (Plan `docs/plans/2026-12-01-discovery.md`, 1.56.0)
 
+- [x] **Umbenannter Router mit fester Adresse hinter einem Switch ohne LLDP** (2026-12-29): blieb unsichtbar, an der echten
+      Anlage aufgefallen. Geräte von Router-Herstellern aus der ARP-Tabelle werden jetzt auch gefragt. usteer hätte dort nicht
+      geholfen: Der neue Router stand bei keinem der fünf befragten Router als Nachbar.
 - [x] Weg 1: Manifest-Matcher DHCP/Zeroconf, anonyme ubus-Probe, Bestätigungsschritt.
 - [x] Weg 2: Kandidaten aus Leases und LLDP, Optionsschalter `discovery_suggest`.
 - [x] **Vollautomatisch** (Wunsch des Nutzers, `docs/discovery.md`): ein Schalter für alle Router

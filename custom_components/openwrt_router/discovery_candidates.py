@@ -8,9 +8,14 @@ data the devices that carry a *passive* OpenWrt signal and are not set up yet:
 (b) the LLDP chassis description contains ``OpenWrt`` (lldpd on OpenWrt
     announces ``OpenWrt <release> @ <hostname>``).
 
-Nothing else is a candidate: no ARP entry without a signal, no vendor OUI
-(decision F3 a). The config flow probes each candidate anonymously before a
-card appears. No network call happens here.
+(c) a device in a router's ARP table whose MAC belongs to a maker of routers
+    (:data:`ROUTER_VENDORS`). This finds a renamed router with a fixed address
+    behind a switch that keeps LLDP to itself. The maker says nothing about
+    the firmware, so these are asked far less often (``discovery_scout``).
+
+Nothing else is a candidate: a device of any other maker is never asked. The
+config flow probes each candidate anonymously before a card appears. No
+network call happens here.
 """
 
 from __future__ import annotations
@@ -18,6 +23,8 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from functools import lru_cache
+from ipaddress import IPv4Address
 from typing import Any
 
 from .const import (
@@ -27,11 +34,52 @@ from .const import (
     LLDP_KEY_MGMT_IP,
 )
 from .discovery_model import KnownFleet, discoverable_ipv4, normalize_mac
+from .oui import lookup_vendor
 
 _LOGGER = logging.getLogger(__name__)
 
 SIGNAL_HOSTNAME = "hostname"
 SIGNAL_LLDP = "lldp"
+SIGNAL_VENDOR = "vendor"
+
+# Makers of routers and access points OpenWrt runs on, as ``oui`` names them.
+# Makers that mostly build other things (phones, PCs, boards) are left out on
+# purpose: their devices must not be asked.
+ROUTER_VENDORS = frozenset(
+    {
+        "8Devices",
+        "AVM Electronics",
+        "AVM FRITZ!",
+        "Belkin International",
+        "Buffalo",
+        "CZ.NIC, z.s.p.o",
+        "Compex",
+        "Compex Systems",
+        "Cudy",
+        "D-Link",
+        "EnGenius Technologies",
+        "GL TECH",
+        "GL.iNet",
+        "Keenetic",
+        "Lancom Systems",
+        "Linksys USA",
+        "Mercusys Technologies",
+        "Netgear",
+        "OpenWrt",
+        "PC Engines",
+        "Plasma Cloud",
+        "Routerboard.com",
+        "TP-Link",
+        "Teltonika Networks UAB",
+        "The Linksys Group",
+        "Totolink Technology INT‘L",
+        "UAB Teltonika Networks",
+        "Ubiquiti",
+        "Zioncom Electronics (Shenzhen)",
+        "Zyxel Communications",
+        "devolo",
+    }
+)
 
 _HOSTNAME_PREFIX = "openwrt"
 _LLDP_MARK = "openwrt"
@@ -119,14 +167,66 @@ def candidates_of_router(data: Any) -> list[Candidate]:
     return found
 
 
+@lru_cache(maxsize=4096)
+def _by_router_maker(mac: str) -> bool:
+    return lookup_vendor(mac) in ROUTER_VENDORS
+
+
+def _subnet(ip: str) -> str:
+    return ip.rpartition(".")[0]
+
+
+def vendor_candidates(routers: Iterable[Any], fleet: KnownFleet) -> list[Candidate]:
+    """Devices of a router maker in the ARP tables, not covered by an entry.
+
+    One address per device: one next to the configured routers first, then
+    the lowest, so the choice stays the same from poll to poll.
+    """
+    # The MAC at an own address gives an own router away at any other one.
+    own = {
+        mac for ip in (*fleet.hosts, *fleet.ips) for mac in fleet.macs_at.get(ip, ())
+    }
+    near = {_subnet(host) for host in fleet.hosts if discoverable_ipv4(host)}
+    addresses: dict[str, set[str]] = {}
+    names: dict[str, str] = {}
+    for data in routers:
+        arp = getattr(data, "arp_table", None)
+        for raw_mac, raw_ip in arp.items() if isinstance(arp, Mapping) else ():
+            mac, ip = normalize_mac(raw_mac), discoverable_ipv4(raw_ip)
+            if mac is None or ip is None or mac in own:
+                continue
+            if not _by_router_maker(mac):
+                continue
+            addresses.setdefault(mac, set()).add(ip)
+        leases = getattr(data, "dhcp_leases", None)
+        for raw_mac, lease in leases.items() if isinstance(leases, Mapping) else ():
+            mac = normalize_mac(raw_mac)
+            if (
+                mac
+                and isinstance(lease, Mapping)
+                and (n := _name(lease.get("hostname")))
+            ):
+                names.setdefault(mac, n)
+    found: list[Candidate] = []
+    for mac, ips in addresses.items():
+        # one known address is enough: the device is one of ours
+        if any(fleet.entry_for(ip, mac) or fleet.is_ignored(ip, mac) for ip in ips):
+            continue
+        ip = min(ips, key=lambda a: (_subnet(a) not in near, IPv4Address(a)))
+        found.append(Candidate(ip, mac, names.get(mac, ""), SIGNAL_VENDOR))
+    return found
+
+
 def find_candidates(routers: Iterable[Any], fleet: KnownFleet) -> list[Candidate]:
     """Candidates across the given routers' poll data, minus known devices.
 
     ``routers`` are the coordinator data objects of the loaded routers. A
     device covered by ``fleet`` (host, interface IP, own MAC, switch bridge
     MAC, discovery key) or ignored by the user is never a candidate. Each device appears once (by MAC, else IP);
-    the first router that reports it gives its name and signal.
+    the first router that reports it gives its name and signal. A sign of
+    OpenWrt itself goes before the mere maker.
     """
+    routers = list(routers)
     result: dict[str, Candidate] = {}
     seen_ips: set[str] = set()
     for data in routers:
@@ -137,6 +237,10 @@ def find_candidates(routers: Iterable[Any], fleet: KnownFleet) -> list[Candidate
                 continue
             if cand.key in result or cand.ip in seen_ips:
                 continue
+            result[cand.key] = cand
+            seen_ips.add(cand.ip)
+    for cand in vendor_candidates(routers, fleet):
+        if cand.key not in result and cand.ip not in seen_ips:
             result[cand.key] = cand
             seen_ips.add(cand.ip)
     return list(result.values())

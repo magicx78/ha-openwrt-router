@@ -176,9 +176,9 @@ def interface_ips_of(data: Any) -> set[str]:
     ips: set[str] = set()
     for iface in getattr(data, "network_interfaces", None) or []:
         if isinstance(iface, Mapping):
-            ip = iface.get("ipv4_addr")
-            if isinstance(ip, str) and ip:
-                ips.add(ip.strip())
+            for ip in (iface.get("ipv4_addr"), *(iface.get("ipv4_further") or ())):
+                if isinstance(ip, str) and ip:
+                    ips.add(ip.strip())
     return ips
 
 
