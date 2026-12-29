@@ -26,7 +26,9 @@ from __future__ import annotations
 
 import logging
 import time
+from collections.abc import Mapping
 from dataclasses import dataclass
+from ipaddress import ip_address
 from typing import Any
 
 from homeassistant.config_entries import (
@@ -89,6 +91,19 @@ def _not_loaded_yet(entry: Any) -> bool:
     )
 
 
+def _host_is_a_name(entry: Any) -> bool:
+    """A router entry whose host does not tell its address (disabled too)."""
+    data = getattr(entry, "data", None)
+    if getattr(entry, "source", None) == "ignore" or is_switch_entry(entry):
+        return False
+    host = data.get("host") if isinstance(data, Mapping) else None
+    try:
+        ip_address(str(host).strip())
+    except ValueError:
+        return True
+    return False
+
+
 class DiscoveryScout:
     """Fleet-wide, one per Home Assistant run."""
 
@@ -134,7 +149,9 @@ class DiscoveryScout:
         fleet = build_known_fleet(entries)
         self._remember_own(entries, fleet)
         unknown_own = any(
-            str(getattr(e, "entry_id", "")) not in self._own for e in waiting
+            str(getattr(entry, "entry_id", "")) not in self._own
+            and (_not_loaded_yet(entry) or _host_is_a_name(entry))
+            for entry in entries
         )
         waiting_names = {str(getattr(e, "title", "")).lower() for e in waiting}
         vendor_budget = VENDOR_PER_SCAN

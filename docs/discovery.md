@@ -36,7 +36,7 @@ Der Hersteller allein sagt nichts über die Software. Deshalb werden solche Ger�
 
 ## Was nicht als neu gilt
 
-- **Eingerichtete Router und der Switch** erscheinen nicht noch einmal. Nach einem Neustart wartet die Suche bis zu zehn Minuten, bis alle Router geladen sind. Ist danach einer aus, wird er am Namen seines Eintrags erkannt. Solange ein Router seit dem Neustart noch gar nicht geladen wurde, fragt Home Assistant niemanden nur wegen des Herstellers, denn es könnte dieser Router sein. Einen dauerhaft ausgeschalteten Router deaktivierst du deshalb am besten.
+- **Eingerichtete Router und der Switch** erscheinen nicht noch einmal. Nach einem Neustart wartet die Suche bis zu zehn Minuten, bis alle Router geladen sind. Ist danach einer aus, wird er am Namen seines Eintrags erkannt. Solange ein Router seit dem Neustart noch gar nicht geladen wurde, fragt Home Assistant niemanden nur wegen des Herstellers, denn es könnte dieser Router sein. Dasselbe gilt für einen Router, der mit einem Namen statt einer IP-Adresse eingetragen ist und dessen Adresse Home Assistant noch nicht kennt, auch wenn er deaktiviert ist. Einen dauerhaft ausgeschalteten Router deaktivierst du deshalb am besten, oder du löschst ihn.
 - **Abgelehnte Geräte:** Wähle auf der Karte „Ignorieren“. Das gilt dauerhaft, auch wenn sich der Router später mit einer anderen seiner MAC-Adressen meldet. Zurücknehmen kannst du es in Home Assistant unter „Ignorierte Integrationen anzeigen“.
 - **Von dir gelöschte Router** gelten wieder als neu, solange sie im Netz sind. Wähle auf der Karte „Ignorieren“, wenn du das nicht willst.
 
