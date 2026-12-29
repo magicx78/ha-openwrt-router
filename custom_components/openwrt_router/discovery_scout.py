@@ -12,6 +12,11 @@ an entry is handed over again after :data:`RETRY_DELAYS`, at most every six
 hours in the end. While its card is open Home Assistant refuses the repeat
 before any probe (``already_in_progress``), and a device the user ignored is
 no candidate at all.
+
+A candidate known only by its maker (:data:`SIGNAL_VENDOR`) is most likely a
+device with the maker's own firmware. It is asked twice and then once a day
+(:data:`VENDOR_RETRY_DELAYS`), and at most :data:`VENDOR_PER_SCAN` of them per
+poll.
 """
 
 from __future__ import annotations
@@ -30,7 +35,7 @@ from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import discovery_flow
 
 from .const import DOMAIN, is_switch_entry
-from .discovery_candidates import Candidate, find_candidates
+from .discovery_candidates import SIGNAL_VENDOR, Candidate, find_candidates
 from .discovery_model import build_known_fleet, discovery_enabled, router_data_of
 
 _LOGGER = logging.getLogger(__name__)
@@ -45,6 +50,8 @@ DISCOVERY_SIGNAL = "signal"
 
 # Seconds until the same candidate is handed over again; the last one repeats.
 RETRY_DELAYS = (300, 900, 3600, 21600)
+VENDOR_RETRY_DELAYS = (900, 86400)
+VENDOR_PER_SCAN = 3
 # How long after the start the scout waits for routers that are not loaded.
 STARTUP_WAIT = 600
 
@@ -113,21 +120,31 @@ class DiscoveryScout:
         if not sources:
             return
         waiting_names = {str(getattr(e, "title", "")).lower() for e in waiting}
+        vendor_budget = VENDOR_PER_SCAN
         for cand in find_candidates(sources, build_known_fleet(entries)):
             name = cand.name.lower()
             if name in waiting_names and not name.startswith("openwrt"):
                 continue  # one of our own, currently offline
+            by_vendor = cand.signal == SIGNAL_VENDOR
+            if by_vendor and not vendor_budget:
+                continue
             if self._due(cand, now):
+                vendor_budget -= by_vendor
                 self._start_flow(cand)
 
     def _due(self, cand: Candidate, now: float) -> bool:
         """Whether to hand ``cand`` over now; notes when the next try is due."""
-        last = self._reported.get(cand.key)
+        delays, key = RETRY_DELAYS, cand.key
+        if cand.signal == SIGNAL_VENDOR:
+            # Per address: a device with several must not start over each time
+            # another one of them shows up in the ARP tables.
+            delays, key = VENDOR_RETRY_DELAYS, f"{SIGNAL_VENDOR}:{cand.key}:{cand.ip}"
+        last = self._reported.get(key)
         tries = last.tries if last is not None and last.ip == cand.ip else 0
         if last is not None and tries and now < last.next_at:
             return False
-        delay = RETRY_DELAYS[min(tries, len(RETRY_DELAYS) - 1)]
-        self._reported[cand.key] = _Report(cand.ip, tries + 1, now + delay)
+        delay = delays[min(tries, len(delays) - 1)]
+        self._reported[key] = _Report(cand.ip, tries + 1, now + delay)
         return True
 
     def _start_flow(self, cand: Candidate) -> None:

@@ -94,6 +94,9 @@ Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe 
 
 Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur lesend.
 
+- [ ] **Erkennung über den Hersteller an der echten Anlage ansehen** (docs/discovery.md): Nach dem nächsten Einspielen soll der
+  neue Test-Router (umbenannt, feste Adresse, am Switch ohne LLDP) von selbst unter „Entdeckt“ stehen, und sonst nichts Neues.
+  Bisher nur mit simulierten Daten geprüft.
 - [ ] **Router ersetzen, erster Lauf auf einem echten Gerät** (docs/replace-router.md). Es gibt zurzeit keinen übrigen Router
   (2026-12-28); laufende Router werden dafür nicht benutzt. Es bleibt gesperrt, bis einmal wirklich einer ersetzt wird, dann mit Ja
   des Nutzers. Nur so zu prüfen: ein anderes Modell mit anderen Buchsen und Funkmodulen, Radar-Wartezeit im 5-GHz-Band, PPPoE oder
