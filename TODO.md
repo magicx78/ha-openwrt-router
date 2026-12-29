@@ -22,7 +22,7 @@ Nutzers, in einem eigenen Pull-Request:
 | Adressbereich, Optionen und Verteiler ändern (DHCP) | Eine kleine Änderung an einem Router und zurück; feste Adressen sind frei |
 | Internet-Pause je Gerät | Abnahme am Hauptrouter |
 | Router ersetzen | erster Lauf auf einem echten Gerät; in der virtuellen Maschine ist der ganze Weg geprüft |
-| Selbstheilung | erste automatische Reparatur am Test-Router belegen, dann die übrigen einzeln |
+| Selbstheilung | am Test-Router belegt, jetzt die übrigen einzeln freigeben |
 
 > Abgehakt wird nur, was im Code oder durch eine dokumentierte Prüfung belegt ist. „Teil A“ meint
 > `docs/plans/2026-12-21-pruefergebnis-teil-a.md` (Prüfung an der echten Instanz mit 1.59.10, 2026-12-21).
@@ -202,13 +202,7 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   sieben Tagen 1,0 Abbrüche je 100 Client-Stunden, die anderen Access Points am Kabel 1,5 bis 8,0. Das spricht
   für Übernehmen; ein Vergleich mit ap2 vor dem Test fehlt. Befund und
   Vorschläge: `docs/plans/2026-12-21-schwache-wlan-signale.md`. (Feldprüfung 2026-12-21)
-- [ ] **Erste automatische Reparatur an ap5 belegen:** eine Störung von dnsmasq, genau ein Neustart, Nachprüfung
-  `verified_repaired_by_action`. Eingeschaltet seit 2026-12-28. Erste absichtliche Störung am 2026-12-28: erkannt,
-  aber nicht repariert (zwei Router ohne belegten Platz, dazu eine offene Sicherheitswarnung). Das erste ist behoben.
-  Am 2026-12-29 hielt ein einzelnes Gerät mit schwachem Empfang am Gateway die Automatik an, ebenfalls behoben. Lauf mit
-  Ja des Nutzers vom 2026-12-29, sobald das eingespielt oder das Gateway ruhig ist. Rückweg: „Nur zuschauen“.
-  (Self-Healing-Automatik)
-- [ ] **Danach ap2, ap3 und ap4 einzeln freigeben,** zuletzt beide Riegel in einem eigenen Pull-Request.
+- [ ] **ap3, ap2 und ap4 einzeln freigeben,** jeder nur mit Ja des Nutzers, zuletzt beide Riegel in einem eigenen Pull-Request.
   Auf ap6 und ap7 ist dnsmasq bewusst aus. (Self-Healing-Automatik)
 - [ ] **Roter Hinweis bei gesperrter Vorabprüfung** im echten Tab ansehen (nur bei offenem Riegel
   sichtbar). (1.59.8 (Self-Healing Info-Vorfälle am Uplink #154))

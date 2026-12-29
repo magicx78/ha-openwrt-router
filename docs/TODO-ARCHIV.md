@@ -530,6 +530,9 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
   Störung). Er läuft auf den nicht freigegebenen Routern weiter. (Self-Healing-Automatik)
 - [x] **Automatik an ap5 eingeschaltet** (2026-12-28, 00:11 UTC, nach dem OpenWrt-Update). Erste Nacht ruhig: dnsmasq
   läuft, keine Reparatur, keine Sperre; die Einstellung hat mehrere Neustarts von Home Assistant überstanden.
+- [x] **Erste automatische Reparatur an echter Hardware** (ap5, 2026-12-29, 1.82.3): dnsmasq absichtlich zum Absturz
+  gebracht, nach 12,5 Minuten genau ein Neustart durch Home Assistant, Nachprüfung `verified_repaired_by_action`. Zwei
+  frühere Versuche scheiterten an zu strengen Regeln, beide behoben (docs/self-healing.md, 19.6).
 - [x] **Eine Wahl für alle Router** in „Einfach“ und „Experte“, Automatik und Probelauf gebaut, mit
   simulierten Routern und im Browser geprüft, beide Riegel zu.
 - [x] **Am echten Panel angesehen (1.62.0, 2026-12-27):** Karte „Selbstheilung“ in „Einfach“, Abschnitt
