@@ -146,11 +146,10 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 - [ ] **Geräte am besten Router: nach dem Einspielen ansehen.** Erscheinen die am 2026-12-28 gemessenen Fälle (ein
   Smart Display zwischen ap3 und Gateway, ein Handy an ap5)? Passt der Startwert von 20 Anmeldungen in
   24 Stunden? (Geräte am besten Router)
-- [ ] **Router-Wechsel nach den Anpassungen beobachten:** Bleibt der usteer-Fehler auf ap4 nach dem nächsten Neustart
-  des WLANs weg? Das Handy an ap5 meldete sich in 13 Minuten noch 28-mal an (vorher 46-mal), überall mit schwachem
-  Empfang (−74 bis −86 dBm). Das Smart Display hängt im IoT-Netz, das usteer auf ap3 nicht steuert, und blieb nach einem
-  Neustart zehn Minuten ruhig. Springt es wieder: DTIM und U-APSD dort an das Gateway angleichen, nur mit Ja des
-  Nutzers. Erst danach über die Schwelle −78 dBm entscheiden. (Geräte am besten Router)
+- [ ] **Smart Display im IoT-Netz (5 GHz) meldet sich weiter in Schüben neu an:** 20-mal in neun Stunden am 2026-12-29,
+  je etwa 20 Sekunden weg, bei sehr gutem Empfang (−56 dBm). Der Versuch mit DTIM 1 und ohne U-APSD an ap3 half nicht;
+  das Zurückstellen wartet auf ein Ja des Nutzers. Nächster Versuch: das Gerät ins IoT-WLAN auf 2,4 GHz
+  nehmen. (Geräte am besten Router)
 - [ ] **Geräte am besten Router, automatischer Teil:** Hängt ein Gerät lange am schlechteren Router, könnte die Integration
   es selbst zum Wechsel auffordern (802.11v), ab Werk aus, mit Grenze je Tag. Vorher an einem Testgerät prüfen;
   Geräte ohne 802.11v müssten getrennt werden und landen dann nicht sicher am besseren Router. (Geräte am besten Router)

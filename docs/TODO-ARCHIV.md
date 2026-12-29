@@ -168,6 +168,9 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
 - [x] Lücken an drei Routern geschlossen, mit Ja des Nutzers, nach jedem Schritt nachgemessen (2026-12-28): usteer auf ap4
   neu gestartet (nennt auf 2,4 GHz jetzt die richtigen Nachbarn), usteer auf ap3 nur für das Haupt-WLAN
   eingerichtet (die anderen Router sehen ap3), Haupt-WLAN an ap5 auf 5 GHz nur noch auf Kanal 100. Kein Gerät verloren.
+- [x] Nachmessung nach 24 Stunden (2026-12-29, nur gelesen): Das Handy meldete sich nachts gar nicht und am Morgen nur
+  vereinzelt neu an (am Vortag 46-mal in 13 Minuten vor und 28-mal nach den Anpassungen). usteer auf ap4 nennt
+  auch nach einem Router-Neustart die richtigen Netze. Die Schwelle −78 dBm bleibt deshalb, wie sie ist.
 
 ### Sorgenkinder (2026-12-28, docs/trouble-devices.md)
 
