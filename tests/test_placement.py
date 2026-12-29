@@ -37,6 +37,7 @@ class Fleet:
         self.heard: dict[tuple[str, str], Any] = {}
         self.usteer: Any = {}
         self.others: list[dict[str, Any]] = []
+        self.rates: dict[str, Any] = {}
 
     def clock(self) -> float:
         return self.now
@@ -51,6 +52,7 @@ class Fleet:
             return {"results": []}
         signal, inactive, joined = got
         row = {"signal": signal, "inactive": inactive, "connected_time": joined}
+        row.update(self.rates)
         return {"results": [{"mac": PHONE.upper(), **row}, *self.others]}
 
     def entry(self, name: str, host: str) -> Any:
@@ -135,9 +137,11 @@ async def test_administrators_only_also_for_reading(home) -> None:
         ("room", {"mac": PHONE, "name": "Bad"}),
         ("near", {"id": "a", "near": None}),
         ("remove", {"id": None}),
+        ("address", {"address": PHONE}),
     ):
         response = await home.post(f"{pl.URL}/{path}", json=body, headers=USER)
         assert response.status == 403
+    assert (await home.get(f"{pl.URL}/load?bytes=9", headers=USER)).status == 403
     assert home.fleet.calls == []
 
 
@@ -409,3 +413,74 @@ async def test_changing_routers_all_the_time_is_judged_by_what_was_heard(home) -
     await hop([-55, -60, -58, -57])  # between two good routers all is well
     room = await unsteady(home, "Diele")
     assert (room["lost"], room["quality"]) == (False, "good")
+
+
+async def test_the_phone_by_its_typed_address(home) -> None:
+    """An IP address is looked up in memory, a MAC is taken as it is."""
+
+    async def typed(text: Any) -> tuple[int, dict[str, Any]]:
+        response = await home.post(
+            f"{pl.URL}/address", json={"address": text}, headers=ADMIN
+        )
+        return response.status, await response.json()
+
+    old = "02:00:00:00:00:0c"
+    known = {old.upper(): {"ip": "192.0.2.50"}, PHONE.upper(): {"ip": "192.0.2.50"}}
+    join(home, 0, PHONE)
+    with patch.object(pl, "_known_devices", return_value=known):
+        # Two leases name the address: the device in the Wi-Fi is meant.
+        assert await typed(" 192.0.2.50 ") == (200, {"mac": PHONE})
+        assert (await typed("192.0.2.51"))[0] == 404
+    assert await typed("02-00-00-00-00-0B") == (200, {"mac": PHONE})
+    for bad in ("", "iPhone", "192.0.2", "01:00:5e:00:00:01", 5):
+        assert (await typed(bad))[0] == 400
+    assert home.fleet.calls == []
+
+
+async def test_a_reading_names_the_wifi_and_the_link_rate(home) -> None:
+    home.fleet.heard["gateway", "phy1-ap0"] = (-50, 10, 5)
+    answer = await sample(home)
+    assert (answer["ssid"], answer["down_mbps"], answer["up_mbps"]) == (
+        "Beispiel",
+        None,
+        None,
+    )
+    home.fleet.rates = {"tx": {"rate": 866700}, "rx": {"rate": 6000}}
+    answer = await sample(home)
+    assert (answer["down_mbps"], answer["up_mbps"]) == (867, 6)
+
+
+async def test_the_timed_download_has_a_limit_and_asks_no_router(home) -> None:
+    for asked, got in (("1", 1), ("100000", 100000), ("99999999", pl.LOAD_MAX_BYTES)):
+        response = await home.get(f"{pl.URL}/load?bytes={asked}", headers=ADMIN)
+        assert (response.status, len(await response.read())) == (200, got)
+        assert response.headers["Cache-Control"] == "no-store"
+    for bad in ("-1", "x", "", "1234567890"):
+        response = await home.get(f"{pl.URL}/load?bytes={bad}", headers=ADMIN)
+        assert response.status == 400
+    assert home.fleet.calls == []
+
+
+async def test_a_room_keeps_what_was_timed_and_what_was_before(home) -> None:
+    home.fleet.heard["gateway", "phy1-ap0"] = (-80, 10, 5)
+    await sample(home, 6)
+    body = {"mac": PHONE, "name": "Bad", "speed_mbps": 41.26, "ping_ms": 9}
+    response = await home.post(f"{pl.URL}/room", json=body, headers=ADMIN)
+    room = (await response.json())["rooms"][0]
+    assert (room["speed_mbps"], room["ping_ms"], room["jitter_ms"]) == (41.3, 9.0, None)
+    assert room["before"] is None and "change" not in room
+    home.fleet.heard["gateway", "phy1-ap0"] = (-60, 10, 5)
+    await sample(home, 6)
+    room = (await (await keep(home, "Bad")).json())["rooms"][0]
+    assert (room["signal"], room["before"]["signal"], room["change"]) == (
+        -60,
+        -80,
+        "better",
+    )
+    assert (room["before"]["quality"], room["before"]["speed_mbps"]) == ("poor", 41.3)
+    assert room["speed_mbps"] is None
+    for bad in (-1, "5", True, 1e9):
+        response = await home.post(
+            f"{pl.URL}/room", json={**body, "ping_ms": bad}, headers=ADMIN
+        )
+        assert response.status == 400

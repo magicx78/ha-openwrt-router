@@ -36,6 +36,9 @@ Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe 
   einer Stelle mit sehr schwachem WLAN ab. Jetzt soll dort „Kein stabiles WLAN“ stehen, und der Rundgang nach einem Wechsel
   der App weitergehen. Bisher nur mit simulierten Routern geprüft. Dazu: Passt „schwach“ zu dem, was man im Raum merkt?
   (Hilfe beim Aufstellen)
+- [ ] **Rundgang mit Live-Werten am echten Handy ansehen** (docs/router-placement.md): Durchsatz, Antwortzeit und Jitter beim
+  Laufen, Verbindung in Mbit/s, Handy von Hand eintragen, einen Raum zweimal messen. Passt der Durchsatz ungefähr zu einer
+  anderen Mess-App? Bisher nur im Browser mit nachgestellter Leitung geprüft. (Hilfe beim Aufstellen)
 - [ ] **Netz-Ampel beim nächsten echten Ausfall ansehen:** Werden die Lampen gelb oder rot, und ist danach alles wieder
   wie vorher? (Netz-Ampel)
 - [ ] **Notfallblatt vom iPad und Handy drucken** (docs/emergency-sheet.md): im Browser mit „Drucken“, in der

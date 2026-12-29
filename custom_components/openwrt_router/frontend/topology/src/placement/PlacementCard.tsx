@@ -4,11 +4,14 @@
  * "Experte" shows the same card with levels, routers and bands.
  */
 
-import React, { useState } from 'react';
+import React, { useRef, useState } from 'react';
 import type { Found, Overview, PlacementApi, Room, Sample, WalkDevice } from './placementApi';
 import {
-  QUALITY_TONE, QUALITY_WORD, adviceText, bandText, deviceName, deviceWhere, foundText, joinNames, keptText, neighbours, receptionText, placementHead, sampleHint, sortedRooms,
+  QUALITY_TONE, QUALITY_WORD, adviceText, bandText, changeText, deviceName, deviceWhere, foundText, joinNames, keptText, linkText, neighbours, receptionText, placementHead, sampleHint, sortedRooms, tempoText,
 } from './placementModel';
+import { TempoPanel } from './TempoPanel';
+import { tempoSince, type TempoPoint } from './tempo';
+import { useTempo } from './useTempo';
 import { useWalk } from './useWalk';
 
 const SIGN = { ok: '✓', warn: '!', bad: '✕', unknown: '?' } as const;
@@ -24,8 +27,10 @@ export function LiveLevel({ sample, expert }: { sample: Sample | null; expert: b
       <div className="place-live__bar" aria-hidden="true"><span style={{ width: `${width}%` }} /></div>
       <div className="simple-note">{sampleHint(sample)}</div>
       {known && (
-        <div className="simple-note">
-          Verbunden mit {sample.router}{expert && ` · ${sample.signal} dBm · ${bandText(sample.band)}`}
+        <div className="place-live__facts">
+          <div>Verbunden mit {sample.router}{expert && ` · ${sample.signal} dBm · ${bandText(sample.band)}`}</div>
+          {sample.ssid && <div>{`WLAN: ${sample.ssid}`}</div>}
+          {linkText(sample) && <div>{linkText(sample)}</div>}
         </div>
       )}
     </div>
@@ -47,13 +52,43 @@ function DeviceButtons({ devices, onChoose }: { devices: WalkDevice[]; onChoose:
   );
 }
 
+/** The phone by hand: its own settings show the address. */
+export function AddressForm({ onEnter }: { onEnter: (address: string) => Promise<string | null> }) {
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const typed = text.trim();
+  const send = async () => {
+    setBusy(true);
+    const failed = await onEnter(typed);
+    // Without an error the picker is gone by now.
+    setError(failed);
+    setBusy(false);
+  };
+  return (
+    <details className="place-others">
+      <summary>Handy nicht dabei? Von Hand eintragen</summary>
+      <div className="simple-note">Die Adresse steht am Handy. iPhone und iPad: Einstellungen, WLAN, das „i“ neben deinem WLAN, dort „IP-Adresse“. Android: Einstellungen, WLAN, dein WLAN antippen, dort „IP-Adresse“.</div>
+      <form onSubmit={e => { e.preventDefault(); if (typed && !busy) void send(); }}>
+        <label className="place-field">
+          IP-Adresse oder WLAN-Adresse (MAC)
+          <input type="text" autoComplete="off" autoCapitalize="off" spellCheck={false} maxLength={45} value={text} disabled={busy} placeholder="192.168.1.23" onChange={e => { setText(e.target.value); setError(null); }} />
+        </label>
+        {error && <div className="guest-error" role="status">{error}</div>}
+        <button type="submit" className="simple-link btn-go" disabled={busy || !typed}>Dieses Handy nehmen</button>
+      </form>
+    </details>
+  );
+}
+
 /** "Which device is in your hand?" without a single MAC address to know. */
-export function DevicePicker({ devices, found, finding, onFind, onChoose }: {
+export function DevicePicker({ devices, found, finding, onFind, onChoose, onEnter }: {
   devices: WalkDevice[];
   found: Found | null;
   finding: boolean;
   onFind: () => void;
   onChoose: (mac: string) => void;
+  onEnter: (address: string) => Promise<string | null>;
 }) {
   const phones = devices.filter(d => d.group !== 'other');
   const others = devices.filter(d => d.group === 'other');
@@ -75,6 +110,7 @@ export function DevicePicker({ devices, found, finding, onFind, onChoose }: {
           {found.devices.length > 0 && <DeviceButtons devices={found.devices} onChoose={onChoose} />}
         </div>
       )}
+      <AddressForm onEnter={onEnter} />
       {others.length > 0 && (
         <details className="place-others">
           <summary>Alle anderen Geräte im WLAN ({others.length})</summary>
@@ -95,6 +131,7 @@ export function RoomRow({ room, rooms, expert, busy, onNear, onAgain, onRemove }
   onAgain?: () => void;
   onRemove: () => void;
 }) {
+  const change = changeText(room, expert);
   const next = room.quality === 'poor' && room.confirmed ? neighbours(room, rooms) : [];
   return (
     <li className={`place-room simple-tone--${QUALITY_TONE[room.quality]}`}>
@@ -106,10 +143,17 @@ export function RoomRow({ room, rooms, expert, busy, onNear, onAgain, onRemove }
             {receptionText(room)}{room.router && ` · ${room.router}`}
             {expert && !room.lost && ` · ${room.signal} dBm · ${bandText(room.band)}`}
           </span>
+          {tempoText(room) && <span className="simple-device__sub">{tempoText(room)}</span>}
         </span>
         {onAgain && <button type="button" className="simple-link" disabled={busy} aria-label={`${room.name} noch einmal messen`} onClick={onAgain}>Neu messen</button>}
         <button type="button" className="simple-link" disabled={busy} aria-label={`${room.name} löschen`} onClick={onRemove}>Löschen</button>
       </div>
+      {change && (
+        <div className={`place-change place-change--${room.change}`}>
+          <div className="place-change__title">{change.title}</div>
+          <div>{change.from}</div>
+        </div>
+      )}
       {next.length > 0 && (
         <label className="place-field">
           Welcher gemessene Raum liegt direkt daneben?
@@ -155,9 +199,12 @@ export function KeptLine({ kept, rooms, walking }: { kept: string[]; rooms: Room
 }
 
 export function PlacementCard({ api, expert = false, initial = null }: { api: PlacementApi; expert?: boolean; initial?: Overview | null }) {
-  const walk = useWalk(api, initial);
+  const latest = useRef<TempoPoint[]>([]);
+  const walk = useWalk(api, initial, since => (latest.current.length > 0 ? tempoSince(latest.current, since) : undefined));
   const [name, setName] = useState('');
   const { data, sample, walking, measuring } = walk;
+  const heard = sample?.status === 'ok';
+  const tempo = useTempo(api, walking && walk.device !== null, heard, latest);
   if (data === null) return null;
   const head = placementHead(data);
   const busy = measuring !== null;
@@ -188,7 +235,7 @@ export function PlacementCard({ api, expert = false, initial = null }: { api: Pl
       {walking && (
         <div className="place-walk">
           {walk.device === null
-            ? <DevicePicker devices={data.devices} found={walk.found} finding={walk.finding} onFind={walk.find} onChoose={walk.choose} />
+            ? <DevicePicker devices={data.devices} found={walk.found} finding={walk.finding} onFind={walk.find} onChoose={walk.choose} onEnter={walk.enter} />
             : (
               <>
                 <div className="place-chosen">
@@ -217,6 +264,7 @@ export function PlacementCard({ api, expert = false, initial = null }: { api: Pl
               {walk.slow && <div className="simple-note">Das dauert länger als sonst. Lass den Bildschirm an und bleib am selben Platz: Klappt es nicht, speichert die Karte gleich, dass hier kein stabiles WLAN ist.</div>}
             </div>
           )}
+          {walk.device !== null && <TempoPanel points={tempo.points} on={tempo.on} ready={heard} onToggle={tempo.toggle} />}
           <button type="button" className="simple-link" onClick={walk.stop}>Rundgang beenden</button>
         </div>
       )}

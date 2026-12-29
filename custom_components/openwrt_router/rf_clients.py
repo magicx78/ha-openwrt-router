@@ -356,6 +356,8 @@ class AssocCounters:
     signal_dbm: int | None
     noise_dbm: int | None
     tx_rate_kbps: int | None
+    # Rate of the last frames received from the station, kbit/s.
+    rx_rate_kbps: int | None = None
 
 
 def _whole(value: Any) -> int | None:
@@ -369,6 +371,8 @@ def _whole(value: Any) -> int | None:
 def _station(entry: dict[str, Any]) -> AssocCounters:
     tx = entry.get("tx")
     tx = tx if isinstance(tx, dict) else {}
+    rx = entry.get("rx")
+    rx = rx if isinstance(rx, dict) else {}
     noise = _whole(entry.get("noise"))
     return AssocCounters(
         tx_packets=_whole(tx.get("packets")),
@@ -379,6 +383,7 @@ def _station(entry: dict[str, Any]) -> AssocCounters:
         signal_dbm=_whole(entry.get("signal")),
         noise_dbm=noise if noise else None,
         tx_rate_kbps=_whole(tx.get("rate")),
+        rx_rate_kbps=_whole(rx.get("rate")),
     )
 
 

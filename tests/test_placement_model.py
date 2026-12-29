@@ -150,3 +150,24 @@ def test_the_unsteady_level_goes_across_access_points() -> None:
     assert pm.unsteady_level(values, 90) is None
     values.append(reading(85, -84, router_id="dach"))
     assert pm.unsteady_level(values, 90) == -84
+
+
+def test_before_and_after_only_from_a_real_step_on() -> None:
+    def kept(signal: int, **extra) -> pm.Room:
+        return pm.Room("a", "Bad", signal, "e1", "Gateway", "5g", 1.0, True, **extra)
+
+    def change(old: pm.Room, new: pm.Room) -> str:
+        return pm.with_room([old], new)[0].as_dict()["change"]
+
+    assert change(kept(-80), kept(-75)) == pm.BETTER
+    assert change(kept(-75), kept(-79)) == pm.SAME
+    assert change(kept(-60), kept(-65)) == pm.WORSE
+    assert change(kept(-100, lost=True), kept(-85)) == pm.BETTER
+    assert change(kept(-70), kept(-100, lost=True)) == pm.WORSE
+    assert change(kept(-100, lost=True), kept(-100, lost=True)) == pm.SAME
+    twice = pm.with_room(pm.with_room([kept(-80)], kept(-60)), kept(-61))[0]
+    assert twice.before is not None and twice.before.signal == -60
+    assert pm.room_from_store(pm.asdict(twice)) == twice
+    assert pm.room_from_store({**pm.asdict(twice), "before": {"signal": "x"}}) == (
+        pm.replace(twice, before=None)
+    )

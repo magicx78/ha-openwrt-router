@@ -7,8 +7,8 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { TopologyFetchError } from '../api';
-import type { Found, Overview, PlacementApi, Sample } from './placementApi';
-import { placementError } from './placementModel';
+import type { Found, Overview, PlacementApi, Sample, Tempo } from './placementApi';
+import { addressError, placementError } from './placementModel';
 import { MAX_WALK_MS, loadWalk, saveWalk } from './walkStore';
 
 export const PAUSE_MS = 1000;
@@ -21,7 +21,7 @@ const statusOf = (err: unknown): number | null => (err instanceof TopologyFetchE
 /** Nobody answered, as opposed to a refusal: worth another try. */
 const unanswered = (status: number | null): boolean => status === null || status >= 500;
 
-export function useWalk(api: PlacementApi, initial: Overview | null) {
+export function useWalk(api: PlacementApi, initial: Overview | null, tempoSince: (since: number) => Tempo | undefined) {
   const [before] = useState(() => loadWalk());
   const [data, setData] = useState<Overview | null>(initial);
   const [status, setStatus] = useState<number | null>(null);
@@ -42,6 +42,10 @@ export function useWalk(api: PlacementApi, initial: Overview | null) {
   const measuringRef = useRef<string | null>(measuring);
   const pendingRef = useRef<string[]>(pending);
   const spent = useRef(0);
+  /** Since when the present room is measured. */
+  const since = useRef(Date.now());
+  const tempoRef = useRef(tempoSince);
+  tempoRef.current = tempoSince;
   const until = useRef(before?.until ?? 0);
   const restart = useRef(true);
   const alive = useRef(true);
@@ -93,8 +97,20 @@ export function useWalk(api: PlacementApi, initial: Overview | null) {
     }
   };
 
+  /** The phone by the address its own settings show; an error stays at the field. */
+  const enter = async (address: string): Promise<string | null> => {
+    try {
+      const { mac: next } = await api.address(address);
+      if (alive.current) { setSample(null); setFound(null); setMac(next); setError(null); }
+      return null;
+    } catch (err) {
+      return addressError(statusOf(err));
+    }
+  };
+
   const finish = useCallback((room: string | null) => {
     spent.current = 0;
+    since.current = Date.now();
     measuringRef.current = room;
     setMeasuring(room);
     setSlow(false);
@@ -152,8 +168,9 @@ export function useWalk(api: PlacementApi, initial: Overview | null) {
         const room = measuringRef.current;
         // A tap during this request began a new room: its readings count from the next one on.
         if (room !== null && !restart.current && next.samples >= next.needed) {
+          const tempo = tempoRef.current(since.current);
           finish(null);
-          if (await change(() => api.keep(device, room), 'keep')) keptRoom(room);
+          if (await change(() => api.keep(device, room, tempo), 'keep')) keptRoom(room);
         }
       } catch (err) {
         if (stopped) return;
@@ -195,6 +212,7 @@ export function useWalk(api: PlacementApi, initial: Overview | null) {
 
   return {
     data, status, error, device, walking, sample, measuring, slow, kept, pending, found, finding,
+    enter,
     find: () => void find(),
     choose: (next: string) => { setSample(null); setFound(null); setMac(next); },
     forget: () => { setSample(null); setFound(null); setMac(''); void change(() => api.load()); },
