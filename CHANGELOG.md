@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.82.2] - 2026-12-29
+
 ### Changed
 
 - **Knöpfe und Schalter im Panel wieder kleiner:** Das neue Aussehen bleibt, die Größe passt jetzt zum Text daneben, wie vor
