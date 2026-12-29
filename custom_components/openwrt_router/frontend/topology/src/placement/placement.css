@@ -53,3 +53,22 @@
 .place-chosen .simple-link { margin-top: 0; }
 .place-kept { margin: 12px 0 4px; padding: 12px 14px; border-left: 4px solid var(--acid); background: var(--surface-hover); font-size: 16px; line-height: 1.45; color: var(--text-strong); }
 .place-kept--none { border-left-color: var(--warn); }
+.place-live__facts { margin-top: 10px; font-size: 15px; line-height: 1.5; color: var(--text-primary); overflow-wrap: anywhere; }
+.place-tempo { margin: 16px 0; padding: 16px; border: 1px solid var(--border-strong); border-radius: var(--radius-xs); }
+.place-tempo__switch { display: flex; align-items: center; gap: 10px; min-height: 32px; font-size: 16px; color: var(--text-strong); cursor: pointer; }
+.place-tempo__row { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-top: 12px; }
+.place-tempo__name { font-size: 15px; color: var(--text-secondary); }
+.place-tempo__value { font-size: 22px; font-weight: 600; color: var(--text-strong); font-variant-numeric: tabular-nums; }
+.place-chart { margin: 4px 0 0; }
+.place-chart svg { display: block; width: 100%; height: 72px; overflow: visible; }
+.place-chart__top, .place-chart figcaption { font-size: 12px; color: var(--text-secondary); }
+.place-chart__top { margin-bottom: 4px; }
+.place-chart figcaption { display: flex; justify-content: space-between; margin-top: 4px; }
+.place-chart__grid { stroke: var(--border-strong); stroke-width: 1; vector-effect: non-scaling-stroke; opacity: 0.6; }
+.place-chart__line { fill: none; stroke: var(--acid); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; vector-effect: non-scaling-stroke; }
+.place-chart__line--dot { stroke-width: 8; }
+.place-chart__area { fill: var(--acid); opacity: 0.12; }
+.place-change { margin: 8px 0 0; padding: 8px 12px; border-left: 4px solid var(--border-strong); background: var(--surface-hover); font-size: 14px; line-height: 1.45; color: var(--text-secondary); overflow-wrap: anywhere; }
+.place-change--better { border-left-color: var(--acid); }
+.place-change--worse { border-left-color: var(--warn); }
+.place-change__title { font-weight: 600; color: var(--text-strong); }

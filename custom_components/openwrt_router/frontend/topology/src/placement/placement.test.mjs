@@ -15,7 +15,7 @@ let M;
 before(async () => {
   mkdirSync(dirname(outFile), { recursive: true });
   await build({
-    stdin: { contents: "export * from './PlacementCard'; export * from './placementModel'; export * from './placementApi'; export * from './walkStore';", resolveDir: here, loader: 'ts' },
+    stdin: { contents: "export * from './PlacementCard'; export * from './placementModel'; export * from './placementApi'; export * from './walkStore'; export * from './tempo'; export * from './TempoPanel';", resolveDir: here, loader: 'ts' },
     bundle: true, format: 'esm', platform: 'node', jsx: 'automatic', outfile: outFile, logLevel: 'silent',
     external: ['react', 'react-dom'], define: { 'import.meta.env.DEV': 'false' },
   });
@@ -85,7 +85,8 @@ test('requests go to the placement routes', async () => {
   await client.load();
   await client.find();
   await client.sample('m1', true);
-  await client.keep('m1', 'Bad');
+  await client.keep('m1', 'Bad', { speed_mbps: 210, ping_ms: 4, jitter_ms: null });
+  await client.address('192.0.2.7');
   await client.unsteady('m1', 'Laube');
   await client.near('a', null);
   await client.remove(null);
@@ -93,7 +94,8 @@ test('requests go to the placement routes', async () => {
     ['GET', 'openwrt_router/placement', undefined],
     ['POST', 'openwrt_router/placement/find', {}],
     ['POST', 'openwrt_router/placement/sample', { mac: 'm1', restart: true }],
-    ['POST', 'openwrt_router/placement/room', { mac: 'm1', name: 'Bad' }],
+    ['POST', 'openwrt_router/placement/room', { mac: 'm1', name: 'Bad', speed_mbps: 210, ping_ms: 4, jitter_ms: null }],
+    ['POST', 'openwrt_router/placement/address', { address: '192.0.2.7' }],
     ['POST', 'openwrt_router/placement/room', { mac: 'm1', name: 'Laube', unsteady: true }],
     ['POST', 'openwrt_router/placement/near', { id: 'a', near: null }],
     ['POST', 'openwrt_router/placement/remove', { id: null }],
@@ -107,7 +109,7 @@ test('the phone is found without knowing its address: phones first, the rest fol
     device('02:00:00:00:00:23', null),
     device('00:00:5e:00:53:01', 'Lampe', { group: 'other', private: false }),
   ];
-  const picker = extra => html(M.DevicePicker, { devices, found: null, finding: false, onFind: noop, onChoose: noop, ...extra });
+  const picker = extra => html(M.DevicePicker, { devices, found: null, finding: false, onFind: noop, onChoose: noop, onEnter: noop, ...extra });
   const page = picker();
   assert.match(page, /iPhone<[^]*am Router Gateway, Empfang gut[^]*iPhone<[^]*am Router Dach, Empfang schwach[^]*Gerät ohne Namen \(…00:23\)[^]*<details[^]*Lampe/);
   assert.doesNotMatch(page, /02:00:00|<select|Privat-MAC/);
@@ -158,4 +160,71 @@ test('a walk survives a reload, an old or broken one does not come back', () => 
 test('a request without an answer ends by itself', async () => {
   await assert.rejects(M.withTimeout(new Promise(() => {}), 5), err => err.status === null);
   assert.equal(await M.withTimeout(Promise.resolve(1), 5), 1);
+});
+
+test('answer time, jitter and speed from timed requests', async () => {
+  const times = [90, 4, 6, 4, 8, 4];
+  const sizes = [];
+  const slow = { timed: async bytes => { sizes.push(bytes); return bytes === 1 ? { bytes, ms: times.shift() } : { bytes, ms: 104 }; } };
+  const point = await M.probe(slow, 1_000_000, 0);
+  // The first answer (90 ms: the phone's radio was asleep) does not count.
+  assert.deepEqual([point.ping, point.jitter, point.speed], [4, 3, 80]);
+  assert.equal(sizes.length, 7);
+  const gone = await M.probe({ timed: async () => { throw new Error('gone'); } }, 1, 0);
+  assert.deepEqual([gone.ping, gone.jitter, gone.speed], [null, null, null]);
+  assert.equal(M.speedOf(100, 50, 1), null);
+  // A late ping never makes a download look endlessly fast.
+  assert.equal(M.speedOf(1_000_000, 90, 89), 266.7);
+});
+
+test('a download stays short and within the limit at any speed', () => {
+  assert.equal(M.nextSize(80, 1), 2_500_000);
+  assert.equal(M.nextSize(900, 1), M.MAX_BYTES);
+  assert.equal(M.nextSize(0.5, M.MAX_BYTES), M.MIN_BYTES);
+  assert.equal(M.nextSize(null, M.MAX_BYTES), M.MAX_BYTES / 2);
+});
+
+test('a room gets the medians of its own time only', () => {
+  const at = (t, speed, ping = 5) => ({ at: t, speed, ping, jitter: 1 });
+  assert.deepEqual(M.tempoSince([at(1, 900), at(10, 100), at(11, 120), at(12, null, null)], 10), { speed_mbps: 110, ping_ms: 5, jitter_ms: 1 });
+  assert.deepEqual(M.tempoSince([at(1, 900)], 10), { speed_mbps: null, ping_ms: null, jitter_ms: null });
+});
+
+test('the chart shows one minute and leaves gaps open', () => {
+  const p = (at, speed) => ({ at, speed, ping: 5, jitter: 1 });
+  const { lines, top } = M.chartLines([p(-1, 900), p(30_000, 100), p(40_000, null), p(60_000, 150)], 'speed', 60_000, 300, 100);
+  assert.deepEqual([lines, top], [[['150.0,50.0'], ['300.0,25.0']], 200]);
+  assert.deepEqual([M.niceTop([]), M.niceTop([3]), M.niceTop([301]), M.niceTop([1000])], [1, 5, 500, 1000]);
+});
+
+test('nothing is timed over the mobile network, and the panel says so', () => {
+  const points = [{ at: 1000, speed: 210.4, ping: 3.2, jitter: 1.1 }];
+  const panel = extra => html(M.TempoPanel, { points, on: true, ready: true, onToggle: noop, now: 1000, ...extra });
+  assert.match(panel(), /210 Mbit\/s[^]*3,2 ms[^]*1,1 ms/);
+  assert.match(panel({ ready: false }), /Pause[^]*keine mobilen Daten/);
+  assert.doesNotMatch(panel({ ready: false }), /210 Mbit/);
+  assert.doesNotMatch(panel({ on: false }), /Durchsatz/);
+  assert.equal(M.loadTempoOn('beispiel.ui.nabu.casa'), false);
+  assert.equal(M.loadTempoOn('192.0.2.1'), true);
+});
+
+test('Wi-Fi, router and link rate are named while walking', () => {
+  const live = extra => html(M.LiveLevel, { sample: { status: 'ok', signal: -50, quality: 'good', router: 'Gateway', band: '5g', samples: 1, needed: 6, ...extra }, expert: false });
+  assert.match(live({ ssid: 'Beispiel', down_mbps: 866, up_mbps: 780 }), /Gateway[^]*WLAN: Beispiel[^]*866 Mbit\/s zum Handy, 780 Mbit\/s zurück/);
+  assert.doesNotMatch(live({ ssid: null, down_mbps: null, up_mbps: null }), /Mbit|WLAN:/);
+});
+
+test('the phone can be typed in, errors say what to do', () => {
+  assert.match(html(M.AddressForm, { onEnter: noop }), /Von Hand eintragen[^]*IP-Adresse/);
+  assert.match(M.addressError(400), /keine gültige Adresse/);
+  assert.match(M.addressError(404), /kennt kein Router/);
+});
+
+test('measuring a room again shows before and after', () => {
+  const before = { signal: -80, quality: 'poor', router: 'Gateway', band: '5g', at: 1, lost: false, speed_mbps: 31.4, ping_ms: 14 };
+  const now = room('Bad', -60, { speed_mbps: 210, ping_ms: 4, before, change: 'better' });
+  assert.match(card(home({ rooms: [now] })), /210 Mbit\/s · 4 ms[^]*Besser als vorher[^]*Empfang schwach · Gateway · 31 Mbit\/s · 14 ms/);
+  assert.doesNotMatch(card(home({ rooms: [now] })), /dBm/);
+  assert.match(card(home({ rooms: [now] }), true), /-80 dBm/);
+  assert.equal(M.changeText(room('Bad', -60), true), null);
 });

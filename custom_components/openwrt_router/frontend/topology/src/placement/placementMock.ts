@@ -1,5 +1,6 @@
 /** placementMock.ts — DEV ONLY: an invented home for `npm run dev` (?placementmock[=empty|good|known|nowifi]). */
 
+import { TopologyFetchError } from '../api';
 import type { Overview, PlacementApi, Room, WalkDevice } from './placementApi';
 
 const room = (id: string, name: string, signal: number, extra: Partial<Room> = {}): Room => ({
@@ -23,7 +24,7 @@ const DEVICES: WalkDevice[] = [
 export function createMockPlacementApi(scenario: string): PlacementApi {
   let rooms: Room[] = scenario === 'empty' || scenario === 'nowifi' ? [] : scenario === 'good'
     ? [room('w', 'Wohnzimmer', -52), room('k', 'Küche', -68)]
-    : [room('w', 'Wohnzimmer', -52), room('f', 'Flur', -66), room('b', 'Bad', -80, { near: 'f' }), room('g', 'Gästezimmer', -79, { confirmed: false, better: 'Beispiel-AP' })];
+    : [room('w', 'Wohnzimmer', -52, { speed_mbps: 412.5, ping_ms: 3.2 }), room('f', 'Flur', -66, { speed_mbps: 148, ping_ms: 5, change: 'better', before: room('f', 'Flur', -79, { at: 1_799_990_000, speed_mbps: 31.4, ping_ms: 14 }) }), room('b', 'Bad', -80, { near: 'f' }), room('g', 'Gästezimmer', -79, { confirmed: false, better: 'Beispiel-AP' })];
   let count = 0;
   const overview = (): Overview => {
     const flur = rooms.find(r => r.id === 'f');
@@ -47,17 +48,30 @@ export function createMockPlacementApi(scenario: string): PlacementApi {
   };
   return {
     load: async () => overview(),
+    address: async address => {
+      if (!/^\d+\.\d+\.\d+\.\d+$/.test(address)) throw new TopologyFetchError('HTTP 400', 400);
+      if (address !== '192.0.2.23') throw new TopologyFetchError('HTTP 404', 404);
+      return { mac: DEVICES[3].mac };
+    },
+    timed: async bytes => {
+      const ms = 4 + Math.random() * 3 + (bytes > 1 ? (bytes * 8) / ((180 + Math.random() * 60) * 1000) : 0);
+      await new Promise(done => { setTimeout(done, ms); });
+      return { bytes, ms };
+    },
     find: async () => ({ devices: [{ ...DEVICES[3], joined_s: 9 }], unreadable: 0 }),
     sample: async (_mac, restart) => {
       if (scenario === 'nowifi') return { status: 'not_found', samples: 0, needed: 6 };
       count = restart ? 1 : count + 1;
       const signal = -76 - (count % 3);
-      return { status: 'ok', signal, quality: 'poor', router: 'Beispiel-Gateway', band: '5g', samples: count, needed: 6 };
+      return { status: 'ok', signal, quality: 'poor', router: 'Beispiel-Gateway', band: '5g', ssid: 'Beispiel-WLAN', down_mbps: 433, up_mbps: 260, samples: count, needed: 6 };
     },
-    keep: async (_mac, name) => {
+    keep: async (_mac, name, tempo) => {
       count = 0;
       const old = rooms.find(r => r.name.toLowerCase() === name.toLowerCase());
-      const next = room(old?.id ?? name, name, -77, { near: old?.near ?? null });
+      const next = room(old?.id ?? name, name, -77, {
+        near: old?.near ?? null, at: Math.round(Date.now() / 1000), ...tempo,
+        ...(old ? { before: old, change: Math.abs(-77 - old.signal) < 5 ? 'same' : old.signal < -77 ? 'better' : 'worse' } : {}),
+      });
       rooms = old ? rooms.map(r => (r === old ? next : r)) : [...rooms, next];
       return overview();
     },

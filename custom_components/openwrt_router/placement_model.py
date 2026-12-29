@@ -9,9 +9,10 @@ ago that was. The levels "good" and "fair" are those of the whole panel
 
 from __future__ import annotations
 
+import ipaddress
 import re
 from collections.abc import Iterable, Mapping, Sequence
-from dataclasses import asdict, dataclass, replace
+from dataclasses import asdict, dataclass, fields, replace
 from statistics import median
 from typing import Any, Final
 
@@ -31,8 +32,17 @@ JOINED_RECENTLY_S: Final = 180
 # A new router needs a usable link itself: from this level on, the room next
 # to the weak one is a place for it (estimate, see the document).
 PLACE_MIN_DBM: Final = -70
+# Smaller steps than this between two measurements are only noise: an active
+# phone varied by 3 dB on average (docs/router-placement.md).
+CHANGE_MIN_DB: Final = 5
+BETTER: Final = "better"
+SAME: Final = "same"
+WORSE: Final = "worse"
 MAX_ROOMS: Final = 40
 ROOM_NAME_MAX: Final = 40
+# Above this no home network and no answer time is believed.
+MAX_MEASURE: Final = 100_000
+_MAC_TYPED: Final = re.compile(r"[0-9a-f]{2}([:\- ]?[0-9a-f]{2}){5}", re.IGNORECASE)
 
 GOOD: Final = "good"
 FAIR: Final = "fair"
@@ -96,6 +106,24 @@ class Reading:
 
 
 @dataclass(frozen=True)
+class Before:
+    """The measurement a new one of the same room replaced."""
+
+    signal: int
+    router: str
+    band: str | None
+    at: float
+    lost: bool = False
+    speed_mbps: float | None = None
+    ping_ms: float | None = None
+
+    @property
+    def quality(self) -> str:
+        """As for a room."""
+        return POOR if self.lost else _signal_quality(self.signal)
+
+
+@dataclass(frozen=True)
 class Room:
     """The result of one room; no device and no address in it."""
 
@@ -114,6 +142,11 @@ class Room:
     near: str | None = None
     # No steady Wi-Fi: the phone was hardly heard or kept changing routers.
     lost: bool = False
+    # What the browser measured there, to show only: no advice depends on it.
+    speed_mbps: float | None = None
+    ping_ms: float | None = None
+    jitter_ms: float | None = None
+    before: Before | None = None
 
     @property
     def quality(self) -> str:
@@ -122,7 +155,48 @@ class Room:
 
     def as_dict(self) -> dict[str, Any]:
         """For the answer; the store leaves ``quality`` out."""
-        return {**asdict(self), "quality": self.quality}
+        out = {**asdict(self), "quality": self.quality}
+        if self.before is not None:
+            out["before"]["quality"] = self.before.quality
+            out["change"] = change_since(self.before, self)
+        return out
+
+
+def change_since(before: Before, now: Room) -> str:
+    """Did the reception get ``better``, ``worse`` or stay the ``same``?"""
+    if before.lost or now.lost:
+        return SAME if before.lost == now.lost else BETTER if before.lost else WORSE
+    step = now.signal - before.signal
+    if abs(step) < CHANGE_MIN_DB:
+        return SAME
+    return BETTER if step > 0 else WORSE
+
+
+def valid_measure(value: Any) -> float | None:
+    """A speed (Mbit/s) or a time (ms) of the browser, or None if unusable."""
+    if isinstance(value, bool) or not isinstance(value, int | float):
+        return None
+    return round(float(value), 1) if 0 <= value <= MAX_MEASURE else None
+
+
+def link_mbps(rate_kbps: int | None) -> int | None:
+    """The rate a router and a phone agreed on, in Mbit/s."""
+    return round(rate_kbps / 1000) if rate_kbps and rate_kbps > 0 else None
+
+
+def parse_address(value: Any) -> tuple[str, str] | None:
+    """What the user typed off the phone: ``("mac"|"ip", address)`` or None."""
+    text = value.strip() if isinstance(value, str) else ""
+    digits = re.sub(r"[:\-. ]", "", text).lower()
+    if _MAC_TYPED.fullmatch(text) and len(digits) == 12:
+        # The lowest bit of the first byte marks an address of many devices.
+        if digits == "0" * 12 or int(digits[1], 16) & 1:
+            return None
+        return "mac", ":".join(digits[i : i + 2] for i in range(0, 12, 2))
+    try:
+        return "ip", str(ipaddress.ip_address(text))
+    except ValueError:
+        return None
 
 
 def valid_signal(value: Any) -> int | None:
@@ -229,6 +303,23 @@ def clean_name(value: Any) -> str | None:
     return name if 0 < len(name) <= ROOM_NAME_MAX else None
 
 
+def _before_from_store(raw: Any) -> Before | None:
+    if not isinstance(raw, Mapping):
+        return None
+    signal, at, band = valid_signal(raw.get("signal")), raw.get("at"), raw.get("band")
+    if signal is None or isinstance(at, bool) or not isinstance(at, int | float):
+        return None
+    return Before(
+        signal=signal,
+        router=str(raw.get("router") or ""),
+        band=band if isinstance(band, str) else None,
+        at=float(at),
+        lost=raw.get("lost") is True,
+        speed_mbps=valid_measure(raw.get("speed_mbps")),
+        ping_ms=valid_measure(raw.get("ping_ms")),
+    )
+
+
 def room_from_store(raw: Any) -> Room | None:
     """One stored room, or None if it is unusable."""
     if not isinstance(raw, Mapping):
@@ -257,6 +348,10 @@ def room_from_store(raw: Any) -> Room | None:
         better=optional("better"),
         near=optional("near"),
         lost=raw.get("lost") is True,
+        speed_mbps=valid_measure(raw.get("speed_mbps")),
+        ping_ms=valid_measure(raw.get("ping_ms")),
+        jitter_ms=valid_measure(raw.get("jitter_ms")),
+        before=_before_from_store(raw.get("before")),
     )
 
 
@@ -265,7 +360,8 @@ def with_room(rooms: Sequence[Room], new: Room) -> list[Room]:
     out = list(rooms)
     for i, room in enumerate(out):
         if room.name.casefold() == new.name.casefold():
-            out[i] = replace(new, id=room.id, near=room.near)
+            before = Before(**{f.name: getattr(room, f.name) for f in fields(Before)})
+            out[i] = replace(new, id=room.id, near=room.near, before=before)
             return out
     return [*out, new]
 

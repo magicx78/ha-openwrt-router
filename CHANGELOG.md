@@ -4,6 +4,15 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Rundgang zum Aufstellen der Router mit Live-Werten** ([docs/router-placement.md](docs/router-placement.md)): Beim Laufen
+  siehst du Durchsatz, Antwortzeit und Jitter mit Verlauf der letzten Minute, dazu das WLAN, den Router und mit wie viel
+  Mbit/s dein Handy an ihm hängt. Abschalten geht mit „Tempo mitmessen“.
+- **Vorher und nachher je Raum:** Miss einen Raum noch einmal, zum Beispiel nach dem Umstellen eines Routers. Darunter
+  steht, ob der Empfang besser, schlechter oder etwa gleich ist, mit den Werten von vorher.
+- **Handy von Hand eintragen,** wenn die Karte es nicht erkennt: mit der IP-Adresse aus den WLAN-Einstellungen.
+
 ## [1.82.3] - 2026-12-29
 
 ### Fixed
