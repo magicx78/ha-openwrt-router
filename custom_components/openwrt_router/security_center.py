@@ -120,6 +120,7 @@ from .core_models import (
     Severity,
     VerifiedActor,
 )
+from .device_names import names_by_ip
 from .device_records import async_get_device_records
 from .oui import lookup_vendor
 from .security_baseline import BaselineBook
@@ -3888,7 +3889,8 @@ class SecurityCenter:
         return None
 
     def _ip_name(self, ip: str | None) -> str | None:
-        """Name of the device that holds the DHCP lease of ``ip`` (from memory)."""
+        """Name of the device at ``ip`` (from memory): its DHCP lease, else
+        the name it tells the home network."""
         if ip is None:
             return None
         if (router := self._own_router(ip)) is not None:
@@ -3902,10 +3904,17 @@ class SecurityCenter:
                     continue
                 host = lease.get("hostname")
                 known = normalize_mac(mac)
-                return (self._device_name(known) if known else None) or (
+                name = (self._device_name(known) if known else None) or (
                     host if isinstance(host, str) and host not in ("", "*") else None
                 )
-        return None
+                return name or self._told_name(ip)
+        return self._told_name(ip)
+
+    def _told_name(self, ip: str) -> str | None:
+        """The name a device tells the home network; our own address has a role."""
+        if self._ip_role(ip) is not None:
+            return None
+        return names_by_ip(self.hass).get(ip)
 
     async def _async_store_name(self, mac: str, name: str | None) -> None:
         """Keep the name in the device record too: one name everywhere."""
@@ -3917,7 +3926,14 @@ class SecurityCenter:
         except ValueError as err:
             _LOGGER.debug("Name not kept in the record: %s", type(err).__name__)
 
-    def _device_view(self, row: Mapping[str, Any], *, admin: bool, now: float) -> dict:
+    def _device_view(
+        self,
+        row: Mapping[str, Any],
+        *,
+        admin: bool,
+        now: float,
+        by_ip: Mapping[str, str],
+    ) -> dict:
         state = self.trust.state(row["mac"], now).value
         indicators = sorted(
             {k for k, ts in row.get("indicators", []) if now - ts <= _DAY}
@@ -3937,6 +3953,8 @@ class SecurityCenter:
             "indicators": indicators,
         }
         if admin:
+            # ``name`` stays the one given here: the panel offers it for editing.
+            view["hostname"] = view["hostname"] or by_ip.get(view["ip"] or "")
             return view
         view["name_set"] = view["name"] is not None
         view["name"] = None
@@ -4018,8 +4036,9 @@ class SecurityCenter:
             for t in reversed(self.timeline)
             if keep(t, "ts")
         ][: max(0, limit)]
+        by_ip = names_by_ip(self.hass) if admin else {}
         devices = [
-            self._device_view(row, admin=admin, now=when)
+            self._device_view(row, admin=admin, now=when, by_ip=by_ip)
             for row in self.trust.to_dict()["records"]
         ]
         score = self._score(when, statuses, flat)

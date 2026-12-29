@@ -77,6 +77,7 @@ from .client_history import (
     sum_buckets,
 )
 from .const import CLIENT_ENTITY_MAX, DOMAIN
+from .device_names import names_by_ip
 from .device_records import async_get_device_records
 from .net_query import QueryError
 from .rf_client_link import rf_hint_for_client
@@ -364,11 +365,13 @@ def _point(t: float, items: list[tuple[str, Bucket]]) -> dict[str, Any]:
 # --- table -------------------------------------------------------------------------
 
 
-def _device_name(cs: ClientStability, live: ClientLive) -> str | None:
-    """The name from the device record, else the host name."""
+def _device_name(
+    cs: ClientStability, live: ClientLive, by_ip: Mapping[str, str]
+) -> str | None:
+    """The name from the device record, else the host name, else ``by_ip``."""
     records = async_get_device_records(cs.hass)
     own = None if records is None else records.name_of(live.mac)
-    return own or live.hostname
+    return own or live.hostname or by_ip.get(live.ip or "")
 
 
 def _base_row(
@@ -378,6 +381,7 @@ def _base_row(
     now: float,
     entity: frozenset[str],
     sleepy: frozenset[str],
+    by_ip: Mapping[str, str],
 ) -> dict[str, Any] | None:
     """The table values every client needs for filtering and sorting."""
     found = cs.window(live.mac, now, 24)
@@ -387,7 +391,7 @@ def _base_row(
     offline = live.state == STATE_OFFLINE
     return {
         "mac": live.mac,
-        "name": _device_name(cs, live),
+        "name": _device_name(cs, live, by_ip),
         "ip": live.ip,
         "private_mac": live.private_mac,
         "router": live.ap,
@@ -473,11 +477,12 @@ def clients_table(
     rows: list[dict[str, Any]] = []
     routers: set[str] = set()
     ssids: set[str] = set()
+    by_ip = names_by_ip(cs.hass)
     for mac in cs.history.macs():
         live = cs.history.live(mac)
         if live is None:
             continue
-        row = _base_row(cs, live, name_of, now, entity, sleepy)
+        row = _base_row(cs, live, name_of, now, entity, sleepy, by_ip)
         if row is None:
             continue
         if row["router"]:
@@ -685,7 +690,7 @@ def _live(cs: ClientStability, live: ClientLive, name_of: _NameOf) -> dict[str, 
         # WiFi RF 1.48.0 part 2 (Q5): a busy channel near the last
         # disconnect, as a hint only (no cause, no score effect); None off
         "rf_hint": rf_hint_for_client(cs.hass, live),
-        "name": _device_name(cs, live),
+        "name": _device_name(cs, live, names_by_ip(cs.hass)),
         "hostname": live.hostname,
         "ip": live.ip,
         "private_mac": live.private_mac,

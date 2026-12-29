@@ -9,6 +9,10 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Automatische Erkennung:** Ein eigener Router erscheint auch in drei seltenen Fällen nicht mehr als neu: mit zwei Adressen
   an einem Anschluss, wenn Home Assistant ihn über SSH abfragt, und mit einem Namen statt einer IP-Adresse eingetragen,
   solange seine Adresse unbekannt ist oder der Eintrag deaktiviert ist.
+- **Geräte ohne Namen vom Router heißen jetzt überall gleich** ([docs/device-records.md](docs/device-records.md)).
+  Client-Stabilität, „Geräte am besten Router“, das Security Center und die Belegung von Router- und Switch-Ports
+  zeigten bei Cast-Geräten und bei Home Assistant selbst nur den Hersteller. Jetzt steht dort der Name, den das Gerät
+  im Heimnetz selbst nennt, wie schon in der Übersicht. Ein vorhandener Name wird nie ersetzt.
 
 ## [1.84.0] - 2026-12-29
 
