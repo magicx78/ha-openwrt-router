@@ -234,8 +234,6 @@ button.cfg-rrow__name:focus-visible { outline: 2px solid var(--border-focus); ou
   .cfg-header__refresh { margin-left: 0; }
   .cfg-diff__pick label { flex: 1 1 100%; }
   .cfg-diff__pick select { width: 100%; }
-  .cfg-diff__pick .cfg-btn { flex: 1 1 100%; }
-  .cfg-backup .cfg-btn { flex: 1 1 100%; }
   .cfg-group__counts { margin-left: 0; }
   .cfg-caps { grid-template-columns: 1fr; }
   .cfg-confirm input, .cfg-checklist input { width: 20px; height: 20px; }
