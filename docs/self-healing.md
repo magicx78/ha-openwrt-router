@@ -4822,7 +4822,10 @@ antwortet die Route mit `write_path_not_released` oder `auto_heal_not_released`.
    nach dem 7. Absturz des eigentlichen Dienstes auf (dnsmasq hat zwei Prozesse, die Hülle zählt nicht mit) und zählt
    neu, wenn er eine Stunde lief. Der nächste Lauf musste warten, weil sich am Gateway ein einzelnes Gerät ständig neu
    verband (`incident_on_uplink`). Auch das ist enger gefasst, siehe 18.13.
-   **Offen bleibt der Beleg:** Eine automatische Reparatur an echter Hardware gab es noch nicht.
+   **Belegt am 2026-12-29 mit 1.82.3** (derselbe Router, Freigabe des Nutzers): dnsmasq stand ab 10:20:40 UTC, nach
+   dem 7. Absturz. Home Assistant startete ihn ohne Zutun um 10:33:12 UTC neu, nach 12 Minuten und 32 Sekunden und genau
+   einmal. Danach lief er 20 Minuten lang mit derselben Prozessnummer, gelesen direkt am Router. Nachprüfung um
+   10:53:08 UTC: `verified_repaired_by_action`. **Das ist die erste automatische Reparatur an echter Hardware.**
 2. **Dann die übrigen Access Points,** auf denen dnsmasq läuft, einzeln über dieselbe Liste.
 3. **Zuletzt beide Riegel** in einem eigenen Pull-Request. Das Gateway bleibt ausgenommen, solange dort
    kein Neustart abgenommen ist; die Regeln aus 19.3 schließen es ohnehin aus.
@@ -4850,7 +4853,9 @@ Anmeldung als Administrator; langlebige Tokens werden bei jeder Änderung abgewi
 - Nur dieser eine Fall. Ein Neustart von WLAN, Netz oder ganzem Router ist nicht dabei.
 - Kein Rückweg: Ein Neustart lässt sich nicht zurücknehmen.
 - Ein Neustart am Gateway ist nicht an echter Hardware geprüft und bleibt gesperrt.
-- **Geprüft ist nur mit simulierten Routern:** der Probelauf mit den Fakten des Betriebs und der
+- **An echter Hardware belegt ist genau ein Lauf** an einem Access Point (19.6). Andere Modelle und Access Points mit
+  weiteren Routern dahinter sind es nicht.
+- **Mit simulierten Routern geprüft:** der Probelauf mit den Fakten des Betriebs und der
   Schreibweg mit vorgegebenen Fakten (`tests/test_heal_auto.py`), dazu beides in einem Stück vom Poll
   bis zum einen Neustart und zur Nachprüfung (`tests/test_heal_auto_live.py`).
 - **Durchlauf mit echten Wartezeiten (2026-12-27):** Test-Home-Assistant mit zwei simulierten Routern, beide
