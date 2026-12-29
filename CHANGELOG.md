@@ -4,6 +4,16 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.82.1] - 2026-12-28
+
+### Fixed
+
+- **„CPU-Auslastung“ blieb auf Routern mit eigens freigegebener Rechte-Datei leer** (zum Beispiel mit freigegebenem Recht für
+  Backups). Solche Dateien ändert die Integration nie von selbst. Der Reparaturhinweis dazu hat jetzt einen Knopf: Nach
+  einem OK ergänzt er nur die fehlenden Leserechte, auf Wunsch auf allen betroffenen Routern zugleich. Alles Freigegebene
+  bleibt, die alte Datei wird vorher auf dem Router gesichert. Vorher riet der Hinweis, die Datei zu löschen; dabei wäre das
+  Recht für Backups verloren gegangen.
+
 ## [1.82.0] - 2026-12-28
 
 ### Added

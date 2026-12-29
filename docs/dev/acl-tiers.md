@@ -156,14 +156,24 @@ fehlend, alt, kaputt, nicht erreichbar, Schreiben blockiert). Seit der Prüfung 
 **Behalten, aber sichtbar (Review PR #55, Punkt 5):** Still behalten wird eine gestufte
 ACL nur, wenn sie alle Basis-Leserechte gewährt (`rights_from_acl(acl) >=
 _base_read_rights()`). Fehlen welche, bleibt sie trotzdem unangetastet (nur ein
-freigegebenes Angebot ändert sie), aber `ensure_acl_outcome` schreibt eine Warnung ins Log
+freigegebenes Angebot oder das OK im Reparaturhinweis ändert sie), aber `ensure_acl_outcome` schreibt eine Warnung ins Log
 und meldet die fehlenden Rechte in `AclEnsureOutcome.missing_base_rights`
 (`missing_base_read_rights(acl)`, sortierte `describe()`-Texte). Das Setup öffnet daraus
 den Reparaturhinweis `acl_base_rights_missing_<entry_id>` (Warnung, nicht persistent,
 Texte de/en, Platzhalter `router`, `count`, `rights`, `path`; ohne `config_entry_id`,
 damit er unter HA 2026.2.3 läuft). Er verschwindet beim nächsten Setup mit vollständigen
 Rechten und beim Entladen; ist die ACL nicht lesbar (Ergebnis unbekannt), bleibt er
-unverändert. Auf diesem Pfad wird der Text mit `parse_acl_text` gelesen, also gelten
+unverändert.
+
+**Ergänzen mit einem Klick (`BaseRightsRepairFlow` in `repairs.py`):** Der Hinweis ist behebbar. Nach dem OK eines
+Administrators ergänzt `async_add_missing_base_rights(api)` genau die fehlenden Basis-Leserechte; keine Stufe kommt dazu,
+nichts fällt weg (`add_base_read_rights`, reine Logik). Entspricht das Ergebnis genau den freigegebenen Stufen dieser Version,
+gilt die Datei wieder als `tiered_current`. Geschrieben wird in einem SSH-Befehl: Kopie der alten Datei neben `acl.d`, neue
+Datei in einem Schritt ersetzen, `rpcd` einmal neu starten; über den bestätigten Host-Key, wo einer hinterlegt ist. Haben
+mehrere Router denselben Hinweis, bietet der Dialog an, alle zu ergänzen. Ohne Klick ändert sich eine freigegebene Datei nie.
+Rückweg: der Befehl steht im Log (`cp -p <Kopie> <Datei>`, dann `rpcd` neu starten).
+
+Auf diesem Pfad wird der Text mit `parse_acl_text` gelesen, also gelten
 `MAX_ACL_TEXT_BYTES` und `MAX_ACL_NESTING_DEPTH`: zu groß oder zu tief = `corrupted`, es
 wird v9 eingespielt (wie bei kaputtem JSON). Der Pfad ohne Angebot (reines v9) ist
 unverändert, der wörtliche Aufruf-Test von oben läuft unverändert durch.

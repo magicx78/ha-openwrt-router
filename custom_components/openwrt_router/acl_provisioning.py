@@ -52,7 +52,9 @@ ACL_FILE_PATH = "/usr/share/rpcd/acl.d/ha-openwrt-router.json"
 
 # Bump whenever RPCD_ACL_CONTENT below changes. Used only for log messages —
 # staleness is detected by comparing the deployed file's actual content to
-# RPCD_ACL_CONTENT, not by this number.
+# RPCD_ACL_CONTENT, not by this number. A new read right does not reach routers
+# with an approved tiered ACL by itself: there the owner adds it with one click
+# in the repair issue (async_add_missing_base_rights).
 #
 # v8: rpcd 2026.10.04 (file.c: realpath() re-check; verified on that build,
 # older 2026 builds not checked, 2025.12.03 unaffected) verifies a file ACL
@@ -1643,6 +1645,96 @@ async def async_deploy_acl_offer(
         rollback_command=_rollback_command(backed_up_path),
         rpcd_restarted=True,
     )
+
+
+def add_base_read_rights(acl: Mapping[str, Any]) -> dict[str, Any]:
+    """Copy of a tiered ACL that also grants every base read right. Pure.
+
+    Nothing is taken away and no tier is added. When the result has exactly
+    the rights this version builds for the approved tiers, that ACL is
+    returned, so the file counts as current again.
+    Raises AclTierError when the file has a shape rights cannot be added to.
+    """
+    info = parse_tiered_acl(acl)
+    if info is None:
+        raise AclTierError("not a tiered ACL")
+    want = rights_from_acl(acl) | _base_read_rights()
+    try:
+        current = build_acl(info.tiers)
+    except AclTierError:
+        current = None  # a tier this version does not know: keep the file's own
+    if (
+        current is not None
+        and set(acl) == set(current)
+        and set(acl["root"]) <= set(current["root"])
+        and rights_from_acl(current) == want
+    ):
+        return current
+    merged = json.loads(json.dumps(acl))
+    for right in sorted(want - rights_from_acl(acl)):
+        node = merged["root"]
+        path = [right.section, right.scope]
+        if right.scope in _MAPPED_SCOPES:
+            path.append(right.object)
+        try:
+            for key in path[:-1]:
+                node = node.setdefault(key, {})
+            node.setdefault(path[-1], []).append(right.method or right.object)
+        except (AttributeError, TypeError) as err:
+            raise AclTierError("unexpected shape of the deployed ACL") from err
+    if rights_from_acl(merged) != want:
+        raise AclTierError("rights could not be added")
+    return merged
+
+
+async def async_add_missing_base_rights(api: OpenWrtAPI) -> tuple[str, ...]:
+    """Add missing base read rights to the router's tiered ACL; return them.
+
+    Only called from the repair dialog after an administrator confirmed it:
+    an approved ACL is never changed on its own. Everything already granted
+    stays. The old file is copied on the router first, then the new one
+    replaces it in one step and rpcd restarts once; all in one SSH command
+    (rpcd's HTTP session must not write its own rights), over the confirmed
+    host key where one is pinned. ``()`` = nothing was missing or the file
+    is not a tiered ACL; nothing is written then.
+
+    Raises AclDeployError ("unreachable" | "write_blocked" | "ssh_failed").
+    """
+    try:
+        _state, text = await _read_current_acl(api)
+    except AclOfferDeployError as err:
+        raise AclDeployError("unreachable", str(err)) from err
+    if text is None:
+        raise AclDeployError("write_blocked", "the deployed ACL cannot be read")
+    acl, _why = parse_acl_text(text)
+    if parse_tiered_acl(acl) is None:
+        return ()
+    missing = missing_base_read_rights(acl)
+    if not missing:
+        return ()
+    try:
+        new_text = render_acl(add_base_read_rights(acl))
+    except AclTierError as err:
+        raise AclDeployError("write_blocked", str(err)) from err
+    backup_path = (
+        f"{ACL_BACKUP_PREFIX}{utcnow().strftime('%Y%m%dT%H%M%SZ')}"
+        f"-{secrets.token_hex(4)}"
+    )
+    deployed, _backed_up = await _deploy_offer_ssh(
+        lambda command, timeout: api._run_ssh(command, timeout=timeout),
+        new_text,
+        backup_path,
+    )
+    if not deployed:
+        raise AclDeployError("ssh_failed", "SSH did not confirm the write")
+    _LOGGER.info(
+        "Added %d base read right(s) to the tiered ACL on %s (%s); way back: %s",
+        len(missing),
+        api._host,
+        ", ".join(missing),
+        _rollback_command(backup_path),
+    )
+    return missing
 
 
 async def ensure_acl_respecting_offer(
