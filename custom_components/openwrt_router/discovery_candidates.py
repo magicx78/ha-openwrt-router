@@ -23,6 +23,7 @@ from __future__ import annotations
 import logging
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from functools import lru_cache
 from ipaddress import IPv4Address
 from typing import Any
 
@@ -62,7 +63,9 @@ ROUTER_VENDORS = frozenset(
         "Keenetic",
         "Lancom Systems",
         "Linksys USA",
+        "Mercusys Technologies",
         "Netgear",
+        "OpenWrt",
         "PC Engines",
         "Plasma Cloud",
         "Routerboard.com",
@@ -164,6 +167,11 @@ def candidates_of_router(data: Any) -> list[Candidate]:
     return found
 
 
+@lru_cache(maxsize=4096)
+def _by_router_maker(mac: str) -> bool:
+    return lookup_vendor(mac) in ROUTER_VENDORS
+
+
 def _subnet(ip: str) -> str:
     return ip.rpartition(".")[0]
 
@@ -174,9 +182,10 @@ def vendor_candidates(routers: Iterable[Any], fleet: KnownFleet) -> list[Candida
     One address per device: one next to the configured routers first, then
     the lowest, so the choice stays the same from poll to poll.
     """
-    # An own router that is not loaded shows only its host address; its MAC
-    # there tells its further addresses apart from a stranger's.
-    own = {mac for host in fleet.hosts for mac in fleet.macs_at.get(host, ())}
+    # The MAC at an own address gives an own router away at any other one.
+    own = {
+        mac for ip in (*fleet.hosts, *fleet.ips) for mac in fleet.macs_at.get(ip, ())
+    }
     near = {_subnet(host) for host in fleet.hosts if discoverable_ipv4(host)}
     addresses: dict[str, set[str]] = {}
     names: dict[str, str] = {}
@@ -186,7 +195,7 @@ def vendor_candidates(routers: Iterable[Any], fleet: KnownFleet) -> list[Candida
             mac, ip = normalize_mac(raw_mac), discoverable_ipv4(raw_ip)
             if mac is None or ip is None or mac in own:
                 continue
-            if lookup_vendor(mac) not in ROUTER_VENDORS:
+            if not _by_router_maker(mac):
                 continue
             addresses.setdefault(mac, set()).add(ip)
         leases = getattr(data, "dhcp_leases", None)

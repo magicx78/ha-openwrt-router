@@ -30,13 +30,13 @@ Einen ganz neuen Router richtest du also zuerst einmal auf seiner eigenen Oberfl
 
 Trifft etwas davon zu, fragt Home Assistant das Gerät einmal ohne Passwort, ob es OpenWrt ist. Antwortet es nicht, folgen weitere Versuche nach 5 und 15 Minuten, nach einer und nach sechs Stunden, danach alle sechs Stunden. Ein Router, der noch startet, wird so nicht verpasst.
 
-Der Hersteller allein sagt nichts über die Software. Deshalb werden solche Geräte seltener gefragt: einmal sofort, einmal nach 15 Minuten, danach einmal am Tag, höchstens drei neue je Abruf. Das trifft auch Geräte mit der Software des Herstellers, etwa eine normale FRITZ!Box oder eine Steckdose von TP-Link. Sie bekommen nur diese eine Frage ohne Passwort, eine Karte erscheint nicht.
+Der Hersteller allein sagt nichts über die Software. Deshalb werden solche Geräte seltener gefragt: einmal sofort, einmal nach 15 Minuten, danach einmal am Tag. Nach einem Neustart von Home Assistant und bei einer neuen Adresse beginnt das von vorn. Je Abruf eines Routers sind es höchstens drei Geräte. Das trifft auch Geräte mit der Software des Herstellers, etwa eine normale FRITZ!Box oder eine Steckdose von TP-Link. Sie bekommen nur diese Frage ohne Passwort, eine Karte erscheint nicht.
 
 **Nicht gefunden** wird ein umbenannter Router ohne `lldpd` und `umdns`, wenn sein Hersteller nicht auf der Liste steht oder er eine selbst vergebene MAC-Adresse nutzt. Auch ein Router, auf dem ubus nicht über die Weboberfläche erreichbar ist (`uhttpd-mod-ubus` fehlt), bekommt keine Karte. Es gibt bewusst keinen Netzwerk-Scan: Geräte ohne eines dieser Zeichen werden nie angefragt. Solche Router fügst du von Hand über den Startassistenten hinzu.
 
 ## Was nicht als neu gilt
 
-- **Eingerichtete Router und der Switch** erscheinen nicht noch einmal. Nach einem Neustart wartet die Suche bis zu zehn Minuten, bis alle Router geladen sind. Ist danach einer aus, wird er am Namen seines Eintrags erkannt.
+- **Eingerichtete Router und der Switch** erscheinen nicht noch einmal. Nach einem Neustart wartet die Suche bis zu zehn Minuten, bis alle Router geladen sind. Ist danach einer aus, wird er am Namen seines Eintrags erkannt. Solange ein Router seit dem Neustart noch gar nicht geladen wurde, fragt Home Assistant niemanden nur wegen des Herstellers, denn es könnte dieser Router sein. Einen dauerhaft ausgeschalteten Router deaktivierst du deshalb am besten.
 - **Abgelehnte Geräte:** Wähle auf der Karte „Ignorieren“. Das gilt dauerhaft, auch wenn sich der Router später mit einer anderen seiner MAC-Adressen meldet. Zurücknehmen kannst du es in Home Assistant unter „Ignorierte Integrationen anzeigen“.
 - **Von dir gelöschte Router** gelten wieder als neu, solange sie im Netz sind. Wähle auf der Karte „Ignorieren“, wenn du das nicht willst.
 
@@ -50,6 +50,7 @@ Bis Version 1.62.0 gab es dafür einen Schalter je Router (`discovery_suggest`).
 
 - Bekommt ein eingerichteter Router eine neue Adresse, erscheint er meist als neue Karte. Der alte Eintrag bleibt und versucht es weiter.
 - Wurde ein Gerät ohne bekannte MAC-Adresse ignoriert, gilt das für seine IP-Adresse. Ein anderer Router mit derselben Adresse wird dann auch nicht angeboten.
+- Ein neuer Router mit verschiedenen MAC-Adressen in zwei Netzen kann zwei Karten bekommen. Richte ihn über eine ein und ignoriere die andere.
 - Damit die Suche etwas sieht, muss schon ein Router eingerichtet sein. Den ersten findet nur Home Assistant selbst, über den Namen `openwrt…` oder Zeroconf.
 - Geprüft mit simulierten Routern und OpenWrt in einer virtuellen Maschine, noch nicht mit einem echten neuen Gerät.
 

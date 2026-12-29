@@ -380,6 +380,52 @@ class TestScout:
                 scout.async_scan()
         assert create.call_count == 2
 
+    @pytest.mark.parametrize("host", [AP_IP, "ap-shed.lan"])
+    @pytest.mark.parametrize("seen_loaded", [True, False])
+    def test_own_router_that_is_not_loaded_is_no_stranger(self, host, seen_loaded):
+        """ARP keeps one address per MAC: here the one in the other VLAN."""
+        gw = _entry("gw", GW_IP, _data(arp_table={AVM_MAC: "10.0.20.2"}))
+        ap_data = _data(
+            network_interfaces=[{"ipv4_addr": AP_IP}, {"ipv4_addr": "10.0.20.2"}]
+        )
+        ap = _entry("ap", host, ap_data if seen_loaded else None)
+        scout = DiscoveryScout(_hass([gw, ap]))
+        scout._started -= scout_module.STARTUP_WAIT + 1
+        with patch.object(scout_module.discovery_flow, "async_create_flow") as create:
+            scout.async_scan()
+            ap.state = ConfigEntryState.SETUP_ERROR
+            ap.runtime_data = None
+            scout.async_scan()
+            # and under an address nobody has seen before
+            gw.runtime_data.coordinator.data.arp_table = {AVM_MAC: "10.0.30.2"}
+            scout.async_scan()
+        create.assert_not_called()
+
+    def test_offline_router_that_was_loaded_does_not_stop_the_search(self):
+        gw = _entry("gw", GW_IP, _data(arp_table={AVM_MAC: NEW_IP}))
+        ap = _entry("ap", AP_IP, _data(network_interfaces=[{"ipv4_addr": AP_IP}]))
+        scout = DiscoveryScout(_hass([gw, ap]))
+        scout._started -= scout_module.STARTUP_WAIT + 1
+        with patch.object(scout_module.discovery_flow, "async_create_flow") as create:
+            scout.async_scan()
+            ap.state, ap.runtime_data = ConfigEntryState.SETUP_RETRY, None
+            gw.runtime_data.coordinator.data.arp_table = {AVM_MAC: "192.168.60.31"}
+            scout.async_scan()
+        assert create.call_count == 2
+
+    async def test_second_address_of_an_interface_is_own(self):
+        api = kit.make_api()
+        reply = {"interface": [{"interface": "lan", "up": True, "ipv4-address": [
+            {"address": AP_IP, "mask": 24}, {"address": "10.0.20.2", "mask": 24}]}]}
+        with patch.object(api, "_call", AsyncMock(return_value=reply)):
+            rows = await api._get_network_interfaces_raw()
+        gw = _data(arp_table={AVM_MAC: "10.0.20.2"})
+        fleet = build_known_fleet(
+            [_entry("gw", GW_IP, gw),
+             _entry("ap", AP_IP, _data(network_interfaces=rows))]
+        )
+        assert find_candidates([gw], fleet) == []
+
     def test_new_address_is_tried_at_once(self):
         gw = self._gw()
         scout = DiscoveryScout(_hass([gw]))
@@ -397,7 +443,7 @@ class TestScout:
         ignored = SimpleNamespace(source="ignore", unique_id=ignored_as, data={})
         scout = DiscoveryScout(_hass([gw, ignored]))
         with patch.object(scout_module.discovery_flow, "async_create_flow") as create:
-            scout.async_scan()
+            scout._scan()  # not the wrapper: it would hide an error
         create.assert_not_called()
 
     def test_waits_for_routers_that_are_still_loading(self):

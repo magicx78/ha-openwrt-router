@@ -424,6 +424,7 @@ DIAGNOSTICS_TO_REDACT = {
     "ipv4",
     "ipv4_addr",
     "ipv4_address",
+    "ipv4_further",
     "mac",
     "management_ip",
     # Entry title (defaults to the router hostname or host) in DFS event payloads
