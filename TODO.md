@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-29 · Version: v1.82.2
+Stand: 2026-12-29 · Version: v1.82.3
 
 Hier steht nur, was noch offen ist. Was fertig ist, steht im [Änderungsprotokoll](CHANGELOG.md), Hintergrund und
 abgehakte Punkte im [Archiv](docs/TODO-ARCHIV.md), Wünsche ohne Termin und bekannte Grenzen in [Ideen](docs/IDEEN.md).
@@ -205,7 +205,8 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 - [ ] **Erste automatische Reparatur an ap5 belegen:** eine Störung von dnsmasq, genau ein Neustart, Nachprüfung
   `verified_repaired_by_action`. Eingeschaltet seit 2026-12-28. Erste absichtliche Störung am 2026-12-28: erkannt,
   aber nicht repariert (zwei Router ohne belegten Platz, dazu eine offene Sicherheitswarnung). Das erste ist behoben.
-  Wiederholen nach dem nächsten Release, ohne offene Warnung und mit neuem Ja des Nutzers. Rückweg: „Nur zuschauen“.
+  Am 2026-12-29 hielt ein einzelnes Gerät mit schwachem Empfang am Gateway die Automatik an, ebenfalls behoben. Lauf mit
+  Ja des Nutzers vom 2026-12-29, sobald das eingespielt oder das Gateway ruhig ist. Rückweg: „Nur zuschauen“.
   (Self-Healing-Automatik)
 - [ ] **Danach ap2, ap3 und ap4 einzeln freigeben,** zuletzt beide Riegel in einem eigenen Pull-Request.
   Auf ap6 und ap7 ist dnsmasq bewusst aus. (Self-Healing-Automatik)

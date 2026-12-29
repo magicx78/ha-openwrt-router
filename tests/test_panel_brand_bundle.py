@@ -202,6 +202,8 @@ BUNDLE_VERSIONS = {
     "a877448dfac4394f30b831b902a43fd3fc15be9d8b1cc8e412756b2706dfc024": "20261228-roaming-cpu-1",
     # buttons and switches in the size from before 1.80.0
     "56957856b7fee9b0aeb877eb4fac50bcbcef6bffa8788b62aa2fb4c7cb29dc1e": "20261229-size-2",
+    # pink for final actions, room between two buttons
+    "5e7c06b8eaff104d9bdf7fd0b50e8d8ee877d836cdcc684306c95d82f017a78e": "20261229-size-3",
 }
 
 CDN_HOSTS = (

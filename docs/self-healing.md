@@ -4656,6 +4656,7 @@ ausgeführt.
 | Was zählt | Aktive Vorfälle ohne `parent_id` an einem Router oberhalb des Ziels (`topology.chain`), wie bisher |
 | Ignoriert | Eine Art aus `heal_preflight.UPLINK_INFO_IGNORABLE_TYPES` mit der Schwere genau `info`: `wifi_weak_clients`, `wifi_band_flapping`, `wifi_roam_flapping`, `wifi_no_ip`, `wifi_dhcp_after_connect`, `dhcp_conflict`, `dhcp_pool_full`, `system_clock_skew`. Sie betreffen die Clients des Routers, nicht den Weg zum Ziel |
 | Sperrt immer | Die Verwaltungsstrecke (`UPLINK_PATH_INCIDENT_TYPES`), egal welche Schwere: Erreichbarkeit (`router_unreachable`, `lan_unreachable`, `lan_uplink_down`), Ports (`lan_port_*`, `lan_lldp_change`), WAN und Gateway (`wan_*`, `dns_server_changed`), Funk und Backhaul (`wifi_radio_change`, `wifi_channel_busy`, `wifi_mass_disconnect`, `wifi_reconnect_storm`, `wifi_auth_wave`, `wifi_auth_failures` mit `backhaul_auth_failed`) und der Zustand des Routers selbst (`system_reboot`, `system_cpu_high`, `system_ram_high`, `system_service_restart`, `system_conntrack_jump`) |
+| Ein einzelnes Gerät (2026-12-29) | `wifi_reconnect_storm` zu **einem** Client (`scope` client, nicht critical) sperrt nicht, wenn der ganze Weg vom Ziel bis zum Gateway belegt am Kabel hängt: An jedem Schritt ist der Port am oberen Router ein Kabel-Port (`lan…`, `eth…`, `wan`), kein Schritt ist Mesh (`_wired_way_up`). Ein Handy mit schwachem Empfang sagt nichts über diesen Weg. Funkweg, Brücke oder unbekannter Port: sperrt wie bisher. Anlass: Ein Gerät am Gateway hielt die Automatik am 2026-12-29 über Stunden an |
 | Sperrt weiter | Jede ignorierbare Art mit warning oder critical (von Network Intelligence hochgestuft oder in ihren Einstellungen höher gesetzt) |
 | Unbekannt | Eine unbekannte Art, eine fehlende oder unbekannte Schwere sperrt (`uplink_incident_blocks`, fail-closed). Jede Art von Network Intelligence steht in genau einer der beiden Mengen; `tests/test_heal_info_uplink.py` schlägt bei einer neuen Art an |
 | Sichtbar | Route `facts`: `uplink_incidents` (Zahl der sperrenden) und `uplink_incidents_ignored` (`art|rtr_…` je ignoriertem Vorfall und Router; nie Eintrags-ID, Adresse oder Name). Plan und gespeicherte Vorabprüfung: `no_critical_state` besteht mit dem Grund `uplink_info_ignored` statt `no_dangerous_state` |
@@ -4817,6 +4818,10 @@ antwortet die Route mit `write_path_not_released` oder `auto_heal_not_released`.
    - Im Security Center stand eine offene Warnung zu einem einzelnen Gerät ohne Router. Sie zählt für alle Router.
      Das ist so gewollt und bleibt (12.3).
      Beendet um 08:28 UTC: dnsmasq von Hand wieder gestartet. Der Router blieb dabei erreichbar.
+   **Zweiter Versuch am 2026-12-29** (Freigabe des Nutzers): 10-mal beendet, der Dienst lief weiter. procd gibt erst
+   nach dem 7. Absturz des eigentlichen Dienstes auf (dnsmasq hat zwei Prozesse, die Hülle zählt nicht mit) und zählt
+   neu, wenn er eine Stunde lief. Der nächste Lauf musste warten, weil sich am Gateway ein einzelnes Gerät ständig neu
+   verband (`incident_on_uplink`). Auch das ist enger gefasst, siehe 18.13.
    **Offen bleibt der Beleg:** Eine automatische Reparatur an echter Hardware gab es noch nicht.
 2. **Dann die übrigen Access Points,** auf denen dnsmasq läuft, einzeln über dieselbe Liste.
 3. **Zuletzt beide Riegel** in einem eigenen Pull-Request. Das Gateway bleibt ausgenommen, solange dort

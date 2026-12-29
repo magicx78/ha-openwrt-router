@@ -69,15 +69,15 @@
 .owl-scope .sh-action--primary::before { box-shadow: 0 0 16px rgba(var(--rgb-pink), 0.4); }
 
 /* Takes something away for good */
-.owl-scope :is(.btn-danger, .cfg-btn--danger) { border-color: rgba(var(--rgb-pink), 0.65); background: rgba(var(--rgb-pink), 0.04); color: var(--pink); }
-.owl-scope :is(.btn-danger, .cfg-btn--danger):hover:not(:disabled) { border-color: var(--pink); background: var(--pink); color: var(--on-pink); }
+.owl-scope button:is(.btn-danger, .cfg-btn--danger) { border-color: rgba(var(--rgb-pink), 0.65); background: rgba(var(--rgb-pink), 0.04); color: var(--pink); }
+.owl-scope button:is(.btn-danger, .cfg-btn--danger):hover:not(:disabled) { border-color: var(--pink); background: var(--pink); color: var(--on-pink); }
 
 .owl-scope :is(.simple-link, .weekly-button, .diag-btn, .record-edit, .ilog__btn, .whatif-toggle, .wall-text, .big-switch, .record-form__buttons button):disabled { opacity: 0.45; cursor: default; }
 .owl-scope :is(.btn-go, .diag-btn--primary, .sh-action--primary):disabled::before { box-shadow: none; }
 .owl-scope :is(.simple-link, .weekly-button, .diag-btn, .record-edit, .ilog__btn, .whatif-toggle, .wall-text, .big-switch, .btn-go):focus-visible { outline: 2px solid var(--acid); outline-offset: 3px; }
 
 /* Several buttons side by side; on a phone two and more share the width */
-.owl-scope :is(.dhcp-actions, .rr-actions, .wp-actions, .fw-actions, .wall-buttons, .new-buttons, .night-buttons, .vacation-buttons, .nsheet-buttons,
+.owl-scope :is(.btn-row, .dhcp-actions, .rr-actions, .wp-actions, .fw-actions, .wall-buttons, .new-buttons, .night-buttons, .vacation-buttons, .nsheet-buttons,
   .heal-buttons, .assist-buttons, .assist-foot, .assist-start, .record-form__buttons, .backups-item__actions, .change-ask, .ilog__files, .tune-actions,
   .remote-ask, .sh-actions, .wifi-actions, .dg-actions, .sec-actions, .trf-actions) {
   display: flex;
@@ -89,7 +89,7 @@
 .owl-scope :is(.new-buttons, .night-buttons, .vacation-buttons, .nsheet-buttons, .remote-ask, .assist-start, .tune-actions) > button { margin: 0; }
 .owl-scope .remote-ask > p { flex: 1 1 100%; margin: 0; }
 @media (max-width: 640px) {
-  .owl-scope :is(.dhcp-actions, .rr-actions, .wp-actions, .fw-actions, .wall-buttons, .new-buttons, .night-buttons, .vacation-buttons, .nsheet-buttons,
+  .owl-scope :is(.btn-row, .dhcp-actions, .rr-actions, .wp-actions, .fw-actions, .wall-buttons, .new-buttons, .night-buttons, .vacation-buttons, .nsheet-buttons,
     .heal-buttons, .assist-buttons, .assist-foot, .assist-start, .record-form__buttons, .change-ask, .ilog__files, .tune-actions, .remote-ask,
     .sh-actions, .wifi-actions, .dg-actions, .sec-actions, .trf-actions) > :is(button:has(~ button), button ~ button) { flex: 1 1 auto; }
 }
