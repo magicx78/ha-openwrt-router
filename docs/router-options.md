@@ -188,7 +188,7 @@ Liefert Rohdaten zur Zuordnung der Anschlüsse mit. Empfehlung: aus, außer jema
 
 Home Assistant sucht selbst nach neuen OpenWrt-Routern und bietet sie unter „Entdeckt“ an, du gibst nur noch das Passwort ein. Empfehlung: an. Aus wird kein Router mehr angeboten, von Hand hinzufügen geht weiter.
 
-**Einzelheiten:** Standardmäßig an, ein Schalter für alle Router. Jeder Kandidat wird vor der Karte ohne Passwort geprüft. Kein Netzwerk-Scan. Was gefunden wird und was nicht, steht in [discovery.md](discovery.md). Der frühere Schalter je Router (`discovery_suggest`) zählt nicht mehr.
+**Einzelheiten:** Standardmäßig an, ein Schalter für alle Router. Jeder Kandidat wird vor der Karte ohne Passwort geprüft. Kein Netzwerk-Scan, gefragt werden nur Geräte mit einem Zeichen für OpenWrt oder von einem Router-Hersteller. Was gefunden wird und was nicht, steht in [discovery.md](discovery.md). Der frühere Schalter je Router (`discovery_suggest`) zählt nicht mehr.
 
 ### Panel für alle Benutzer öffnen (`topology_panel_all_users`)
 
