@@ -4,6 +4,12 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Fixed
+
+- **Selbstheilung wartete wegen eines einzelnen Handys.** Verband sich ein Gerät mit schwachem Empfang an einem Router
+  auf dem Weg ständig neu, reparierte die Automatik auch an anderen Routern nichts. Hängt der Weg belegt am Kabel, zählt
+  das nicht mehr.
+
 ## [1.82.2] - 2026-12-29
 
 ### Changed

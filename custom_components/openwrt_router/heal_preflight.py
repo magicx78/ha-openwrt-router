@@ -2671,6 +2671,38 @@ def uplink_incident_blocks(
     )
 
 
+# A cable port by its name on the router (lan1, eth0.1, wan). A bridge or a
+# Wi-Fi interface (phy0-ap0, wlan0) proves no cable.
+_CABLE_PORT_RE: Final = re.compile(r"(?:lan|eth|wan)\d*(?:\.\d+)?")
+
+
+def _wired_way_up(topo: Any, entry_id: str, chain: Iterable[str]) -> bool:
+    """Whether every hop from the target up to its root is a cable: the port
+    of the upper router that leads down is a cable port and no hop is a mesh
+    link. False when it is not known."""
+    for router in (entry_id, *list(chain)[:-1]):
+        up = topo.uplinks.get(router)
+        port = getattr(up, "port", None)
+        if (
+            up is None
+            or getattr(up, "mesh", None) is not False
+            or not isinstance(port, str)
+            or _CABLE_PORT_RE.fullmatch(port) is None
+        ):
+            return False
+    return True
+
+
+def _one_client_only(incident: Any) -> bool:
+    """One device that keeps reconnecting (weak signal, its own fault): about
+    that device, not about the router. Never a critical one."""
+    return (
+        getattr(incident, "type", None) == "wifi_reconnect_storm"
+        and _value_of(getattr(incident, "scope", None)) == "client"
+        and _value_of(getattr(incident, "severity", None)) in ("info", "warning")
+    )
+
+
 def _ni_facts(
     src: FactSources, router_id: str, wall: float, rid_of: Callable[[str], str | None]
 ) -> tuple[dict[str, Fact], list[str] | None]:
@@ -2761,7 +2793,14 @@ def _ni_facts(
             if _value_of(getattr(i, "status", None)) == "active"
             and getattr(i, "parent_id", None) is None
         ]
-        blocking, ignored = _sort_incidents(active, set(chain), rid_of)
+        # on a way up made of cables only, a single device that keeps
+        # reconnecting is no danger for the path (docs 18.13)
+        wired, _err = _safe_call(
+            lambda: _wired_way_up(topo, entry_id, chain), "ni.uplinks"
+        )
+        blocking, ignored = _sort_incidents(
+            active, set(chain), rid_of, ignore_one_client=wired is True
+        )
         out["uplink_incidents"] = known(len(blocking), f"{s}.incidents", age)
         out["uplink_incidents_ignored"] = _ignored_fact(ignored, s, age)
         # a router behind it counts when one of its incidents counts (the
@@ -2789,8 +2828,11 @@ def _sort_incidents(
     routers: set[str],
     rid_of: Callable[[str], str | None],
     ignorable: frozenset[str] = UPLINK_INFO_IGNORABLE_TYPES,
+    *,
+    ignore_one_client: bool = False,
 ) -> tuple[list[Any], set[str] | None]:
-    """The incidents on ``routers`` that count (:func:`uplink_incident_blocks`)
+    """The incidents on ``routers`` that count (:func:`uplink_incident_blocks`,
+    with ``ignore_one_client`` without those of :func:`_one_client_only`)
     and the codes ``type|router_id`` of those that do not (None: a router
     without id, the set is unknown)."""
     counting: list[Any] = []
@@ -2800,7 +2842,9 @@ def _sort_incidents(
         if not on:
             continue
         type_ = getattr(i, "type", None)
-        if uplink_incident_blocks(type_, getattr(i, "severity", None), ignorable):
+        if uplink_incident_blocks(
+            type_, getattr(i, "severity", None), ignorable
+        ) and not (ignore_one_client and _one_client_only(i)):
             counting.append(i)
             continue
         for e in on:
