@@ -4,6 +4,12 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Fixed
+
+- **Knöpfe, die etwas endgültig wegnehmen,** zum Beispiel „Ja, löschen“ und „Ja, aussperren“, haben wieder Rahmen und
+  Schrift in Pink. Seit 1.80.0 sahen sie aus wie jeder andere Knopf.
+- **Internet-Pause:** Das Kästchen „Auch andere Benutzer von Home Assistant dürfen schalten“ steht wieder neben seinem Text.
+
 ## [1.82.2] - 2026-12-29
 
 ### Changed

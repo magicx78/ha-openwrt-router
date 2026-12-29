@@ -224,7 +224,7 @@
 .pause-card ul { list-style: none; margin: 0; padding: 0; }
 .pause-gateway { margin-top: 12px; font-size: 16px; color: var(--text-strong); }
 .pause-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; min-height: 48px; padding: 4px 0; font-size: 15px; color: var(--text-primary); }
-.pause-choice > label { flex: 1; min-width: 200px; cursor: pointer; }
+.pause-choice > label, .pause-choice > span { flex: 1; min-width: 200px; cursor: pointer; }
 .pause-choice input[type="text"] {
   min-height: 44px; padding: 0 10px; font-size: 16px;
   border: 1px solid var(--border-strong); border-radius: var(--radius-xs); background: var(--surface); color: var(--text-primary);
