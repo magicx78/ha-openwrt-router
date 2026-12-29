@@ -13,6 +13,17 @@ All notable changes to the OpenWrt Router integration will be documented in this
   steht, ob der Empfang besser, schlechter oder etwa gleich ist, mit den Werten von vorher.
 - **Handy von Hand eintragen,** wenn die Karte es nicht erkennt: mit der IP-Adresse aus den WLAN-Einstellungen.
 
+## [1.82.3] - 2026-12-29
+
+### Fixed
+
+- **Knöpfe, die etwas endgültig wegnehmen,** zum Beispiel „Ja, löschen“ und „Ja, aussperren“, haben wieder Rahmen und
+  Schrift in Pink. Seit 1.80.0 sahen sie aus wie jeder andere Knopf.
+- **Internet-Pause:** Das Kästchen „Auch andere Benutzer von Home Assistant dürfen schalten“ steht wieder neben seinem Text.
+- **Selbstheilung wartete wegen eines einzelnen Handys.** Verband sich ein Gerät mit schwachem Empfang an einem Router
+  auf dem Weg ständig neu, reparierte die Automatik auch an anderen Routern nichts. Hängt der Weg belegt am Kabel, zählt
+  das nicht mehr.
+
 ## [1.82.2] - 2026-12-29
 
 ### Changed

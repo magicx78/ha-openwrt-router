@@ -120,8 +120,8 @@ export function VpnDevices({ router, tunnel, api, onDone }: Props) {
               <li key={d.id} className="vpn-device">
                 <span>{d.name}{d.created ? <span className="simple-note"> seit {new Date(d.created * 1000).toLocaleDateString('de-DE')}</span> : null}</span>
                 {sure === d.id ? (
-                  <span>
-                    <button type="button" className="simple-link btn-danger" disabled={busy} onClick={() => void remove(d.id)}>Ja, aussperren</button>{' '}
+                  <span className="btn-row">
+                    <button type="button" className="simple-link btn-danger" disabled={busy} onClick={() => void remove(d.id)}>Ja, aussperren</button>
                     <button type="button" className="simple-link" onClick={() => setSure(null)}>Abbrechen</button>
                   </span>
                 ) : (
