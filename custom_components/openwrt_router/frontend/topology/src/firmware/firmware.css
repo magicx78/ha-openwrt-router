@@ -50,5 +50,4 @@
 
 @media (max-width: 520px) {
   .fw-row { flex-wrap: wrap; }
-  .fw-row .fw-btn { width: 100%; }
 }
