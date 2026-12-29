@@ -206,6 +206,8 @@ BUNDLE_VERSIONS = {
     "5e7c06b8eaff104d9bdf7fd0b50e8d8ee877d836cdcc684306c95d82f017a78e": "20261229-size-3",
     # walk with a phone: speed, answer time, before and after
     "e5e11cbe6f2793f27e6e6c525929dd3a85a3997271fbbe736b455cce4c22f938": "20261229-tempo-2",
+    # with the exact reason for a capped security rating (1.83.0)
+    "a577619f29cf346f08f762caf1587cc4bf3ea0fc91a9fefb4d8a2cc37e059ee9": "20261229-walk-1",
 }
 
 CDN_HOSTS = (

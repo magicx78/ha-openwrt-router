@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.83.0] - 2026-12-29
+
 ### Added
 
 - **Rundgang zum Aufstellen der Router mit Live-Werten** ([docs/router-placement.md](docs/router-placement.md)): Beim Laufen
