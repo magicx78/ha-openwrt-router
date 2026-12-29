@@ -22,7 +22,7 @@ Eine neue Karte benutzt diese Bausteine und schreibt keine eigenen Regeln dafür
 | Mehrere Knöpfe | in eine der Gruppen aus `controls.css` (zum Beispiel `wall-buttons`): Auf dem Handy teilen sie sich die Breite |
 
 - **Breite:** Ein Knopf, der allein steht, ist überall so breit wie sein Text, auch auf dem Handy. Zwei und mehr Knöpfe in einer
-  Gruppe teilen sich auf dem Handy die Breite.
+  Gruppe teilen sich auf dem Handy die Breite. Ausnahme: „Mein Internet geht nicht“ bleibt am Handy breit.
 - **Tabellen mit Knöpfen** werden bis 900 px Breite zu Kacheln (`data-label` je Zelle oder `SwitchTable`), damit kein Knopf
   rechts verschwindet. Reine Zahlentabellen lassen sich schieben und zeigen das am Rand.
 - **Überschriften:** Name eines Tabs mit `view-title` (Markenschrift), alles darunter 16 px (`settings-card__heading`).

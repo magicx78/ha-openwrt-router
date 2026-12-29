@@ -229,13 +229,24 @@
 .owl-scope :is(.settings-card__heading, .cfg-section__title, .wall-router h4, .dhcp-title, .dhcp--expert h4) { margin-bottom: 4px; font-size: 16px; letter-spacing: 0; text-transform: none; color: var(--text-strong); }
 
 /* ── One button on its own: as wide as its text ─────────────────────────── */
-@media (min-width: 641px) { .owl-scope .settings-card > button { align-self: flex-start; } }
+.owl-scope :is(.settings-card, .cfg-section, .wp-form, .cfg-backup, .tune-view, .sh-actions) > :is(.simple-link, .diag-btn):not(:has(~ button), button ~ button) {
+  flex: 0 1 auto;
+  align-self: flex-start;
+  justify-self: start;
+  width: auto;
+}
+@media (max-width: 640px) {
+  .owl-scope :is(.rr-routers > li, .fw-row, .sec-row, .sh-row__open) > :is(.simple-link, .diag-btn) { justify-self: start; width: auto; }
+}
 
 /* ── Small print of the above ────────────────────────────────────────────── */
 .owl-scope :is(h3, h4, .change-day) + :is(.simple-list, .dhcp-devices, .remote-ports) { margin-top: 10px; }
 .owl-scope .guest-row__head .simple-device__text { flex-basis: 150px; }
 .owl-scope .remote-ports > li > .simple-note:has(.remote-line) { grid-column: 1 / -1; }
 .owl-scope .whatif-more {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   padding: 4px var(--control-pad);
   border: 1px solid rgba(var(--rgb-acid), 0.4);
   border-radius: var(--radius-xs);
@@ -245,8 +256,6 @@
   text-align: center;
   text-decoration: none;
 }
-@media (max-width: 640px) { .owl-scope .wp-form > .wp-btn { align-self: stretch; } }
-@media (min-width: 641px) { .owl-scope .tune-view .diag-btn { align-self: flex-start; } }
 .owl-scope .ilog__list + .ilog__btn { margin-top: 12px; }
 .owl-scope .whatif-more { min-height: var(--control); font-size: var(--control-text); }
 .owl-scope .pause-buttons { display: flex; gap: 12px; }
@@ -267,6 +276,6 @@
 }
 .owl-scope .assist-tools { display: flex; gap: 8px; }
 .owl-scope .assist-tools > button { margin: 0; padding-inline: 12px; }
-.owl-scope .cfg-diff__pick > button { align-self: end; }
+.owl-scope .cfg-diff__pick > button { flex: 0 1 auto; align-self: end; }
 @media (max-width: 640px) { .owl-scope .whatif-more { max-width: 112px; white-space: normal; } }
 .owl-scope .whatif-toggle { white-space: nowrap; }

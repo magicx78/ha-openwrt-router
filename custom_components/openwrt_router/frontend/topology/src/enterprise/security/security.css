@@ -121,7 +121,6 @@
   .sec-filters { grid-template-columns: 1fr; }
   .sec-field select, .sec-field input[type='text'] { min-height: 40px; }
   .sec-fact__name { min-width: 0; flex-basis: 100%; }
-  .sec-row__action { width: 100%; }
   .sec-actions .cfg-btn { flex: 1 1 calc(50% - 6px); }
   .sec-radio input { width: 20px; height: 20px; }
   .sec-score__value { font-size: 34px; }
