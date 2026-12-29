@@ -15,7 +15,9 @@ The rule (``heal_preflight.uplink_incident_blocks``):
   bound into the fingerprint;
 * warning and critical block as before;
 * a type of the management path (``UPLINK_PATH_INCIDENT_TYPES``) blocks
-  whatever its severity; an unknown type or severity blocks (fail-closed).
+  whatever its severity; an unknown type or severity blocks (fail-closed);
+* one device that keeps reconnecting (``wifi_reconnect_storm`` of one client,
+  not critical) does not block while the way up is proven to be cable.
 
 Also covered: a blocked first preflight keeps its checks in the record, so
 the tab can say why it was cancelled.
@@ -379,3 +381,98 @@ def test_the_after_check_uses_the_same_rule() -> None:
         src = _ni_world(*incs)
         out = hv._ni(src, "inc-none", 1000.0, 60.0)
         assert out["dependants_degraded"].value == expected, incs[0].type
+
+
+# --- one device that keeps reconnecting (2026-12-29) ------------------------------
+
+
+def _reconnecting(fleet: Fleet, *, scope: Scope = Scope.CLIENT) -> None:
+    """One phone with weak signal on ap2, as on the real gateway for hours."""
+    fleet.ni.machine.update(
+        fleet.now,
+        [
+            Evidence(
+                type="wifi_reconnect_storm",
+                scope_key="02:00:5e:00:53:77",
+                scope=scope,
+                router=AP2,
+                kind="wifi.reconnect",
+                event_id="storm-1",
+                count=6,
+            )
+        ],
+    )
+    [inc] = [i for i in fleet.ni.machine.peek() if i.type == "wifi_reconnect_storm"]
+    assert (inc.severity, inc.status) == ("warning", "active")
+
+
+@pytest.mark.usefixtures("quiet_security")
+async def test_one_reconnecting_device_on_a_wired_way_up_does_not_block(
+    fleet: Fleet,
+) -> None:
+    own = await _ap3_record(fleet)
+    _reconnecting(fleet)
+    facts = await fleet.engine._preflight_facts(own)
+    assert facts.uplink_incidents.value == 0
+    assert facts.uplink_incidents_ignored.value == (f"wifi_reconnect_storm|{AP2_RID}",)
+    result = hpf.run_preflight(facts, own.action_type, dict(own.params))
+    assert result.blocking == ("approval_valid",)
+
+
+@pytest.mark.usefixtures("quiet_security")
+async def test_a_storm_that_is_not_about_one_device_blocks(fleet: Fleet) -> None:
+    own = await _ap3_record(fleet)
+    _reconnecting(fleet, scope=Scope.RADIO)
+    result = await _preflight(fleet, own)
+    assert result.check("no_critical_state").reason == "incident_on_uplink"
+
+
+@pytest.mark.parametrize(
+    ("change", "blocks"),
+    [
+        ({"port": "lan1"}, False),
+        ({"port": "eth0.1"}, False),
+        ({"port": "phy0-ap0"}, True),
+        ({"port": "wlan0"}, True),
+        ({"port": "br-lan"}, True),
+        ({"port": None}, True),
+        ({"port": "lan1", "mesh": True}, True),
+    ],
+)
+def test_only_a_way_up_proven_as_cable_lets_it_pass(
+    change: dict[str, Any], blocks: bool
+) -> None:
+    import dataclasses
+
+    inc = _At("wifi_reconnect_storm", "warning", "gw")
+    inc.scope = Scope.CLIENT
+    src = _ni_world(inc)
+    ups = dict(src.ni.topology.uplinks)
+    ups["t"] = dataclasses.replace(ups["t"], **change)
+    src.ni.topology = dataclasses.replace(src.ni.topology, uplinks=ups)
+    out, _related = hpf._ni_facts(src, RIDS["t"], 1000.0, RIDS.get)
+    assert out["uplink_incidents"].value == int(blocks)
+
+
+@pytest.mark.parametrize(
+    ("type_", "severity"),
+    [("wifi_reconnect_storm", "critical"), ("wifi_auth_failures", "warning")],
+)
+def test_a_critical_one_and_other_types_still_block(type_: str, severity: str) -> None:
+    import dataclasses
+
+    inc = _At(type_, severity, "gw")
+    inc.scope = Scope.CLIENT
+    src = _ni_world(inc)
+    ups = dict(src.ni.topology.uplinks)
+    ups["t"] = dataclasses.replace(ups["t"], port="lan1")
+    src.ni.topology = dataclasses.replace(src.ni.topology, uplinks=ups)
+    out, _related = hpf._ni_facts(src, RIDS["t"], 1000.0, RIDS.get)
+    assert out["uplink_incidents"].value == 1
+
+
+def test_behind_the_target_it_still_counts() -> None:
+    inc = _At("wifi_reconnect_storm", "warning", "d")
+    inc.scope = Scope.CLIENT
+    out, _related = hpf._ni_facts(_ni_world(inc), RIDS["t"], 1000.0, RIDS.get)
+    assert out["degraded_dependants"].value == 1
