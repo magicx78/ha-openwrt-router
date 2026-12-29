@@ -94,6 +94,8 @@ test('black text on acid, teal, warn and pink fills (README: never white on pink
   const controls = read(join(here, 'controls.css'));
   assert.match(controls, /\.diag-btn--primary,[^{]*\{\s*--fill: var\(--acid\);[^}]*color: var\(--on-acid\);/);
   assert.match(controls, /\.btn-go[^{]*::before \{[^}]*background: var\(--fill\);/);
+  // "button" makes it win over the shared button rule, which counts as much as a class and an element
+  assert.match(controls, /button:is\(\.btn-danger, \.cfg-btn--danger\) \{[^}]*color: var\(--pink\)/);
 });
 
 test('focus is always visible: acid, at least 3:1 on every surface', () => {

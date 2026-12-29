@@ -9,7 +9,7 @@
   "Gerät ohne Namen": "Device without a name",
   "Name für {0}": "Name for {0}",
   "Dieses Gerät benutzt eine private MAC-Adresse. Ändert es sie, gilt die Pause nicht mehr. Schalte die private Adresse für dein WLAN am Gerät ab.": "This device uses a private MAC address. If it changes the address, the pause no longer applies. Turn off the private address for your Wi-Fi on the device.",
-  "{0}Auch andere Benutzer von Home Assistant dürfen schalten": "{0}Other users of Home Assistant may switch too",
+  "Auch andere Benutzer von Home Assistant dürfen schalten": "Other users of Home Assistant may switch too",
   "Auswahl speichern": "Save selection",
   "Home Assistant verbindet sich zum ersten Mal per SSH mit diesem Router. Vergleiche den Schlüssel, bevor du ihm vertraust:": "Home Assistant is connecting to this router by SSH for the first time. Compare the key before you trust it:",
   "Am Router zeigt ihn der Befehl {0}.": "On the router, the command {0} shows it.",

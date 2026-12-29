@@ -9,6 +9,17 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Security Center: genauerer Grund, wenn die Bewertung begrenzt ist.** Liefern alle Datenquellen und fehlte nur ein Teil ihrer
   Daten, etwa überschriebene Logzeilen, steht das jetzt da. Vorher hieß es, eine Datenquelle liefere nicht.
 
+## [1.82.3] - 2026-12-29
+
+### Fixed
+
+- **Knöpfe, die etwas endgültig wegnehmen,** zum Beispiel „Ja, löschen“ und „Ja, aussperren“, haben wieder Rahmen und
+  Schrift in Pink. Seit 1.80.0 sahen sie aus wie jeder andere Knopf.
+- **Internet-Pause:** Das Kästchen „Auch andere Benutzer von Home Assistant dürfen schalten“ steht wieder neben seinem Text.
+- **Selbstheilung wartete wegen eines einzelnen Handys.** Verband sich ein Gerät mit schwachem Empfang an einem Router
+  auf dem Weg ständig neu, reparierte die Automatik auch an anderen Routern nichts. Hängt der Weg belegt am Kabel, zählt
+  das nicht mehr.
+
 ## [1.82.2] - 2026-12-29
 
 ### Changed

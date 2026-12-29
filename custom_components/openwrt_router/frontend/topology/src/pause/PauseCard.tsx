@@ -96,7 +96,7 @@ export function ChooseDevices({ gateway, busy, onSave }: {
       ))}
       <label className="pause-choice">
         <input type="checkbox" checked={allUsers} disabled={busy} onChange={e => setAllUsers(e.target.checked)} />
-        Auch andere Benutzer von Home Assistant dürfen schalten
+        <span>Auch andere Benutzer von Home Assistant dürfen schalten</span>
       </label>
       <button type="button" className="simple-link btn-go" disabled={busy} onClick={() => onSave(rows.filter(r => r.chosen).map(({ mac, name }) => ({ mac, name })), allUsers)}>Auswahl speichern</button>
     </div>
@@ -118,7 +118,6 @@ export function SetupQuestionView({ question, remove, busy, onConfirmKey, onAgre
           <p>Home Assistant verbindet sich zum ersten Mal per SSH mit diesem Router. Vergleiche den Schlüssel, bevor du ihm vertraust:</p>
           <p className="pause-key">{question.host_key}</p>
           <p className="simple-note">Am Router zeigt ihn der Befehl <code>dropbearkey -y -f /etc/dropbear/dropbear_ed25519_host_key</code>.</p>
-          <button type="button" className="simple-link btn-go" disabled={busy} onClick={() => onConfirmKey(question.host_key)}>Schlüssel stimmt</button>
         </>
       ) : (
         <>
@@ -131,13 +130,18 @@ export function SetupQuestionView({ question, remove, busy, onConfirmKey, onAgre
               <pre className="pause-file">{f.text}</pre>
             </details>
           ))}
+        </>
+      )}
+      <div className="btn-row">
+        {'host_key' in question ? (
+          <button type="button" className="simple-link btn-go" disabled={busy} onClick={() => onConfirmKey(question.host_key)}>Schlüssel stimmt</button>
+        ) : (
           <button type="button" className="simple-link btn-go" disabled={busy} onClick={() => onAgree(question.approval)}>
             {remove ? 'Ja, vom Router entfernen' : 'Ja, auf dem Router einrichten'}
           </button>
-        </>
-      )}
-      {' '}
-      <button type="button" className="simple-link" disabled={busy} onClick={onCancel}>Abbrechen</button>
+        )}
+        <button type="button" className="simple-link" disabled={busy} onClick={onCancel}>Abbrechen</button>
+      </div>
     </div>
   );
 }
