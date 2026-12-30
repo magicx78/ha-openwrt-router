@@ -21,7 +21,7 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Panel am Handy, Ansicht „Experte“: mehr Platz für den Inhalt.** Die Fußleiste ist dort eine Zeile mit Zustand und Durchsatz,
   Antippen zeigt den Rest, und das Panel merkt sich die Wahl. Die Filter der Topologie und der Clients stecken bis 760 px Breite
   hinter „Filter“, mit der Zahl der aktiven Filter. Die Suche bleibt sichtbar.
-- **Kleinste Schrift im Panel ist jetzt 11 px** (bisher zum Teil 8 bis 10), in den Listen am Handy 12. Fachbegriffe, die Einträge von
+- **Kleinste Schrift im Panel ist jetzt 11 px** (bisher zum Teil 8 bis 10), in den Listen am Handy 12. Ausgenommen sind Zeichnungen und die Linien der Karte. Fachbegriffe, die Einträge von
   „Top Talker“ und Ankreuzfelder sind leichter zu treffen.
 
 ### Fixed

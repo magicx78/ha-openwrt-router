@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import { TopologyData, Client } from '../types';
 import { useProblems } from '../useAlerts';
 import { countLabel, formatBitRate, formatBytes } from '../utils/format';
@@ -112,6 +112,7 @@ function loadOpen(): boolean {
 export function GlobalFooter({ data, onHighlightClient }: Props) {
   // Only a phone folds the footer (CSS); there it starts as one line.
   const [open, setOpen] = useState(loadOpen);
+  const gridId = useId();
   const toggle = () => {
     setOpen(!open);
     try { localStorage.setItem(FOOTER_KEY, open ? 'closed' : 'open'); } catch { /* not remembered */ }
@@ -164,7 +165,7 @@ export function GlobalFooter({ data, onHighlightClient }: Props) {
 
   return (
     <div className={`global-footer${open ? ' open' : ''}`}>
-      <button type="button" className="global-footer__toggle" aria-expanded={open} aria-label={`Zustand und Durchsatz: ${statusText}`} onClick={toggle}>
+      <button type="button" className="global-footer__toggle" aria-expanded={open} aria-controls={gridId} onClick={toggle}>
         <span className={`footer-status__dot footer-status__dot--${statusDot}`} />
         <span className={`footer-status__text ${hasIssues ? 'footer-status__text--warn' : ''}`}>{statusText}</span>
         <span className="global-footer__rates">
@@ -173,7 +174,7 @@ export function GlobalFooter({ data, onHighlightClient }: Props) {
         </span>
         <span aria-hidden="true">{open ? '▾' : '▴'}</span>
       </button>
-      <div className="global-footer__grid">
+      <div className="global-footer__grid" id={gridId}>
         {/* Sektion 1: Netzwerk Status */}
         <div className="footer-section footer-section--status">
           <div className="footer-section__title">NETZWERK STATUS</div>
