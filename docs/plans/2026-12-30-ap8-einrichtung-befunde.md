@@ -13,7 +13,7 @@ Die Einrichtung lief ohne Fehler durch. Danach zeigte Home Assistant aber einen 
 | Schritt | Ergebnis |
 | :--- | :--- |
 | Karte „Entdeckt“ | da, zeigt statt eines Namens zweimal die IP-Adresse (B4) |
-| Anmeldung | angenommen, weiter mit `rights_partial` („Fast alles klappt“) |
+| Anmeldung | vom Nutzer eingegeben (Dauer nicht beobachtet), angenommen, weiter mit `rights_partial` („Fast alles klappt“) |
 | Rechteprüfung vorher | ❌ Verbundene WLAN-Geräte, WLAN-Signalstärke, Systeminformationen; alle Pflichtfunktionen ✅ |
 | „Rechte einrichten“ | höchstens 18 s, danach „Fertig eingerichtet“; nur „Verbundene WLAN-Geräte“ blieb ❌ (B3) |
 | Abschluss | höchstens 13 s, Eintrag geladen, Karte weg, kein zweiter Eintrag |
@@ -31,8 +31,8 @@ Geprüft etwa zwei Minuten nach dem Abschluss, **verifiziert**:
 
 ### B1 – WLAN-Schalter stehen auf „an“, obwohl der Funk aus ist (hoch)
 
-- **Beleg (verifiziert):** Alle 8 WLAN-Schalter von ap8 melden „an“. Der Router war kurz zuvor per SSH mit
-  `disabled=1` an beiden Radios gelesen worden, und ap8 meldet keine WLAN-Schnittstelle und keine Sendeleistung.
+- **Beleg (verifiziert):** Alle 8 WLAN-Schalter von ap8 melden „an“. Per SSH gelesen, vor und nach der
+  Einrichtung: `disabled=1` an beiden Radios, keine WLAN-Schnittstelle, `/etc/config/wireless` unverändert.
 - **Ursache (verifiziert, lokal nachgestellt):** `_parse_uci_wireless` wertet nur `disabled` am Netz (`wifi-iface`) aus,
   nicht am Radio (`wifi-device`): `api.py:7223-7224`. `_parse_wireless_status` hat dieselbe Lücke (`api.py:7119`).
   Der dritte Leseweg macht es richtig (`api.py:3131-3134`); deshalb fehlt ap8 korrekt im Kanalplan.
@@ -102,6 +102,45 @@ Geprüft etwa zwei Minuten nach dem Abschluss, **verifiziert**:
 - `docs/setup-guide.md` sagt „noch nicht an echten Routern“ geprüft. Der Weg „Entdeckt“ mit „Rechte einrichten“ ist es jetzt,
   das Vergeben eines Passworts nicht. Aufwand klein.
 
+### B7 – Der Dialog sagt nicht, dass er sich auch per SSH anmeldet (mittel)
+
+Auf ap8 gab es vier SSH-Anmeldungen mit Passwort. Zuordnung aus Uhrzeit und Code:
+
+| Zeit (MEZ) | Wofür | Sagt es der Dialog? |
+| :--- | :--- | :--- |
+| 16:28:51 | erste Rechteprüfung nach der Passworteingabe: LLDP lesen (`check_capabilities` → `probe_lldp`, `api.py:5927`) | nein |
+| 16:29:19 | „Rechte einrichten“: Datei schreiben, `rpcd` neu starten; über ubus fehlte das Recht (`_deploy_acl_ssh`) | Datei und Neustart ja, SSH nicht |
+| 16:29:22 | zweite Rechteprüfung, wieder LLDP | nein |
+| 16:29:34 | Laden des Eintrags, erste Abfrage (LLDP); die Verbindung wird danach wiederverwendet | nein |
+
+- **Beleg:** Zeiten aus dem Protokoll von ap8 (**verifiziert**), die Zuordnung ist aus dem Code geschlossen. Vor der Zustimmung wird
+  nur gelesen, die Aussage „ohne dein Ja ändert sich nichts“ stimmt.
+- **Dazu:** Solange kein Host-Schlüssel bestätigt ist, prüft die SSH-Verbindung ihn nicht (`known_hosts=None`, `api.py:3965-3971`).
+  Das ist so dokumentiert, der Nutzer erfährt es im Dialog aber nicht.
+- **Vorschlag:** Im Anmeldeschritt und bei „Rechte einrichten“ einen Satz ergänzen: Home Assistant meldet sich mit denselben
+  Zugangsdaten auch per SSH an. `docs/setup-guide.md` nennt SSH bisher nur beim Schreiben.
+- **Dateien:** `strings.json`, `translations/`, `docs/setup-guide.md`. **Test:** vorhandene Übersetzungsprüfung. **Aufwand:** klein.
+
+## Was bei leeren Optionen gilt
+
+| Einstellung | Vorgabe | Wirkung auf das WLAN von ap8 |
+| :--- | :--- | :--- |
+| Rechte aktuell halten (`acl_auto_deploy`) | an | keine; prüft beim Laden die Datei, schreibt nur bei Bedarf und startet dann `rpcd` neu |
+| Tägliche Sicherung | aus | keine |
+| Selbstheilung | an, Modus „beobachten“ | keine, führt nichts aus |
+| „Master folgen“ | aus; ap8 ist weder Master noch Folge-Router | keine |
+| Suche nach neuen Routern | an, ein Schalter für alle | keine |
+| Zeitreise, Traffic, WiFi RF, Portfreigaben, VPN-Geräte | aus | keine |
+
+**Keine dieser Vorgaben ändert das WLAN.** Drei Funktionen gelten aber für alle Router und damit auch für ap8:
+
+- **Nachtruhe und Urlaubsmodus:** Wegen B1 gelten die Netze von ap8 dort als eingeschaltet. Sind sie für ein solches Netz aktiv,
+  schreiben sie `disabled` am Netz auf ap8 und nehmen es später zurück. Das Radio bleibt dabei aus. Der Urlaubsmodus ist aus,
+  der Stand der Nachtruhe ist nicht geprüft.
+- **LLM-Aktionen:** Auf dieser Anlage eingeschaltet, ein Schalter für alle Router. Auf Anweisung lassen sich damit auch Netze von
+  ap8 schalten. Das Radio schaltet auch dieser Weg nicht ein.
+- **Automatische Kanalwahl:** lässt ausgeschaltete Radios aus (`channel_plan.py:242`, `wifi_tune_engine.py`, `_section`).
+
 ## Verbesserung: Optionen für neue Router
 
 ap8 startete mit leeren Optionen, also den Vorgaben. Gegenüber ap7 sind dadurch tägliche Konfigurations-Backups und
@@ -114,7 +153,7 @@ einschalten. ap8 erst dann als Folge-Router des Gateways wählen, wenn sein WLAN
 ## Reihenfolge
 
 1. **Paket 1:** B1 und B2, dazu der fehlende Test aus B5.
-2. **Paket 2:** B3, B4, B6 (alles im Einrichtungsdialog).
+2. **Paket 2:** B3, B4, B6, B7 (alles im Einrichtungsdialog).
 3. **Paket 3:** „Neu konfigurieren“ aus B5 und Optionen für neue Router.
 
 Bis Paket 1 ausgeliefert ist: WLAN-Schalter von ap8 nicht benutzen, ihre Anzeige ist falsch.
@@ -123,7 +162,6 @@ Jedes Paket zieht CHANGELOG, TODO und die genannten Dokumente nach. `TODO.md` is
 ## Nicht geprüft
 
 - WLAN-Clients und Funk-Daten, weil das WLAN aus ist; damit auch B3 bei laufendem WLAN.
-- Radios von ap8 nach der Einrichtung per SSH. Dafür, dass sie aus sind, sprechen die fehlenden Schnittstellen.
 - Aussehen im Panel „Netzwerk“; das Werkzeug für Bildschirmfotos öffnet nur Dashboards.
 - Verhalten nach einem Neustart von Home Assistant und über mehrere Stunden.
 - Passwortwechsel und WLAN-Schalter am Gerät, beides nur im Code gelesen.
