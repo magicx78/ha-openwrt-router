@@ -1,6 +1,6 @@
 # Abläufe im Browser prüfen
 
-Zwanzig Abläufe, zehn für Laien (A1 bis A10) und zehn für Fachleute (B1 bis B10), laufen bei jeder Änderung in einem echten
+21 Abläufe, zehn für Laien (A1 bis A10) und elf für Fachleute (B1 bis B11), laufen bei jeder Änderung in einem echten
 Browser durch. Der Test bedient das Panel wie ein Mensch: antippen, lesen, bestätigen. Er nutzt nur erfundene Beispieldaten und
 spricht nie mit einem Router oder mit Home Assistant.
 
@@ -27,7 +27,7 @@ aus dem Internet laden müsste.
 
 ## Die Abläufe
 
-Laien: Ansicht „Einfach“, Handy (390 × 844), Fingertipp. Fachleute: Ansicht „Experte“, Computer (1280 × 900).
+Laien: Ansicht „Einfach“, Handy (390 × 844), Fingertipp. Fachleute: Ansicht „Experte“, Computer (1280 × 900), nur B11 am Handy.
 
 | Nr. | Ablauf | Was der Test tut | Zusätzlich an echten Geräten |
 | :--- | :--- | :--- | :--- |
@@ -42,7 +42,7 @@ Laien: Ansicht „Einfach“, Handy (390 × 844), Fingertipp. Fachleute: Ansicht
 | A9 | Sicherung anlegen | Stand und „Alle Router jetzt sichern“ in „Einfach“, von Hand sichern in „Experte“ | – |
 | A10 | Eine Fehlermeldung verstehen | Aussetzer, Fehler beim ersten Laden, abgelaufene Anmeldung, fehlende Erlaubnis | – |
 | B1 | VLAN untersuchen | VLAN je Port, Firewall-Matrix; der erste Schalter fragt erst um Erlaubnis | Vergleich mit LuCI |
-| B2 | Port-Zuordnung nachvollziehen | Herkunft jeder Verbindung; Gerät am Switch-Port nur mit der Tastatur | Beschriftung am echten Router |
+| B2 | Port-Zuordnung nachvollziehen | Herkunft jeder Verbindung; Gerät am Switch-Port und Gerät in der Liste nur mit der Tastatur | Beschriftung am echten Router |
 | B3 | Roaming analysieren | Roaming-Prüfung je WLAN, Client-Steuerung | Wechsel mit dem Handy |
 | B4 | Traffic-Spitzen untersuchen | Übersicht, Verursacher, Verlauf mit Lücke; keine Geräteadresse zu sehen | Zähler bei Hardware-Beschleunigung |
 | B5 | DNS- oder Gateway-Fehler finden | Diagnosekette, Ursache, Messpunkte | echte Ziele |
@@ -50,7 +50,8 @@ Laien: Ansicht „Einfach“, Handy (390 × 844), Fingertipp. Fachleute: Ansicht
 | B7 | Vorfall nachstellen | Zeitleiste, Zustand, Vergleich | – |
 | B8 | Sicherheitsvorfall untersuchen | Bewertung, Belege, Status setzen | – |
 | B9 | Plan der Selbstheilung prüfen | gesperrt nur Anzeige, ohne einen Knopf, der etwas auslöst; ohne bestandene Vorabprüfung keine Freigabe | Abnahme je Router |
-| B10 | Diagnose exportieren | Internet-Protokoll als Tabelle, Zeitreise als Datei | Download in der App |
+| B10 | Diagnose exportieren | Internet-Protokoll, Clients, Geräte und Alarme als Tabelle, so gefiltert und sortiert wie in der Liste; Zeitreise als Datei | Download in der App, Öffnen in Excel |
+| B11 | „Experte“ am Handy | Filter auf- und zuklappen, der Filter wirkt weiter; Fußleiste aufklappen | mit dem Daumen |
 
 ## Einen Ablauf ergänzen
 

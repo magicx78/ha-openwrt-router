@@ -1,8 +1,8 @@
-// Zehn Abläufe für Fachleute, Ansicht „Experte“ am Computer.
+// Elf Abläufe für Fachleute, Ansicht „Experte“ am Computer (B11 am Handy).
 // Übersicht aller Abläufe: docs/browser-tests.md.
 import assert from 'node:assert/strict';
 import * as traffic from '../../custom_components/openwrt_router/frontend/topology/src/enterprise/traffic/trafficSamples.mjs';
-import { SNAPSHOT, download, fixture, flow, nav, open, openInHa, sees, tab, tabTo } from './kit.mjs';
+import { SNAPSHOT, download, fixture, flow, nav, noSideScroll, open, openInHa, sees, tab, tabTo } from './kit.mjs';
 
 const press = (where, name) => where.getByRole('button', { name }).filter({ visible: true }).first().click();
 const view = page => page.locator('.topo-view');
@@ -41,6 +41,20 @@ flow('B2 Port-Zuordnung nachvollziehen: Gerät am Switch-Port nur mit der Tastat
   await tabTo(page, port);
   await page.keyboard.press('Enter');
   await sees(page, /Port 4 · Link · 1 Gbit\/s.*Geräte: nas/);
+});
+
+flow('B2 Port-Zuordnung nachvollziehen: ein Gerät aus der Liste nur mit der Tastatur', {}, async page => {
+  await open(page);
+  await nav(page, 'Clients');
+  const row = page.locator('.client-row').first();
+  await row.waitFor();
+  await tabTo(page, row);
+  await page.keyboard.press('Enter');
+  await page.locator('.detail-panel').filter({ visible: true }).waitFor();
+  await page.keyboard.press('Escape');
+  await page.locator('.detail-panel').filter({ visible: true }).waitFor({ state: 'hidden' });
+  // the focus is back in the row it came from
+  assert.ok(await row.evaluate(el => el.getRootNode().activeElement === el));
 });
 
 flow('B3 Roaming analysieren: Prüfung je WLAN mit Befund und Stationen', {}, async page => {
@@ -176,4 +190,66 @@ flow('B10 Diagnose exportieren: Zeitreise fragt nach und speichert, was zu sehen
   await press(view(page), 'Exportieren');
   const file = await download(page, () => view(page).getByRole('button', { name: /speichern|herunterladen|exportieren/i }).last().click());
   assert.equal(JSON.parse(file.text).marks.length, 21);
+});
+
+/** The lines of a table for a spreadsheet; the names in it hold no semicolon and no line break. */
+const table = text => {
+  assert.ok(text.startsWith('\uFEFF'), 'ohne BOM zeigt Excel Umlaute falsch');
+  return text.slice(1).trim().split('\r\n').map(line => line.split(';'));
+};
+
+flow('B10 Diagnose exportieren: Clients gefiltert und sortiert als Tabelle', {}, async page => {
+  await open(page);
+  await nav(page, 'Clients');
+  await press(page, '5 GHz');
+  await page.getByLabel('Sortieren nach').selectOption({ label: 'Nach Signal' });
+  const saved = async () => {
+    const file = await download(page, () => press(page, 'Als Tabelle speichern (CSV)'));
+    assert.match(file.name, /clients.*\.csv$/);
+    const [head, ...rows] = table(file.text);
+    assert.ok(rows.length > 1);
+    assert.equal(rows.length, await page.locator('.client-row').count(), 'die Datei hat die Zeilen der Liste');
+    assert.ok(rows.every(r => r[head.indexOf('Band')].startsWith('5')), 'nur das gewählte Band');
+    return rows.map(r => r[head.indexOf('Signal (dBm)')]).filter(Boolean).map(Number);
+  };
+  const first = await saved();
+  assert.ok(new Set(first).size > 1);
+  const up = [...first].sort((a, b) => a - b);
+  const down = [...up].reverse();
+  const descending = first[0] === down[0];
+  assert.deepEqual(first, descending ? down : up);
+  await press(page, /sortiert, umdrehen$/);
+  assert.deepEqual(await saved(), descending ? up : down);
+});
+
+flow('B10 Diagnose exportieren: Geräte und Alarme als Tabelle', {}, async page => {
+  await open(page);
+  await nav(page, 'Geräte');
+  const devices = table((await download(page, () => press(page, 'Als Tabelle speichern (CSV)'))).text);
+  assert.equal(devices.length - 1, await page.locator('.device-row').count());
+  await page.getByRole('button', { name: /^Alarme/ }).first().click();
+  const alerts = table((await download(page, () => press(page, 'Als Tabelle speichern (CSV)'))).text);
+  assert.deepEqual(alerts[0], ['Stufe', 'Gerät', 'IP-Adresse', 'Meldung']);
+  assert.ok(alerts.length > 1);
+});
+
+flow('B11 „Experte“ am Handy: Filter und Fußleiste aufklappen', { phone: true, view: 'expert' }, async page => {
+  await open(page);
+  await nav(page, 'Clients');
+  const band = page.getByRole('button', { name: '5 GHz', exact: true });
+  await page.getByLabel('Clients suchen').waitFor();
+  assert.equal(await band.isVisible(), false);
+  const all = await page.locator('.client-row').count();
+  await press(page, /^Filter/);
+  await band.click();
+  await press(page, /^Filter · 1 aktiv/);
+  await band.waitFor({ state: 'hidden' });
+  // folded away, the filter still counts
+  const some = await page.locator('.client-row').count();
+  assert.ok(some > 0 && some < all);
+  await noSideScroll(page);
+  const talkers = page.getByText('Top Talker').first();
+  assert.equal(await talkers.isVisible(), false);
+  await page.locator('.global-footer__toggle').click();
+  await talkers.waitFor();
 });
