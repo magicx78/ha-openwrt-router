@@ -9,6 +9,7 @@ Rules (match provisioning server exactly — do NOT change):
   signal=None   → unknown, NEVER substitute -60
   bitrate=None  → unknown, NEVER substitute 0
   status="inactive" → 0/0 rx/tx, not an error
+    (HA only: also switched off in the config, warning="disabled")
   valid=False   → data error (negative rx or tx)
   interface_type="unknown" → no classification possible, neutral
 
@@ -95,7 +96,7 @@ TOPOLOGY_SOURCE = "ha-openwrt.coordinator"
 # Static limitations text — surfaced verbatim in topology_debug attribute
 KNOWN_LIMITATIONS: list[str] = [
     "signal=null when iw station dump returns bracket-format signal line",
-    "inactive = strict 0/0 rx/tx only; 0-rx/non-zero-tx is NOT inactive",
+    "inactive = switched off, or strict 0/0 rx/tx; 0-rx/non-zero-tx is NOT inactive",
     "rx_bytes/tx_bytes per AP interface: not available from HA coordinator",
     "wifi_iface_status={} when provisioning server has no SSH key configured",
 ]
@@ -453,6 +454,11 @@ def build_topology_snapshot(
 
         if not valid:
             iface_status = "error"
+        elif ap.get("enabled") is False:
+            # From the UCI config: the network or its radio is switched off.
+            # Counters are cumulative and do not prove that it still sends.
+            iface_status = "inactive"
+            warning = "disabled"
         elif warning == "inactive":
             iface_status = "inactive"
         else:
