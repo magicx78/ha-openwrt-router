@@ -2033,6 +2033,21 @@ def _current_fleet_ping(loaded: list[Any], offline_rids: set[str]) -> Any:
     return min(answers) if answers else None
 
 
+def _own_internet_test(hass: Any) -> Any:
+    """Home Assistant's own current test; ``_NO_CURRENT_PING`` without one."""
+    # Imported here: the engine imports this module.
+    from .internet_log_engine import NO_TEST, async_get_internet_log
+
+    try:
+        engine = async_get_internet_log(hass)
+    except (AttributeError, TypeError):  # a hass without data (tests)
+        return _NO_CURRENT_PING
+    if engine is None:
+        return _NO_CURRENT_PING
+    current = engine.current_test(time.time())
+    return _NO_CURRENT_PING if current is NO_TEST else current
+
+
 def _mark_snapshot_stale(snapshot: dict[str, Any]) -> None:
     """Mark the clients, client nodes and edges of an offline router's snapshot.
 
@@ -2462,11 +2477,17 @@ def build_mesh_snapshot(hass: HomeAssistant) -> dict[str, Any]:
                     # poll: a current one from another router is a real
                     # measurement, anything else is marked as old.
                     current = _current_fleet_ping(loaded, offline_rids)
+                    source = "fleet"
+                    if current is _NO_CURRENT_PING:
+                        # No other router: the test Home Assistant ran by
+                        # itself after the failed poll (internet log).
+                        current = _own_internet_test(hass)
+                        source = "home_assistant"
                     if current is _NO_CURRENT_PING:
                         attrs["ping_stale"] = True
                     else:
                         attrs["ping_ms"] = current
-                        attrs["ping_source"] = "fleet"
+                        attrs["ping_source"] = source
                         attrs.pop("ping_pending", None)
                 attrs["ddns_status"] = getattr(data, "ddns_status", []) or []
                 attrs["topology_snapshots"] = (

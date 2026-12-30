@@ -497,10 +497,11 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
   const gwAttr = gwNode.attributes ?? {};
   // The last poll of the main router failed: the backend still serves its
   // previous data. Old readings are no current ones (load, WAN flag, traffic).
-  // The Internet test runs in Home Assistant; `ping_source: fleet` says the
-  // value comes from the current poll of another router.
+  // The Internet test runs in Home Assistant; `ping_source` says the value is
+  // current all the same: from the poll of another router (`fleet`) or from
+  // the test Home Assistant ran by itself after the failed poll.
   const gwStale = gwAttr.node_status === 'offline';
-  const pingCurrent = !gwStale || gwAttr.ping_source === 'fleet';
+  const pingCurrent = !gwStale || gwAttr.ping_source === 'fleet' || gwAttr.ping_source === 'home_assistant';
   const pingRaw = gwAttr.ping_ms as number | null | undefined;
   const gateway: Gateway = {
     id: gwNode.id,

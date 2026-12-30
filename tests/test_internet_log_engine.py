@@ -2,10 +2,11 @@
 
 from __future__ import annotations
 
+import asyncio
 import json
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import MagicMock, patch
+from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
 from homeassistant.helpers.update_coordinator import UpdateFailed
@@ -62,6 +63,7 @@ def clock():
 def make_hass(*entries: str) -> MagicMock:
     hass = MagicMock()
     hass.data = {}
+    hass.async_create_background_task = lambda coro, name: asyncio.ensure_future(coro)
     hass.config_entries.async_entries.return_value = [
         SimpleNamespace(entry_id=e, disabled_by=None) for e in entries
     ]
@@ -96,9 +98,11 @@ async def test_polls_store_and_reload(clock: Any) -> None:
     for ping in (12.0, 12.0, None, None, 12.0):
         clock.t += 60
         coord.observer(poll(ping))
-    for _ in range(2):
-        clock.t += 60
-        coord.observer(None)  # the main router is silent
+    with patch.object(mod, "async_help_internet", AsyncMock(return_value=None)):
+        for _ in range(2):
+            clock.t += 60
+            coord.observer(None)  # the main router is silent
+            await log.async_settle()
     report = log.report(0, clock.t)
     assert (report["offline_s"], report["router_s"]) == (120, 60)
 
@@ -112,6 +116,42 @@ async def test_polls_store_and_reload(clock: Any) -> None:
     assert (report["offline_s"], report["unmeasured_s"]) == (120, 500)
     assert (report["response"]["tests"], report["response"]["missed"]) == (6, 2)
     assert report["response"]["avg_ms"] == 12
+
+
+async def test_a_silent_main_router_is_no_proof_of_an_outage(clock: Any) -> None:
+    """The poll failed, so nobody tested the internet: Home Assistant tests itself."""
+    hass, coord = make_hass("gw"), coordinator()
+    await mod.async_setup_internet_log(hass, entry("gw"), coord)
+    engine = mod.async_get_internet_log(hass)
+    coord.observer(poll(12.0))
+    with patch.object(mod, "async_help_internet", AsyncMock(return_value=18.0)) as test:
+        for _ in range(3):
+            clock.t += 60
+            coord.observer(None)
+            await engine.async_settle()
+    assert test.await_count == 3, "one test per failed poll, no loop of its own"
+    report = engine.report(0, clock.t)
+    # the internet answered all the time: neither an outage nor "router"
+    assert (report["offline_s"], report["router_s"]) == (0, 0)
+    assert engine.log.state_at(clock.t)[0] == "online"
+    assert engine.current_test(clock.t) == 18.0
+    # the measurement ages: later it is no current one any more
+    assert engine.current_test(clock.t + mod.ALONE_VALID_S + 1) is mod.NO_TEST
+
+
+async def test_a_silent_main_router_without_internet_is_booked(clock: Any) -> None:
+    hass, coord = make_hass("gw"), coordinator()
+    await mod.async_setup_internet_log(hass, entry("gw"), coord)
+    engine = mod.async_get_internet_log(hass)
+    coord.observer(poll(12.0))
+    with patch.object(mod, "async_help_internet", AsyncMock(return_value=None)):
+        for _ in range(2):
+            clock.t += 60
+            coord.observer(None)
+            await engine.async_settle()
+    assert engine.report(0, clock.t)["router_s"] == 60
+    assert engine.log.state_at(clock.t)[0] == "unreachable"
+    assert engine.current_test(clock.t) is None, "tested, no answer"
 
 
 async def test_silent_access_point_books_nothing(clock: Any) -> None:
