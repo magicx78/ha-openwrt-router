@@ -110,6 +110,49 @@ def test_with_internet_the_rest_is_checked(
     assert cause(home, **device) == expected
 
 
+@pytest.mark.parametrize("line_up", [False, True, None])
+def test_a_main_router_that_answers_during_its_update_is_not_restarted(
+    line_up: bool | None,
+) -> None:
+    """Without internet the advice is "restart modem, then main router": not now."""
+    home = house(MAIN, FLOOR, ha_ms=None, line_up=line_up, updating=("Hauptrouter",))
+    answer = ih.conclude(home, ih.Device())
+    assert (answer["cause"], answer["names"]) == ("update_running", ["Hauptrouter"])
+    # an access point in an update does not hide the cause
+    other = house(MAIN, FLOOR, ha_ms=None, line_up=line_up, updating=("Flur",))
+    assert ih.conclude(other, ih.Device())["cause"] != "update_running"
+
+
+@pytest.mark.parametrize(
+    ("home", "names"),
+    [
+        (house(MAIN_DOWN, FLOOR, ha_ms=None, updating=("Hauptrouter",)), ["Hauptrouter"]),
+        (house(MAIN_DOWN, FLOOR, updating=("Hauptrouter",)), ["Hauptrouter"]),
+        (house(MAIN, FLOOR_DOWN, updating=("Flur",)), ["Flur"]),
+        (
+            house(MAIN_DOWN, FLOOR_DOWN, ha_ms=None, updating=("Flur",)),
+            ["Flur"],
+        ),
+    ],
+)
+def test_a_silent_router_in_a_firmware_update_is_never_unplugged(
+    home: ih.House, names: list[str]
+) -> None:
+    """A router that installs firmware is silent on purpose: wait, never pull the plug."""
+    answer = ih.conclude(home, ih.Device())
+    assert (answer["cause"], answer["names"]) == ("update_running", names)
+
+
+def test_an_update_of_another_router_explains_nothing() -> None:
+    assert cause(house(MAIN_DOWN, FLOOR, ha_ms=None, updating=("Flur",))) == "main_down"
+    # a device's own trouble still comes first
+    home = house(MAIN, FLOOR_DOWN, updating=("Flur",))
+    assert cause(home, online=False, paused=True) == "paused"
+    assert step(house(MAIN_DOWN, ha_ms=None, updating=("Hauptrouter",)), "internet")[
+        "value"
+    ] == "hidden"
+
+
 def test_steps_claim_nothing_that_was_not_seen() -> None:
     home = house(MAIN_DOWN, FLOOR, ha_ms=None, wifi_on=None, dns_ok=None)
     assert [s["state"] for s in ih.conclude(home, ih.Device())["steps"]] == [

@@ -23,6 +23,8 @@ interface Props {
   totalNodes: number;
   onlineNodes: number;
   totalClients: number;
+  /** Devices of routers that do not answer: last seen, not counted as connected. */
+  lastSeenClients?: number;
   /** All open problems (critical ones included). */
   warningCount: number;
   /** The critical ones among them: only they turn the pill red. */
@@ -82,6 +84,7 @@ export function StatusBar({
   totalNodes,
   onlineNodes,
   totalClients,
+  lastSeenClients,
   warningCount,
   criticalCount = 0,
   pingMs,
@@ -132,6 +135,11 @@ export function StatusBar({
         <span className="status-bar__stat">
           Clients&nbsp;<strong>{totalClients}</strong>
         </span>
+        {!!lastSeenClients && (
+          <span className="status-bar__stat" title="Ihr Router antwortet gerade nicht: alter Stand, nicht mitgezählt">
+            Zuletzt gesehen&nbsp;<strong>{lastSeenClients}</strong>
+          </span>
+        )}
         {pingMs != null && pingMs > 0 && (
           <span className="status-bar__stat status-bar__stat--ping">
             Ping&nbsp;<strong>{pingMs}&nbsp;ms</strong>

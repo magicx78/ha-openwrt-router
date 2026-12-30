@@ -1,8 +1,12 @@
 """Internet log, Home Assistant side: one log for all routers.
 
 Observes the polls the coordinators do anyway (``attach_poll_observer``) and
-keeps :class:`internet_log.InternetLog` in ``.storage``. No timer, no router
-call, no network access of its own.
+keeps :class:`internet_log.InternetLog` in ``.storage``. No timer and no
+router call. One exception to "no network access of its own": when the poll
+of a main router fails, that poll tested nothing. Then Home Assistant runs
+the same internet test once by itself (``api.async_help_internet``), so that
+a silent router is not booked or shown as "no internet" without a
+measurement.
 """
 
 from __future__ import annotations
@@ -20,6 +24,7 @@ from homeassistant.helpers.storage import Store
 from homeassistant.util import dt as dt_util
 from homeassistant.util.dt import get_default_time_zone
 
+from .api import async_help_internet
 from .const import CONF_HOST, DOMAIN
 from .internet_log import InternetLog
 from .topology_mesh import _EVIDENCE_NONE, _EVIDENCE_STRONG, _gateway_evidence
@@ -38,6 +43,10 @@ SAVE_CHANGE_S: Final = 30.0
 # How much a crash can cost: that time is then booked as not measured.
 SAVE_ALIVE_S: Final = 600.0
 DEFAULT_INTERVAL_S: Final = 60.0
+# How long Home Assistant's own test counts as "current" (slowest poll is 300 s).
+ALONE_VALID_S: Final = 330.0
+# No own test within this time.
+NO_TEST: Final = object()
 
 
 def _rate(data: OpenWrtCoordinatorData) -> tuple[float, float]:
@@ -65,6 +74,11 @@ class InternetLogEngine:
         self._store: Store[dict[str, Any]] = Store(hass, 1, STORAGE_KEY)
         self._saved_mono = 0.0
         self._unsub_stop: CALLBACK_TYPE | None = None
+        # Home Assistant's own test after a failed poll: (when, ms or None).
+        self._alone: tuple[float, float | None] | None = None
+        self._alone_task: asyncio.Task[None] | None = None
+        # Routers seen as main router in this run.
+        self._mains: set[str] = set()
 
     async def async_load(self) -> None:
         """Read the store; an unreadable one starts a new log."""
@@ -114,15 +128,35 @@ class InternetLogEngine:
         """One finished poll; ``data`` is None when it failed."""
         now = dt_util.utcnow().timestamp()
         if data is None:
-            if not self.log.gateway_failed(entry_id, now):
+            # The log forgets a silent main router once the internet answers
+            # without it; it stays a main router for the test all the same.
+            if (
+                not self.log.gateway_failed(entry_id, now)
+                and entry_id not in self._mains
+            ):
                 return  # a silent access point says nothing about the internet
-            answered = False
+            # The log forgot it while the internet answered without it. It is
+            # silent all the same: a test without an answer is then "router
+            # not reachable", not a proven outage.
+            self.log.gateway_silent(entry_id, now)
+            # The failed poll tested nothing: measure before anything is booked.
+            if self._alone_task is None or self._alone_task.done():
+                self._alone_task = self.hass.async_create_background_task(
+                    self._async_test_alone(coordinator),
+                    "openwrt_router internet test",
+                )
+            return
         else:
             self._note_gateway(entry_id, host, data, now)
             if not data.ping_checked:
                 return  # the first poll does not test the internet
             answered = data.ping_ms is not None
             self.log.note_response(_day(now), data.ping_ms)
+        self._book(coordinator, now, answered)
+
+    def _book(
+        self, coordinator: OpenWrtCoordinator, now: float, answered: bool
+    ) -> None:
         interval = coordinator.update_interval
         seconds = interval.total_seconds() if interval else DEFAULT_INTERVAL_S
         mono = time.monotonic()
@@ -132,16 +166,42 @@ class InternetLogEngine:
             self._saved_mono = mono
             self._store.async_delay_save(self.log.dump, SAVE_CHANGE_S)
 
+    async def _async_test_alone(self, coordinator: OpenWrtCoordinator) -> None:
+        """The internet test of a poll that failed, run by Home Assistant itself."""
+        try:
+            ms = await async_help_internet()
+        except Exception:  # a broken test is "not measured"
+            _LOGGER.debug("Own internet test failed", exc_info=True)
+            self._alone = None  # an older result is no current one
+            return
+        now = dt_util.utcnow().timestamp()
+        self._alone = (now, ms)
+        self._book(coordinator, now, ms is not None)
+
+    def current_test(self, now: float) -> Any:
+        """Home Assistant's own test, if it is current: ms, None (no answer) or NO_TEST."""
+        if self._alone is None or not 0 <= now - self._alone[0] <= ALONE_VALID_S:
+            return NO_TEST
+        return self._alone[1]
+
+    async def async_settle(self) -> None:
+        """Wait for a running own test (unload, tests)."""
+        task = self._alone_task
+        if task is not None and not task.done():
+            await asyncio.wait([task])
+
     def _note_gateway(
         self, entry_id: str, host: str, data: OpenWrtCoordinatorData, now: float
     ) -> None:
         evidence = _gateway_evidence(data, host)
         if evidence == _EVIDENCE_NONE:
             self.log.forget_gateway(entry_id)
+            self._mains.discard(entry_id)
             return
         if evidence != _EVIDENCE_STRONG and entry_id not in self.log.gateways:
             return  # an access point with an unused WAN section
         bps, rate_from = _rate(data)
+        self._mains.add(entry_id)
         self.log.gateway_ok(
             entry_id,
             now,
@@ -186,8 +246,11 @@ async def async_unload_internet_log(hass: HomeAssistant, entry_id: str) -> None:
         if engine is None:
             return
         engine.entries.discard(entry_id)
+        engine._mains.discard(entry_id)
         if engine.entries:
             engine.log.forget_gateway(entry_id)
             return
         del hass.data[_DATA_KEY]
+        if engine._alone_task is not None:
+            engine._alone_task.cancel()
         await engine.async_flush()

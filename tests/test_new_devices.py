@@ -324,7 +324,7 @@ async def test_a_cable_counts_only_while_every_router_answers(world: World) -> N
     assert "am Kabel (GW)" in world.questions()[0]["message"]
     # no guest Wi-Fi for a cable device
     titles = [a["title"] for a in world.questions()[0]["data"]["actions"]]
-    assert titles == ["Erlauben", "Nicht erlauben"]
+    assert titles == ["Erlauben", "Nur vermerken"]
 
 
 async def test_many_at_once_are_one_message(world: World) -> None:
@@ -448,7 +448,7 @@ async def test_the_question_has_three_answers(world: World) -> None:
     assert allow["authenticationRequired"] is True
     assert guest["uri"] == f"/openwrt-topology?new={item.id}&do=guest"
     # refusing opens the panel, which asks first
-    assert (block["action"], block["title"]) == ("URI", "Nicht erlauben")
+    assert (block["action"], block["title"]) == ("URI", "Nur vermerken")
 
 
 async def test_without_a_phone_home_assistant_shows_it(world: World) -> None:

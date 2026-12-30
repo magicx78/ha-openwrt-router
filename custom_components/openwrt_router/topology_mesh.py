@@ -18,7 +18,7 @@ import logging
 import time
 from collections.abc import Collection, Mapping
 from datetime import UTC, datetime
-from typing import Any
+from typing import Any, Final
 
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import device_registry as dr
@@ -2011,6 +2011,43 @@ def _apply_registry_names(
                 attrs["ha_model"] = device.model
 
 
+_NO_CURRENT_PING: Final = object()
+
+
+def _current_fleet_ping(loaded: list[Any], offline_rids: set[str]) -> Any:
+    """The internet test of the routers whose last poll worked.
+
+    The test (TCP connect from Home Assistant, coordinator ``ping_ms``) is the
+    same in every poll, so one answer proves the internet for all. Returns the
+    fastest answer in ms, ``None`` when every current test stayed without one,
+    and ``_NO_CURRENT_PING`` when no reachable router has tested yet.
+    """
+    tested = [
+        getattr(data, "ping_ms", None)
+        for _entry, _coordinator, data, _host, rid in loaded
+        if rid not in offline_rids and getattr(data, "ping_checked", False)
+    ]
+    if not tested:
+        return _NO_CURRENT_PING
+    answers = [ms for ms in tested if isinstance(ms, (int, float)) and ms > 0]
+    return min(answers) if answers else None
+
+
+def _own_internet_test(hass: Any) -> Any:
+    """Home Assistant's own current test; ``_NO_CURRENT_PING`` without one."""
+    # Imported here: the engine imports this module.
+    from .internet_log_engine import NO_TEST, async_get_internet_log
+
+    try:
+        engine = async_get_internet_log(hass)
+    except (AttributeError, TypeError):  # a hass without data (tests)
+        return _NO_CURRENT_PING
+    if engine is None:
+        return _NO_CURRENT_PING
+    current = engine.current_test(time.time())
+    return _NO_CURRENT_PING if current is NO_TEST else current
+
+
 def _mark_snapshot_stale(snapshot: dict[str, Any]) -> None:
     """Mark the clients, client nodes and edges of an offline router's snapshot.
 
@@ -2434,6 +2471,24 @@ def build_mesh_snapshot(hass: HomeAssistant) -> dict[str, Any]:
                 if not getattr(data, "ping_checked", True):
                     # First poll after start skips the ping — not "offline"
                     attrs["ping_pending"] = True
+                if rid in offline_rids:
+                    # The poll failed, so this value is from an earlier one.
+                    # Home Assistant runs the same test in every router's
+                    # poll: a current one from another router is a real
+                    # measurement, anything else is marked as old.
+                    current = _current_fleet_ping(loaded, offline_rids)
+                    source = "fleet"
+                    if current is _NO_CURRENT_PING:
+                        # No other router: the test Home Assistant ran by
+                        # itself after the failed poll (internet log).
+                        current = _own_internet_test(hass)
+                        source = "home_assistant"
+                    if current is _NO_CURRENT_PING:
+                        attrs["ping_stale"] = True
+                    else:
+                        attrs["ping_ms"] = current
+                        attrs["ping_source"] = source
+                        attrs.pop("ping_pending", None)
                 attrs["ddns_status"] = getattr(data, "ddns_status", []) or []
                 attrs["topology_snapshots"] = (
                     getattr(data, "topology_snapshots", []) or []

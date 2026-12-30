@@ -15,6 +15,7 @@ import { ListTools, type SortOption } from './ListTools';
 import { STATUS_RANK, sortRows, type Sort } from '../utils/listSort';
 import { byUplink, deviceTable, uplinkLabel, uplinkSignal } from '../utils/listExport';
 import { saveCsv } from '../utils/csv';
+import { apClientsText } from '../utils/format';
 
 interface Props {
   data: TopologyData;
@@ -53,7 +54,7 @@ function signalColor(dbm: number): string {
 
 export function DevicesView({ data, onSelectGateway, onSelectAP }: Props) {
   const { gateway, accessPoints } = data;
-  const gwClients = data.clients.filter(c => c.apId === gateway.id).length;
+  const gwClients = data.clients.filter(c => c.apId === gateway.id && !c.stale).length;
 
   // Build clients-per-AP map for the distribution row
   const clientsByAp = useMemo(() => {
@@ -119,7 +120,7 @@ export function DevicesView({ data, onSelectGateway, onSelectAP }: Props) {
                 badge={uplinkLabel(ap)}
                 badgeMod={ap.uplinkType}
                 signal={uplinkSignal(ap)}
-                detail={`${ap.clientCount} Clients`}
+                detail={ap.status === 'offline' ? `Clients: ${apClientsText(ap)}` : `${ap.clientCount} Clients`}
                 onClick={() => onSelectAP(ap)}
                 clientDistribution={ap.status !== 'offline' ? { avg, loadPct } : undefined}
               />

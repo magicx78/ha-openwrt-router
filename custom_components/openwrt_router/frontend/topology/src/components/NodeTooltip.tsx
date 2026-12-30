@@ -2,6 +2,7 @@ import React from 'react';
 import { meanSignal } from '../layout';
 import { TopologyData } from '../types';
 import { STALE_HINT, parallelLinkLabel } from '../utils/hints';
+import { apClientsText } from '../utils/format';
 
 interface Props {
   nodeId: string;
@@ -57,7 +58,7 @@ export function NodeTooltip({ nodeId, data, anchorRect }: Props) {
           <Row label="Ping" value={`${gw.pingMs} ms`} warn={gw.pingMs > 80} />
         )}
         {gw.firmwareVersion && <Row label="Firmware" value={gw.firmwareVersion} />}
-        <Row label="Clients" value={data.clients.filter(c => c.apId === gw.id).length} />
+        <Row label="Clients" value={data.clients.filter(c => c.apId === gw.id && !c.stale).length} />
         {gw.ssids && gw.ssids.length > 0 && (
           <>
             <div className="node-tooltip__sep" />
@@ -122,7 +123,7 @@ export function NodeTooltip({ nodeId, data, anchorRect }: Props) {
           <Row label="RAM" value={`${ap.memUsage.toFixed(0)}%`} warn={ap.memUsage > 85} />
         )}
         {ap.firmwareVersion && <Row label="Firmware" value={ap.firmwareVersion} />}
-        <Row label="Clients" value={ap.clientCount} />
+        <Row label="Clients" value={apClientsText(ap)} />
         {avgSig != null && (
           <Row
             label="Ø Signal"

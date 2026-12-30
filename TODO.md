@@ -11,7 +11,7 @@ abgehakte Punkte im [Archiv](docs/TODO-ARCHIV.md), Wünsche ohne Termin und beka
 | :--- | :--- |
 | [Braucht den Nutzer](#braucht-den-nutzer) | Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe braucht |
 | [Braucht die echte Anlage](#braucht-die-echte-anlage) | Ansehen und Messen an echten Routern oder über mehrere Tage |
-| [Machbar ohne echte Hardware](#machbar-ohne-echte-hardware) | Rest von Schritt 6 der Bedienung, ausgeschaltete WLANs im Panel kennzeichnen |
+| [Machbar ohne echte Hardware](#machbar-ohne-echte-hardware) | Rest von Schritt 6 der Bedienung, ausgeschaltete WLANs im Panel kennzeichnen, Offenes zu den Zustandsmeldungen |
 | [In einem eigenen Thread oder Pull-Request](#in-einem-eigenen-thread-oder-pull-request) | Dort in Arbeit oder eingeplant |
 
 **Fertig gebaut, aber noch gesperrt.** Jeder Riegel öffnet erst nach einer Prüfung am echten Router und mit einem Ja des
@@ -94,6 +94,15 @@ Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe 
   Passwort gibt er selbst ein. Danach ansehen: Dauer, Mesh auf 2,4 GHz, Liste der fehlenden Geräte. (WLAN-Passwort)
 
 ## Braucht die echte Anlage
+
+- [ ] **Zustandsmeldungen an der echten Anlage ansehen** ([docs/status-claims.md](docs/status-claims.md)), nur ansehen:
+  1. Einen Access Point (nicht den Hauptrouter, kein Update läuft) für drei Minuten vom Strom nehmen. Erwartet: Router „nicht
+     erreichbar“, seine Geräte „zuletzt gesehen“ oder frisch an einem anderen Router, Internet weiter „läuft“, Ampel gelb.
+  2. Am Hauptrouter das WAN-Kabel für drei Minuten ziehen. Erwartet: „Kein Internet“, Ampel rot nach zwei bis drei Minuten,
+     ein Ausfall im Internet-Protokoll.
+  3. Nur wenn der Nutzer es will: `uhttpd` am Hauptrouter für drei Minuten stoppen. Erwartet: „Internet läuft“ mit Hinweis
+     auf den Router, kein Ausfall im Protokoll.
+  Gilt als bestanden, wenn in keinem Fall ein Wert als aktuell dasteht, der es nicht ist. (Zustandsmeldungen)
 
 Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur lesend.
 
@@ -278,6 +287,17 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 
 ## Machbar ohne echte Hardware
 
+- [ ] **Gemeinsame Störung in „Einfach“ als eine Meldung.** Network Intelligence fasst Vorfälle mit gemeinsamer Ursache schon
+  zusammen. „Einfach“ und die Dashboard-Karten nennen bei einem ausgefallenen Router oder Switch trotzdem jedes Problem
+  einzeln. Fertig, wenn dort ein Satz mit der gemeinsamen Stelle steht und die einzelnen Meldungen darunter eingeklappt
+  sind, auch ohne das Modul; geprüft mit vier nachgestellten Routern. (Zustandsmeldungen)
+- [ ] **„Einfach“ sagt, wie alt die Geräteliste ist.** Die Liste stammt aus der letzten Abfrage (60 bis 300 s). Kurze Abbrüche
+  dazwischen stehen nur in „Stabilität“, und nur mit dem Modul Client-Stabilität. Fertig, wenn „Einfach“ das Alter der Liste
+  nennt und bei eingeschaltetem Modul kurze Abbrüche der letzten Stunde je Gerät zeigt, ohne zusätzlichen Router-Aufruf.
+  (Zustandsmeldungen)
+- [ ] **Auslastung des Anschlusses gegen den Tarif.** Die Warnung rechnet mit der Geschwindigkeit der WAN-Buchse. Bei einem
+  Tarif mit 100 Mbit/s an einer Gigabit-Buchse meldet sie sich nie. Fertig, wenn der Nutzer seinen Tarif eintragen kann und
+  die Warnung dann damit rechnet; ohne Eintrag bleibt es wie jetzt. (Zustandsmeldungen)
 - [ ] **Bedienung für Laien und Fachleute, Rest von Schritt 6:** Die übrigen Karten an den gemeinsamen Zustand für Aktionen
   anschließen (`brand/useActionState.ts`, bisher nur „Aufwecken“ und Notfallblatt), am besten, wenn eine Karte ohnehin
   angefasst wird. Zeitgrenze beim Lesen auch für die sieben Enterprise-Module mit eigenem Abruf. Ein Test für den Hook im

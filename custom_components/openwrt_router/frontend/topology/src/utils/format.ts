@@ -37,6 +37,12 @@ export function formatBytes(bytes: number | null | undefined): string {
 }
 
 /** "1 Problem" / "3 Probleme": count with the German singular or plural. */
+/** Devices at an access point. One that does not answer has no current number. */
+export function apClientsText(ap: { status: string; clientCount: number; lastSeenCount?: number }): string {
+  if (ap.status !== 'offline') return String(ap.clientCount);
+  return ap.lastSeenCount ? `${ap.lastSeenCount} zuletzt gesehen` : 'nicht bekannt';
+}
+
 export function countLabel(count: number, singular: string, plural: string): string {
   return `${count} ${count === 1 ? singular : plural}`;
 }

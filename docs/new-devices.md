@@ -20,8 +20,10 @@ auch bei einem Router, der später dazukommt. Ohne Handy steht die Frage in Home
 | **Gäste-WLAN** | Das Panel zeigt den QR-Code des Gäste-WLANs ([guest-wifi.md](guest-wifi.md)) und merkt sich „Gast“. | Kein Router kann ein Gerät in ein anderes WLAN schieben. Der Gast muss selbst wechseln und kennt das alte Passwort weiter. |
 | **Sperren** | Das Gerät hat kein Internet mehr, über die [Internet-Pause](internet-pause.md). | Es bleibt im Heimnetz. Ist Home Assistant länger als 30 Minuten aus, endet die Sperre. |
 
-Ist die Internet-Pause nicht freigeschaltet oder nicht eingerichtet, heißt die dritte Antwort **„Nicht
-erlauben“**: Das Gerät wird nur vermerkt, bleibt verbunden, und du bekommst Bescheid, wenn es wiederkommt.
+Ist die Internet-Pause nicht freigeschaltet oder nicht eingerichtet, heißt die dritte Antwort **„Nur
+vermerken“**: Das Gerät wird nur vermerkt, bleibt verbunden, und du bekommst Bescheid, wenn es wiederkommt.
+In der Liste steht dann „Nur vermerkt, nicht gesperrt“. „Internet gesperrt, vom Router bestätigt“ steht erst da, wenn
+der Router die Sperre zurückgemeldet hat; bis dahin heißt es „Sperre angefordert, Bestätigung des Routers fehlt“.
 Sicher aussperren kann immer nur ein neues [WLAN-Passwort](wifi-password.md), am Kabel das Ziehen des Steckers.
 
 „Gäste-WLAN“ und „Sperren“ öffnen das Panel und fragen dort noch einmal. **Jede Antwort lässt sich
@@ -33,7 +35,8 @@ sie zurücknimmst.
 Viele Handys nutzen eine private Adresse und wechseln sie manchmal. Damit dasselbe Handy nicht immer neu gemeldet wird:
 
 - Trägt das neue Gerät denselben **eigenen Namen** („Annas-Handy“) wie ein bekanntes, das gerade weg ist, kommt keine
-  Nachricht. Es steht still in der Liste, mit dem Knopf „Ja, das ist es“. Dieser übernimmt den Namen.
+  Nachricht. Es steht still in der Liste, mit dem Knopf „Ja, das ist es“. Dieser übernimmt den Namen. Darüber steht
+  „Möglicherweise ein bekanntes Gerät: bitte prüfen“, nicht „kein fremdes Gerät“: Der Name ist eine Vermutung.
 - Heißt es nur „iPhone“ oder „Galaxy-…“ oder gar nicht, ist das kein Beweis. Dann wirst du gefragt, höchstens
   einmal am Tag je solchem Namen.
 - Ein Name lässt sich fälschen. Wer jeden Wechsel sehen will, schaltet unter „Für Experten“ „Auch fragen, wenn …“ ein.
@@ -87,6 +90,6 @@ Stelle; ausgeführt wird erst nach dem Tippen dort. „Erlauben“ kommt als Ere
 ## Geprüft
 
 2026-12-28: simulierte Router (Tests), Test-Home-Assistant mit simuliertem Router und angemeldetem Test-Handy im
-Browser (Rechner, iPad- und Handy-Breite): neues Gerät, Nachricht, „Erlauben“ vom Handy, „Nicht erlauben“, Zurücknehmen,
+Browser (Rechner, iPad- und Handy-Breite): neues Gerät, Nachricht, „Erlauben“ vom Handy, „Nur vermerken“, Zurücknehmen,
 Handy mit gewechselter Adresse. Der Router-Teil der Sperre lief auf OpenWrt in einer virtuellen Maschine. Offen:
 ein echtes Handy und die echte Anlage.

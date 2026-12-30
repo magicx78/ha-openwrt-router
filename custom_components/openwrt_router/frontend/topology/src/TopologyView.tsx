@@ -784,7 +784,8 @@ export function TopologyView({ data, intel, internetLog, pause, layout, initialT
           searchQuery={searchQuery}
           totalNodes={totalNodes}
           onlineNodes={onlineNodes}
-          totalClients={data.clients.length}
+          totalClients={data.clients.filter(c => !c.stale).length}
+          lastSeenClients={data.clients.filter(c => c.stale).length}
           warningCount={problemCount}
           criticalCount={criticalCount}
           pingMs={data.gateway.pingMs}

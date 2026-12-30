@@ -33,6 +33,28 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Changed
 
+- **Zustandsmeldungen sagen nur noch, was gemessen ist** ([docs/status-claims.md](docs/status-claims.md)). Vier Dinge sind
+  jetzt getrennt: ob ein Router antwortet, ob sein Anschluss verbunden ist, ob das Internet antwortet, und wie alt die Angabe
+  ist.
+  - Antwortet der Hauptrouter Home Assistant nicht, steht nicht mehr „Kein Internet“ da. Sieht ein anderer Router das
+    Internet, heißt es „Internet läuft“. Sonst prüft Home Assistant einmal selbst, ohne einen Router zu fragen. Gibt es keine
+    aktuelle Prüfung, steht da „Ungeprüft“. Das gilt für „Einfach“, „Experte“, die Dashboard-Karten, das Internet-Protokoll
+    und die Netz-Ampel.
+  - Geräte an einem Router ohne Antwort heißen „zuletzt gesehen“ statt „verbunden“ und werden getrennt gezählt. Ihr letzter
+    Empfang löst keinen Hinweis mehr aus. Last, Speicher und Durchsatz dieses Routers gelten als unbekannt.
+  - „Router überlastet“ wegen vieler Geräte heißt jetzt „Viele Geräte … (kein Nachweis für Last)“ und ist ein Hinweis.
+  - Die Warnung zur Auslastung des Internetanschlusses rechnet mit der Geschwindigkeit der WAN-Buchse statt mit festen
+    900 Mbit/s. Ist sie unbekannt, gibt es keine Warnung.
+  - Die Kennungen der Meldungen (`gw-wan-offline`, `gw-ping-null`, `gw-wan-traffic-high`, `ap-overloaded-…`) sind gleich
+    geblieben.
+- **Neue Geräte: eine Vermutung ist keine Entwarnung** ([docs/new-devices.md](docs/new-devices.md)). Passt nur der Name zu einem
+  bekannten Gerät, steht da „Möglicherweise ein bekanntes Gerät: bitte prüfen“ statt „Kein fremdes Gerät“. Der Knopf heißt
+  „Sperren“ nur, wenn wirklich gesperrt werden kann, sonst „Nur vermerken“. „Internet gesperrt, vom Router bestätigt“ steht erst
+  nach der Rückmeldung des Routers da.
+- **„Mein Internet geht nicht“ rät nie zum Stromziehen, während ein Router ein Update installiert**
+  ([docs/internet-help.md](docs/internet-help.md)). Dann heißt es: warten, Strom dran lassen. Auch sonst steht der Rat nur noch
+  mit dem Zusatz da, dass gerade kein Update laufen darf. Stammt der Ort des Geräts von vor einer fehlgeschlagenen Abfrage,
+  heißt es „zuletzt im WLAN von …, Empfang nicht neu gemessen“.
 - **Fehlermeldungen im Panel in Alltagssprache.** Lädt das Panel nicht, stand dort bisher „Topology load failed: HTTP 500“. Jetzt
   steht da, was los ist und was zu tun ist; die technische Angabe lässt sich darunter aufklappen. Der Hinweis „nicht aktuell“
   lässt sich schließen. „Diagnose“, „Stabilität“, „Adressen im Netz“, „WLAN-Passwort“ und „Router ersetzen“ nennen bei einem
