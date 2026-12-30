@@ -209,7 +209,7 @@ BUNDLE_VERSIONS = {
     # with the exact reason for a capped security rating (1.83.0)
     "a577619f29cf346f08f762caf1587cc4bf3ea0fc91a9fefb4d8a2cc37e059ee9": "20261229-walk-1",
     # Lists of the expert view work from the keyboard
-    "7d24d864927b09a08dc4ba98122de1d1e0df3ac61f2590f01e29edf2a890215b": "20261230-keys-1",
+    "d2cf4ac668aab9794ff48b7f8dda6b62b061585062a4620a18b6fe06a48b5894": "20261230-keys-1",
 }
 
 CDN_HOSTS = (

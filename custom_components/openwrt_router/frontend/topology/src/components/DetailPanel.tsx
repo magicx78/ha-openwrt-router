@@ -55,19 +55,38 @@ export function DetailPanel({ entity, onClose, actions, accessPoints = [] }: Pro
   const opener = useRef<HTMLElement | null>(null);
   const shown = entity ? `${entity.type}:${entity.type === 'port' ? `${entity.routerName}/${entity.data.name}` : entity.data.id}` : null;
   // Opened from the keyboard, the panel takes the focus and gives it back on
-  // closing. A click or tap leaves the focus alone.
+  // closing. A click or tap leaves the focus alone. The last input decides, not
+  // the focused element: a row that also changes the tab is gone by then.
+  const byKey = useRef(false);
+  const tookFocus = useRef(false);
+  useEffect(() => {
+    const root = panel.current?.getRootNode();
+    if (!root) return;
+    const onKey = (e: Event) => { byKey.current = [' ', 'Enter'].includes((e as KeyboardEvent).key); };
+    const onPointer = () => { byKey.current = false; };
+    root.addEventListener('keydown', onKey, true);
+    root.addEventListener('pointerdown', onPointer, true);
+    return () => {
+      root.removeEventListener('keydown', onKey, true);
+      root.removeEventListener('pointerdown', onPointer, true);
+    };
+  }, []);
   useEffect(() => {
     const root = panel.current?.getRootNode() as ShadowRoot | Document | undefined;
-    const active = root?.activeElement as HTMLElement | null | undefined;
+    const active = (root?.activeElement ?? null) as HTMLElement | null;
+    if (panel.current?.contains(active) && shown !== null) return;
     if (shown !== null) {
-      if (!active?.matches(':focus-visible') || active.matches('input, select, textarea') || panel.current?.contains(active)) return;
-      opener.current = active;
-      close.current?.focus();
+      tookFocus.current = byKey.current && !active?.matches('input, select, textarea');
+      opener.current = tookFocus.current ? active : null;
+      // preventScroll: the panel is still outside on the right, the page would jump there
+      if (tookFocus.current) close.current?.focus({ preventScroll: true });
       return;
     }
-    const back = opener.current;
+    if (!tookFocus.current || (active && !panel.current?.contains(active))) return;
+    tookFocus.current = false;
+    const back = opener.current?.isConnected ? opener.current : root?.querySelector<HTMLElement>('.sidebar-item.active');
     opener.current = null;
-    if (back?.isConnected && (!active || panel.current?.contains(active))) back.focus();
+    back?.focus();
   }, [shown]);
 
   return (
@@ -75,8 +94,8 @@ export function DetailPanel({ entity, onClose, actions, accessPoints = [] }: Pro
       ref={panel}
       className={`detail-panel ${entity ? 'open' : ''}`}
       onKeyDown={e => {
-        // Escape in a field belongs to the field: a typed note must not get lost
-        if (e.key === 'Escape' && !(e.target as HTMLElement).matches('input, select, textarea')) { e.stopPropagation(); onClose(); }
+        // Escape in a form belongs to the form: a typed note must not get lost
+        if (e.key === 'Escape' && !(e.target as HTMLElement).closest('input, select, textarea, .record-form')) { e.stopPropagation(); onClose(); }
       }}
     >
       <div className="detail-panel__handle" aria-hidden="true" />
