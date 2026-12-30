@@ -58,6 +58,7 @@ Eine Anfrage, die scheitert, zeigt überall denselben Satz. Er kommt aus `brand/
 | 503 | Die Auswertung startet noch. … |
 | 400, 422 | Diese Eingabe geht nicht. Prüfe die Felder. |
 | 429 | Das waren zu viele Versuche. Warte eine Minute. |
+| 408, 504 | Home Assistant braucht zu lange für die Antwort. Versuche es gleich noch einmal. |
 | keine Antwort | Home Assistant antwortet nicht. Prüfe, ob dein Gerät mit dem Netz verbunden ist. |
 | alles andere | Das hat nicht geklappt. Versuche es in einer Minute noch einmal. |
 
@@ -70,6 +71,34 @@ Eine Anfrage, die scheitert, zeigt überall denselben Satz. Er kommt aus `brand/
 
 Noch mit eigenen Sätzen: Firewall, Router-Updates, Konfiguration, Selbstheilung, Dashboard-Karten. Sie zeigen keinen rohen
 Fehler und werden beim nächsten Umbau angeschlossen.
+
+## Zustand einer Aktion
+
+Ein Knopf, der etwas tut, sagt in denselben Worten, wie weit er ist. Die Worte stehen in `brand/actionState.ts`:
+
+| Zustand | Satz | Wann |
+| :--- | :--- | :--- |
+| prüft | Wird geprüft … | Vorschau oder Test, es ändert sich noch nichts |
+| wartet | Wartet auf deine Freigabe. | eine Rückfrage ist offen |
+| läuft | Läuft … | die Aktion selbst |
+| fertig | Erledigt. | |
+| fehlgeschlagen | der Satz aus „Fehlertexte“ | mit „Erneut versuchen“ |
+| nicht verfügbar | Das ist gerade nicht verfügbar. … | 404, 410, 503; noch einmal tippen hilft nicht |
+| Rechte fehlen | Das dürfen nur Administratoren. | 403 |
+
+- **Neue Karte:** `useActionState()` aus `brand/useActionState.ts` und darunter `ActionNote` aus `brand/Controls.tsx`. Kein
+  eigenes `busy`. `run()` lässt einen zweiten Tipp ins Leere laufen, solange der erste läuft.
+- **Eigene Worte** sind erlaubt, wo sie genauer sind („Sendet …“, „Gespeichert.“), über `text`, `done` und `errorText`.
+- **Dauert es länger als 8 Sekunden,** steht darunter „Das dauert länger als sonst. Es läuft noch, bitte warte.“ Die Aktion
+  wird nicht abgebrochen: Eine Änderung am Router darf dauern, und ein Abbruch im Browser hielte sie nicht an.
+- **Lesen hat eine Zeitgrenze.** Kommt auf eine lesende Anfrage 90 Sekunden lang keine Antwort, gibt das Panel sie auf
+  (`api.withReadLimit`) und zeigt den Satz für „braucht zu lange“. Schreibende Anfragen haben keine Grenze. Das gilt für
+  alles, was über `apiRequest` und `panelRequest` läuft, und für das Laden des Panels. Noch ohne Grenze: die sieben
+  Enterprise-Module mit eigenem Abruf (Konfiguration, WLAN, Selbstheilung, Zeitreise, Traffic, Diagnose, Sicherheit) und
+  Prüfungen, die als POST laufen („Mein Internet geht nicht“).
+
+Angeschlossen: „Aufwecken“ und das Notfallblatt. Der Hook selbst hat noch keinen Test im Browser (zweiter Tipp, Zeitgeber). Alle anderen Karten haben noch ihr eigenes `busy` und kommen Karte für Karte
+dazu, am besten dann, wenn eine Karte ohnehin angefasst wird.
 
 ## Messen
 

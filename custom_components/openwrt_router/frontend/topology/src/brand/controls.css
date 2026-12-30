@@ -306,3 +306,23 @@
 .owl-scope .tech-detail { flex: 1 1 100%; margin-top: 4px; color: var(--text-secondary); font-size: 12px; }
 .owl-scope .tech-detail > summary { cursor: pointer; min-height: 24px; }
 .owl-scope .tech-detail > code { display: block; margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+
+/* ── How an action is going (actionState.ts): one line below the button ──── */
+.owl-scope .action-note {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+  padding: 8px 0;
+  color: var(--text-secondary);
+  font-size: 14px; line-height: 1.45;
+}
+.owl-scope .action-note__text { flex: 1 1 220px; }
+.owl-scope .action-note__slow { flex: 1 1 100%; }
+.owl-scope .action-note--done { color: var(--text-strong); }
+.owl-scope .action-note--failed,
+.owl-scope .action-note--unavailable,
+.owl-scope .action-note--denied {
+  padding: 10px 12px;
+  border-left: 3px solid var(--pink);
+  border-radius: var(--radius-xs);
+  background: rgba(var(--rgb-ink), 0.05);
+  color: var(--text-strong);
+}

@@ -216,6 +216,8 @@ BUNDLE_VERSIONS = {
     "9cba4354c707d3b78fb4ceb95ea7f242baca5dfc07543242b3cb2a67bb219caf": "20261230-simple-1",
     # Schritte 9 und 10: Handy, Sortieren, CSV
     "8a395c85be92f8574a255f81d3ccb5e1174949f1df1a135e08e118f9ffdfb3dd": "20261230-phone-2",
+    # one vocabulary for running actions, reads give up after 90 s
+    "be856fa03f7d6a891a320a64282b766d592053c2dc16a56fcb0659f124352535": "20261230-action-1",
 }
 
 CDN_HOSTS = (

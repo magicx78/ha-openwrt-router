@@ -891,6 +891,31 @@ export class TopologyFetchError extends Error {
 }
 
 /** Return the access token the panel would send (undefined = callApi path). */
+/** A read that got no answer for this long is given up, so no card waits forever. */
+export const READ_LIMIT_MS = 90_000;
+const READ_LIMIT_NOTE = 'timeout';
+
+/**
+ * Give a read at most `ms`. Only for reads: an action that writes may take
+ * long on a router, and giving it up would call a running change "failed".
+ */
+export async function withReadLimit<T>(work: (signal: AbortSignal) => Promise<T>, ms: number = READ_LIMIT_MS): Promise<T> {
+  const control = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      reject(new TopologyFetchError(`HTTP 408: ${READ_LIMIT_NOTE}`, 408, 'timeout'));
+      control.abort();
+    }, ms);
+  });
+  try {
+    // The race also ends a read that cannot be aborted (hass.callApi).
+    return await Promise.race([work(control.signal), late]);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 export function hassAccessToken(hass: HassLike | null): string | undefined {
   return hass?.auth?.data?.access_token;
 }
@@ -960,6 +985,12 @@ export async function fetchTopologyData(hass: HassLike): Promise<TopologyData> {
 }
 
 async function fetchSnapshot(hass: HassLike, forceCallApi = false): Promise<Snapshot> {
+  const snap = await withReadLimit(signal => readSnapshot(hass, forceCallApi, signal));
+  setRouterNames(snap.router_names, snap.router_ids);
+  return snap;
+}
+
+async function readSnapshot(hass: HassLike, forceCallApi: boolean, signal: AbortSignal): Promise<Snapshot> {
   const token = forceCallApi ? undefined : hassAccessToken(hass);
   let snap: Snapshot;
 
@@ -967,6 +998,7 @@ async function fetchSnapshot(hass: HassLike, forceCallApi = false): Promise<Snap
     if (token) {
       const response = await window.fetch('/api/openwrt_topology/snapshot', {
         headers: { Authorization: `Bearer ${token}` },
+        signal,
       });
       if (!response.ok) {
         let detail: string | undefined;
@@ -987,8 +1019,6 @@ async function fetchSnapshot(hass: HassLike, forceCallApi = false): Promise<Snap
   } catch (err) {
     throw toFetchError(err);
   }
-
-  setRouterNames(snap.router_names, snap.router_ids);
   return snap;
 }
 
@@ -1005,12 +1035,18 @@ function queryString(query?: IntelQuery): string {
   return parts.length ? `?${parts.join('&')}` : '';
 }
 
-async function requestOnce<T>(
+function requestOnce<T>(hass: HassLike, method: 'GET' | 'POST', path: string, body: unknown, forceCallApi: boolean): Promise<T> {
+  if (method !== 'GET') return sendOnce<T>(hass, method, path, body, forceCallApi);
+  return withReadLimit(signal => sendOnce<T>(hass, method, path, body, forceCallApi, signal));
+}
+
+async function sendOnce<T>(
   hass: HassLike,
   method: 'GET' | 'POST',
   path: string,
   body: unknown,
   forceCallApi: boolean,
+  signal?: AbortSignal,
 ): Promise<T> {
   const token = forceCallApi ? undefined : hassAccessToken(hass);
   try {
@@ -1022,6 +1058,7 @@ async function requestOnce<T>(
           ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}),
         },
         body: body !== undefined ? JSON.stringify(body) : undefined,
+        signal,
       });
       if (!response.ok) {
         let detail: string | undefined;
