@@ -93,8 +93,10 @@ Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe 
 
 Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur lesend.
 
-- [ ] **WLAN-Schalter bei ausgeschaltetem Funk ansehen:** Nach dem nächsten Update müssen die Schalter eines Routers mit
-  ausgeschaltetem Funkmodul auf „aus“ stehen und beim Einschalten den Grund nennen. (Startassistent für neue Router)
+- [ ] **WLAN bei ausgeschaltetem Funk einschalten:** Home Assistant muss den Grund nennen und darf nichts schalten. Dass die
+  Schalter auf „aus“ stehen, ist seit 2026-12-30 belegt. (Startassistent für neue Router)
+- [ ] **Router vom Typ FRITZ!Box 7580 mit laufendem WLAN ansehen:** Geräte, Funkwerte, Roaming und Kanalwahl. Bisher war das
+  WLAN dort aus; alles andere ist seit 2026-12-30 belegt. (Startassistent für neue Router)
 - [ ] **Router ersetzen, erster Lauf auf einem echten Gerät** (docs/replace-router.md). Es gibt zurzeit keinen übrigen Router
   (2026-12-28); laufende Router werden dafür nicht benutzt. Es bleibt gesperrt, bis einmal wirklich einer ersetzt wird, dann mit Ja
   des Nutzers. Nur so zu prüfen: ein anderes Modell mit anderen Buchsen und Funkmodulen, Radar-Wartezeit im 5-GHz-Band, PPPoE oder
@@ -274,6 +276,11 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   angefasst wird. Zeitgrenze beim Lesen auch für die sieben Enterprise-Module mit eigenem Abruf. Ein Test für den Hook im
   Browser (zweiter Tipp, Zeitgeber). Stand: [docs/panel-look.md](docs/panel-look.md), „Zustand einer Aktion“.
   (Bedienung für Laien und Fachleute)
+- [ ] **Ausgeschaltete WLANs im Panel kennzeichnen.** Sie stehen dort wie laufende: Router-Karte, Details, Kurzinfo,
+  Dashboard-Karte und die WLAN-Leuchten im Router-Bild. Der Server liefert je Schnittstelle jetzt `status: inactive` und
+  `warning: disabled`, `frontend/topology/src/api.ts` wertet es noch nicht aus. Dort werden Einträge nach Name und Band
+  zusammengefasst; ein ausgeschalteter darf keinen laufenden verdecken. Dasselbe fehlt in der Antwort des LLM-Konnektors
+  (`llm_tools.py`, `_radios`). (Startassistent für neue Router)
 
 ## In einem eigenen Thread oder Pull-Request
 
