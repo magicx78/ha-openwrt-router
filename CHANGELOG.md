@@ -10,6 +10,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
   daneben dreht die Reihenfolge um. In „Stabilität“ genügt ein Klick auf die Spalte ([docs/panel-views.md](docs/panel-views.md)).
 - **Clients, Geräte und Alarme als CSV speichern**, so wie sie gerade gefiltert und sortiert sind. Die Datei entsteht im Browser,
   ohne Abfrage der Router. Besitzer und Notizen stehen nicht darin.
+- **Eigene Seite zur WLAN-Funkanalyse:** wann sie sich lohnt, was die Werte bedeuten und was sie den Router kostet
+  ([docs/wifi-rf.md](docs/wifi-rf.md)).
 
 ### Changed
 
