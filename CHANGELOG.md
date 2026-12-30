@@ -4,6 +4,13 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Ansicht „Experte“: Listen sortieren.** „Clients“ und „Geräte“ lassen sich nach Name, Signal, Status und mehr ordnen, der Pfeil
+  daneben dreht die Reihenfolge um. In „Stabilität“ genügt ein Klick auf die Spalte ([docs/panel-views.md](docs/panel-views.md)).
+- **Clients, Geräte und Alarme als CSV speichern**, so wie sie gerade gefiltert und sortiert sind. Die Datei entsteht im Browser,
+  ohne Abfrage der Router. Besitzer und Notizen stehen nicht darin.
+
 ### Changed
 
 - **Panel, Ansicht „Experte“: alles geht jetzt auch ohne Maus.** Die Zeilen in „Geräte“, „Clients“, „Verkabelung“, „Alarme“,

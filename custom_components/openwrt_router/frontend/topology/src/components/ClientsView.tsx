@@ -16,6 +16,10 @@ import { recordText } from '../records/recordModel';
 import { TermList } from '../glossary/Glossary';
 import { pressable } from '../utils/pressable';
 import { FilterFold } from './FilterFold';
+import { ListTools, type SortOption } from './ListTools';
+import { STATUS_RANK, sortRows, type Sort } from '../utils/listSort';
+import { clientTable, knownSignal, shownName } from '../utils/listExport';
+import { saveCsv } from '../utils/csv';
 
 interface Props {
   data: TopologyData;
@@ -33,6 +37,17 @@ const STATUS_FILTER_LABEL: Record<StatusFilter, string> = {
   warning: 'Schwaches Signal',
   offline: 'Offline',
 };
+
+const SORTS: SortOption[] = [
+  { key: '', label: 'Sortierung: wie gemeldet' },
+  { key: 'name', label: 'Nach Name' },
+  { key: 'ap', label: 'Nach Access Point' },
+  { key: 'signal', label: 'Nach Signal' },
+  { key: 'band', label: 'Nach Band' },
+  { key: 'status', label: 'Nach Status' },
+  { key: 'ip', label: 'Nach IP-Adresse' },
+  { key: 'since', label: 'Nach Verbindungsdauer', desc: true },
+];
 
 function CategoryIcon({ category }: { category: Client['category'] }) {
   const s = 13;
@@ -53,6 +68,7 @@ export function ClientsView({ data, onSelectClient, children }: Props) {
 
   const [allKnown, setAllKnown] = useState(false);
   const records = useRecordApi();
+  const [sort, setSort] = useState<Sort>({ key: '', desc: false });
 
   // Build AP name lookup
   const apNames = useMemo<Map<string, string>>(() => {
@@ -86,6 +102,19 @@ export function ClientsView({ data, onSelectClient, children }: Props) {
       return true;
     });
   }, [data.clients, bandFilter, statusFilter, vlanFilter, search]);
+
+  const shown = useMemo(() => {
+    const value: Record<string, (c: Client) => string | number | undefined> = {
+      name: shownName,
+      ap: c => apNames.get(c.apId) ?? c.apId,
+      signal: knownSignal,
+      band: c => c.band,
+      status: c => STATUS_RANK[c.status],
+      ip: c => c.ip,
+      since: c => c.connectedSince,
+    };
+    return value[sort.key] ? sortRows(filtered, value[sort.key], sort.desc) : filtered;
+  }, [filtered, apNames, sort]);
 
   const bands = useMemo(() => {
     const set = new Set<string>();
@@ -169,12 +198,17 @@ export function ClientsView({ data, onSelectClient, children }: Props) {
 
       <TermList label="Begriffe:" ids={['dbm', 'band', 'access-point', 'ip', 'mac']} />
 
+      {filtered.length > 0 && (
+        <ListTools options={SORTS} sort={sort} onSort={setSort}
+          onCsv={() => saveCsv('clients', clientTable(shown, id => apNames.get(id) ?? id))} />
+      )}
+
       {/* Client list */}
       {filtered.length === 0 ? (
         <div className="view-empty">Keine Clients gefunden</div>
       ) : (
         <div className="client-list">
-          {filtered.map(client => (
+          {shown.map(client => (
             <ClientRow
               key={client.id}
               client={client}
@@ -204,7 +238,7 @@ function ClientRow({ client, apName, onClick }: ClientRowProps) {
         <CategoryIcon category={client.category} />
       </div>
       <div className="client-row__info">
-        <div className="client-row__name">{client.name !== client.mac ? client.name : client.hostname || client.mac}</div>
+        <div className="client-row__name">{shownName(client)}</div>
         <div className="client-row__sub">
           {client.ip || '—'}
           {client.manufacturer ? ` · ${client.manufacturer}` : client.randomMac ? ' · private Adresse' : ''}

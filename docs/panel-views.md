@@ -8,8 +8,8 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 | Für wen | Alle, die nur wissen wollen, ob es läuft | Administratoren, Technikinteressierte |
 | Aufbau | Eine Seite: Zustand, Probleme, Geräte, dann je Thema eine Zeile zum Aufklappen | Tabs, Karte, Enterprise-Module in vier Bereichen (`GROUPS` in `enterprise/registry.ts`) |
 | Zustand | Ein Satz, vier Kacheln | Statusleiste, Fußzeile, Messwerte |
-| Probleme | Nach Art gruppiert, mit Rat | Tab „Alarme“, eine Zeile je Problem; Hinweise darunter |
-| Geräte | Suche, Kabel/WLAN, Empfang gut/mittel/schwach | dBm, Band, VLAN, Hersteller |
+| Probleme | Nach Art gruppiert, mit Rat | Tab „Alarme“, eine Zeile je Problem; Hinweise darunter; CSV |
+| Geräte | Suche, Kabel/WLAN, Empfang gut/mittel/schwach | dBm, Band, VLAN, Hersteller; sortieren, CSV |
 | Geräteakte | antippen, „Name und Notiz ändern“ ([device-records.md](device-records.md)) | im Tab „Clients“, dazu „Alle bekannten Geräte“ |
 | Gerät aufwecken | „Kabelgeräte und ausgeschaltete Geräte zeigen“, Gerät antippen, „Aufwecken“ | „Alle bekannten Geräte“, „Aufwecken“ |
 | Gäste-WLAN | an/aus, QR-Code nach Freigabe ([guest-wifi.md](guest-wifi.md)) | – |

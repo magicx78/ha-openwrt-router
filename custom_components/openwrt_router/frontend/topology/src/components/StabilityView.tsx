@@ -43,6 +43,7 @@ import { ClientStabilityDetail, Score } from './ClientStabilityDetail';
 import { TermList } from '../glossary/Glossary';
 import { TroubleSection } from '../trouble/TroubleCard';
 import { FilterFold } from './FilterFold';
+import { nextHeadSort } from '../utils/listSort';
 
 type Section = 'clients' | 'aps' | 'settings';
 
@@ -53,13 +54,30 @@ const SORTS: Array<{ id: string; label: string }> = [
   { id: '-availability', label: 'Verfügbarkeit 24 h (beste zuerst)' },
   { id: 'availability_7d', label: 'Verfügbarkeit 7 Tage (schlechteste zuerst)' },
   { id: 'trend', label: 'Trend (stärkster Abfall zuerst)' },
-  { id: '-reconnects', label: 'Reconnects' },
-  { id: '-last_problem', label: 'Letztes Problem' },
-  { id: '-last_disconnect', label: 'Letzter Abbruch' },
-  { id: 'coverage', label: 'Messabdeckung' },
+  { id: '-trend', label: 'Trend (stärkste Verbesserung zuerst)' },
+  { id: '-reconnects', label: 'Reconnects (meiste zuerst)' },
+  { id: 'reconnects', label: 'Reconnects (wenigste zuerst)' },
+  { id: '-last_problem', label: 'Letztes Problem (neuestes zuerst)' },
+  { id: 'last_problem', label: 'Letztes Problem (ältestes zuerst)' },
+  { id: '-last_disconnect', label: 'Letzter Abbruch (neuester zuerst)' },
+  { id: 'coverage', label: 'Messabdeckung (geringste zuerst)' },
+  { id: '-coverage', label: 'Messabdeckung (höchste zuerst)' },
   { id: 'router', label: 'Access Point (A–Z)' },
   { id: '-router', label: 'Access Point (Z–A)' },
-  { id: 'name', label: 'Name' },
+  { id: 'name', label: 'Name (A–Z)' },
+  { id: '-name', label: 'Name (Z–A)' },
+];
+/** Column titles with the direction of the first tap; every value is also in SORTS. */
+const HEADS: Array<{ title: string; first?: string }> = [
+  { title: 'Name', first: 'name' },
+  { title: 'Access Point', first: 'router' },
+  { title: 'Zustand' },
+  { title: 'Score', first: 'score' },
+  { title: 'Verfügbarkeit 24 h / 7 T', first: 'availability' },
+  { title: 'Reconn. 24 h', first: '-reconnects' },
+  { title: 'Letztes Problem', first: '-last_problem' },
+  { title: 'Daten 24 h', first: 'coverage' },
+  { title: 'Trend', first: 'trend' },
 ];
 const PAGE = 100;
 const MIN_RELOAD_MS = 60_000;
@@ -92,19 +110,22 @@ function useDebounced(value: string, ms: number): string {
   return out;
 }
 
-/** Column titles of the client rows (desktop only; phones show cards). */
-function HeadRow() {
+/** Column titles of the client rows, a tap sorts (desktop only; phones show cards and use "Sortierung"). */
+function HeadRow({ sort, onSort }: { sort: string; onSort: (sort: string) => void }) {
   return (
-    <div className="stab-row stab-row--head" aria-hidden="true">
-      <span>Name</span>
-      <span>Access Point</span>
-      <span>Zustand</span>
-      <span>Score</span>
-      <span>Verfügbarkeit 24 h / 7 T</span>
-      <span>Reconn. 24 h</span>
-      <span>Letztes Problem</span>
-      <span>Daten 24 h</span>
-      <span>Trend</span>
+    <div className="stab-row stab-row--head" role="group" aria-label="Nach Spalte sortieren">
+      {HEADS.map(({ title, first }) => {
+        if (!first) return <span key={title}>{title}</span>;
+        const active = sort.replace(/^-/, '') === first.replace(/^-/, '');
+        const now = active ? SORTS.find(s => s.id === sort)?.label : undefined;
+        return (
+          <button type="button" key={title} className="stab-head-sort" aria-pressed={active} title={now ?? 'Danach sortieren'}
+            onClick={() => onSort(nextHeadSort(sort, first))}>
+            {title}{active && <span aria-hidden="true"> {sort.startsWith('-') ? '↓' : '↑'}</span>}
+            {now && <span className="stab-sr">, sortiert: {now}</span>}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -261,7 +282,7 @@ function ClientTable({
       <TermList label="Begriffe:" ids={['score', 'availability', 'reconnect', 'coverage', 'roaming']} />
 
       <div className="stab-rows">
-        {rows.length > 0 && <HeadRow />}
+        {rows.length > 0 && <HeadRow sort={filters.sort} onSort={sort => setFilters(prev => ({ ...prev, sort }))} />}
         {rows.map(r => <Row key={r.mac} row={r} onOpen={() => onOpen(r.mac)} />)}
       </div>
       {table?.next_cursor && (

@@ -1642,6 +1642,11 @@
   max-width: 90px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex-shrink: 0;
 }
 
+/* Sorting and "CSV" above a list (components/ListTools.tsx) */
+.list-tools { display: flex; align-items: center; gap: 8px; flex-shrink: 0; }
+.list-tools .status-bar__select { height: auto; min-height: var(--control); min-width: 0; font-size: 12px; }
+.list-tools__csv { margin-left: auto; flex-shrink: 0; }
+
 /* Filters behind one button on a narrow screen (components/FilterFold.tsx) */
 .filter-fold__toggle { align-self: flex-end; } /* hidden on a wide screen: controls.css */
 .filter-fold { display: contents; }
@@ -4286,7 +4291,10 @@ button.diag-table__row:hover { background: var(--surface-hover); }
   cursor: default; background: none; padding-top: 0; padding-bottom: 0;
   align-items: end; font-size: 11px; color: var(--text-muted);
 }
-.stab-row--head > span { min-width: 0; overflow-wrap: break-word; }
+.stab-row--head > * { min-width: 0; overflow-wrap: break-word; }
+.stab-head-sort { min-height: 24px; padding: 0; border: 0; border-radius: var(--radius-xs); background: none; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.stab-head-sort:hover, .stab-head-sort[aria-pressed="true"] { color: var(--text-primary); }
+.stab-head-sort:focus-visible { outline: 2px solid var(--acid); outline-offset: 1px; }
 .stab-row__name { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
 .stab-row__where { min-width: 0; overflow-wrap: anywhere; }
 .stab-row__score { display: inline-flex; flex-wrap: wrap; align-items: baseline; gap: 0 5px; min-width: 0; }

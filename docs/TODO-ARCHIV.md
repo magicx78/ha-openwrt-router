@@ -1140,6 +1140,8 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
   `utils/pressable.test.mjs`, im Browser mit Beispieldaten bei 390 und 1280 px durchgespielt. Mit einem Bildschirmleser noch nicht geprüft.
 - [x] **Schritt 9, Handy** (2026-12-30): Fußleiste und Filter zum Aufklappen, kleinste Schrift 11 px, Router-Updates bei 320 px.
   Gemessen mit Beispieldaten bei 320, 390, 640 quer, 820 und 1280 px: nichts ragt hinaus. An einem echten Handy noch nicht.
+- [x] **Schritt 10, Sortieren und CSV** (2026-12-30, Befunde U29 und U30): `components/ListTools.tsx`, `utils/listSort.ts`, `utils/csv.ts`,
+  `utils/listExport.ts`. Im Browser mit Beispieldaten sortiert und gespeichert; Speichern in der App von Home Assistant noch nicht geprüft.
 
 ## Erledigt (Auszug — Details in CHANGELOG.md)
 

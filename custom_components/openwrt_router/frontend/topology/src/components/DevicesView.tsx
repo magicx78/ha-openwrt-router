@@ -3,20 +3,42 @@
  * Click any row to open the DetailPanel for that device.
  */
 
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { meanSignal } from '../layout';
-import { TopologyData, AccessPoint, Client, NodeStatus } from '../types';
+import { TopologyData, AccessPoint, Client, Gateway, NodeStatus } from '../types';
 import { StatusDot } from './StatusDot';
 import { SignalBar } from './SignalBar';
 import { IconRouter, IconAP } from './Icons';
 import { TermList } from '../glossary/Glossary';
 import { pressable } from '../utils/pressable';
+import { ListTools, type SortOption } from './ListTools';
+import { STATUS_RANK, sortRows, type Sort } from '../utils/listSort';
+import { deviceTable, uplinkLabel, uplinkSignal } from '../utils/listExport';
+import { saveCsv } from '../utils/csv';
 
 interface Props {
   data: TopologyData;
   onSelectGateway: () => void;
   onSelectAP: (ap: AccessPoint) => void;
 }
+
+type Row = { gateway?: Gateway; ap?: AccessPoint; clients: number };
+
+const SORTS: SortOption[] = [
+  { key: '', label: 'Sortierung: nach Anbindung' },
+  { key: 'name', label: 'Nach Name' },
+  { key: 'status', label: 'Nach Status' },
+  { key: 'clients', label: 'Nach Anzahl der Clients', desc: true },
+  { key: 'signal', label: 'Nach Signal der Anbindung' },
+  { key: 'ip', label: 'Nach IP-Adresse' },
+];
+const VALUE: Record<string, (r: Row) => string | number | undefined> = {
+  name: r => (r.gateway ?? r.ap)?.name,
+  status: r => STATUS_RANK[(r.gateway ?? r.ap)?.status ?? 'offline'],
+  clients: r => r.clients,
+  signal: r => r.ap && uplinkSignal(r.ap),
+  ip: r => (r.gateway ?? r.ap)?.ip,
+};
 
 function avgSignal(clients: Client[]): number | null {
   return meanSignal(clients);
@@ -49,6 +71,17 @@ export function DevicesView({ data, onSelectGateway, onSelectAP }: Props) {
     [accessPoints],
   );
 
+  const [sort, setSort] = useState<Sort>({ key: '', desc: false });
+  const rows = useMemo<Row[]>(() => {
+    // own order: the gateway, then wired, then mesh; offline last
+    const own = [...accessPoints].sort((a, b) =>
+      Number(a.status === 'offline') - Number(b.status === 'offline')
+      || Number(a.uplinkType !== 'wired') - Number(b.uplinkType !== 'wired')
+      || a.name.localeCompare(b.name));
+    const all: Row[] = [{ gateway, clients: gwClients }, ...own.map(ap => ({ ap, clients: ap.clientCount }))];
+    return VALUE[sort.key] ? sortRows(all, VALUE[sort.key], sort.desc) : all;
+  }, [gateway, accessPoints, gwClients, sort]);
+
   return (
     <div className="topo-view">
       <div className="view-header">
@@ -58,31 +91,25 @@ export function DevicesView({ data, onSelectGateway, onSelectAP }: Props) {
 
       <TermList label="Begriffe:" ids={['gateway', 'access-point', 'uplink', 'mesh', 'dbm', 'ping']} />
 
-      <div className="device-list">
-        {/* Gateway */}
-        <DeviceRow
-          type="gateway"
-          name={gateway.name}
-          model={gateway.model}
-          ip={gateway.ip}
-          status={gateway.status}
-          badge="Gateway"
-          badgeMod="gateway"
-          detail={gwClients > 0 ? `${gwClients} direkte Clients` : gateway.uptime ? `Uptime: ${gateway.uptime}` : ''}
-          extra={gateway.pingMs != null ? `Ping: ${gateway.pingMs} ms` : undefined}
-          onClick={onSelectGateway}
-        />
+      <ListTools options={SORTS} sort={sort} onSort={setSort} onCsv={() => saveCsv('geraete', deviceTable(rows))} />
 
-        {/* APs sorted: wired first, then mesh; offline last */}
-        {[...accessPoints]
-          .sort((a, b) => {
-            if (a.status === 'offline' && b.status !== 'offline') return 1;
-            if (a.status !== 'offline' && b.status === 'offline') return -1;
-            if (a.uplinkType === 'wired' && b.uplinkType !== 'wired') return -1;
-            if (a.uplinkType !== 'wired' && b.uplinkType === 'wired') return 1;
-            return a.name.localeCompare(b.name);
-          })
-          .map(ap => {
+      <div className="device-list">
+        {rows.map(({ ap }) => {
+            if (!ap) return (
+              <DeviceRow
+                key={gateway.id}
+                type="gateway"
+                name={gateway.name}
+                model={gateway.model}
+                ip={gateway.ip}
+                status={gateway.status}
+                badge="Gateway"
+                badgeMod="gateway"
+                detail={gwClients > 0 ? `${gwClients} direkte Clients` : gateway.uptime ? `Uptime: ${gateway.uptime}` : ''}
+                extra={gateway.pingMs != null ? `Ping: ${gateway.pingMs} ms` : undefined}
+                onClick={onSelectGateway}
+              />
+            );
             const apClients = clientsByAp.get(ap.id) ?? [];
             const avg = ap.status !== 'offline' ? avgSignal(apClients) : null;
             const loadPct = Math.round((ap.clientCount / maxClients) * 100);
@@ -94,15 +121,9 @@ export function DevicesView({ data, onSelectGateway, onSelectAP }: Props) {
                 model={ap.model}
                 ip={ap.ip}
                 status={ap.status}
-                badge={
-                  ap.uplinkType === 'wired'         ? 'LAN-Kabel'
-                : ap.uplinkType === 'repeater'      ? 'WLAN Repeater'
-                : ap.uplinkType === 'router_uplink' ? 'Router-Uplink'
-                :                                     'WiFi Mesh'
-                }
+                badge={uplinkLabel(ap)}
                 badgeMod={ap.uplinkType}
-                // only a measured WLAN backhaul has a signal; a cable has none
-                signal={ap.status !== 'offline' && ap.backhaulSignalKnown ? ap.backhaulSignal : undefined}
+                signal={uplinkSignal(ap)}
                 detail={`${ap.clientCount} Clients`}
                 onClick={() => onSelectAP(ap)}
                 clientDistribution={ap.status !== 'offline' ? { avg, loadPct } : undefined}
