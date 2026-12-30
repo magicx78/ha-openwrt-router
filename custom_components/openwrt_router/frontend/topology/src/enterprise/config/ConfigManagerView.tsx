@@ -110,7 +110,7 @@ function ChangesCell({ api, r, readOnly, onOpen, onChanged }: {
   return (
     <>
       <span className={tone}>{driftText(d)}</span>
-      {open && isOwnDrift(d) && <span title={OWN_TITLE}><Badge tone="info">Von dir geändert</Badge></span>}
+      {open && isOwnDrift(d) && <span className="cfg-rrow__own" title={OWN_TITLE}><Badge tone="info">Von dir geändert</Badge></span>}
       {/* The name's button covers the row (row-open); what is here stays on top. */}
       {open && (
         <span className="cfg-rrow__actions">
