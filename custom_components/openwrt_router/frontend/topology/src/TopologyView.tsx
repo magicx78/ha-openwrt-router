@@ -52,6 +52,7 @@ import { routerIdOfEntry } from './utils/routerNames';
 import { SwitchNodeCard } from './switch/SwitchNodeCard';
 import type { IntelApi } from './api';
 import type { ViewMode } from './simple/viewMode';
+import type { ExpertSection } from './simple/expertTargets';
 import { TermLabel } from './glossary/Glossary';
 
 type SelectedEntity =
@@ -87,6 +88,10 @@ interface Props {
   layout?: LayoutApi;
   /** Tab to start with (the view "Einfach" links to "Alarme"). */
   initialTab?: SidebarTab;
+  /** Part of that tab to start with. */
+  initialSection?: ExpertSection;
+  /** Opened by a button in "Einfach" that is gone now: the keyboard goes on at the active tab. */
+  jumped?: boolean;
   /** Switch to the view "Einfach"; absent = no switch shown. */
   onViewChange?: (view: ViewMode) => void;
 }
@@ -95,10 +100,17 @@ const MIN_ZOOM  = 0.25;
 const MAX_ZOOM  = 3.0;
 const ZOOM_STEP = 0.12;
 
-export function TopologyView({ data, intel, internetLog, pause, layout, initialTab = 'topology', onViewChange }: Props) {
+export function TopologyView({ data, intel, internetLog, pause, layout, initialTab = 'topology', initialSection, jumped = false, onViewChange }: Props) {
   // ── Sidebar + active tab ─────────────────────────────────────────────────
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<SidebarTab>(initialTab);
+  // Holds until the first tab is left.
+  const [section, setSection] = useState(initialSection);
+  useEffect(() => { if (activeTab !== initialTab) setSection(undefined); }, [activeTab, initialTab]);
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (jumped && initialTab !== 'enterprise') root.current?.querySelector<HTMLElement>('.sidebar-item.active')?.focus();
+  }, []); // Enterprise focuses its own tab
   const showEnterprise = hasEnterpriseTabs();
   useEffect(() => {
     if (activeTab === 'enterprise' && !showEnterprise) setActiveTab('topology');
@@ -752,7 +764,7 @@ export function TopologyView({ data, intel, internetLog, pause, layout, initialT
   ].filter(Boolean).join(' ');
 
   return (
-    <div className={appClass}>
+    <div ref={root} className={appClass}>
       {/* ── Left sidebar ─────────────────────────────────────── */}
       <Sidebar
         open={sidebarOpen}
@@ -871,6 +883,7 @@ export function TopologyView({ data, intel, internetLog, pause, layout, initialT
         {activeTab === 'diagnose' && (
           <DiagnoseView
             api={intel}
+            initialTab={section}
             refreshKey={data.timestamp}
             routerFilter={diagnoseRouter}
             onRouterFilterChange={setDiagnoseRouter}

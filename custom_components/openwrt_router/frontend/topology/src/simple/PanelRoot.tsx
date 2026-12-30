@@ -44,6 +44,8 @@ import type { FirewallApi } from '../firewall/firewallApi';
 import type { OpeningsApi } from '../openings/openingsApi';
 import type { SecurityCardApi } from '../enterprise/security/SecurityCard';
 import { GlossaryProvider } from '../glossary/Glossary';
+import type { ExpertSection, ExpertTarget } from './expertTargets';
+import { openEnterpriseTab } from '../enterprise/registry';
 
 interface Props {
   data: TopologyData;
@@ -99,6 +101,8 @@ interface Props {
 export function PanelRoot({ data, intel, guest, pause, layout, internetLog, weekly, openings, firewall, security, vpn, wifiPass, dhcp, replace, firmware, usage, heal, tune, records, backups, links, choice, trouble, placement, help, night, sheet, newDevices, newFocus = null, whatIf, changes, vacation, isAdmin, start, language }: Props) {
   const [view, setView] = useState<ViewMode>(() => newFocus ? 'simple' : start?.view ?? initialViewMode(isAdmin));
   const [startTab, setStartTab] = useState<SidebarTab>(start?.tab ?? 'topology');
+  const [section, setSection] = useState<ExpertSection | undefined>();
+  const [jumped, setJumped] = useState(false);
   const [asking, setAsking] = useState(() => needsFirstChoice(isAdmin, !!start || !!newFocus));
 
   useEffect(() => {
@@ -107,13 +111,22 @@ export function PanelRoot({ data, intel, guest, pause, layout, internetLog, week
     setView('simple');
   }, [newFocus]);
 
-  const change = useCallback((next: ViewMode, tab: SidebarTab = 'topology') => {
+  const onViewChange = useCallback((next: ViewMode) => {
     saveViewMode(next);
     setAsking(false);
-    setStartTab(tab);
+    setStartTab('topology');
+    setSection(undefined);
+    setJumped(false);
     setView(next);
   }, []);
-  const onViewChange = useCallback((next: ViewMode) => change(next), [change]);
+  // A look at one topic is no choice of a view: nothing is saved.
+  const openExpert = useCallback((target: ExpertTarget) => {
+    if (target.module) openEnterpriseTab({ tab: target.module, objectType: null, objectId: null, versionId: null, routerId: null, fresh: true });
+    setStartTab(target.tab);
+    setSection(target.section);
+    setJumped(true);
+    setView('expert');
+  }, []);
 
   return (
     <GlossaryProvider language={language}>
@@ -122,9 +135,9 @@ export function PanelRoot({ data, intel, guest, pause, layout, internetLog, week
       {asking ? (
         <FirstChoice onChoose={onViewChange} />
       ) : view === 'simple' ? (
-        <SimpleView data={data} guest={guest} pause={pause} internetLog={internetLog} weekly={weekly} vpn={vpn} openings={openings} firewall={firewall} security={security} wifiPass={wifiPass} dhcp={dhcp} replace={replace} firmware={firmware} usage={usage} heal={heal} tune={tune} backups={backups} links={links} choice={choice} trouble={trouble} placement={placement} help={help} night={night} sheet={sheet} newDevices={newDevices} newFocus={newFocus} whatIf={whatIf} changes={changes} vacation={vacation} onViewChange={onViewChange} onOpenAlerts={() => change('expert', 'alerts')} />
+        <SimpleView data={data} guest={guest} pause={pause} internetLog={internetLog} weekly={weekly} vpn={vpn} openings={openings} firewall={firewall} security={security} wifiPass={wifiPass} dhcp={dhcp} replace={replace} firmware={firmware} usage={usage} heal={heal} tune={tune} backups={backups} links={links} choice={choice} trouble={trouble} placement={placement} help={help} night={night} sheet={sheet} newDevices={newDevices} newFocus={newFocus} whatIf={whatIf} changes={changes} vacation={vacation} onViewChange={onViewChange} onOpenExpert={openExpert} />
       ) : (
-        <TopologyView data={data} intel={intel} pause={pause} layout={layout} internetLog={internetLog} initialTab={startTab} onViewChange={onViewChange} />
+        <TopologyView data={data} intel={intel} pause={pause} layout={layout} internetLog={internetLog} initialTab={startTab} initialSection={section} jumped={jumped} onViewChange={onViewChange} />
       )}
       </DhcpProvider>
       </RecordProvider>

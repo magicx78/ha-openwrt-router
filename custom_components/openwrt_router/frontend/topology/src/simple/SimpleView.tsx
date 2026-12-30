@@ -4,23 +4,27 @@
  * number comes from the same snapshot as the expert view.
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Client, TopologyData } from '../types';
 import { useProblems } from '../useAlerts';
 import { manufacturerText } from '../utils/clientName';
 import { countLabel, valueOrDash } from '../utils/format';
 import {
-  IconAlerts, IconClients, IconGlobe, IconGuest, IconIoT, IconLaptop, IconOther, IconRouter, IconSearch, IconSmartphone,
+  IconAlerts, IconClients, IconGlobe, IconGuest, IconIoT, IconLaptop, IconOther, IconRouter, IconSearch, IconSmartphone, IconAP,
 } from '../components/Icons';
 import {
-  CONNECTION_LABEL, connectionOf, findDevices, headline, internetInfo, plainProblems, receptionOf, routerList,
+  CONNECTION_LABEL, connectionOf, findDevices, headline, internetInfo, plainProblems, receptionOf, routerList, todoLine, wifiInfo,
   type PlainProblem, type Tone,
 } from './simpleModel';
 import { KnownDevices } from '../records/KnownDevices';
 import { RecordEdit, useRecordApi } from '../records/RecordForm';
 import { recordFacts } from '../records/recordModel';
 import { GuestWifiCard } from './GuestWifiCard';
-import { Fold } from './Fold';
+import { Fold, FoldContext, type FoldState } from './Fold';
+import { TaskList } from './TaskList';
+import type { Topic } from './tasks';
+import { EXPERT_TARGETS, type ExpertTarget } from './expertTargets';
+import { isEnterpriseTabAvailable } from '../enterprise/registry';
 import type { GuestApi } from './guestApi';
 import { PauseCard } from '../pause/PauseCard';
 import type { PauseApi } from '../pause/pauseApi';
@@ -131,10 +135,12 @@ interface Props {
   /** Holiday mode; the card hides itself from users while it is off. */
   vacation?: VacationApi;
   onViewChange: (view: ViewMode) => void;
-  /** Opens the expert view on its "Alarme" tab. */
-  onOpenAlerts: () => void;
+  /** Opens the expert view at a place; the chosen view stays the one the panel starts with. */
+  onOpenExpert: (target: ExpertTarget) => void;
 }
 
+/** Time for the cards to load before the page says that nothing has to be done. */
+const SETTLE_MS = 4000;
 /** Devices shown before "Alle … Geräte anzeigen". */
 const FIRST_DEVICES = 8;
 const FIRST_NAMES = 4;
@@ -222,7 +228,7 @@ const HELP: ReadonlyArray<readonly [string, string]> = [
   ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Der Hersteller ist oft der des Funkchips und nicht die Marke auf dem Gerät. „Privat-MAC“ heißt: Das Gerät versteckt seine echte Adresse, das machen viele Handys. Dann ist kein Hersteller erkennbar. Weißt du, was es ist, gib ihm einen Namen (nur Administratoren). Unter „Neue Geräte“ kann dich dein Handy künftig fragen. Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, firewall, security, wifiPass, dhcp, replace, firmware, usage, heal, tune, backups, links, choice, trouble, placement, help, night, sheet, newDevices, newFocus, whatIf, changes, vacation, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, firewall, security, wifiPass, dhcp, replace, firmware, usage, heal, tune, backups, links, choice, trouble, placement, help, night, sheet, newDevices, newFocus, whatIf, changes, vacation, onViewChange, onOpenExpert }: Props) {
   const [query, setQuery] = useState('');
   // The page was reloaded in the middle of a walk: go on there.
   const [walkRuns] = useState(() => loadWalk() !== null);
@@ -234,6 +240,33 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
   const plain = useMemo(() => plainProblems(problems), [problems]);
   const head = headline(data, plain);
   const net = internetInfo(data);
+  const wifi = wifiInfo(data);
+  // Every line on the page reports itself; tasks open one by its topic.
+  const [folds, setFolds] = useState<ReadonlyMap<string, FoldState>>(() => new Map());
+  const report = useCallback((id: string, state: FoldState | null) => setFolds(prev => {
+    const next = new Map(prev);
+    if (state) next.set(id, state); else next.delete(id);
+    return next;
+  }), []);
+  const [wanted, setWanted] = useState<{ topic: Topic; n: number } | null>(null);
+  const openTopic = useCallback((topic: Topic) => setWanted(prev => ({ topic, n: (prev?.n ?? 0) + 1 })), []);
+  // A task opens its line once; a line that comes back later stays closed.
+  useEffect(() => { if (data.noRouters) setWanted(null); }, [data.noRouters]);
+  const expert = useCallback((topic: Topic) => {
+    const target = EXPERT_TARGETS[topic];
+    if (!target || (target.module && !isEnterpriseTabAvailable(target.module))) return null;
+    return () => onOpenExpert(target);
+  }, [onOpenExpert]);
+  const page = useMemo(() => ({ report, wanted, expert }), [report, wanted, expert]);
+  const lines = useMemo(() => new Map([...folds.values()].flatMap(f => (f.topic ? [[f.topic, f.title] as const] : []))), [folds]);
+  const warnings = [...folds.values()].filter(f => f.attention).length;
+  // The cards load on their own; a warning among them must not come after an all-clear.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(true), SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const todo = todoLine(data, plain, warnings, settled);
   const routers = routerList(data);
   const running = routers.filter(r => r.tone !== 'bad').length;
   const devices = useMemo(() => findDevices(data.clients, query), [data.clients, query]);
@@ -243,6 +276,7 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
   const updated = new Date(data.timestamp);
 
   return (
+    <FoldContext.Provider value={page}>
     <div className="topo-app simple-app">
       <header className="simple-head">
         <span className="simple-head__title">Mein Netzwerk</span>
@@ -255,11 +289,13 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
           <div>
             <div className="simple-hero__title">{head.title}</div>
             <div className="simple-hero__sub">{head.sub}</div>
+            {todo && <div className="simple-hero__todo">{todo}</div>}
           </div>
         </section>
 
         <section className="simple-tiles" aria-label="Überblick">
           <Tile icon={<IconGlobe size={22} />} tone={net.tone} title="Internet" value={net.label} />
+          <Tile icon={<IconAP size={22} />} tone={wifi.tone} title="WLAN" value={wifi.label} />
           <Tile
             icon={<IconRouter size={22} />}
             tone={routers.length === 0 ? 'unknown' : running < routers.length ? 'bad' : 'ok'}
@@ -283,9 +319,11 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
             <ul className="simple-list">
               {plain.map(p => <ProblemCard key={p.key} problem={p} />)}
             </ul>
-            <button type="button" className="simple-link" onClick={onOpenAlerts}>Alle Einzelheiten in der Expertenansicht</button>
+            <button type="button" className="simple-link" onClick={() => onOpenExpert({ tab: 'alerts' })}>Alle Einzelheiten in der Expertenansicht</button>
           </section>
         )}
+
+        {!data.noRouters && <TaskList lines={lines} onOpen={openTopic} />}
 
         <section className="simple-card simple-devices">
           <h2>Geräte</h2>
@@ -328,26 +366,27 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
 
         {!data.noRouters && <h2 className="simple-more">Mehr über dein Netzwerk</h2>}
 
-        {newDevices && !data.noRouters && <Fold hint="Dein Handy fragt, wenn ein unbekanntes Gerät ins Netz kommt" opened={!!newFocus}><NewDevicesCard api={newDevices} guest={guest} refreshKey={data.timestamp} focus={newFocus} /></Fold>}
+        {newDevices && !data.noRouters && <Fold topic="newdevices" hint="Dein Handy fragt, wenn ein unbekanntes Gerät ins Netz kommt" opened={!!newFocus}><NewDevicesCard api={newDevices} guest={guest} refreshKey={data.timestamp} focus={newFocus} /></Fold>}
 
-        {changes && !data.noRouters && <Fold hint="Was am Netz geändert wurde, mit einem Tipp zurück"><ChangesCard api={changes} refreshKey={data.timestamp} /></Fold>}
+        {changes && !data.noRouters && <Fold topic="changes" hint="Was am Netz geändert wurde, mit einem Tipp zurück"><ChangesCard api={changes} refreshKey={data.timestamp} /></Fold>}
 
-        {guest && <Fold hint="WLAN für Besuch, mit QR-Code zum Verbinden"><GuestWifiCard api={guest} /></Fold>}
+        {guest && <Fold topic="guest" hint="WLAN für Besuch, mit QR-Code zum Verbinden"><GuestWifiCard api={guest} /></Fold>}
 
-        {wifiPass && !data.noRouters && <Fold hint="Ein neues Passwort auf allen Routern zugleich"><WifiPasswordCard api={wifiPass} /></Fold>}
+        {wifiPass && !data.noRouters && <Fold topic="wifipass" hint="Ein neues Passwort auf allen Routern zugleich"><WifiPasswordCard api={wifiPass} /></Fold>}
 
-        {dhcp && !data.noRouters && <Fold hint="Einem Gerät immer dieselbe Adresse geben"><DhcpCard api={dhcp} /></Fold>}
+        {dhcp && !data.noRouters && <Fold topic="dhcp" hint="Einem Gerät immer dieselbe Adresse geben"><DhcpCard api={dhcp} /></Fold>}
 
-        {night && !data.noRouters && <Fold hint="WLANs nachts aus, morgens wieder an"><NightRestCard api={night} refreshKey={data.timestamp} /></Fold>}
+        {night && !data.noRouters && <Fold topic="night" hint="WLANs nachts aus, morgens wieder an"><NightRestCard api={night} refreshKey={data.timestamp} /></Fold>}
 
-        {vacation && !data.noRouters && <Fold hint="Vor der Reise antippen: sparsamer, strenger, nur Wichtiges"><VacationCard api={vacation} refreshKey={data.timestamp} /></Fold>}
+        {vacation && !data.noRouters && <Fold topic="vacation" hint="Vor der Reise antippen: sparsamer, strenger, nur Wichtiges"><VacationCard api={vacation} refreshKey={data.timestamp} /></Fold>}
 
-        {usage && !data.noRouters && <Fold><UsageCard api={usage} /></Fold>}
+        {usage && !data.noRouters && <Fold topic="usage"><UsageCard api={usage} /></Fold>}
 
-        {pause && <Fold hint="Einem Gerät das Internet sperren und wieder freigeben"><PauseCard api={pause} refreshKey={data.timestamp} /></Fold>}
+        {pause && <Fold topic="pause" hint="Einem Gerät das Internet sperren und wieder freigeben"><PauseCard api={pause} refreshKey={data.timestamp} /></Fold>}
 
         {routers.length > 0 && (
           <Fold
+            topic="routers"
             quiet
             title="Router"
             tone={running < routers.length ? 'bad' : 'ok'}
@@ -357,37 +396,37 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
           </Fold>
         )}
 
-        {replace && <Fold hint="Ein neuer übernimmt die Aufgaben eines kaputten"><ReplaceRouterCard api={replace} /></Fold>}
+        {replace && <Fold topic="replace" hint="Ein neuer übernimmt die Aufgaben eines kaputten"><ReplaceRouterCard api={replace} /></Fold>}
 
-        {placement && !data.noRouters && <Fold hint="Mit dem Handy durchs Haus: wo ist der Empfang gut?" opened={walkRuns}><PlacementCard api={placement} /></Fold>}
+        {placement && !data.noRouters && <Fold topic="placement" hint="Mit dem Handy durchs Haus: wo ist der Empfang gut?" opened={walkRuns}><PlacementCard api={placement} /></Fold>}
 
-        {links && !data.noRouters && <Fold><LinksCard api={links} /></Fold>}
+        {links && !data.noRouters && <Fold topic="links"><LinksCard api={links} /></Fold>}
 
-        {trouble && !data.noRouters && <Fold><TroubleCard api={trouble} /></Fold>}
+        {trouble && !data.noRouters && <Fold topic="trouble"><TroubleCard api={trouble} /></Fold>}
 
-        {choice && !data.noRouters && <Fold><ChoiceCard api={choice} /></Fold>}
+        {choice && !data.noRouters && <Fold topic="choice"><ChoiceCard api={choice} /></Fold>}
 
-        {sheet && !data.noRouters && <Fold hint="Zum Ausdrucken: was tun, wenn das Internet weg ist"><SheetCard api={sheet} topology={data} /></Fold>}
+        {sheet && !data.noRouters && <Fold topic="sheet" hint="Zum Ausdrucken: was tun, wenn das Internet weg ist"><SheetCard api={sheet} topology={data} /></Fold>}
 
-        {internetLog && !data.noRouters && <Fold hint="Wann und wie lange das Internet weg war"><InternetLogCard load={internetLog} refreshKey={data.timestamp} /></Fold>}
+        {internetLog && !data.noRouters && <Fold topic="internetlog" hint="Wann und wie lange das Internet weg war"><InternetLogCard load={internetLog} refreshKey={data.timestamp} /></Fold>}
 
-        {weekly && <Fold quiet><WeeklyCard api={weekly} /></Fold>}
+        {weekly && <Fold topic="weekly" quiet><WeeklyCard api={weekly} /></Fold>}
 
-        {security && !data.noRouters && <Fold><SecurityCard client={security} /></Fold>}
+        {security && !data.noRouters && <Fold topic="security"><SecurityCard client={security} /></Fold>}
 
-        {firewall && !data.noRouters && <Fold hint="Welches Netz wohin darf: Heimnetz, Gäste, Smart Home"><FirewallCard api={firewall} /></Fold>}
+        {firewall && !data.noRouters && <Fold topic="firewall" hint="Welches Netz wohin darf: Heimnetz, Gäste, Smart Home"><FirewallCard api={firewall} /></Fold>}
 
-        {openings && !data.noRouters && <Fold><OpeningsCard api={openings} /></Fold>}
+        {openings && !data.noRouters && <Fold topic="openings"><OpeningsCard api={openings} /></Fold>}
 
         {vpn && !data.noRouters && <VpnCard api={vpn} wrap={Fold} />}
 
-        {firmware && <Fold quiet hint="Neue Software für deine Router"><FirmwareCard api={firmware} /></Fold>}
+        {firmware && <Fold topic="firmware" quiet hint="Neue Software für deine Router"><FirmwareCard api={firmware} /></Fold>}
 
-        {backups && !data.noRouters && <Fold><BackupsCard api={backups} /></Fold>}
+        {backups && !data.noRouters && <Fold topic="backups"><BackupsCard api={backups} /></Fold>}
 
-        {heal && !data.noRouters && <Fold><HealCard api={heal} /></Fold>}
+        {heal && !data.noRouters && <Fold topic="heal"><HealCard api={heal} /></Fold>}
 
-        {tune && !data.noRouters && <Fold quiet><TuneCard api={tune} /></Fold>}
+        {tune && !data.noRouters && <Fold topic="tune" quiet><TuneCard api={tune} /></Fold>}
 
         <section className="simple-card simple-help-card">
           <h2>Hilfe</h2>
@@ -410,5 +449,6 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
         )}
       </main>
     </div>
+    </FoldContext.Provider>
   );
 }

@@ -29,6 +29,12 @@ for (const [kind, verdict] of [
   });
 }
 
+flow('A2 Internetstatus verstehen: geht mein WLAN, muss ich etwas tun', phone, async page => {
+  await open(page);
+  await page.locator('.simple-tile').filter({ hasText: /^WLAN/ }).filter({ hasText: /WLAN läuft|An \d+ von \d+ Routern/ }).waitFor();
+  await page.locator('.simple-hero__todo').filter({ hasText: /^(Du musst nichts tun\.|Bitte sieh dir unten (eine Sache|\d+ Dinge) an\.)$/ }).waitFor();
+});
+
 flow('A3 WLAN-Problem erkennen: drei Karten sagen, was los ist und was hilft', phone, async page => {
   await open(page, 'tune=auto&choicemock&troublemock');
   const tuning = await fold(page, 'WLAN-Abstimmung');
@@ -36,6 +42,15 @@ flow('A3 WLAN-Problem erkennen: drei Karten sagen, was los ist und was hilft', p
   const choice = await fold(page, 'Geräte am besten Router');
   await sees(choice, /2 Geräte sind nicht gut verbunden/, /Was du tun kannst: WLAN am Gerät kurz aus- und wieder einschalten/);
   await sees(page.locator('.simple-fold__head').filter({ hasText: 'Sorgenkinder' }), /6 Geräte fliegen immer wieder raus/);
+});
+
+flow('A3 WLAN-Problem erkennen: „Mein WLAN ist langsam“ führt zu den Karten, die helfen', phone, async page => {
+  await open(page, 'tune=auto&choicemock');
+  await tap(page, 'Mein WLAN ist langsam');
+  const help = page.locator('.simple-tasks__choice');
+  await sees(help, /Suche zuerst dein Gerät unter „Geräte“/);
+  await tap(help, 'Geräte am besten Router');
+  await sees(page, /Was du tun kannst: WLAN am Gerät kurz aus- und wieder einschalten/);
 });
 
 flow('A4 Instabiles Gerät finden: Name, Grund oder Vermutung, Rat', phone, async page => {
@@ -121,7 +136,14 @@ flow('A9 Sicherung anlegen: der Stand steht in „Einfach“', phone, async page
   await sees(card, /7 von 8 Routern sind gesichert/);
 });
 
-flow('A9 Sicherung anlegen: von Hand sichern', { ...phone, view: 'expert' }, async page => {
+flow('A9 Sicherung anlegen: von der Aufgabe bis „gesichert“ in „Einfach“', phone, async page => {
+  await open(page, 'configmock');
+  await tap(page, 'Router sichern');
+  await tap(page, 'Alle Router jetzt sichern');
+  await sees(page.locator('.backups-now'), /(\d+ Router sind gesichert|\d+ von \d+ Routern neu gesichert)/);
+});
+
+flow('A9 Sicherung anlegen: von Hand in „Experte“ sichern', { ...phone, view: 'expert' }, async page => {
   await open(page, 'configmock');
   await tab(page, 'Konfiguration');
   await tap(page, 'Gateway');
@@ -138,6 +160,20 @@ flow('A10 Fehlermeldung verstehen: kurzer Aussetzer behält den letzten Stand', 
   await page.locator('.simple-tile').first().waitFor();
   await page.clock.runFor(31_000);
   await sees(page, /letzte[rn] Stand/);
+  await page.locator('.simple-tile').first().waitFor();
+});
+
+flow('A10 Fehlermeldung verstehen: beim ersten Laden klappt es nicht, dann von selbst', phone, async page => {
+  let asked = 0;
+  await page.clock.install();
+  await openInHa(page, { 'openwrt_topology/snapshot': () => (asked++ === 0 ? { status: 500, body: {} } : SNAPSHOT) });
+  await page.clock.runFor(1_000);
+  const message = page.getByRole('alert');
+  await sees(message, /Dein Netzwerk lässt sich gerade nicht laden/, /Der nächste Versuch läuft von selbst/);
+  // the technical words stay folded away
+  assert.equal(await message.locator('details[open]').count(), 0);
+  assert.doesNotMatch(await message.evaluate(el => [...el.childNodes].filter(n => n.nodeName !== 'DETAILS').map(n => n.textContent).join('')), /HTTP|error|failed/i);
+  await page.clock.runFor(31_000);
   await page.locator('.simple-tile').first().waitFor();
 });
 

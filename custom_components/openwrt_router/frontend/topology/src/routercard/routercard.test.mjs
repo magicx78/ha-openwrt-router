@@ -138,7 +138,7 @@ test('gateway card: the parts of the picture, a jack per port with the anchor, P
   assert.match(out, /Kabel: <em>getrennt<\/em>/);
   assert.match(out, /title="LAN1: keine Verbindung"/);
   // P3-9: the head is reachable by keyboard and says what Enter does
-  assert.match(out, /<header class="rc-head" tabindex="0" aria-keyshortcuts="Enter" aria-label="Gateway: Enter öffnet die Details">/);
+  assert.match(out, /<header class="rc-head" tabindex="0" role="group" aria-keyshortcuts="Enter" aria-label="Gateway: Enter öffnet die Details">/);
   const anchors = [...out.matchAll(/data-port-anchor="([^"]+)"/g)].map(m => m[1]);
   assert.deepEqual(anchors, ['wan', 'lan1', 'lan2', 'lan10']);
   assert.match(out, /class="rc-jack rc-jack--down" data-port-anchor="lan1"/, 'no link: dark jack');
@@ -434,7 +434,7 @@ test('P3-9: AP head is focusable, names the arrow keys when movable', () => {
   const out = render(React.createElement(M.APNode, {
     ap: ap(), clients: [], selected: true, dimmed: false, onSelect() {}, onHover() {}, onDragStart() {}, onDragKey() {},
   }));
-  assert.match(out, /<header class="rc-head" tabindex="0" aria-keyshortcuts="Enter" aria-label="AP 1: Enter öffnet die Details, Pfeiltasten verschieben die Karte">/);
+  assert.match(out, /<header class="rc-head" tabindex="0" role="group" aria-keyshortcuts="Enter" aria-label="AP 1: Enter öffnet die Details, Pfeiltasten verschieben die Karte">/);
 });
 
 test('P3-14: traffic rows list the sockets only, not lo or phy*-ap*', () => {

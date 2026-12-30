@@ -32,15 +32,15 @@ Laien: Ansicht „Einfach“, Handy (390 × 844), Fingertipp. Fachleute: Ansicht
 | Nr. | Ablauf | Was der Test tut | Zusätzlich an echten Geräten |
 | :--- | :--- | :--- | :--- |
 | A1 | Ersten Router hinzufügen | Dialog von Home Assistant, deshalb in Python: `tests/test_setup_guide.py` geht alle Schritte durch, auch falsches Passwort und fehlende Rechte | ja, einmal an einem neuen Router |
-| A2 | Internetstatus verstehen | Kachel lesen, „Mein Internet geht nicht“, vier Ursachen mit ihrem Satz, Rat | bei einem echten Ausfall |
-| A3 | WLAN-Problem erkennen | WLAN-Abstimmung und „Geräte am besten Router“ öffnen, „Sorgenkinder“ meldet sich | ja |
+| A2 | Internetstatus verstehen | Kachel lesen, „Mein Internet geht nicht“, vier Ursachen mit ihrem Satz, Rat; „Geht mein WLAN?“ und „Muss ich etwas tun?“ | bei einem echten Ausfall |
+| A3 | WLAN-Problem erkennen | „Mein WLAN ist langsam“, WLAN-Abstimmung und „Geräte am besten Router“ öffnen, „Sorgenkinder“ meldet sich | ja |
 | A4 | Instabiles Gerät finden | „Sorgenkinder“: jedes Gerät hat Grund oder Vermutung und einen Rat | nach einer Woche |
 | A5 | Neues Gerät einordnen | Namen geben, erlauben, zurücknehmen | mit dem eigenen Handy |
 | A6 | Gäste-WLAN nutzen | QR-Code zeigen, Größe prüfen, verbergen | QR-Code scannen |
 | A7 | WLAN-Passwort ändern | alle vier Schritte bis zur Liste der fehlenden Geräte; gesperrt geht es nicht weiter | erster echter Lauf |
 | A8 | Router-Update vorbereiten | Prüfung, Hinweise lesen, abbrechen | – |
-| A9 | Sicherung anlegen | Stand in „Einfach“, von Hand sichern in „Experte“ | – |
-| A10 | Eine Fehlermeldung verstehen | Aussetzer, abgelaufene Anmeldung, fehlende Erlaubnis | – |
+| A9 | Sicherung anlegen | Stand und „Alle Router jetzt sichern“ in „Einfach“, von Hand sichern in „Experte“ | – |
+| A10 | Eine Fehlermeldung verstehen | Aussetzer, Fehler beim ersten Laden, abgelaufene Anmeldung, fehlende Erlaubnis | – |
 | B1 | VLAN untersuchen | VLAN je Port, Firewall-Matrix; der erste Schalter fragt erst um Erlaubnis | Vergleich mit LuCI |
 | B2 | Port-Zuordnung nachvollziehen | Herkunft jeder Verbindung; Gerät am Switch-Port nur mit der Tastatur | Beschriftung am echten Router |
 | B3 | Roaming analysieren | Roaming-Prüfung je WLAN, Client-Steuerung | Wechsel mit dem Handy |

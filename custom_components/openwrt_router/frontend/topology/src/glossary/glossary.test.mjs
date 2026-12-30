@@ -1,12 +1,13 @@
 // Glossary: one source of explanations, tappable terms (node:test, rendered on the server).
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
-import { dirname, join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, readdirSync } from 'node:fs';
+import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { isMock, messagesOfFile, srcPath } from '../../i18n/transform.mjs';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const src = join(here, '..');
@@ -21,6 +22,7 @@ before(async () => {
       contents: [
         "export * from './terms';",
         "export * from './Glossary';",
+        "export * from './words';",
         "export { PanelRoot } from '../simple/PanelRoot';",
         "export { SettingsView } from '../components/SettingsView';",
         "export { DetailPanel } from '../components/DetailPanel';",
@@ -130,4 +132,57 @@ test('no term button inside another button', () => {
       assert.ok(open <= 1, 'nested button');
     }
   }
+});
+
+test('words in running text: whole words, no names, both languages', () => {
+  assert.deepEqual(M.termsIn('Nutze ein VPN (WireGuard).'), ['vpn', 'wireguard']);
+  assert.deepEqual(M.termsIn('Port 631 · TCP'), ['network-port']);
+  assert.deepEqual(M.termsIn('Beispiel-Gateway · aP-Mesh · Export'), []);
+  assert.deepEqual(M.termsIn('Am meisten los auf Kanal 36, 5 GHz'), ['channel', 'band']);
+  assert.deepEqual(M.termsIn('most in use: channel 36; Backup'), ['channel', 'backup']);
+  assert.deepEqual(M.termsIn('Dein WLAN läuft.'), []);
+  assert.deepEqual(M.termsIn('Am Gateway, per Mesh'), ['gateway', 'mesh']);
+  assert.deepEqual(M.termsIn('dem Router fehlen Rechte (rpcd-ACL)'), ['acl']);
+});
+
+test('no lookbehind in the source: Safari before 16.4 would load nothing at all', () => {
+  const bad = readdirSync(src, { recursive: true }).map(String).filter(f => /\.tsx?$/.test(f) && /\(\?<[!=]/.test(readFileSync(join(src, f), 'utf8')));
+  assert.deepEqual(bad, []);
+});
+
+/** Every file "Einfach" is made of; dialogs it shares with "Experte" stay out. */
+function simpleFiles() {
+  const seen = new Set();
+  const next = [join(src, 'simple/SimpleView.tsx')];
+  while (next.length > 0) {
+    const file = next.pop();
+    if (seen.has(file) || isMock(file)) continue;
+    seen.add(file);
+    for (const [, path] of readFileSync(file, 'utf8').matchAll(/^import (?!type)[^;]*? from '(\.[^']+)'/gms)) {
+      const found = ['', '.ts', '.tsx'].map(end => resolve(dirname(file), path + end)).find(f => /\.tsx?$/.test(f) && existsSync(f));
+      if (found) next.push(found);
+    }
+  }
+  return [...seen].filter(f => !/src\/(enterprise|glossary)\//.test(srcPath(f)));
+}
+
+test('"Einfach": an abbreviation is explained, or everybody knows it', () => {
+  // Known from everyday life, names of products, and what the sentence itself explains.
+  const everyday = new Set(['WLAN', 'WLANs', 'QR', 'PDF', 'PC', 'HD', 'KB', 'MB', 'GB', 'TB', 'OK', 'DSL', 'USB', 'NAS',
+    'OpenWrt', 'OpenVPN', 'PlayStation', 'TeamSpeak', 'FRITZ', 'DE', 'CSV', 'URL', 'CGNAT', 'DFS', 'KRACK', 'ICMP', 'PMP', 'NAT', 'PPPoE']);
+  // Shown in "Experte" only, or no text at all.
+  const notHere = new Set(['ACCEPT', 'AP', 'APs', 'AbortError', 'ESP', 'GET', 'POST', 'HA', 'HTTP', 'LI', 'LLDP', 'NTP', 'PMK', 'PoE', 'RX', 'TX',
+    'SAE', 'SE', 'SQM', 'US', 'UTC', 'WIFI', 'TopologyFetchError']);
+  const unknown = new Map();
+  const files = simpleFiles();
+  assert.ok(files.length > 60, 'the imports of SimpleView are followed');
+  for (const file of files) {
+    for (const { key } of messagesOfFile(file)) {
+      for (const [word] of key.matchAll(/[\p{L}\d]*\p{Lu}[\p{L}\d]*\p{Lu}[\p{L}\d]*/gu)) {
+        if (everyday.has(word) || notHere.has(word) || M.termsIn(`1 ${word}`).length > 0 || /^[A-Z]+_/.test(key)) continue;
+        unknown.set(word, `${srcPath(file)}: ${key.slice(0, 80)}`);
+      }
+    }
+  }
+  assert.deepEqual(Object.fromEntries(unknown), {}, 'explain it in glossary/terms.ts and words.ts, or say it in plain words');
 });

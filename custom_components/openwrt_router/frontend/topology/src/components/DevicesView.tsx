@@ -10,6 +10,7 @@ import { StatusDot } from './StatusDot';
 import { SignalBar } from './SignalBar';
 import { IconRouter, IconAP } from './Icons';
 import { TermList } from '../glossary/Glossary';
+import { pressable } from '../utils/pressable';
 
 interface Props {
   data: TopologyData;
@@ -130,7 +131,7 @@ interface RowProps {
 
 function DeviceRow({ type, name, model, ip, status, badge, badgeMod, signal, detail, extra, onClick, clientDistribution }: RowProps) {
   return (
-    <div className={`device-row device-row--${status}`} onClick={onClick}>
+    <div className={`device-row device-row--${status}`} {...pressable(onClick)}>
       <div className="device-row__icon">
         {type === 'gateway' ? <IconRouter size={18} /> : <IconAP size={16} />}
       </div>
@@ -149,7 +150,7 @@ function DeviceRow({ type, name, model, ip, status, badge, badgeMod, signal, det
         <span className="device-row__detail">{detail}</span>
         {extra && <span className="device-row__extra">{extra}</span>}
       </div>
-      <StatusDot status={status} />
+      <StatusDot status={status} named />
       {clientDistribution && (
         <div className="device-row__distribution">
           {clientDistribution.avg != null && (
