@@ -2,7 +2,7 @@
 // once so that Vite has prepared everything, then starts node's test runner.
 //
 //   scripts/test.sh browser            all flows
-//   scripts/test.sh browser experten   only files whose name contains the word
+//   scripts/test.sh browser fachleute  only files whose name contains the word
 //
 // Invented example data only, and nothing here ever talks to a router or to
 // Home Assistant (docs/browser-tests.md).

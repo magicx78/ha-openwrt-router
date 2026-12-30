@@ -2,7 +2,7 @@
 // Übersicht aller Abläufe: docs/browser-tests.md.
 import assert from 'node:assert/strict';
 import * as traffic from '../../custom_components/openwrt_router/frontend/topology/src/enterprise/traffic/trafficSamples.mjs';
-import { FAILED_ANSWERS, SNAPSHOT, download, fixture, flow, nav, open, openInHa, sees, tab, tabTo } from './kit.mjs';
+import { SNAPSHOT, download, fixture, flow, nav, open, openInHa, sees, tab, tabTo } from './kit.mjs';
 
 const press = (where, name) => where.getByRole('button', { name }).filter({ visible: true }).first().click();
 const view = page => page.locator('.topo-view');
@@ -12,6 +12,8 @@ flow('B1 VLAN untersuchen: Ports in der Topologie, dann wer wohin darf', {}, asy
   await nav(page, 'Topologie');
   await page.getByText(/VLAN: 10 · 20/).first().waitFor();
   await press(page, 'VLAN-Overlay');
+  await page.getByRole('button', { name: 'VLAN-Overlay', pressed: true }).waitFor();
+  await page.locator('.vlan-mode [data-vlan]').first().waitFor({ state: 'attached' });
   await tab(page, 'Firewall');
   await sees(view(page), 'Wer darf wohin', 'Gäste kommen ins Heimnetz');
   const guest = page.getByRole('switch', { name: 'Gäste dürfen ins Heimnetz' });
@@ -58,18 +60,24 @@ const TRAFFIC = {
   'openwrt_topology/traffic/capacity': traffic.capacity(),
 };
 
-flow('B4 Traffic-Spitzen untersuchen: Übersicht, Verursacher, Verlauf', { allow: FAILED_ANSWERS }, async page => {
+const anonymous = async page => {
+  const text = await view(page).innerText();
+  for (const planted of traffic.PLANTED) assert.ok(!text.includes(planted), `${planted} darf nicht zu sehen sein`);
+};
+
+flow('B4 Traffic-Spitzen untersuchen: Übersicht, Verursacher, Verlauf', {}, async page => {
   await openInHa(page, TRAFFIC);
   await tab(page, 'Traffic Analytics');
   await sees(view(page), 'WAN jetzt', /Download Spitze/, '95,0 Mbit/s', /Hardware-Offload unbekannt/);
+  await anonymous(page);
   await press(view(page), 'Top Talkers');
   await sees(view(page), /Client c0ffee/, /3,5 GB/);
+  await anonymous(page);
   await view(page).getByRole('button', { name: 'Verlauf', exact: true }).click();
   await view(page).getByLabel('Zeitraum').selectOption('30d');
   // the gap of one day is a gap in the line, never a zero
   await view(page).getByRole('img', { name: /4 von 5 Intervallen mit Wert/ }).first().waitFor();
-  const text = await view(page).innerText();
-  for (const planted of traffic.PLANTED) assert.ok(!text.includes(planted), `${planted} darf nicht zu sehen sein`);
+  await anonymous(page);
 });
 
 flow('B5 DNS- oder Gateway-Fehler finden: Kette, Ursache, Einzelheiten', {}, async page => {
@@ -103,7 +111,7 @@ const PAST = {
   [`${TM}compare`]: states.compare,
 };
 
-flow('B7 Vorfall nachstellen: Zeitleiste, Zustand, Vergleich', { allow: FAILED_ANSWERS }, async page => {
+flow('B7 Vorfall nachstellen: Zeitleiste, Zustand, Vergleich', {}, async page => {
   await openInHa(page, PAST);
   await tab(page, 'Zeitreise');
   await sees(view(page), 'Vorfall eröffnet: WAN-Verbindung ausgefallen', '21 von 21 Marken');
@@ -121,15 +129,18 @@ flow('B8 Sicherheitsvorfall untersuchen: Bewertung, Belege, Status', {}, async p
   await sees(view(page), 'Belege', 'Fehlgeschlagene Anmeldungen: 9', /Die Quelle sind Logzeilen/);
   await press(view(page), 'Bestätigt');
   await press(view(page), '„Bestätigt“ setzen');
-  await sees(view(page), /geprüft/);
+  await sees(view(page), /Der Hinweis wurde von einer Person geprüft/);
+  const status = page.getByRole('group', { name: 'Status ändern', exact: true });
+  assert.equal(await status.getByRole('button', { name: 'Bestätigt' }).getAttribute('aria-pressed'), 'true');
 });
 
-flow('B9 Plan der Selbstheilung prüfen: ausgeliefert ist alles nur Anzeige', {}, async page => {
+flow('B9 Plan der Selbstheilung prüfen: solange gesperrt, nur Anzeige', {}, async page => {
   await open(page, 'selfhealingmock');
   await tab(page, 'Self-Healing');
   await page.getByRole('button', { name: 'Details anzeigen' }).first().click();
   await page.getByRole('button', { name: 'Details schließen' }).waitFor();
-  assert.equal(await page.getByRole('button', { name: /Freigeben|ausführen/ }).count(), 0);
+  await sees(view(page), /^Reparaturen sind in dieser Version noch nicht freigeschaltet/);
+  assert.equal(await page.locator('.sh-action').count(), 0);
 });
 
 flow('B9 Plan der Selbstheilung prüfen: vor der Vorabprüfung gibt es keine Freigabe', {}, async page => {
@@ -159,7 +170,7 @@ flow('B10 Diagnose exportieren: Internet-Protokoll als Tabelle', {}, async page 
   assert.doesNotMatch(file.text, /([0-9a-f]{2}:){5}[0-9a-f]{2}/i, 'keine Geräteadresse in der Datei');
 });
 
-flow('B10 Diagnose exportieren: Zeitreise fragt nach und speichert, was zu sehen ist', { allow: FAILED_ANSWERS }, async page => {
+flow('B10 Diagnose exportieren: Zeitreise fragt nach und speichert, was zu sehen ist', {}, async page => {
   await openInHa(page, PAST);
   await tab(page, 'Zeitreise');
   await press(view(page), 'Exportieren');

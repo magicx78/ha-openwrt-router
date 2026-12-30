@@ -3,7 +3,7 @@
 // tests/test_setup_guide.py Schritt für Schritt durchlaufen.
 // Übersicht aller Abläufe: docs/browser-tests.md.
 import assert from 'node:assert/strict';
-import { FAILED_ANSWERS, SNAPSHOT, flow, fold, open, openInHa, sees, tab } from './kit.mjs';
+import { SNAPSHOT, flow, fold, open, openInHa, sees, tab } from './kit.mjs';
 
 const phone = { phone: true };
 const tap = (where, name) => where.getByRole('button', { name }).filter({ visible: true }).first().tap();
@@ -16,16 +16,18 @@ flow('A2 Internetstatus verstehen: Zustand lesen, Knopf drücken, Rat bekommen',
   await page.getByRole('button', { name: 'Noch einmal prüfen' }).waitFor();
 });
 
-flow('A2 Internetstatus verstehen: Router aus und alles in Ordnung klingen verschieden', phone, async page => {
-  const verdicts = [];
-  for (const kind of ['ok', 'main_down']) {
+for (const [kind, verdict] of [
+  ['ok', /^Zu Hause läuft alles/],
+  ['main_down', /^Der Hauptrouter „.+“ antwortet nicht\.$/],
+  ['device', /^Es liegt an diesem Gerät/],
+]) {
+  flow(`A2 Internetstatus verstehen: der eine Satz stimmt (${kind})`, phone, async page => {
     await open(page, `helpmock=${kind}`);
     await tap(page, 'Mein Internet geht nicht');
-    await page.getByText('Das wurde geprüft').waitFor();
-    verdicts.push(await page.locator('.simple-hero ~ * .help, [class*="help"]').first().innerText());
-  }
-  assert.notEqual(verdicts[0], verdicts[1]);
-});
+    await page.locator('.help-answer__title').waitFor();
+    assert.match(await page.locator('.help-answer__title').innerText(), verdict);
+  });
+}
 
 flow('A3 WLAN-Problem erkennen: drei Karten sagen, was los ist und was hilft', phone, async page => {
   await open(page, 'tune=auto&choicemock&troublemock');
@@ -33,7 +35,7 @@ flow('A3 WLAN-Problem erkennen: drei Karten sagen, was los ist und was hilft', p
   await sees(tuning, /Überschneidungen/, /Es wird nichts an den Routern verändert/);
   const choice = await fold(page, 'Geräte am besten Router');
   await sees(choice, /2 Geräte sind nicht gut verbunden/, /Was du tun kannst: WLAN am Gerät kurz aus- und wieder einschalten/);
-  await page.locator('.simple-fold__title', { hasText: 'Sorgenkinder' }).waitFor();
+  await sees(page.locator('.simple-fold__head').filter({ hasText: 'Sorgenkinder' }), /6 Geräte fliegen immer wieder raus/);
 });
 
 flow('A4 Instabiles Gerät finden: Name, Grund oder Vermutung, Rat', phone, async page => {
@@ -42,7 +44,10 @@ flow('A4 Instabiles Gerät finden: Name, Grund oder Vermutung, Rat', phone, asyn
   await sees(card, 'Fernseher Schlafzimmer', /41-mal rausgeflogen/, /Vermutung: Der Empfang ist oft schwach/, /Grund: Die Anmeldung am WLAN scheitert/);
   const devices = await card.locator('.simple-list > li').count();
   assert.ok(devices > 0);
-  assert.ok(await card.getByText(/^Was du tun kannst:/).filter({ visible: true }).count() >= devices, 'jedes Gerät hat einen Rat');
+  for (const text of await card.locator('.simple-list > li').allInnerTexts()) {
+    assert.match(text, /(Grund|Vermutung|Grund unbekannt): \S/, text);
+    assert.match(text, /Was du tun kannst: \S/, text);
+  }
   await tap(card, 'Alle anzeigen');
   await sees(card, 'Weniger anzeigen');
   const all = await card.locator('.simple-list > li').count();
@@ -71,6 +76,7 @@ flow('A6 Gäste-WLAN nutzen: QR-Code zeigen und wieder verbergen', phone, async 
   const code = card.locator('svg, canvas, img').filter({ visible: true });
   const sizes = await code.evaluateAll(all => all.map(el => el.getBoundingClientRect().width));
   assert.ok(Math.max(...sizes) >= 150, `der QR-Code ist zu klein zum Scannen: ${sizes}`);
+  assert.ok((await card.locator('.guest-qr__dark').getAttribute('d')).length > 500, 'der QR-Code ist leer');
   await tap(card, 'Ausblenden');
   await card.getByText('nur-ein-beispiel').waitFor({ state: 'hidden' });
 });
@@ -124,7 +130,7 @@ flow('A9 Sicherung anlegen: von Hand sichern', { ...phone, view: 'expert' }, asy
   await sees(page, 'Vor dem Umbau');
 });
 
-flow('A10 Fehlermeldung verstehen: kurzer Aussetzer behält den letzten Stand', { ...phone, allow: FAILED_ANSWERS }, async page => {
+flow('A10 Fehlermeldung verstehen: kurzer Aussetzer behält den letzten Stand', phone, async page => {
   let asked = 0;
   await page.clock.install();
   await openInHa(page, { 'openwrt_topology/snapshot': () => (asked++ === 0 ? SNAPSHOT : { status: 500, body: {} }) });
@@ -135,10 +141,12 @@ flow('A10 Fehlermeldung verstehen: kurzer Aussetzer behält den letzten Stand', 
   await page.locator('.simple-tile').first().waitFor();
 });
 
-flow('A10 Fehlermeldung verstehen: abgelaufene Anmeldung und fehlende Erlaubnis', { ...phone, allow: FAILED_ANSWERS }, async page => {
+flow('A10 Fehlermeldung verstehen: abgelaufene Anmeldung', phone, async page => {
   await openInHa(page, { 'openwrt_topology/snapshot': { status: 401, body: {} } });
   await sees(page, /Sitzung abgelaufen/, /Seite neu laden/);
-  await page.unrouteAll();
+});
+
+flow('A10 Fehlermeldung verstehen: fehlende Erlaubnis', phone, async page => {
   await openInHa(page, { 'openwrt_topology/snapshot': { status: 403, body: {} } }, { admin: false });
   await sees(page, /Nur für Administratoren/, /Ein Administrator/);
 });

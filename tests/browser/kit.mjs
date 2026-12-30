@@ -27,12 +27,16 @@ after(async () => { await browser?.close(); });
 /** Vite's own connection for live reloading; no part of the panel. */
 const DEV_SERVER = /^\[vite\]|WebSocket connection to 'ws:\/\/127\.0\.0\.1/;
 
+const ownApi = url => url.host === new URL(process.env.BASE).host && url.pathname.startsWith('/api/');
+/** Pages opened with openInHa: only there the answers of /api/ are made up. */
+const inHa = new WeakSet();
+
 /**
  * One flow: a fresh browser window per test. It fails when the page throws,
  * logs an error, asks for anything outside this computer, or (on a phone)
  * can be pushed sideways at the end.
  */
-export function flow(name, { phone = false, view = phone ? 'simple' : 'expert', allow = [] } = {}, steps) {
+export function flow(name, { phone = false, view = phone ? 'simple' : 'expert' } = {}, steps) {
   test(name, { timeout: 90_000 }, async () => {
     const context = await browser.newContext({
       ...(phone ? PHONE : DESKTOP), locale: 'de-DE', timezoneId: 'Europe/Berlin', reducedMotion: 'reduce', acceptDownloads: true,
@@ -45,13 +49,17 @@ export function flow(name, { phone = false, view = phone ? 'simple' : 'expert', 
       }, view);
       const page = await context.newPage();
       const base = new URL(process.env.BASE);
-      await page.route(url => url.protocol.startsWith('http') && url.host !== base.host, route => {
+      // on the window, not the page: a route of the page never takes its place
+      await context.route(url => url.protocol.startsWith('http') && url.host !== base.host, route => {
         wrong.push(`request to ${new URL(route.request().url()).host}`);
         return route.abort();
       });
       page.on('pageerror', e => wrong.push(`page error: ${e.message}`));
       page.on('console', m => {
-        if (m.type() === 'error' && !DEV_SERVER.test(m.text()) && !allow.some(a => a.test(m.text()))) wrong.push(`console: ${m.text().slice(0, 300)}`);
+        if (m.type() !== 'error' || DEV_SERVER.test(m.text())) return;
+        // the browser itself reports each refused answer; what the person sees of it is checked in the flow
+        if (inHa.has(page) && m.text().startsWith('Failed to load resource') && ownApi(new URL(m.location().url))) return;
+        wrong.push(`console: ${m.text().slice(0, 300)}`);
       });
       await steps(page);
       if (phone) await noSideScroll(page);
@@ -111,9 +119,13 @@ export async function sees(where, ...texts) {
   for (const text of texts) await where.getByText(text).filter({ visible: true }).first().waitFor();
 }
 
+/** The page itself and the area that scrolls inside it (the panel scrolls there, never the page). */
 export async function noSideScroll(page) {
-  const [wide, room] = await page.evaluate(() => [document.scrollingElement.scrollWidth, innerWidth]);
-  assert.ok(wide <= room, `the page is ${wide} px wide on a screen of ${room} px`);
+  const areas = [page.locator('html'), ...await page.locator('.simple-main, .topo-view').filter({ visible: true }).all()];
+  for (const area of areas) {
+    const [name, wide, room] = await area.evaluate(el => [el.className || 'html', el.scrollWidth, el.clientWidth]);
+    assert.ok(wide <= room, `${name} is ${wide} px wide in a room of ${room} px`);
+  }
 }
 
 /** Waits for the download a click starts and returns name and text. */
@@ -131,7 +143,7 @@ export async function download(page, click) {
  * not listed answers 404, like a module that is not there.
  */
 export async function openInHa(page, answers, { admin = true } = {}) {
-  const asked = [];
+  inHa.add(page);
   await page.route('**/ha-example', route => route.fulfill({
     contentType: 'text/html',
     body: `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
@@ -145,10 +157,9 @@ export async function openInHa(page, answers, { admin = true } = {}) {
       document.body.append(panel);
       </script></body></html>`,
   }));
-  await page.route('**/api/**', route => {
+  await page.route(ownApi, route => {
     const url = new URL(route.request().url());
     const path = url.pathname.slice('/api/'.length);
-    asked.push(`${route.request().method()} ${path}`);
     let answer = answers[path];
     if (typeof answer === 'function') answer = answer(url);
     if (answer === undefined) return route.fulfill({ status: 404, json: { message: 'not found' } });
@@ -156,9 +167,6 @@ export async function openInHa(page, answers, { admin = true } = {}) {
     return route.fulfill({ status: own ? answer.status : 200, json: own ? answer.body : answer });
   });
   await page.goto(`${process.env.BASE}ha-example`);
-  return asked;
 }
 
 export const SNAPSHOT = fixture('utils/gatewaySnapshot.json');
-/** A browser reports every answer above 399 on its own; the flow itself checks what the person sees. */
-export const FAILED_ANSWERS = [/Failed to load resource/];
