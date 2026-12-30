@@ -31,7 +31,7 @@ function signalColor(dbm: number): string {
 
 export function DevicesView({ data, onSelectGateway, onSelectAP }: Props) {
   const { gateway, accessPoints } = data;
-  const gwClients = data.clients.filter(c => c.apId === gateway.id).length;
+  const gwClients = data.clients.filter(c => c.apId === gateway.id && !c.stale).length;
 
   // Build clients-per-AP map for the distribution row
   const clientsByAp = useMemo(() => {

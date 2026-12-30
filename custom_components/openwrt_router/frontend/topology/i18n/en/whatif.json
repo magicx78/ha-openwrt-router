@@ -87,5 +87,6 @@
   "wechselt zu {0}": "switches to {0}",
   "Direkt an diesem Router, ohne anderen Weg.": "Connected directly to this router, with no other way.",
   "Die Verbindung zum Router oder Switch bleibt, nur das Internet fehlt.": "The connection to the router or switch stays, only the internet is missing.",
-  "Der eigene Router läuft weiter, hat aber keinen Weg mehr zum Hauptrouter.": "Their own router keeps running but has no way to the main router any more."
+  "Der eigene Router läuft weiter, hat aber keinen Weg mehr zum Hauptrouter.": "Their own router keeps running but has no way to the main router any more.",
+  " · {0} zuletzt gesehen": " · {0} last seen"
 }

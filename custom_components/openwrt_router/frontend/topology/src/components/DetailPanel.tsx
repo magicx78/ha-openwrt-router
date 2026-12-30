@@ -169,8 +169,17 @@ function GatewayDetail({ data, actions, accessPoints }: { data: Gateway; actions
         <Row label="LAN IP"  value={data.ip} />
         <Row label="WAN IP"  value={data.wanIp} />
         <Row label="Uptime"  value={data.uptime} />
-        {hasPing && <Row label="Ping (8.8.8.8)" value={`${data.pingMs} ms`} />}
+        {hasPing && <Row label="Ping (8.8.8.8, von Home Assistant)" value={`${data.pingMs} ms`} />}
+        {data.pingMs === null && <Row label="Ping (8.8.8.8, von Home Assistant)" value="keine Antwort" />}
+        {data.stale && data.lastPingMs != null && <Row label="Ping zuletzt, vor dem Ausfall" value={`${data.lastPingMs} ms`} />}
       </div>
+      {data.stale && (
+        <div className="detail-stale-note">
+          {data.pingMs === undefined
+            ? '⚠ Die letzte Abfrage dieses Routers ist fehlgeschlagen. CPU, RAM, WAN-Status und Datenrate fehlen hier, weil sie alt wären. Der Internetzugang ist ungeprüft.'
+            : '⚠ Die letzte Abfrage dieses Routers ist fehlgeschlagen. CPU, RAM, WAN-Status und Datenrate fehlen hier, weil sie alt wären.'}
+        </div>
+      )}
 
       {data.wanTraffic && (data.wanTraffic.downstream_bps != null || data.wanTraffic.upstream_bps != null) && (
         <div className="detail-section">
@@ -582,7 +591,7 @@ function ClientDetail({ data, apName, actions }: { data: Client; apName: string;
           <div className="detail-section__heading"><TermLabel text="Signal" /></div>
           {data.signalKnown === false ? <Row label="Signal" value={signalText(data)} /> : (
             <>
-              <Row label="Signal"   value={<><SignalBar dbm={data.signal} /> {data.signal} <Term id="dbm">dBm</Term></>} />
+              <Row label={data.stale ? 'Signal zuletzt' : 'Signal'}   value={<><SignalBar dbm={data.signal} /> {data.signal} <Term id="dbm">dBm</Term></>} />
               <Row label="Qualität" value={signalQualityText(data.signal)} />
             </>
           )}

@@ -41,17 +41,19 @@
   "Seite neu laden": "Reload page",
   "Mock-Modul (nur Dev)": "Mock module (dev only)",
   "Mock-Inhalt — nur im Dev-Modus.": "Mock content — dev mode only.",
-  "WAN offline — kein Internet": "WAN offline — no internet",
   "CPU überlastet: {0}%": "CPU overloaded: {0}%",
   "RAM kritisch: {0}%": "RAM critical: {0}%",
   "Hohe Latenz: {0} ms": "High latency: {0} ms",
-  "Hoher WAN-Traffic: {0} Mbit/s": "High WAN traffic: {0} Mbit/s",
   "AP offline": null,
-  "AP überlastet: {0} Clients": "AP overloaded: {0} clients",
   "Schwaches Backhaul-Signal: {0} dBm": "Weak backhaul signal: {0} dBm",
   "Schwaches Signal: {0} dBm": "Weak signal: {0} dBm",
   "Möglicher Router/Repeater: {0}": "Possible router/repeater: {0}",
   "vor {0}h": "{0}h ago",
   "Dein Netzwerk wird geladen …": "Loading your network …",
-  "Dein Netzwerk lässt sich gerade nicht laden. {0} Der nächste Versuch läuft von selbst.{1}": "Your network cannot be loaded right now. {0} The next attempt starts by itself.{1}"
+  "Dein Netzwerk lässt sich gerade nicht laden. {0} Der nächste Versuch läuft von selbst.{1}": "Your network cannot be loaded right now. {0} The next attempt starts by itself.{1}",
+  "Home Assistant erreicht den Hauptrouter gerade nicht. Der Internetzugang ist ungeprüft.": "Home Assistant cannot reach the main router right now. Internet access is unchecked.",
+  "Home Assistant erreicht den Hauptrouter gerade nicht. Der Internet-Test von Home Assistant aus bekommt aber Antwort.": "Home Assistant cannot reach the main router right now. But the internet test from Home Assistant gets an answer.",
+  "Internet-Test ohne Antwort, aber Daten fließen (Messpunkt: Home Assistant, Ziel 8.8.8.8)": "Internet test unanswered, but data is flowing (measured from Home Assistant, target 8.8.8.8)",
+  "WAN-Buchse fast voll: {0} von {1} Mbit/s (Geschwindigkeit der Buchse, nicht des Tarifs)": "WAN socket almost full: {0} of {1} Mbit/s (speed of the socket, not of your plan)",
+  "Viele Geräte: {0} Geräte an diesem Router (kein Nachweis für Last)": "Many devices: {0} devices on this router (no proof of load)"
 }

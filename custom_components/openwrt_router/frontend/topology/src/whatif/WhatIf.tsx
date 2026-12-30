@@ -138,7 +138,7 @@ export function RouterRows({ routers, api, initial = null, initialOpen = null }:
               <span className="simple-device__text">
                 <span className="simple-device__name">{r.name}</span>
                 <span className="simple-device__sub">
-                  {r.main ? 'Hauptrouter, ' : ''}{r.label} · {countLabel(r.devices, 'Gerät', 'Geräte')}
+                  {r.main ? 'Hauptrouter, ' : ''}{r.label} · {countLabel(r.devices, 'Gerät', 'Geräte')}{r.lastSeen > 0 && <> · {countLabel(r.lastSeen, 'Gerät', 'Geräte')} zuletzt gesehen</>}
                 </span>
               </span>
             </>

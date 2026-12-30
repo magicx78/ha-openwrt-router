@@ -10,6 +10,8 @@ export interface Alert {
   nodeId: string;
   nodeName: string;
   nodeType: 'gateway' | 'ap' | 'client';
+  /** Narrows the rule for the plain words of "Einfach"; the id stays the same. */
+  variant?: 'traffic';
 }
 
 const CPU_CRITICAL = 85;
@@ -18,7 +20,27 @@ const PING_HIGH_MS = 100;
 const AP_CLIENT_MAX = 30;
 const BACKHAUL_POOR_DBM = -80;
 const CLIENT_POOR_DBM = -80;
-const WAN_TRAFFIC_HIGH_BPS = 900_000_000; // 900 Mbps
+/** Share of the WAN socket's link speed that counts as "full". */
+export const WAN_PORT_FULL = 0.9;
+/** Below this the line is idle: no proof that data flows (bit/s). */
+export const WAN_FLOW_MIN_BPS = 100_000;
+
+/**
+ * Link speed of the WAN socket in Mbit/s; null when the router names none.
+ * This is the cable to the modem, never the booked rate of the provider:
+ * the panel does not know that one.
+ */
+export function wanPortSpeed(gw: Gateway): number | null {
+  const port = (gw.portStats ?? []).find(p => p.role === 'wan' && p.up && p.speed_mbps != null && p.speed_mbps > 0)
+    ?? (gw.portStats ?? []).find(p => /^wan\d*$/i.test(p.name) && p.up && p.speed_mbps != null && p.speed_mbps > 0);
+  return port?.speed_mbps ?? null;
+}
+
+/** An answer from the Internet, measured in the current poll. */
+export const internetAnswers = (gw: Gateway): boolean => gw.pingMs != null && gw.pingMs > 0;
+
+export const GATEWAY_UNCHECKED = 'Home Assistant erreicht den Hauptrouter gerade nicht. Der Internetzugang ist ungeprüft.';
+export const GATEWAY_ANSWERED = 'Home Assistant erreicht den Hauptrouter gerade nicht. Der Internet-Test von Home Assistant aus bekommt aber Antwort.';
 
 /** Threshold rules of the panel. Severity "info" is a hint, not a problem. */
 export function collectAlerts(data: TopologyData): Alert[] {
@@ -29,12 +51,14 @@ export function collectAlerts(data: TopologyData): Alert[] {
   // only a placeholder — "WAN offline" or ping alerts would be false alarms.
   if (data.noRouters) return alerts;
 
-  // Rule 9: WAN offline
+  // Rule 9: the main router does not answer Home Assistant. That is all the
+  // status says: the Internet is unchecked unless a current test answers.
+  // (The id keeps its old name: saved links and the cards use it.)
   if (gw.status === 'offline') {
     alerts.push({
       id: 'gw-wan-offline',
       severity: 'critical',
-      message: 'WAN offline — kein Internet',
+      message: internetAnswers(gw) ? GATEWAY_ANSWERED : GATEWAY_UNCHECKED,
       nodeId: gw.id,
       nodeName: gw.name,
       nodeType: 'gateway',
@@ -65,13 +89,22 @@ export function collectAlerts(data: TopologyData): Alert[] {
     });
   }
 
-  // Rule 4: Internet nicht erreichbar (ping null bei WAN online); undefined =
-  // not measured yet (first poll after a start), that is no problem
-  if (gw.status !== 'offline' && gw.pingMs === null) {
+  // Rule 4: the Internet test got no answer; undefined = not measured now
+  // (first poll after a start, or the router's poll failed), that is no
+  // problem. While data flows over the line only the test address is silent.
+  const wanBps = Math.max(
+    gw.wanTraffic?.downstream_bps ?? 0,
+    gw.wanTraffic?.upstream_bps ?? 0,
+  );
+  if (gw.pingMs === null) {
+    const flows = wanBps >= WAN_FLOW_MIN_BPS;
     alerts.push({
       id: 'gw-ping-null',
       severity: 'warning',
-      message: 'Internet nicht erreichbar (kein Ping)',
+      message: flows
+        ? 'Internet-Test ohne Antwort, aber Daten fließen (Messpunkt: Home Assistant, Ziel 8.8.8.8)'
+        : 'Internet nicht erreichbar (kein Ping)',
+      ...(flows ? { variant: 'traffic' as const } : {}),
       nodeId: gw.id,
       nodeName: gw.name,
       nodeType: 'gateway',
@@ -89,16 +122,15 @@ export function collectAlerts(data: TopologyData): Alert[] {
     });
   }
 
-  // Rule 10: Hoher WAN-Traffic
-  const wanBps = Math.max(
-    gw.wanTraffic?.downstream_bps ?? 0,
-    gw.wanTraffic?.upstream_bps ?? 0,
-  );
-  if (wanBps > WAN_TRAFFIC_HIGH_BPS) {
+  // Rule 10: the WAN socket is nearly full. Measured against the link speed
+  // of the socket (100, 1000, 2500 Mbit/s …), not against a fixed number;
+  // without a link speed there is nothing to compare with.
+  const wanSpeed = wanPortSpeed(gw);
+  if (wanSpeed !== null && wanBps > wanSpeed * 1_000_000 * WAN_PORT_FULL) {
     alerts.push({
       id: 'gw-wan-traffic-high',
       severity: 'warning',
-      message: `Hoher WAN-Traffic: ${(wanBps / 1_000_000).toFixed(0)} Mbit/s`,
+      message: `WAN-Buchse fast voll: ${(wanBps / 1_000_000).toFixed(0)} von ${wanSpeed} Mbit/s (Geschwindigkeit der Buchse, nicht des Tarifs)`,
       nodeId: gw.id,
       nodeName: gw.name,
       nodeType: 'gateway',
@@ -141,12 +173,14 @@ export function collectAlerts(data: TopologyData): Alert[] {
       });
     }
 
-    // Rule 6: AP überlastet (zu viele Clients)
+    // Rule 6: many devices. A number is no load: 31 sensors are quieter than
+    // eight laptops. So this is a hint; load is warned where it is measured
+    // (rules 1 and 2 here, airtime and retries in "WLAN-Analyse").
     if (ap.clientCount > AP_CLIENT_MAX) {
       alerts.push({
         id: `ap-overloaded-${ap.id}`,
-        severity: 'warning',
-        message: `AP überlastet: ${ap.clientCount} Clients`,
+        severity: 'info',
+        message: `Viele Geräte: ${ap.clientCount} Geräte an diesem Router (kein Nachweis für Last)`,
         nodeId: ap.id,
         nodeName: ap.name,
         nodeType: 'ap',
@@ -168,7 +202,10 @@ export function collectAlerts(data: TopologyData): Alert[] {
 
   // Rule 8: Clients mit schlechtem Signal. Ein Hinweis, kein Problem: das
   // Netz läuft, und viele Geräte (Steckdosen, Sensoren) arbeiten so gut.
+  // Only current readings: a client of a router that does not answer (stale)
+  // or without a reading (placeholder value) has no signal to warn about.
   for (const client of data.clients) {
+    if (client.stale || client.signalKnown === false) continue;
     if (client.signal < CLIENT_POOR_DBM) {
       alerts.push({
         id: `client-signal-poor-${client.id}`,
@@ -267,10 +304,11 @@ export function collectProblems(data: TopologyData): Problems {
   // No router in the snapshot: one is set up (else there is no panel), but silent.
   const statusGateway = open('gateway', data.gateway) ? data.gateway : null;
   const statusAPs = data.accessPoints.filter(ap => open('ap', ap));
-  const statusClients = data.clients.filter(c => c.status === 'offline' && open('client', c));
+  // Old records (stale) are neither a current outage nor a current weak signal.
+  const statusClients = data.clients.filter(c => !c.stale && c.status === 'offline' && open('client', c));
   const hints = alerts.filter(a => a.severity === 'info');
   const poor = new Set(hints.filter(a => a.id.startsWith('client-signal-poor-')).map(a => a.nodeId));
-  const hintClients = data.clients.filter(c => c.status === 'warning' && !poor.has(c.id) && open('client', c));
+  const hintClients = data.clients.filter(c => !c.stale && c.status === 'warning' && !poor.has(c.id) && open('client', c));
 
   const byStatus = [...(statusGateway ? [statusGateway] : []), ...statusAPs, ...statusClients];
   const offline = byStatus.filter(n => n.status === 'offline').length;

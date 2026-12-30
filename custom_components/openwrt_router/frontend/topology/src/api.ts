@@ -495,6 +495,13 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
   }
 
   const gwAttr = gwNode.attributes ?? {};
+  // The last poll of the main router failed: the backend still serves its
+  // previous data. Old readings are no current ones (load, WAN flag, traffic).
+  // The Internet test runs in Home Assistant; `ping_source: fleet` says the
+  // value comes from the current poll of another router.
+  const gwStale = gwAttr.node_status === 'offline';
+  const pingCurrent = !gwStale || gwAttr.ping_source === 'fleet';
+  const pingRaw = gwAttr.ping_ms as number | null | undefined;
   const gateway: Gateway = {
     id: gwNode.id,
     name: gwNode.label,
@@ -503,17 +510,17 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
     wanIp: gwNode.ip ?? '',
     uptime: gwAttr.uptime != null ? formatUptime(gwAttr.uptime as number) : '',
     status: (gwAttr.node_status as NodeStatus | undefined) ?? 'online',
-    wanConnected: typeof gwAttr.wan_connected === 'boolean' ? gwAttr.wan_connected : undefined,
+    wanConnected: !gwStale && typeof gwAttr.wan_connected === 'boolean' ? gwAttr.wan_connected : undefined,
     firmwareVersion: (gwAttr.firmware as string | undefined) || undefined,
     events: ((gwAttr.events as RouterEvent[] | undefined) ?? []).slice(0, 30),
-    cpuLoad: cpuPercent(gwAttr),
-    memUsage: gwAttr.mem_usage as number | undefined,
+    cpuLoad: gwStale ? undefined : cpuPercent(gwAttr),
+    memUsage: gwStale ? undefined : gwAttr.mem_usage as number | undefined,
     // ping_pending: first poll after start, no ping yet → "unknown", not offline
-    pingMs: gwAttr.ping_pending === true
-      ? undefined
-      : gwAttr.ping_ms as number | null | undefined,
+    pingMs: gwAttr.ping_pending === true || !pingCurrent ? undefined : pingRaw,
+    stale: gwStale || undefined,
+    lastPingMs: !pingCurrent && typeof pingRaw === 'number' && pingRaw > 0 ? pingRaw : undefined,
     ddnsServices: (gwAttr.ddns_status as DdnsService[] | undefined) ?? [],
-    wanTraffic: gwAttr.wan_traffic,
+    wanTraffic: gwStale ? undefined : gwAttr.wan_traffic,
     portStats: ((gwAttr.port_stats as any[] | undefined) ?? []).map(adaptPortStat),
     cpuHistoryBackend: (gwAttr.cpu_history as CpuHistoryPoint[] | undefined) ?? [],
     vlans: ((gwAttr.vlans as any[] | undefined) ?? []).map((v: any): VlanInfo => ({
@@ -644,8 +651,12 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
 
   // Count clients per router (from the clients array, ap_mac = router id)
   const clientCountMap = new Map<string, number>();
+  // Only devices the router confirms in its current poll; those of a router
+  // that does not answer (stale) are old records and counted apart.
+  const staleCountMap = new Map<string, number>();
   for (const c of snap.clients) {
-    clientCountMap.set(c.ap_mac, (clientCountMap.get(c.ap_mac) ?? 0) + 1);
+    const map = c.stale === true ? staleCountMap : clientCountMap;
+    map.set(c.ap_mac, (map.get(c.ap_mac) ?? 0) + 1);
   }
 
   // Build ssids per router: has_interface edges → interface nodes with ssid+band
@@ -687,6 +698,7 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
       uplinkType: uplink?.uplinkType ?? 'wired',
       uplinkTo: uplink?.uplinkTo ?? gwNode.id,
       clientCount: clientCountMap.get(n.id) ?? 0,
+      lastSeenCount: staleCountMap.get(n.id) || undefined,
       backhaulSignal: uplink?.backhaulSignal ?? -60,
       backhaulSignalKnown: uplink?.backhaulSignalKnown ?? false,
       uptime: n.attributes?.uptime != null ? formatUptime(n.attributes.uptime as number) : undefined,
@@ -694,8 +706,9 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
       firmwareVersion: (n.attributes?.firmware as string | undefined) || undefined,
       events: ((n.attributes?.events as RouterEvent[] | undefined) ?? []).slice(0, 30),
       ssids: ssidsByRouter.get(n.id) ?? [],
-      cpuLoad: cpuPercent(n.attributes),
-      memUsage: n.attributes?.mem_usage as number | undefined,
+      // a router that does not answer: its old load is no current one
+      cpuLoad: n.attributes?.node_status === 'offline' ? undefined : cpuPercent(n.attributes),
+      memUsage: n.attributes?.node_status === 'offline' ? undefined : n.attributes?.mem_usage as number | undefined,
       cpuHistoryBackend: (n.attributes?.cpu_history as CpuHistoryPoint[] | undefined) ?? [],
       gatewayPort: gwPort,
       gatewayPortSpeed: gwPortStat?.speed_mbps ?? null,

@@ -57,7 +57,7 @@ export function NodeTooltip({ nodeId, data, anchorRect }: Props) {
           <Row label="Ping" value={`${gw.pingMs} ms`} warn={gw.pingMs > 80} />
         )}
         {gw.firmwareVersion && <Row label="Firmware" value={gw.firmwareVersion} />}
-        <Row label="Clients" value={data.clients.filter(c => c.apId === gw.id).length} />
+        <Row label="Clients" value={data.clients.filter(c => c.apId === gw.id && !c.stale).length} />
         {gw.ssids && gw.ssids.length > 0 && (
           <>
             <div className="node-tooltip__sep" />
