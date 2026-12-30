@@ -4,6 +4,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Eigene Seite zur WLAN-Funkanalyse:** wann sie sich lohnt, was die Werte bedeuten und was sie den Router kostet
+  ([docs/wifi-rf.md](docs/wifi-rf.md)).
+
 ### Fixed
 
 - **Einrichtung: Hinweis, wenn der Anmeldedienst des Routers nicht antwortet** ([docs/setup-guide.md](docs/setup-guide.md)). Er
