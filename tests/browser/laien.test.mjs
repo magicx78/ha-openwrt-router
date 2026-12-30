@@ -29,10 +29,22 @@ for (const [kind, verdict] of [
   });
 }
 
-flow('A2 Internetstatus verstehen: geht mein WLAN, muss ich etwas tun', phone, async page => {
+flow('A2 Internetstatus verstehen: WLAN läuft, und zwei Dinge sind anzusehen', phone, async page => {
   await open(page);
-  await page.locator('.simple-tile').filter({ hasText: /^WLAN/ }).filter({ hasText: /WLAN läuft|An \d+ von \d+ Routern/ }).waitFor();
-  await page.locator('.simple-hero__todo').filter({ hasText: /^(Du musst nichts tun\.|Bitte sieh dir unten (eine Sache|\d+ Dinge) an\.)$/ }).waitFor();
+  await sees(page.locator('.simple-tile').filter({ hasText: /^WLAN/ }), 'WLAN läuft');
+  await sees(page.locator('.simple-hero__todo'), 'Bitte sieh dir unten 2 Dinge an.');
+});
+
+flow('A2 Internetstatus verstehen: Entwarnung erst, wenn alle Karten geladen sind', phone, async page => {
+  const healthy = structuredClone(SNAPSHOT);
+  healthy.nodes.find(n => n.role === 'gateway').attributes.ping_ms = 12;
+  await page.clock.install();
+  await openInHa(page, { 'openwrt_topology/snapshot': healthy });
+  await page.clock.runFor(1_000);
+  await sees(page.locator('.simple-tile'), 'Internet läuft');
+  assert.equal(await page.locator('.simple-hero__todo').count(), 0);
+  await page.clock.runFor(5_000);
+  await sees(page.locator('.simple-hero__todo'), 'Du musst nichts tun.');
 });
 
 flow('A3 WLAN-Problem erkennen: drei Karten sagen, was los ist und was hilft', phone, async page => {
@@ -136,11 +148,13 @@ flow('A9 Sicherung anlegen: der Stand steht in „Einfach“', phone, async page
   await sees(card, /7 von 8 Routern sind gesichert/);
 });
 
-flow('A9 Sicherung anlegen: von der Aufgabe bis „gesichert“ in „Einfach“', phone, async page => {
+flow('A9 Sicherung anlegen: alle auf einmal in „Einfach“, einer klappt nicht', phone, async page => {
   await open(page, 'configmock');
   await tap(page, 'Router sichern');
   await tap(page, 'Alle Router jetzt sichern');
-  await sees(page.locator('.backups-now'), /(\d+ Router sind gesichert|\d+ von \d+ Routern neu gesichert)/);
+  const result = page.locator('.backups-now');
+  // one router of the example lacks the right: the page names it and offers to repeat only that one
+  await sees(result, /^! 7 von 8 Routern neu gesichert/, /^AP Garten: \S/, 'Die fehlenden noch einmal sichern');
 });
 
 flow('A9 Sicherung anlegen: von Hand in „Experte“ sichern', { ...phone, view: 'expert' }, async page => {
