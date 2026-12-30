@@ -12,11 +12,14 @@
  * here, and a card that shows nothing has no line.
  */
 
-import React, { useEffect, useId, useRef, useState } from 'react';
+import React, { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import type { Tone } from './simpleModel';
 import { foldAttention, foldOrder, readTone, shortText } from './foldModel';
 
 const SIGN: Record<Tone, string> = { ok: '✓', warn: '!', bad: '✕', unknown: '?' };
+
+/** Told whenever a line starts or stops warning; SimpleView counts them for "Muss ich etwas tun?". */
+export const AttentionContext = createContext<((id: string, attention: boolean) => void) | null>(null);
 
 interface Seen {
   title: string;
@@ -75,6 +78,12 @@ export function Fold({ children, title, tone, status, hint, quiet = false, opene
 
   const shown: Seen | null = given ? { title, tone: tone ?? null, status: status ?? '' } : seen;
   const attention = !quiet && foldAttention(shown?.tone ?? null);
+  const report = useContext(AttentionContext);
+  useEffect(() => {
+    if (!attention || !report) return undefined;
+    report(id, true);
+    return () => report(id, false);
+  }, [attention, report, id]);
 
   return (
     <section

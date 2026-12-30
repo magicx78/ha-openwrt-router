@@ -4,23 +4,23 @@
  * number comes from the same snapshot as the expert view.
  */
 
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { Client, TopologyData } from '../types';
 import { useProblems } from '../useAlerts';
 import { manufacturerText } from '../utils/clientName';
 import { countLabel, valueOrDash } from '../utils/format';
 import {
-  IconAlerts, IconClients, IconGlobe, IconGuest, IconIoT, IconLaptop, IconOther, IconRouter, IconSearch, IconSmartphone,
+  IconAlerts, IconClients, IconGlobe, IconGuest, IconIoT, IconLaptop, IconOther, IconRouter, IconSearch, IconSmartphone, IconAP,
 } from '../components/Icons';
 import {
-  CONNECTION_LABEL, connectionOf, findDevices, headline, internetInfo, plainProblems, receptionOf, routerList,
+  CONNECTION_LABEL, connectionOf, findDevices, headline, internetInfo, plainProblems, receptionOf, routerList, todoLine, wifiInfo,
   type PlainProblem, type Tone,
 } from './simpleModel';
 import { KnownDevices } from '../records/KnownDevices';
 import { RecordEdit, useRecordApi } from '../records/RecordForm';
 import { recordFacts } from '../records/recordModel';
 import { GuestWifiCard } from './GuestWifiCard';
-import { Fold } from './Fold';
+import { AttentionContext, Fold } from './Fold';
 import type { GuestApi } from './guestApi';
 import { PauseCard } from '../pause/PauseCard';
 import type { PauseApi } from '../pause/pauseApi';
@@ -135,6 +135,8 @@ interface Props {
   onOpenAlerts: () => void;
 }
 
+/** Time for the cards to load before the page says that nothing has to be done. */
+const SETTLE_MS = 4000;
 /** Devices shown before "Alle … Geräte anzeigen". */
 const FIRST_DEVICES = 8;
 const FIRST_NAMES = 4;
@@ -234,6 +236,20 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
   const plain = useMemo(() => plainProblems(problems), [problems]);
   const head = headline(data, plain);
   const net = internetInfo(data);
+  const wifi = wifiInfo(data);
+  const [warning, setWarning] = useState<ReadonlySet<string>>(() => new Set());
+  const onAttention = useCallback((id: string, attention: boolean) => setWarning(prev => {
+    const next = new Set(prev);
+    if (attention) next.add(id); else next.delete(id);
+    return next;
+  }), []);
+  // The cards load on their own; a warning among them must not come after an all-clear.
+  const [settled, setSettled] = useState(false);
+  useEffect(() => {
+    const timer = window.setTimeout(() => setSettled(true), SETTLE_MS);
+    return () => window.clearTimeout(timer);
+  }, []);
+  const todo = todoLine(data, plain, warning.size, settled);
   const routers = routerList(data);
   const running = routers.filter(r => r.tone !== 'bad').length;
   const devices = useMemo(() => findDevices(data.clients, query), [data.clients, query]);
@@ -243,6 +259,7 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
   const updated = new Date(data.timestamp);
 
   return (
+    <AttentionContext.Provider value={onAttention}>
     <div className="topo-app simple-app">
       <header className="simple-head">
         <span className="simple-head__title">Mein Netzwerk</span>
@@ -255,11 +272,13 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
           <div>
             <div className="simple-hero__title">{head.title}</div>
             <div className="simple-hero__sub">{head.sub}</div>
+            {todo && <div className="simple-hero__todo">{todo}</div>}
           </div>
         </section>
 
         <section className="simple-tiles" aria-label="Überblick">
           <Tile icon={<IconGlobe size={22} />} tone={net.tone} title="Internet" value={net.label} />
+          <Tile icon={<IconAP size={22} />} tone={wifi.tone} title="WLAN" value={wifi.label} />
           <Tile
             icon={<IconRouter size={22} />}
             tone={routers.length === 0 ? 'unknown' : running < routers.length ? 'bad' : 'ok'}
@@ -410,5 +429,6 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
         )}
       </main>
     </div>
+    </AttentionContext.Provider>
   );
 }

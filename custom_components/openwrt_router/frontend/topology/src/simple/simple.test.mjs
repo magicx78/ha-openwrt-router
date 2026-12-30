@@ -155,6 +155,57 @@ test('Internet: says only what the data says', () => {
   assert.equal(M.internetInfo(net({ noRouters: true })).label, 'Unbekannt');
 });
 
+test('Wi-Fi: on, partly on, switched off or unknown, only from what the routers report', () => {
+  const on = [{ ssid: 'Zuhause', band: '5 GHz' }];
+  const off = [{ ssid: 'Zuhause', band: '5 GHz', off: true }];
+  const label = (gw, aps = []) => M.wifiInfo(net({ gateway: gw, accessPoints: aps })).label;
+  assert.equal(label({ ssids: on }), 'WLAN läuft');
+  assert.equal(label({ ssids: on }, [ap('1')]), 'WLAN läuft', 'a router without a reading is no fault');
+  assert.equal(label({}, [ap('1', { ssids: on })]), 'WLAN läuft', 'a main router without Wi-Fi is no fault');
+  assert.equal(label({ ssids: on }, [ap('1', { ssids: off })]), 'WLAN läuft', 'switched off on purpose is no fault');
+  assert.equal(label({ ssids: on }, [ap('1', { ssids: on, status: 'offline' })]), 'An 1 von 2 Routern');
+  assert.equal(label({ ssids: off }), 'Ausgeschaltet');
+  assert.equal(label({ ssids: off }, [ap('1', { ssids: off })]), 'Ausgeschaltet');
+  assert.equal(label({ ssids: off }, [ap('1')]), 'Unbekannt', 'a router without a reading may be sending');
+  assert.equal(label({ ssids: off }, [ap('1', { ssids: on, status: 'offline' })]), 'Unbekannt');
+  assert.equal(label({}), 'Unbekannt');
+  assert.equal(M.wifiInfo(net({ noRouters: true, gateway: { ssids: on } })).label, 'Unbekannt');
+  assert.match(simple(net({ gateway: { ssids: on } })), /simple-tile__title">WLAN<\/span><span class="simple-tile__value">WLAN läuft</);
+});
+
+test('the adapter marks networks that are off; the link of a repeater is no network for devices', () => {
+  const iface = (id, attributes) => ({ id, type: 'interface', label: id, attributes: { band: '5g', ...attributes } });
+  const ifaces = [
+    iface('a', { ssid: 'An', enabled: true, mode: 'ap' }), iface('b', { ssid: 'Aus', enabled: false, mode: 'ap' }),
+    iface('c', { ssid: 'Alt' }), iface('d', { ssid: 'Uplink', mode: 'Client' }),
+    iface('e', { ssid: 'Doppelt', enabled: false }), iface('f', { ssid: 'Doppelt', enabled: true }),
+  ];
+  const data = M.adaptSnapshot({
+    generated_at: '2026-12-30T10:00:00Z', interfaces: [], meta: {}, clients: [],
+    nodes: [{ id: 'gw', label: 'gw', type: 'router', role: 'gateway', attributes: {} }, ...ifaces],
+    edges: ifaces.map(i => ({ id: i.id, from: 'gw', to: i.id, relationship: 'has_interface' })),
+  });
+  assert.deepEqual(data.gateway.ssids.map(s => [s.ssid, !!s.off]), [['An', false], ['Aus', true], ['Alt', false], ['Uplink', true], ['Doppelt', false]]);
+});
+
+test('"Muss ich etwas tun?": one sentence, never an all-clear without a reading', () => {
+  const todo = (data, lines = 0, settled = true) => {
+    data.gateway.ssids ??= [{ ssid: 'Zuhause', band: '5 GHz' }];
+    return M.todoLine(data, plain(data), lines, settled);
+  };
+  assert.equal(todo(net()), 'Du musst nichts tun.');
+  assert.equal(todo(net({ clients: [client('a', -85)] })), 'Du musst nichts tun.', 'poor reception is a hint');
+  assert.equal(todo(net({ gateway: { pingMs: 300 } })), 'Du musst nichts tun.', 'slow internet passes by itself');
+  assert.equal(todo(net({ accessPoints: [ap('1', { status: 'offline' })] })), 'Bitte sieh dir unten eine Sache an.');
+  assert.equal(todo(net({ accessPoints: [ap('1', { status: 'offline' })] }), 1), 'Bitte sieh dir unten 2 Dinge an.');
+  assert.equal(todo(net(), 1), 'Bitte sieh dir unten eine Sache an.', 'a line that warns counts');
+  assert.equal(todo(net({ noRouters: true })), null);
+  assert.equal(todo(net(), 0, false), null, 'no all-clear while the cards may still be loading');
+  assert.equal(todo(net(), 1, false), 'Bitte sieh dir unten eine Sache an.', 'a warning does not wait');
+  assert.equal(todo(net({ gateway: { ssids: [] } })), null, 'nothing known about the Wi-Fi');
+  assert.equal(todo(net({ gateway: { wanConnected: undefined, pingMs: undefined } })), null);
+});
+
 test('reception: three steps; none for cable, old data or a missing reading', () => {
   assert.deepEqual([-50, -65, -66, -75, -76].map(s => M.receptionOf(client('a', s))), ['gut', 'gut', 'mittel', 'mittel', 'schwach']);
   assert.equal(M.receptionOf(client('a', -65, { connectionType: 'wired' })), null);

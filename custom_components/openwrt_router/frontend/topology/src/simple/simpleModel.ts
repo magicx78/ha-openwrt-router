@@ -48,6 +48,32 @@ export function internetInfo(data: TopologyData): InternetInfo {
   return { tone: 'unknown', label: 'Unbekannt', detail: 'Es gibt noch keine Messung.' };
 }
 
+// ── Wi-Fi ────────────────────────────────────────────────────────────────
+
+/**
+ * "Geht mein WLAN?": which routers have a network for devices switched on.
+ * A router that does not answer takes its Wi-Fi along as far as anybody knows
+ * (`warn`); routers without any reading are left out.
+ */
+export function wifiInfo(data: TopologyData): { tone: Tone; label: string; known: boolean } {
+  const unknown = { tone: 'unknown', label: 'Unbekannt', known: false } as const;
+  if (data.noRouters) return unknown;
+  const routers = [data.gateway, ...data.accessPoints];
+  const withWifi = routers.filter(r => (r.ssids ?? []).length > 0);
+  const offers = withWifi.filter(r => (r.ssids ?? []).some(s => !s.off));
+  const on = offers.filter(r => r.status !== 'offline').length;
+  if (on > 0) {
+    return on === offers.length
+      ? { tone: 'ok', label: 'WLAN läuft', known: true }
+      : { tone: 'warn', label: `An ${on} von ${offers.length} Routern`, known: true };
+  }
+  // Nobody sends: only "switched off" when every router that answers says so.
+  const answering = routers.filter(r => r.status !== 'offline');
+  return offers.length === 0 && answering.length > 0 && answering.every(r => withWifi.includes(r))
+    ? { tone: 'unknown', label: 'Ausgeschaltet', known: true }
+    : unknown;
+}
+
 // ── Devices ──────────────────────────────────────────────────────────────
 
 export type Connection = 'wlan' | 'kabel' | 'unknown';
@@ -118,7 +144,12 @@ export interface PlainProblem {
   count: number;
 }
 
-interface Kind { title: (n: number) => string; advice: string }
+interface Kind {
+  title: (n: number) => string;
+  advice: string;
+  /** Passes by itself or is no fault: nobody has to do anything. */
+  waits?: true;
+}
 
 const KINDS: Record<string, Kind> = {
   gatewayDown: {
@@ -132,14 +163,17 @@ const KINDS: Record<string, Kind> = {
   slow: {
     title: () => 'Das Internet reagiert langsam',
     advice: 'Oft läuft gerade ein großer Download oder ein Update. Meist gibt sich das von selbst.',
+    waits: true,
   },
   busyLine: {
     title: () => 'Die Internetleitung ist stark ausgelastet',
     advice: 'Ein Gerät lädt gerade sehr viel. Das ist kein Defekt.',
+    waits: true,
   },
   busyRouter: {
     title: () => 'Der Hauptrouter ist stark ausgelastet',
     advice: 'Meist geht das von selbst vorbei. Hält es an, sage dem Administrator Bescheid.',
+    waits: true,
   },
   routerDown: {
     title: n => (n === 1 ? 'Ein Router antwortet nicht' : `${n} Router antworten nicht`),
@@ -148,6 +182,7 @@ const KINDS: Record<string, Kind> = {
   routerWarn: {
     title: n => (n === 1 ? 'Ein Router läuft mit Einschränkung' : `${n} Router laufen mit Einschränkung`),
     advice: 'Du musst nichts tun. Hält es an, sage dem Administrator Bescheid.',
+    waits: true,
   },
   crowded: {
     title: n => (n === 1 ? 'An einem Router hängen sehr viele Geräte' : `An ${n} Routern hängen sehr viele Geräte`),
@@ -160,6 +195,7 @@ const KINDS: Record<string, Kind> = {
   reception: {
     title: n => (n === 1 ? 'Ein Gerät hat keinen guten Empfang' : `${n} Geräte haben keinen guten Empfang`),
     advice: 'Stelle das Gerät näher an einen Router. Dicke Wände und Metall schwächen das WLAN. Läuft alles, musst du nichts tun.',
+    waits: true,
   },
   deviceDown: {
     title: n => (n === 1 ? 'Ein Gerät ist nicht erreichbar' : `${n} Geräte sind nicht erreichbar`),
@@ -212,6 +248,21 @@ export function plainProblems(problems: Problems): PlainProblem[] {
   return [...groups.values()]
     .map(g => ({ ...g, title: KINDS[g.key].title(g.count) }))
     .sort((a, b) => (a.tone === b.tone ? 0 : a.tone === 'bad' ? -1 : 1));
+}
+
+// ── "Muss ich etwas tun?" ────────────────────────────────────────────────
+
+/**
+ * One sentence below the state. Counts the problems somebody has to look at
+ * and the lines that warn (`lines`). Null when too little is known to say
+ * that nothing has to be done, or while the lines may still be loading
+ * (`settled` false).
+ */
+export function todoLine(data: TopologyData, plain: readonly PlainProblem[], lines: number, settled = true): string | null {
+  const n = plain.filter(p => !KINDS[p.key].waits).length + lines;
+  if (n > 0) return n === 1 ? 'Bitte sieh dir unten eine Sache an.' : `Bitte sieh dir unten ${n} Dinge an.`;
+  const net = internetInfo(data).tone;
+  return !settled || data.noRouters || !wifiInfo(data).known || net === 'unknown' || net === 'bad' ? null : 'Du musst nichts tun.';
 }
 
 // ── The one sentence on top ──────────────────────────────────────────────

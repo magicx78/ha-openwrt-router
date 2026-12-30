@@ -106,8 +106,10 @@
 .simple-hero__title { font-size: 24px; font-weight: 600; line-height: 1.25; color: var(--text-strong); }
 .simple-hero__sub { margin-top: 4px; font-size: 16px; line-height: 1.4; color: var(--text-primary); }
 
+.simple-hero__todo { margin-top: 8px; font-size: 16px; font-weight: 600; line-height: 1.4; color: var(--text-strong); }
+
 /* ── Tiles ───────────────────────────────────────────────────────────────── */
-.simple-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.simple-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
 .simple-tile {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -239,6 +241,7 @@
   .simple-head { padding: 8px 14px; }
   .simple-main { padding: 14px 14px 24px; }
   .simple-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .simple-tile:first-child { grid-column: 1 / -1; } /* five answers: the first fills a row */
   .simple-hero { padding: 16px; gap: 14px; }
   .simple-hero__title { font-size: 20px; }
   .simple-card { padding: 14px; }

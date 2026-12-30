@@ -8,6 +8,8 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
 
 - [x] Schritt 2: Hinweis „Anmeldedienst antwortet nicht“ in Alltagssprache, Befehle für `apk` und `opkg` getrennt, aus derselben
   Quelle wie im Startassistenten (`setup_guide.install_commands`). Geprüft mit Tests, nicht an einem echten Router.
+- [x] Schritt 4: Kachel „WLAN“ und der Satz „Du musst nichts tun“ in „Einfach“, aus der letzten Abfrage. Geprüft mit Tests und im
+  Browser mit Beispieldaten, nicht am echten Panel.
 
 ### Einrichtung von ap8 über „Entdeckt“ (2026-12-30, docs/plans/2026-12-30-ap8-einrichtung-befunde.md)
 

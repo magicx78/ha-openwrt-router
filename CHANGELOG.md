@@ -4,6 +4,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **„Einfach“ beantwortet zwei Fragen mehr** ([docs/panel-views.md](docs/panel-views.md)): „Geht mein WLAN?“ hat eine eigene
+  Kachel, und unter dem Zustand steht „Du musst nichts tun.“ oder „Bitte sieh dir unten 2 Dinge an.“
+
 ### Fixed
 
 - **Einrichtung: Hinweis, wenn der Anmeldedienst des Routers nicht antwortet** ([docs/setup-guide.md](docs/setup-guide.md)). Er

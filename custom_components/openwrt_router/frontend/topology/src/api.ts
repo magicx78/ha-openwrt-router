@@ -662,8 +662,13 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
     if (!ssid) continue;
     const list = ssidsByRouter.get(edge.from) ?? [];
     const formattedBand = band ? formatBand(band) : '';
-    if (!list.find((s) => s.ssid === ssid && s.band === formattedBand)) {
-      list.push({ ssid, band: formattedBand, channel });
+    // The way a repeater joins another router is no network for devices, so it never counts as "on".
+    const off = iface.attributes?.enabled === false || /^(sta|wds-sta|client|mesh)/i.test(String(iface.attributes?.mode ?? ''));
+    const known = list.find((s) => s.ssid === ssid && s.band === formattedBand);
+    if (!known) {
+      list.push({ ssid, band: formattedBand, channel, ...(off ? { off } : {}) });
+    } else if (!off) {
+      delete known.off;
     }
     ssidsByRouter.set(edge.from, list);
   }

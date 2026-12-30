@@ -7,7 +7,7 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 |---|---|---|
 | Für wen | Alle, die nur wissen wollen, ob es läuft | Administratoren, Technikinteressierte |
 | Aufbau | Eine Seite: Zustand, Probleme, Geräte, dann je Thema eine Zeile zum Aufklappen | Tabs, Karte, Enterprise-Module in vier Bereichen (`GROUPS` in `enterprise/registry.ts`) |
-| Zustand | Ein Satz, vier Kacheln | Statusleiste, Fußzeile, Messwerte |
+| Zustand | Zwei Sätze (was los ist, ob du etwas tun musst), fünf Kacheln | Statusleiste, Fußzeile, Messwerte |
 | Probleme | Nach Art gruppiert, mit Rat | Tab „Alarme“, eine Zeile je Problem; Hinweise darunter |
 | Geräte | Suche, Kabel/WLAN, Empfang gut/mittel/schwach | dBm, Band, VLAN, Hersteller |
 | Geräteakte | antippen, „Name und Notiz ändern“ ([device-records.md](device-records.md)) | im Tab „Clients“, dazu „Alle bekannten Geräte“ |
@@ -46,7 +46,8 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 „Einfach“ hatte zuletzt 17 Karten untereinander, mehrere Bildschirme lang. Jetzt steht offen nur, was
 jeder braucht; alles andere ist eine Zeile.
 
-1. **Zustand:** ein Satz, vier Kacheln.
+1. **Zustand:** ein Satz, was los ist, und einer, ob du etwas tun musst („Du musst nichts tun.“ oder „Bitte sieh dir unten
+   2 Dinge an.“). Darunter fünf Kacheln: Internet, WLAN, Router, Geräte, Probleme.
 2. **Was ist los?** Probleme mit Rat, nur wenn es welche gibt.
 3. **Zeilen, die etwas wollen:** Meldet eine Karte „Achtung“ oder „Problem“, rückt ihre Zeile von selbst
    hierher, mit Zeichen und einem Satz („Sicherheit: 2 Dinge solltest du ansehen“). Eine
@@ -83,6 +84,13 @@ Administrator und landete vorher ungefragt in „Experte“.
   einen Text in `simpleModel.ts`, sonst erscheint sie als „weiterer Hinweis“.
 - **Nichts behaupten, was die Daten nicht sagen.** Ohne Messung steht „Unbekannt“. Antwortet der
   Hauptrouter Home Assistant nicht, ist auch der Zustand des Internets unbekannt.
+- **„Muss ich etwas tun?“** (`todoLine` in `simpleModel.ts`) zählt die Probleme mit einem Rat, den jemand befolgen soll, und
+  die Zeilen, die nach oben rücken. Was von selbst vergeht (`waits` in `KINDS`), zählt nicht. Ist der Zustand des Internets
+  oder des WLANs unbekannt, steht dort kein „Du musst nichts tun“. Der Satz erscheint erst vier Sekunden nach dem Öffnen, damit
+  nicht erst Entwarnung dasteht und dann eine Karte warnt.
+- **Kachel „WLAN“** (`wifiInfo`): „WLAN läuft“, wenn jeder Router mit eingeschaltetem WLAN antwortet, „An 2 von 3 Routern“,
+  wenn einer davon nicht antwortet, „Ausgeschaltet“ nur, wenn jeder Router, der antwortet, das selbst meldet. Bei Routern, die nur über SSH abgefragt werden, zählt die Einstellung. Ein absichtlich ausgeschaltetes
+  WLAN ist kein Problem und färbt nichts. Die Angabe kommt aus der letzten Abfrage, ohne neuen Aufruf.
 - **Empfang:** ab −65 dBm „gut“, ab −75 dBm „mittel“, darunter „schwach“ (`signalQuality`). Kein Wert
   bei Kabel, altem Stand oder fehlender Messung.
 - **Geräte ohne Namen** heißen in beiden Ansichten nach dem Hersteller („Sonos …12:34“), bei zufälliger
