@@ -67,6 +67,24 @@ const client = over => ({ id: 'c1', name: 'tablet', hostname: 'tab', ip: '192.0.
 const gateway = { id: 'gw', name: 'gateway', model: 'M', ip: '192.0.2.1', wanIp: '', uptime: '1d', status: 'online' };
 const ap = { id: 'ap1', name: 'ap1', model: 'M', ip: '192.0.2.2', uplinkType: 'wired', uplinkTo: 'gw', clientCount: 1, backhaulSignal: -60, status: 'online' };
 
+test('CSV: no address turns into a number, no version into a date', () => {
+  assert.equal(M.csvText([['192.168.178.120', '192.168.178.20', '24.10.4', 'OpenWrt 24.10.4']]), "\uFEFF'192.168.178.120;192.168.178.20;'24.10.4;OpenWrt 24.10.4\r\n");
+});
+
+test('devices without a chosen order: wired, then mesh, offline last', () => {
+  const list = [['z', 'mesh'], ['b', 'wired'], ['off', 'wired', 'offline'], ['a', 'wired'], ['c', 'repeater']].map(([name, uplinkType, status = 'online']) => ({ name, uplinkType, status }));
+  assert.deepEqual(M.byUplink(list).map(x => x.name), ['a', 'b', 'c', 'z', 'off']);
+});
+
+test('old data of a silent router is named and carries no measurements', () => {
+  const [head, row, fresh] = M.clientTable([client({ stale: true, connectedSince: 99 }), client({ connectedSince: 99 })], () => 'ap1');
+  const at = (r, h) => r[head.indexOf(h)];
+  assert.deepEqual(['Signal (dBm)', 'Verbunden seit (Sekunden)', 'Datenstand'].map(h => at(row, h)), [undefined, undefined, 'veraltet']);
+  assert.deepEqual(['Signal (dBm)', 'Verbunden seit (Sekunden)', 'Datenstand'].map(h => at(fresh, h)), [-60, 99, 'aktuell']);
+  const [dh, off] = M.deviceTable([{ ap: { ...ap, status: 'offline', uptime: '3d' }, clients: 0 }]);
+  assert.equal(off[dh.indexOf('Betriebszeit')], undefined);
+});
+
 test('clients: no placeholder signal, no owner or note', () => {
   const [head, row] = M.clientTable([client({ signalKnown: false, record: { owner: 'Someone', note: 'secret' } })], () => 'ap1');
   assert.equal(row.length, head.length);

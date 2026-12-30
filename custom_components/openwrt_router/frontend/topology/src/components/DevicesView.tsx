@@ -13,7 +13,7 @@ import { TermList } from '../glossary/Glossary';
 import { pressable } from '../utils/pressable';
 import { ListTools, type SortOption } from './ListTools';
 import { STATUS_RANK, sortRows, type Sort } from '../utils/listSort';
-import { deviceTable, uplinkLabel, uplinkSignal } from '../utils/listExport';
+import { byUplink, deviceTable, uplinkLabel, uplinkSignal } from '../utils/listExport';
 import { saveCsv } from '../utils/csv';
 
 interface Props {
@@ -73,12 +73,7 @@ export function DevicesView({ data, onSelectGateway, onSelectAP }: Props) {
 
   const [sort, setSort] = useState<Sort>({ key: '', desc: false });
   const rows = useMemo<Row[]>(() => {
-    // own order: the gateway, then wired, then mesh; offline last
-    const own = [...accessPoints].sort((a, b) =>
-      Number(a.status === 'offline') - Number(b.status === 'offline')
-      || Number(a.uplinkType !== 'wired') - Number(b.uplinkType !== 'wired')
-      || a.name.localeCompare(b.name));
-    const all: Row[] = [{ gateway, clients: gwClients }, ...own.map(ap => ({ ap, clients: ap.clientCount }))];
+    const all: Row[] = [{ gateway, clients: gwClients }, ...byUplink(accessPoints).map(ap => ({ ap, clients: ap.clientCount }))];
     return VALUE[sort.key] ? sortRows(all, VALUE[sort.key], sort.desc) : all;
   }, [gateway, accessPoints, gwClients, sort]);
 

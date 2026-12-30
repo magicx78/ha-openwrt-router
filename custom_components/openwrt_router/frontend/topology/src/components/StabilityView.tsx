@@ -194,8 +194,11 @@ function ClientTable({
   const [error, setError] = useState<string | null>(null);
   const query: IntelQuery = { ...filters, q: q || undefined, limit: PAGE };
 
+  const asked = useRef(0);
+
   useEffect(() => {
     let alive = true;
+    asked.current += 1;
     api.clients(query).then(
       t => { if (alive) { setTable(t); setRows(t.clients); setError(null); } },
       e => { if (alive) setError(errorMessage(e)); },
@@ -206,8 +209,10 @@ function ClientTable({
 
   const more = async () => {
     if (!table?.next_cursor) return;
+    const now = asked.current;
     try {
       const page = await api.clients({ ...query, cursor: table.next_cursor });
+      if (now !== asked.current) return; // sorted or filtered anew meanwhile
       setTable(page);
       setRows(prev => [...prev, ...page.clients]);
     } catch (e) {

@@ -2,6 +2,7 @@
 
 import type { AccessPoint, Client, Gateway, TopologyData } from '../types';
 import type { Problems } from '../useAlerts';
+import { signalQualityText } from '../layout';
 import { statusLabel } from '../components/StatusDot';
 import type { CsvCell } from './csv';
 
@@ -20,11 +21,17 @@ export const uplinkLabel = (ap: AccessPoint): string =>
 export const uplinkSignal = (ap: AccessPoint): number | undefined =>
   (ap.status !== 'offline' && ap.backhaulSignalKnown ? ap.backhaulSignal : undefined);
 
-/** Owner and note of a device stay out: only administrators see them. */
+/** Geräte without a chosen order: wired first, then mesh; offline last. */
+export const byUplink = (aps: AccessPoint[]): AccessPoint[] => [...aps].sort((a, b) =>
+  Number(a.status === 'offline') - Number(b.status === 'offline')
+  || Number(a.uplinkType !== 'wired') - Number(b.uplinkType !== 'wired')
+  || a.name.localeCompare(b.name));
+
+/** Owner and note of a device stay out: only administrators see them. Old data of a silent router is named, without its last measurements. */
 export function clientTable(clients: Client[], apName: (id: string) => string): Table {
   return [
-    ['Name', 'Name im Netzwerk', 'IP-Adresse', 'MAC-Adresse', 'Hersteller', 'Access Point', 'Band', 'Signal (dBm)', 'Status', 'VLAN', 'Verbunden seit (Sekunden)'],
-    ...clients.map(c => [shownName(c), c.hostname, c.ip, c.mac, c.manufacturer, apName(c.apId), c.band, knownSignal(c), statusLabel(c.status), c.vlanId, c.connectedSince]),
+    ['Name', 'Name im Netzwerk', 'IP-Adresse', 'MAC-Adresse', 'Hersteller', 'Access Point', 'Band', 'Signal (dBm)', 'Status', 'VLAN', 'Verbunden seit (Sekunden)', 'Datenstand'],
+    ...clients.map(c => [shownName(c), c.hostname, c.ip, c.mac, c.manufacturer, apName(c.apId), c.band, c.stale ? undefined : knownSignal(c), statusLabel(c.status), c.vlanId, c.stale ? undefined : c.connectedSince, c.stale ? 'veraltet' : 'aktuell']),
   ];
 }
 
@@ -33,7 +40,7 @@ export function deviceTable(devices: Array<{ gateway?: Gateway; ap?: AccessPoint
     ['Name', 'Modell', 'IP-Adresse', 'Status', 'Anbindung', 'Signal der Anbindung (dBm)', 'Clients', 'Betriebszeit', 'OpenWrt-Version'],
     ...devices.map(({ gateway, ap, clients }) => {
       const d = (gateway ?? ap)!;
-      return [d.name, d.model, d.ip, statusLabel(d.status), ap ? uplinkLabel(ap) : 'Gateway', ap && uplinkSignal(ap), clients, d.uptime, d.firmwareVersion];
+      return [d.name, d.model, d.ip, statusLabel(d.status), ap ? uplinkLabel(ap) : 'Gateway', ap && uplinkSignal(ap), clients, d.status === 'offline' ? undefined : d.uptime, d.firmwareVersion && `OpenWrt ${d.firmwareVersion}`];
     }),
   ];
 }
@@ -53,6 +60,6 @@ export function alertTable(p: Problems, data: TopologyData): Table {
     ...p.statusAPs.map(state),
     ...p.statusClients.map(c => ['Kritisch', shownName(c), c.ip, statusLabel(c.status)]),
     ...p.hints.map(rule('Hinweis')),
-    ...p.hintClients.map(c => ['Hinweis', shownName(c), c.ip, 'Schwaches Signal']),
+    ...p.hintClients.map(c => ['Hinweis', shownName(c), c.ip, `Signal ${signalQualityText(c.signal)}: ${c.signal} dBm`]),
   ];
 }

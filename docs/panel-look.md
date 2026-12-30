@@ -20,7 +20,7 @@ Eine neue Karte benutzt diese Bausteine und schreibt keine eigenen Regeln dafür
 | Kurzer Zustand | `StatePill` mit `on`, `off` oder `warn` |
 | Liste | jeder Eintrag ist eine eigene Fläche (`simple-list` und verwandte), keine Haarlinien |
 | Zeile, die etwas öffnet | ohne eigene Knöpfe darin: `{...pressable(…)}` (`utils/pressable.ts`). Tabellenzeile oder Zeile mit eigenen Knöpfen: Klasse `row-open`, darin ein Knopf `row-open__btn` um den Namen. Nie nur `onClick` auf `div`, `span` oder SVG |
-| Liste in „Experte“ sortieren und speichern | `ListTools` (Auswahl, Pfeil, „CSV“), `sortRows`: Unbekanntes steht immer unten. Tabelle mit Spaltenköpfen: der Kopf ist der Knopf (`stab-head-sort`). Dateien nur mit `saveCsv`: Texte, die eine Tabelle als Formel ausführen würde, bekommen ein `'` davor |
+| Liste in „Experte“ sortieren und speichern | `ListTools` (Auswahl, Pfeil, „CSV“), `sortRows`: Unbekanntes steht immer unten. Tabelle mit Spaltenköpfen: der Kopf ist der Knopf (`stab-head-sort`). Dateien nur mit `saveCsv`: Texte, die eine Tabelle als Formel ausführen oder als Zahl oder Datum lesen würde, bekommen ein `'` davor |
 | Mehrere Knöpfe | in eine der Gruppen aus `controls.css` (sonst `btn-row`): Auf dem Handy teilen sie sich die Breite |
 
 - **Breite:** Ein Knopf, der allein steht, ist überall so breit wie sein Text, auch auf dem Handy. Zwei und mehr Knöpfe in einer
