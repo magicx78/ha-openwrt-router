@@ -139,6 +139,9 @@ class AuditLog:
         self.bus_salt_stable = False
         # registered module event prefixes -> module (and the registration)
         self._prefixes: dict[str, str] = {}
+        # remover of a registration -> module; the remover doubles as the
+        # module's proof of ownership (see owns_registration)
+        self._registrations: dict[Callable[[], None], str] = {}
         self._prefix_tokens: dict[str, object] = {}
         # module types registered as audit-mandatory -> module (follow-up B3)
         self._mandatory: dict[str, str] = {}
@@ -203,6 +206,19 @@ class AuditLog:
     def registered_modules(self) -> frozenset[str]:
         """Modules that registered an event prefix in this run."""
         return frozenset(self._prefixes.values())
+
+    def owns_registration(self, module: str, registration: object) -> bool:
+        """True if ``registration`` is a live registration of ``module``.
+
+        ``registration`` is the remover :meth:`register_event_prefix`
+        returned in this core run. It stops counting once it was called; a
+        remover of another module, of an earlier core run or any other
+        object never counts.
+        """
+        try:
+            return self._registrations.get(registration) == module  # type: ignore[arg-type]
+        except TypeError:  # unhashable: never a remover of ours
+            return False
 
     # -- store ---------------------------------------------------------------------
 
@@ -310,7 +326,9 @@ class AuditLog:
 
         Returns a remover (idempotent): it drops the prefix and the
         module's audit-mandatory types below it. Callers that ignore the
-        return value keep the 1.44 behaviour.
+        return value keep the 1.44 behaviour. The remover is also the
+        module's proof of ownership for its module key
+        (:meth:`owns_registration`), until it is called.
         """
         self._add_prefix(prefix, module)
         token = object()
@@ -318,6 +336,7 @@ class AuditLog:
 
         @callback
         def _remove() -> None:
+            self._registrations.pop(_remove, None)
             if self._prefix_tokens.get(prefix) is not token:
                 return  # removed already, or registered again since
             del self._prefix_tokens[prefix]
@@ -330,6 +349,7 @@ class AuditLog:
                 del self._mandatory[event_type]
             self.stats["module_mandatory_types"] = len(self._mandatory)
 
+        self._registrations[_remove] = module
         return _remove
 
     def _owns(self, event_type: str, module: str) -> bool:

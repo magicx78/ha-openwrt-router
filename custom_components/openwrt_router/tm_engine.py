@@ -234,6 +234,8 @@ class TimeMachine:
         self._api: Any = None
         self._core: Any = None
         self._api_unsubs: list[Callable[[], None]] = []
+        # remover of the event prefix: the proof the core asks for the key
+        self._registration: Callable[[], None] | None = None
         self._outage_seq: dict[str, int] = {}  # entry_id -> router_down seq
         # review E: per router the bands of radios that were off when the
         # engine lost sight of them (restart, clear, reload): they are not in
@@ -882,9 +884,8 @@ class TimeMachine:
             return
         self._core, self._api = core, api
         try:
-            self._api_unsubs.append(
-                api.register_event_prefix(EVENT_PREFIX, module=MODULE)
-            )
+            self._registration = api.register_event_prefix(EVENT_PREFIX, module=MODULE)
+            self._api_unsubs.append(self._registration)
         except (TypeError, ValueError) as err:
             _LOGGER.debug(
                 "Time Machine: prefix not registered (%s)", type(err).__name__
@@ -899,7 +900,7 @@ class TimeMachine:
             with contextlib.suppress(Exception):  # a gone core removes its own
                 unsub()
         self._api_unsubs.clear()
-        self._api = self._core = None
+        self._api = self._core = self._registration = None
 
     async def async_module_key(self) -> bytes | None:
         """The module key for client pseudonyms (None without a core)."""
@@ -907,7 +908,9 @@ class TimeMachine:
         if self._api is None:
             return None
         try:
-            key = await self._api.async_get_module_key(MODULE, "pseudonym")
+            key = await self._api.async_get_module_key(
+                MODULE, "pseudonym", registration=self._registration
+            )
         except Exception as err:  # noqa: BLE001 - clients stay unavailable
             _LOGGER.warning("Time Machine: no client key (%s)", type(err).__name__)
             return None

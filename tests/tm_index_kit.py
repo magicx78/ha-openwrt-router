@@ -85,6 +85,7 @@ class FakeApi:
         self.emitted: list[tuple[str, dict[str, Any]]] = []
         self.key: bytes | None = KEY
         self.key_calls = 0
+        self.registrations: list[object] = []
 
     def subscribe(self, listener: Callable[[Any], None]) -> Callable[[], None]:
         self.listeners.append(listener)
@@ -94,8 +95,11 @@ class FakeApi:
         self.prefixes.append((prefix, module))
         return lambda: None
 
-    async def async_get_module_key(self, module: str, purpose: str = "") -> bytes:
+    async def async_get_module_key(
+        self, module: str, purpose: str = "", *, registration: object = None
+    ) -> bytes:
         self.key_calls += 1
+        self.registrations.append(registration)
         if self.key is None:
             raise RuntimeError("no key")
         return self.key

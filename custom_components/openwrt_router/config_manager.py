@@ -402,7 +402,9 @@ class ConfigManagerRuntime:
             if reason == "ok":
                 try:
                     salt = await self.api.async_get_module_key(
-                        CONFIG_MANAGER_MODULE, CONFIG_ROUTE_PSEUDONYM_PURPOSE
+                        CONFIG_MANAGER_MODULE,
+                        CONFIG_ROUTE_PSEUDONYM_PURPOSE,
+                        registration=self._unregister_prefix,
                     )
                 except ConfigApiError as err:
                     reason = str(err.details.get("reason") or err.code)

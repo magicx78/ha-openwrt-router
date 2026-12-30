@@ -145,8 +145,10 @@ async def test_module_key_is_its_own(disks) -> None:
     assert isinstance(key, bytes) and len(key) == 32
     assert await audit.async_device_key() == key
     api = await async_get_configuration_api(hass, 1)
-    api.register_event_prefix("time_machine.", module="time_machine")
-    tm_key = await api.async_get_module_key("time_machine", "pseudonym")
+    reg = api.register_event_prefix("time_machine.", module="time_machine")
+    tm_key = await api.async_get_module_key(
+        "time_machine", "pseudonym", registration=reg
+    )
     assert tm_key != key
     assert llm_audit.MODULE in core_of(hass).audit.registered_modules()
 

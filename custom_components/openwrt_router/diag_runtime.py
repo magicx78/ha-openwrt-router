@@ -785,6 +785,8 @@ class _Binding:
     api: Any = None
     removers: list[Callable[[], None]] = field(default_factory=list)
     events_ok: bool = False
+    # remover of the event prefix: the proof the core asks for a module key
+    registration: Callable[[], None] | None = None
     actions_ok: bool = False
 
 
@@ -1196,13 +1198,12 @@ class NetDiagnostics:
         self._binding = binding
         self._rid_cache.clear()
         try:
-            binding.removers.append(
-                register_with_core(
-                    api,
-                    self._capability_facts,
-                    scheduler_limit=self.scheduler_config.rate_limit,
-                )
+            binding.registration = register_with_core(
+                api,
+                self._capability_facts,
+                scheduler_limit=self.scheduler_config.rate_limit,
             )
+            binding.removers.append(binding.registration)
             binding.events_ok = True
         except (TypeError, ValueError) as err:
             self._fail("core registration", err)
@@ -1234,7 +1235,7 @@ class NetDiagnostics:
             ):
                 self._key_missing(f"key state {getattr(state, 'value', state)}")
                 return
-            key = await async_identifier_key(binding.api)
+            key = await async_identifier_key(binding.api, binding.registration)
             if not isinstance(key, bytes) or len(key) < 16:
                 raise TypeError("module key")
             self._module_key = key

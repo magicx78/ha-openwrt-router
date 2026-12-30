@@ -290,6 +290,8 @@ class _Binding:
     api: Any = None
     removers: list[Callable[[], None]] = field(default_factory=list)
     events_ok: bool = False
+    # remover of the event prefix: the proof the core asks for a module key
+    registration: Callable[[], None] | None = None
     actions_ok: bool = False
 
 
@@ -578,9 +580,10 @@ class RfCenter:
             api = await async_get_configuration_api(self.hass, 1)
             binding = _Binding(core=core, api=api)
             self._binding = binding
-            binding.removers.append(
-                api.register_event_prefix(EVENT_PREFIX, module=RF_MODULE)
+            binding.registration = api.register_event_prefix(
+                EVENT_PREFIX, module=RF_MODULE
             )
+            binding.removers.append(binding.registration)
             binding.events_ok = True
             binding.removers.append(api.subscribe(self._on_core_event))
             self.stage("capability detector", self._register_detector, api)
@@ -637,7 +640,7 @@ class RfCenter:
             ):
                 _LOGGER.debug("WiFi RF: installation key state %s", state)
                 return
-            key = await rf_key_request(api)
+            key = await rf_key_request(api, self._binding.registration)
         except Exception as err:  # noqa: BLE001 - not ready without the key
             _LOGGER.debug("WiFi RF: no module key (%s)", type(err).__name__)
             return

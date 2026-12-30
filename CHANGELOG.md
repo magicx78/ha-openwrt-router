@@ -52,6 +52,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Netz-Ampel: Grün nur noch mit Messung** ([docs/network-light.md](docs/network-light.md)). Ist der Internet-Test an einem
   Anschluss gesperrt und hat dort noch nie geklappt, war die Ampel grün, obwohl nur die Leitung belegt war. Jetzt ist der Sensor
   dann „unbekannt“ und die Lampe aus. Gelb und Rot kommen wie bisher. Eigene Automationen, die dort auf Grün warten, bitte anpassen.
+- **Jedes Modul bekommt nur noch seinen eigenen Schlüssel.** Aus diesem Schlüssel bildet ein Modul die Decknamen für Geräte.
+  Bisher prüfte der Core nur, ob das genannte Modul angemeldet ist, nicht, wer fragt. Jetzt verlangt er den Nachweis der eigenen
+  Anmeldung. Das betraf nur Code innerhalb von Home Assistant, von außen war es nie erreichbar. Für dich ändert sich nichts: Die
+  Schlüssel sind dieselben, alle gespeicherten Daten und Decknamen bleiben gültig
+  ([docs/dev/configuration-api-v1.md](docs/dev/configuration-api-v1.md), Abschnitt 11.5).
 - **Fällt am Hauptrouter die Internet-Leitung aus, bleibt er der Hauptrouter.** „Internet-Nutzung“, „Portfreigaben“, „Adressen im
   Netz“, „Firewall“ und „Mein Internet geht nicht“ verloren ihn bisher in genau diesem Fall, weil sie ihn unter der falschen
   Kennung suchten. Sie benutzen jetzt dieselbe Regel wie die Topologie. Auch nach einem Start von Home Assistant mitten in einem

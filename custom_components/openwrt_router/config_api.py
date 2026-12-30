@@ -1139,11 +1139,15 @@ class ConfigurationManager:
 
     # -- installation key --------------------------------------------------------------
 
-    async def async_get_module_key(self, module: str, purpose: str = "") -> bytes:
+    async def async_get_module_key(
+        self, module: str, purpose: str = "", *, registration: object = None
+    ) -> bytes:
         """HKDF key of a registered module (contract §11.5); never logged.
 
-        ``module`` must own an event prefix registered in this core run;
-        ``core`` is never a module. A lost installation key raises
+        ``module`` must own an event prefix registered in this core run,
+        and ``registration`` must be the remover that registration returned
+        (not called yet): a module gets its own key only, never the key of
+        another module by naming it. ``core`` is never a module. A lost installation key raises
         InstallationKeyLostError (nothing is substituted); while it is
         ``uninitialised`` the first use creates it, exactly as for the
         provider (logged, ``keys_created``).
@@ -1166,6 +1170,11 @@ class ConfigurationManager:
             raise refuse(
                 "module_not_registered",
                 "Only a module that registered its event prefix gets a key",
+            )
+        if not self.audit.owns_registration(module, registration):
+            raise refuse(
+                "module_not_owner",
+                "A module key goes only to the module's own registration",
             )
         try:
             derive_module_key(b"\x00" * 16, module, purpose)  # validates purpose
@@ -2923,9 +2932,17 @@ class ConfigurationApi:
         """32-byte installation key; InstallationKeyLostError while LOST."""
         return await self._m.versions.async_get_installation_key()
 
-    async def async_get_module_key(self, module: str, purpose: str = "") -> bytes:
-        """32-byte HKDF key of ``module`` for ``purpose`` (contract §11.5)."""
-        return await self._m.async_get_module_key(module, purpose)
+    async def async_get_module_key(
+        self, module: str, purpose: str = "", *, registration: object = None
+    ) -> bytes:
+        """32-byte HKDF key of ``module`` for ``purpose`` (contract §11.5).
+
+        ``registration`` is the remover ``register_event_prefix`` returned
+        for ``module``; without it the call is refused (``module_not_owner``).
+        """
+        return await self._m.async_get_module_key(
+            module, purpose, registration=registration
+        )
 
     async def async_request_installation_key_reset(
         self, *, actor: Actor
@@ -3268,7 +3285,11 @@ class ConfigurationApi:
         return self._m.audit.subscribe(listener)
 
     def register_event_prefix(self, prefix: str, *, module: str) -> Callable[[], None]:
-        """Allow a module's own event types below ``prefix``; returns a remover."""
+        """Allow a module's own event types below ``prefix``; returns a remover.
+
+        Keep the remover: it is also what ``async_get_module_key`` asks for
+        as ``registration``.
+        """
         return self._m.audit.register_event_prefix(prefix, module=module)
 
     def register_audit_mandatory_types(

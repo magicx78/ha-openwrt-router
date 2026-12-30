@@ -589,7 +589,9 @@ class _ModuleKeys:
         self.installation_key = installation_key
         self.calls: list[tuple[str, str]] = []
 
-    async def async_get_module_key(self, module: str, purpose: str = "") -> bytes:
+    async def async_get_module_key(
+        self, module: str, purpose: str = "", *, registration: object = None
+    ) -> bytes:
         self.calls.append((module, purpose))
         if self.installation_key is None:
             raise InstallationKeyLostError("lost")
@@ -621,7 +623,13 @@ class TestModuleKey:
 
     def test_the_core_offers_this_call(self):
         params = inspect.signature(ConfigurationApiProtocol.async_get_module_key)
-        assert list(params.parameters) == ["self", "module", "purpose"]
+        assert list(params.parameters) == [
+            "self",
+            "module",
+            "purpose",
+            "registration",
+        ]
+        assert params.parameters["registration"].kind is inspect.Parameter.KEYWORD_ONLY
 
 
 # ---------------------------------------------------------------------------

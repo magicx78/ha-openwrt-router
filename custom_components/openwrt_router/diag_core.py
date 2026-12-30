@@ -905,13 +905,19 @@ def error_for_refusal(
 # =============================================================================
 
 
-async def async_identifier_key(api: Any) -> bytes:
+async def async_identifier_key(api: Any, registration: object = None) -> bytes:
     """The module key for identifier pseudonyms (``api.async_get_module_key``).
 
-    Needs the module's event prefix registered first (core rule); never log
+    Needs the module's event prefix registered first, and ``registration``:
+    what :func:`register_event_prefix` or :func:`register_with_core` returned
+    (core rule: a key only against the module's own registration); never log
     or store the key.
     """
-    return await api.async_get_module_key(MODULE, purpose=IDENTIFIER_KEY_PURPOSE)
+    return await api.async_get_module_key(
+        MODULE,
+        purpose=IDENTIFIER_KEY_PURPOSE,
+        registration=getattr(registration, "registration", registration),
+    )
 
 
 def pseudonymise_address(value: Any, key: bytes) -> str:
@@ -1058,6 +1064,8 @@ def register_event_prefix(target: Any) -> Callable[[], None]:
         remove_types()
         remove_prefix()
 
+    # the core's own remover of the prefix: the proof for the module key
+    remove.registration = remove_prefix  # type: ignore[attr-defined]
     return remove
 
 
@@ -1511,4 +1519,5 @@ def register_with_core(
         remove_detector()
         remove_events()
 
+    remove.registration = getattr(remove_events, "registration", remove_events)  # type: ignore[attr-defined]
     return remove

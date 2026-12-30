@@ -94,13 +94,15 @@ async def test_module_key_needs_prefix(disks, tmp_path):
     with pytest.raises(ConfigApiError) as err:
         await env.api.async_get_module_key("security_center")
     assert err.value.details["reason"] == "module_not_registered"
-    env.api.register_event_prefix("security_center.", module="security_center")
-    key = await env.api.async_get_module_key("security_center")
+    reg = env.api.register_event_prefix("security_center.", module="security_center")
+    key = await env.api.async_get_module_key("security_center", registration=reg)
     assert len(key) == 32
     installation = await env.api.async_get_installation_key()
     assert key == derive_module_key(installation, "security_center")
     assert key != installation
-    other = await env.api.async_get_module_key("security_center", "pseudonyms")
+    other = await env.api.async_get_module_key(
+        "security_center", "pseudonyms", registration=reg
+    )
     assert other == derive_module_key(installation, "security_center", "pseudonyms")
     # another module's key is refused until that module registered itself
     with pytest.raises(ConfigApiError) as err:
@@ -111,7 +113,7 @@ async def test_module_key_needs_prefix(disks, tmp_path):
             await env.api.async_get_module_key(bad)  # type: ignore[arg-type]
         assert err.value.details["reason"] in ("invalid_module", "reserved_module")
     with pytest.raises(ConfigApiError) as err:
-        await env.api.async_get_module_key("security_center", "../x")
+        await env.api.async_get_module_key("security_center", "../x", registration=reg)
     assert err.value.details["reason"] == "invalid_purpose"
     stats = core_of(env.hass).manager.stats
     assert stats["module_keys_issued"] == 2
@@ -121,11 +123,12 @@ async def test_module_key_needs_prefix(disks, tmp_path):
 
 async def test_module_key_stable(disks, tmp_path):
     env = await start_env(disks, tmp_path)
-    env.api.register_event_prefix("security_center.", module="security_center")
-    first = await env.api.async_get_module_key("security_center")
+    reg = env.api.register_event_prefix("security_center.", module="security_center")
+    first = await env.api.async_get_module_key("security_center", registration=reg)
     env = await restart(env)
-    env.api.register_event_prefix("security_center.", module="security_center")
-    assert await env.api.async_get_module_key("security_center") == first
+    reg = env.api.register_event_prefix("security_center.", module="security_center")
+    again = await env.api.async_get_module_key("security_center", registration=reg)
+    assert again == first
     await stop_env(env)
 
 
@@ -136,9 +139,9 @@ async def test_module_key_lost(disks, tmp_path):
     disks[INSTALLATION_KEY_STORE_KEY].data = None
     with patch.object(version_store_module, "async_raise_issue"):
         env = await restart(env)
-    env.api.register_event_prefix("security_center.", module="security_center")
+    reg = env.api.register_event_prefix("security_center.", module="security_center")
     with pytest.raises(InstallationKeyLostError):
-        await env.api.async_get_module_key("security_center")
+        await env.api.async_get_module_key("security_center", registration=reg)
     assert disks[INSTALLATION_KEY_STORE_KEY].data is None  # nothing substituted
     await stop_env(env)
 
@@ -146,8 +149,8 @@ async def test_module_key_lost(disks, tmp_path):
 async def test_module_key_not_leaked(disks, tmp_path, caplog):
     caplog.set_level(logging.DEBUG)
     env = await start_env(disks, tmp_path)
-    env.api.register_event_prefix("security_center.", module="security_center")
-    key = await env.api.async_get_module_key("security_center")
+    reg = env.api.register_event_prefix("security_center.", module="security_center")
+    key = await env.api.async_get_module_key("security_center", registration=reg)
     core = core_of(env.hass)
     texts = [
         caplog.text,

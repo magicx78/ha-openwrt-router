@@ -1160,7 +1160,7 @@ marker = {"secret": digest(f"{config}/{section}/{option}/{value}")}
 
 ### 11.5 Modul-Schlüssel (ab Folgeauftrag B1)
 
-`await api.async_get_module_key(module, purpose="") -> bytes` liefert 32 Bytes, abgeleitet
+`await api.async_get_module_key(module, purpose="", *, registration) -> bytes` liefert 32 Bytes, abgeleitet
 aus dem Installations-Schlüssel mit HKDF-SHA256 (RFC 5869, nur `hmac`/`hashlib`):
 
 | Teil | Wert |
@@ -1174,11 +1174,23 @@ aus dem Installations-Schlüssel mit HKDF-SHA256 (RFC 5869, nur `hmac`/`hashlib`
   (`register_event_prefix`), bekommt einen Schlüssel, und nur seinen eigenen (der Name ist
   Teil der Ableitung). `core` ist kein Modul (`reserved_module`). Fehler sind
   `ConfigApiError` mit `reason` `invalid_module` / `reserved_module` /
-  `module_not_registered` / `invalid_purpose`; gezählt in `module_keys_refused`, Ausgaben in
-  `module_keys_issued`. In einem Python-Prozess ist das eine Namensprüfung, keine Isolation:
-  wer Code im selben Prozess hat, kann jeden Namen angeben. Modul-Schlüssel trennen Module
-  also gegen Versehen (falscher Name, vertauschter Zweck), nicht gegen feindlichen Code im
-  selben Prozess (Review L3 von PR #56).
+  `module_not_registered` / `module_not_owner` / `invalid_purpose`; gezählt in
+  `module_keys_refused`, Ausgaben in `module_keys_issued`.
+- **Nachweis der Anmeldung (`registration`, Pflicht):** die Funktion, die
+  `register_event_prefix(prefix, module=…)` zurückgibt. Das Modul hebt sie ohnehin zum Abmelden
+  auf und reicht sie beim Schlüssel mit:
+
+  ```python
+  unregister = api.register_event_prefix("wifi_rf.", module="wifi_rf")
+  key = await api.async_get_module_key("wifi_rf", "pseudonym", registration=unregister)
+  ```
+
+  Ohne Nachweis, mit dem Nachweis eines anderen Moduls, nach dem Abmelden (Aufruf der
+  Funktion) oder mit einem Nachweis aus einem früheren Core-Lauf: `module_not_owner`. Meldet
+  sich ein Modul zweimal an, gelten beide Nachweise, jeder bis zu seinem Abmelden
+  (`AuditLog.owns_registration`). Der Name allein genügt also nicht mehr. Gegen absichtlich
+  feindlichen Code im selben Python-Prozess schützt auch das nicht (Review L3 von PR #56); es
+  trennt Module gegen Versehen und gegen Code, der nur das gemeinsame `api`-Objekt hält.
 - `purpose`: höchstens 64 Zeichen `[a-z0-9_.:-]`, ohne `..`. Andere Zwecke ⇒ unabhängige
   Schlüssel.
 - `lost` ⇒ `InstallationKeyLostError`, kein Ersatz. `uninitialised` ⇒ die erste Nutzung legt

@@ -157,8 +157,7 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist. Was als Näc
       Konfigurationsänderungen nur als Anzahl und Referenz; mehr Marken mit demselben
       Zeitstempel als `limit` werden abgeschnitten; Konfigurationsversionen höchstens 500
       und ohne `until` (ältere dann `cut: unreachable`); das Zeitbudget unterbricht die
-      synchronen Lesefunktionen der Module nicht; Modulschlüssel des Core nur nach Namen
-      vergeben (Plan: `docs/plans/2026-12-30-modulschluessel-bindung.md`). (Network Time Machine)
+      synchronen Lesefunktionen der Module nicht. (Network Time Machine)
 - **Bekannte Grenzen von 1.51.0:** solange die Time Machine aus ist, wird nichts gekürzt;
       offene Intervalle werden nicht nach 14 Tagen gekürzt; mehr ins Fenster reichende
       Intervalle als `limit` werden abgeschnitten; „Client vergessen“ nur im eigenen Verlauf;

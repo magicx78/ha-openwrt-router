@@ -489,15 +489,26 @@ def test_admin_output_shows_change_pseudonyms() -> None:
 
 
 async def test_identifier_key_comes_from_the_core() -> None:
-    asked: list[tuple[str, str]] = []
+    asked: list[tuple[str, str, object]] = []
 
     class FakeApi:
-        async def async_get_module_key(self, module: str, purpose: str = "") -> bytes:
-            asked.append((module, purpose))
+        async def async_get_module_key(
+            self, module: str, purpose: str = "", *, registration: object = None
+        ) -> bytes:
+            asked.append((module, purpose, registration))
             return KEY
 
-    assert await diag_core.async_identifier_key(FakeApi()) == KEY
-    assert asked == [("net_diagnostics", diag_core.IDENTIFIER_KEY_PURPOSE)]
+    def proof() -> None:
+        """Stands in for the core's remover of the prefix."""
+
+    def combined() -> None:
+        """What register_with_core returns: carries the core's remover."""
+
+    combined.registration = proof  # type: ignore[attr-defined]
+    assert await diag_core.async_identifier_key(FakeApi(), proof) == KEY
+    assert await diag_core.async_identifier_key(FakeApi(), combined) == KEY
+    wanted = ("net_diagnostics", diag_core.IDENTIFIER_KEY_PURPOSE, proof)
+    assert asked == [wanted, wanted]
 
 
 def test_correlation_id_is_checked() -> None:

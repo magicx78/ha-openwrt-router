@@ -1,6 +1,7 @@
 # Modulschlüssel an die Registrierung binden
 
-Stand: 2026-12-30 · Plan aus dem Code-Audit (P1), noch nicht gebaut · Belegt in `tests/test_core_module_key_caller.py`
+Stand: 2026-12-30 · Plan aus dem Code-Audit (P1), **gebaut** (Ergebnis am Ende) · Belegt in
+`tests/test_core_module_key_caller.py` und `tests/test_module_key_binding.py`
 
 ## Befund
 
@@ -65,3 +66,16 @@ Alle drei Schritte gehören in **einen** Pull-Request mit drei Commits, damit ni
 - Danach die volle Testreihe. Ein echter Router ist dafür nicht nötig.
 
 Aufwand: im Core klein, der größte Teil ist das Umstellen und Prüfen der sieben Module.
+
+## Ergebnis (2026-12-30)
+
+Gebaut wie geplant, in einem Schritt mit Pflicht. Der Text oben beschreibt den Stand davor.
+
+- **Core:** `AuditLog` merkt sich je Anmeldung die Abmelde-Funktion und das Modul (`owns_registration`).
+  `async_get_module_key(module, purpose, *, registration)` lehnt ohne passenden Nachweis mit `module_not_owner` ab.
+- **Sieben Module** reichen ihren Nachweis mit. Bei der Netzwerkdiagnose trägt die zusammengesetzte Abmelde-Funktion von
+  `register_with_core` den Nachweis des Cores als `registration`, bei WiFi RF nimmt `rf_key_request(api, registration)` ihn an.
+- **Abweichung vom Plan:** Meldet sich ein Modul zweimal an, bevor es die erste Anmeldung löst, gelten beide Nachweise, jeder
+  bis zu seinem eigenen Abmelden. Sonst könnte ein Neuladen ein laufendes Modul aussperren.
+- **Geprüft:** Jedes der sieben Module bekommt am echten Core genau den Schlüssel, den `derive_module_key` schon vorher ergab.
+  Ohne die Umstellung der Module scheitern diese sieben Tests. Kein Speicherformat geändert, kein Router nötig.

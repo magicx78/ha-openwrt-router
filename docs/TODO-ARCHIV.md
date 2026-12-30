@@ -29,7 +29,10 @@ Geprüft mit nachgestellten Routern, nicht an der echten Anlage.
 - [x] Internet-Nutzung: echte Tageslänge bei der Zeitumstellung.
 - [x] Testdoppel für `reset_ssh_fallback_flag` und Hintergrundaufgaben berichtigt, keine Warnung unterdrückt.
 - [x] Netz-Ampel: ohne gemessenes Internet keine Farbe (Entscheidung des Nutzers, `docs/plans/2026-12-30-netz-ampel-gruen.md`).
-- **Geplant:** Bindung der Modulschlüssel, steht in TODO.md.
+- [x] Modulschlüssel an die Registrierung gebunden (P1): Der Core gibt einen Schlüssel nur noch gegen den Nachweis der eigenen
+  Anmeldung heraus (`registration`), sonst Ablehnung `module_not_owner`. Alle sieben Module umgestellt, die Schlüssel und damit
+  die Pseudonyme sind dieselben wie vorher (`tests/test_core_module_key_caller.py`, `tests/test_module_key_binding.py`).
+  Plan mit Ergebnis: `docs/plans/2026-12-30-modulschluessel-bindung.md`.
 
 ### Bedienung für Laien und Fachleute (ab 2026-12-30, docs/plans/enterprise-product-audit.md, Abschnitt 9)
 
