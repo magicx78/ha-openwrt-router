@@ -224,13 +224,13 @@ _ddns = "ddns-scripts"
 _QUOTED_RE = re.compile(r"'[^']*'|\"[^\"]*\"")
 _USER_RE = re.compile(
     r"\b(user(?:name)?|login|account|identity|peer name|name)\b(\s*[=:]?\s*)"
-    r"(?![\[\]]|(?:from|for|by)\b)[^\s,;)]+",
+    r"(?![\[\]]|(?:from|for|by)(?:\s|$))[^\s,;)]+",
     re.IGNORECASE,
 )
 # "Failed password for hunter2 from …" of a program nobody listed
 _LOGIN_RE = re.compile(
-    r"\b((?:password|publickey|user|login|attempt|auth\w{0,12}(?: failure)?) "
-    r"(?:for|by|from) (?:(?:invalid )?user )?)(?!\[|\d{1,3}(?:\.\d{1,3}){3})[^\s,;)]+",
+    r"\b((?:password|publickey|user|login|attempt|auth\w{0,12}(?: fail\w{1,5})?|account) "
+    r"(?:for|by|from) (?:(?:invalid )?user )?)(?!\[Name\]|\d{1,3}(?:\.\d{1,3}){3}(?![^\s:,;)]))[^\s,;)]+",
     re.IGNORECASE,
 )
 _MAIL_RE = re.compile(r"[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63})+")

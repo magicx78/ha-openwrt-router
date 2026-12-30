@@ -703,6 +703,15 @@ async def test_a_program_name_is_no_way_to_talk_to_the_ai(filled) -> None:
     )
 
 
+def test_every_reason_of_the_log_parser_may_leave() -> None:
+    from custom_components.openwrt_router import log_parser
+
+    reasons = [v for k, v in vars(log_parser).items() if k.startswith("REASON_")]
+    assert len(reasons) > 5
+    for reason in reasons:
+        assert llm_log._plain_detail("reason", reason) == reason
+
+
 async def test_summary_counts_and_names_gaps(filled) -> None:
     body, _ = await ask(filled, "log_summary", {"router": "AP Hall"})
     [item] = body["items"]

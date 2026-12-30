@@ -250,7 +250,10 @@ _IFACE_RE: Final = re.compile(
 _FIELD_WORDS: Final = frozenset(
     {
         *("bad_password", "unknown_user", "password", "pubkey"),
-        *("tcp", "udp", "icmp", "icmpv6", "igmp", "esp", "gre", "in", "out"),
+        *("tcp", "udp", "icmp", "icmpv6", "igmp", "esp", "gre", "in", "out", "forward"),
+        # the REASON_* of log_parser
+        *("inactivity", "local_request", "prune", "timeout", "invalid_mic"),
+        *("failed", "psk", "max_sta", "blocked", "missing_acks"),
     }
 )
 
