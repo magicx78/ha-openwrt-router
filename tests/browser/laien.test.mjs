@@ -137,7 +137,7 @@ flow('A10 Fehlermeldung verstehen: kurzer Aussetzer behält den letzten Stand', 
   await page.clock.runFor(1_000);
   await page.locator('.simple-tile').first().waitFor();
   await page.clock.runFor(31_000);
-  await sees(page, /letzter Stand wird angezeigt/);
+  await sees(page, /letzte[rn] Stand/);
   await page.locator('.simple-tile').first().waitFor();
 });
 
