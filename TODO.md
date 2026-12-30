@@ -32,6 +32,10 @@ Nutzers, in einem eigenen Pull-Request:
 
 Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe braucht.
 
+- [ ] **Bedienung mit einer Person ohne Vorwissen prüfen:** Sie löst die Aufgaben A1 bis A10 am echten Panel, ohne Hilfe.
+  Dazu einmal am echten Handy und mit einem Bildschirmleser durch „Einfach“ und „Experte“ gehen. Beides ist bisher nur
+  gemessen und im Test-Browser geprüft, siehe [Abschlussbericht](docs/plans/enterprise-product-audit-abschluss.md).
+  (Bedienung für Laien und Fachleute)
 - [ ] **Rundgang an einem Ort ohne WLAN prüfen** (Karte „Router richtig aufstellen“): Am 2026-12-28 brach die Messung an
   einer Stelle mit sehr schwachem WLAN ab. Jetzt soll dort „Kein stabiles WLAN“ stehen, und der Rundgang nach einem Wechsel
   der App weitergehen. Bisher nur mit simulierten Routern geprüft. Dazu: Passt „schwach“ zu dem, was man im Raum merkt?

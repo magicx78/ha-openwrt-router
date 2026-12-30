@@ -30,10 +30,10 @@ waren; was sich seitdem geändert hat, steht hier.
 | 9 | Handy: Fußleiste und Filter zum Aufklappen, kleinste Schrift 11 px | 355 | echtes Handy |
 | 10 | Sortieren in Clients, Geräte, Stabilität; CSV für Clients, Geräte, Alarme | 355 | CSV in Excel, Speichern in der App |
 | 11 | Seite zur WLAN-Funkanalyse, TODO-Liste gebündelt | 347 | – |
-| 12 | 21 Abläufe im echten Browser, neuer Lauf „browser“ in GitHub | 351, 355 | was nur an Geräten geht |
+| 12 | 21 Abläufe, davon 20 im echten Browser, neuer Lauf „browser“ in GitHub | 351, 355 | was nur an Geräten geht |
 | 13 | Dieser Bericht | – | – |
 
-Jeder Pull-Request wurde vor dem Merge von einer zweiten, unabhängigen Durchsicht geprüft, und die CI war grün.
+Für jeden Pull-Request war vor dem Merge eine zweite, unabhängige Durchsicht vereinbart, und die CI war jeweils grün.
 
 ## 3. Gemessen: vorher und nachher
 
@@ -78,7 +78,7 @@ Unverändert, jeder Riegel öffnet erst nach einer Prüfung am echten Router und
 
 ## 6. Die nächsten Aufgaben
 
-1. **Eine Person ohne Vorwissen** die acht Aufgaben aus dem zweiten Papier (Abschnitt „Aufgaben für Laien“) am echten Panel
+1. **Eine Person ohne Vorwissen** die Aufgaben A1 bis A10 aus dem zweiten Papier (Abschnitt 5, „Für Laien“) am echten Panel
    machen lassen. Das ersetzt kein Test.
 2. **Am echten Handy und mit einem Bildschirmleser** durch „Einfach“ und „Experte“ gehen.
 3. **Rest von Schritt 6:** die übrigen Karten an `useActionState` anschließen, die Zeitgrenze für die sieben Tabs mit eigenem
