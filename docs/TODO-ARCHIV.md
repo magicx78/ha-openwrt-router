@@ -17,6 +17,11 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
   vier Wochen, Abnahme der Selbstheilung.
 - [x] Eigene Seite für die WLAN-Funkanalyse: [docs/wifi-rf.md](wifi-rf.md).
 
+### Bedienung für Laien und Fachleute (ab 2026-12-30, docs/plans/enterprise-product-audit.md, Abschnitt 9)
+
+- [x] Schritt 2: Hinweis „Anmeldedienst antwortet nicht“ in Alltagssprache, Befehle für `apk` und `opkg` getrennt, aus derselben
+  Quelle wie im Startassistenten (`setup_guide.install_commands`). Geprüft mit Tests, nicht an einem echten Router.
+
 ### Einrichtung von ap8 über „Entdeckt“ (2026-12-30, docs/plans/2026-12-30-ap8-einrichtung-befunde.md)
 
 - [x] Router über die gefundene Karte eingetragen, mit „Rechte einrichten“. Der Ablauf war fehlerfrei, die Befunde stehen im Plan.

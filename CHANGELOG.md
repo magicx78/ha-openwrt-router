@@ -9,6 +9,12 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Eigene Seite zur WLAN-Funkanalyse:** wann sie sich lohnt, was die Werte bedeuten und was sie den Router kostet
   ([docs/wifi-rf.md](docs/wifi-rf.md)).
 
+### Fixed
+
+- **Einrichtung: Hinweis, wenn der Anmeldedienst des Routers nicht antwortet** ([docs/setup-guide.md](docs/setup-guide.md)). Er
+  nannte nur einen Befehl, den es ab OpenWrt 25.12 nicht mehr gibt. Jetzt steht zuerst da, was los ist und dass meist ein
+  Neustart reicht. Die Befehle folgen darunter, für neue und für ältere Versionen getrennt.
+
 ## [1.85.0] - 2026-12-30
 
 ### Added
