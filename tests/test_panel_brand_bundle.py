@@ -210,6 +210,8 @@ BUNDLE_VERSIONS = {
     "a577619f29cf346f08f762caf1587cc4bf3ea0fc91a9fefb4d8a2cc37e059ee9": "20261229-walk-1",
     # Lists of the expert view work from the keyboard
     "d2cf4ac668aab9794ff48b7f8dda6b62b061585062a4620a18b6fe06a48b5894": "20261230-keys-1",
+    # one wording for failed requests (plainError.ts), no raw error when the panel loads
+    "26518977b91b540b71903c937d55af767af69dbe1e370c0b945281ef10882fd6": "20261230-plainerror-3",
 }
 
 CDN_HOSTS = (

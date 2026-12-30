@@ -19,6 +19,10 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
 
 ### Bedienung für Laien und Fachleute (ab 2026-12-30, docs/plans/enterprise-product-audit.md, Abschnitt 9)
 
+- [x] Plan: Bestandsaufnahme aller Funktionen und Durchsicht beider Ansichten, 33 Befunde, 14 Schritte.
+- [x] Schritt 0: Mess-Skript `scripts/ux_audit.cjs` (191 Messungen in fünf Größen).
+- [x] Schritt 1: ein gemeinsamer Baustein für Fehlertexte (`brand/plainError.ts`), kein Code mehr im Satz beim Laden des Panels
+  und in „Diagnose“ und „Stabilität“.
 - [x] Schritt 2: Hinweis „Anmeldedienst antwortet nicht“ in Alltagssprache, Befehle für `apk` und `opkg` getrennt, aus derselben
   Quelle wie im Startassistenten (`setup_guide.install_commands`). Geprüft mit Tests, nicht an einem echten Router.
 

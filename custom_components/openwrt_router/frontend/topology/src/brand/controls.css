@@ -290,3 +290,18 @@
 .owl-scope button.row-open__btn:focus-visible { outline: none; }
 .owl-scope .row-open__btn:focus-visible::after { outline: 2px solid var(--acid); outline-offset: -2px; }
 .owl-scope .row-open :is(.cfg-rrow__own, .cfg-rrow__actions) { position: relative; z-index: 1; }
+
+/* ── A failed request: plain words, the code on request (plainError.ts) ──── */
+.owl-scope .error-note {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--pink);
+  border-radius: var(--radius-xs);
+  background: rgba(var(--rgb-ink), 0.05);
+  color: var(--text-strong);
+  font-size: 14px; line-height: 1.4;
+}
+.owl-scope .error-note__text { flex: 1 1 220px; }
+.owl-scope .tech-detail { flex: 1 1 100%; margin-top: 4px; color: var(--text-secondary); font-size: 12px; }
+.owl-scope .tech-detail > summary { cursor: pointer; min-height: 24px; }
+.owl-scope .tech-detail > code { display: block; margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
