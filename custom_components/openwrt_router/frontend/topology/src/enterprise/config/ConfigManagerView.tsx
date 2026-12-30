@@ -110,10 +110,10 @@ function ChangesCell({ api, r, readOnly, onOpen, onChanged }: {
   return (
     <>
       <span className={tone}>{driftText(d)}</span>
-      {open && isOwnDrift(d) && <span title={OWN_TITLE}><Badge tone="info">Von dir geändert</Badge></span>}
-      {/* The row opens the router; a press on a button here must not. */}
+      {open && isOwnDrift(d) && <span className="cfg-rrow__own" title={OWN_TITLE}><Badge tone="info">Von dir geändert</Badge></span>}
+      {/* The name's button covers the row (row-open); what is here stays on top. */}
       {open && (
-        <span className="cfg-rrow__actions" onClick={e => e.stopPropagation()}>
+        <span className="cfg-rrow__actions">
           {busy ? <Spinner text="Wird übernommen …" /> : (
             <>
               {canAcceptInRow(r) && !readOnly && (
@@ -151,9 +151,9 @@ function RouterList({ api, routers, now, readOnly, onOpen, onChanged }: {
         const st = backupViewState(r);
         const risk = routerRisk(r, now);
         return (
-          <div key={r.routerId} role="row" className={`cfg-rrow cfg-rrow--open cfg-rrow--${st}`} onClick={() => onOpen(r.routerId)}>
+          <div key={r.routerId} role="row" className={`cfg-rrow cfg-rrow--open cfg-rrow--${st} row-open`}>
             <span role="cell">
-              <button type="button" className="cfg-rrow__name" onClick={e => { e.stopPropagation(); onOpen(r.routerId); }}>{r.name}</button>
+              <button type="button" className="cfg-rrow__name row-open__btn" onClick={() => onOpen(r.routerId)}>{r.name}</button>
             </span>
             <span role="cell">
               {st === 'running' ? <Spinner text="Backup läuft" /> : <Badge tone={STATE_TONE[st]}>{ROUTER_STATE_LABEL[st]}</Badge>}

@@ -1,6 +1,7 @@
 /** wifiPassModel.ts — wording and rules of the Wi-Fi password change (no React). */
 
 import { TopologyFetchError } from '../api';
+import { plainErrorText } from '../brand/plainError';
 import { countLabel } from '../utils/format';
 import type { PasswordRun, RunDevice, RunPhase, RunRouter, Same } from './wifiPassApi';
 
@@ -141,5 +142,5 @@ const REFUSED: Record<string, string> = {
 
 export function errorText(err: unknown): string {
   const known = err instanceof TopologyFetchError && err.code ? REFUSED[err.code] : undefined;
-  return known ?? 'Das hat nicht geklappt. Versuche es in einer Minute noch einmal.';
+  return known ?? plainErrorText(err);
 }

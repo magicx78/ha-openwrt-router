@@ -185,6 +185,7 @@ export function RouterCard({
         tabIndex={0}
         // not role="button": the head can hold the problem button, and a
         // button must not contain another one; Enter is announced instead
+        role="group"
         aria-keyshortcuts="Enter"
         aria-label={headLabel(card.name, !!onDragStart)}
       >

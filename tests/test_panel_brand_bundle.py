@@ -208,6 +208,16 @@ BUNDLE_VERSIONS = {
     "e5e11cbe6f2793f27e6e6c525929dd3a85a3997271fbbe736b455cce4c22f938": "20261229-tempo-2",
     # with the exact reason for a capped security rating (1.83.0)
     "a577619f29cf346f08f762caf1587cc4bf3ea0fc91a9fefb4d8a2cc37e059ee9": "20261229-walk-1",
+    # Lists of the expert view work from the keyboard
+    "d2cf4ac668aab9794ff48b7f8dda6b62b061585062a4620a18b6fe06a48b5894": "20261230-keys-1",
+    # one wording for failed requests (plainError.ts), no raw error when the panel loads
+    "26518977b91b540b71903c937d55af767af69dbe1e370c0b945281ef10882fd6": "20261230-plainerror-3",
+    # Einfach: WLAN, Aufgaben, Sprung zu Experte, Fachwörter
+    "9cba4354c707d3b78fb4ceb95ea7f242baca5dfc07543242b3cb2a67bb219caf": "20261230-simple-1",
+    # Schritte 9 und 10: Handy, Sortieren, CSV
+    "8a395c85be92f8574a255f81d3ccb5e1174949f1df1a135e08e118f9ffdfb3dd": "20261230-phone-2",
+    # one vocabulary for running actions, reads give up after 90 s
+    "be856fa03f7d6a891a320a64282b766d592053c2dc16a56fcb0659f124352535": "20261230-action-1",
 }
 
 CDN_HOSTS = (

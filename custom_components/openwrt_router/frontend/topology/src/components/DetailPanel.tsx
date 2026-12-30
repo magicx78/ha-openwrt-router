@@ -7,7 +7,7 @@
 
 import { openMoreInfo, trackerOf } from '../utils/haLink';
 import { serverText } from '../utils/serverText';
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Gateway, AccessPoint, Client, NodeStatus, DdnsService, SsidInfo, PortStat, PortDevice, VlanInfo, RouterEvent, CpuHistoryPoint, LldpUplink, UplinkType, ConnectionType } from '../types';
 import { IconX } from './Icons';
 import { StatusDot, statusLabel } from './StatusDot';
@@ -50,8 +50,54 @@ interface Props {
 }
 
 export function DetailPanel({ entity, onClose, actions, accessPoints = [] }: Props) {
+  const panel = useRef<HTMLDivElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const shown = entity ? `${entity.type}:${entity.type === 'port' ? `${entity.routerName}/${entity.data.name}` : entity.data.id}` : null;
+  // Opened from the keyboard, the panel takes the focus and gives it back on
+  // closing. A click or tap leaves the focus alone. The last input decides, not
+  // the focused element: a row that also changes the tab is gone by then.
+  const byKey = useRef(false);
+  const tookFocus = useRef(false);
+  useEffect(() => {
+    const root = panel.current?.getRootNode();
+    if (!root) return;
+    const onKey = (e: Event) => { byKey.current = [' ', 'Enter'].includes((e as KeyboardEvent).key); };
+    const onPointer = () => { byKey.current = false; };
+    root.addEventListener('keydown', onKey, true);
+    root.addEventListener('pointerdown', onPointer, true);
+    return () => {
+      root.removeEventListener('keydown', onKey, true);
+      root.removeEventListener('pointerdown', onPointer, true);
+    };
+  }, []);
+  useEffect(() => {
+    const root = panel.current?.getRootNode() as ShadowRoot | Document | undefined;
+    const active = (root?.activeElement ?? null) as HTMLElement | null;
+    if (panel.current?.contains(active) && shown !== null) return;
+    if (shown !== null) {
+      tookFocus.current = byKey.current && !active?.matches('input, select, textarea');
+      opener.current = tookFocus.current ? active : null;
+      // preventScroll: the panel is still outside on the right, the page would jump there
+      if (tookFocus.current) close.current?.focus({ preventScroll: true });
+      return;
+    }
+    if (!tookFocus.current || (active && !panel.current?.contains(active))) return;
+    tookFocus.current = false;
+    const back = opener.current?.isConnected ? opener.current : root?.querySelector<HTMLElement>('.sidebar-item.active');
+    opener.current = null;
+    back?.focus();
+  }, [shown]);
+
   return (
-    <div className={`detail-panel ${entity ? 'open' : ''}`}>
+    <div
+      ref={panel}
+      className={`detail-panel ${entity ? 'open' : ''}`}
+      onKeyDown={e => {
+        // Escape in a form belongs to the form: a typed note must not get lost
+        if (e.key === 'Escape' && !(e.target as HTMLElement).closest('input, select, textarea, .record-form')) { e.stopPropagation(); onClose(); }
+      }}
+    >
       <div className="detail-panel__handle" aria-hidden="true" />
       <div className="detail-panel__header">
         <span className="detail-panel__title">
@@ -61,7 +107,7 @@ export function DetailPanel({ entity, onClose, actions, accessPoints = [] }: Pro
           {entity?.type === 'port'    && `Port ${shortName(entity.data.name)}`}
           {!entity && 'Details'}
         </span>
-        <button className="detail-panel__close" onClick={onClose}>
+        <button ref={close} className="detail-panel__close" aria-label="Schließen" onClick={onClose}>
           <IconX size={13} />
         </button>
       </div>
@@ -245,7 +291,7 @@ function DdnsRow({ svc }: { svc: DdnsService }) {
         </div>
       )}
       {svc.service_name && (
-        <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 1 }}>
+        <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>
           {svc.service_name}
         </div>
       )}
@@ -637,12 +683,12 @@ function SsidList({ ssids }: { ssids: SsidInfo[] }) {
           </span>
           <span style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
             {s.band && (
-              <span style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, background: 'var(--blue-dim)', color: 'var(--teal)' }}>
+              <span style={{ fontSize: 11, padding: '1px 5px', borderRadius: 4, background: 'var(--blue-dim)', color: 'var(--teal)' }}>
                 {s.band}
               </span>
             )}
             {s.channel && (
-              <span style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, background: 'rgba(var(--rgb-ink), 0.07)', color: 'var(--text-secondary)' }}>
+              <span style={{ fontSize: 11, padding: '1px 5px', borderRadius: 4, background: 'rgba(var(--rgb-ink), 0.07)', color: 'var(--text-secondary)' }}>
                 ch{s.channel}
               </span>
             )}
@@ -702,19 +748,19 @@ function PortList({ ports, accessPoints }: { ports: PortStat[]; accessPoints: Ac
               {p.name.toUpperCase()}
             </span>
             {p.up && p.speed_mbps != null && (
-              <span style={{ fontSize: 10.5, color: 'var(--green)', fontWeight: 500 }}>
+              <span style={{ fontSize: 11, color: 'var(--green)', fontWeight: 500 }}>
                 {p.speed_mbps >= 1000 ? `${p.speed_mbps / 1000}G` : `${p.speed_mbps}M`}
               </span>
             )}
             {!p.up && (
-              <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>no link</span>
+              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>no link</span>
             )}
           </div>
           {(p.vlanIds ?? []).length > 0 && (
             <div style={{ display: 'flex', gap: 4, paddingLeft: 16 }}>
               {p.vlanIds!.map(id => (
                 <span key={id} style={{
-                  fontSize: 10, padding: '0 5px', borderRadius: 3,
+                  fontSize: 11, padding: '0 5px', borderRadius: 3,
                   background: `color-mix(in srgb, ${vlanColor(id)} 13%, transparent)`,
                   color: vlanColor(id),
                   border: `1px solid color-mix(in srgb, ${vlanColor(id)} 33%, transparent)`,
@@ -725,7 +771,7 @@ function PortList({ ports, accessPoints }: { ports: PortStat[]; accessPoints: Ac
             </div>
           )}
           {showDevice && (
-            <div style={{ fontSize: 10, color: 'var(--teal)', paddingLeft: 16 }}>
+            <div style={{ fontSize: 11, color: 'var(--teal)', paddingLeft: 16 }}>
               → {deviceLabel}
             </div>
           )}
@@ -748,10 +794,10 @@ function VlanList({ vlans }: { vlans: VlanInfo[] }) {
           <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--accent)', minWidth: 52 }}>
             VLAN {v.id}
           </span>
-          <span style={{ fontSize: 10.5, color: 'var(--text-secondary)', flex: 1 }}>
+          <span style={{ fontSize: 11, color: 'var(--text-secondary)', flex: 1 }}>
             {v.interface}
           </span>
-          <span style={{ fontSize: 10, color: v.status === 'up' ? 'var(--green)' : 'var(--text-muted)' }}>
+          <span style={{ fontSize: 11, color: v.status === 'up' ? 'var(--green)' : 'var(--text-muted)' }}>
             {v.status}
           </span>
         </div>

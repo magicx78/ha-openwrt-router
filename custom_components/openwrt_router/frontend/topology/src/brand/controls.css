@@ -162,8 +162,8 @@
   flex: none;
   display: inline-grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   min-height: 0;
   margin: 0;
   padding: 0;
@@ -279,3 +279,50 @@
 .owl-scope .cfg-diff__pick > button { flex: 0 1 auto; align-self: end; }
 @media (max-width: 640px) { .owl-scope .whatif-more { max-width: 112px; white-space: normal; } }
 .owl-scope .whatif-toggle { white-space: nowrap; }
+
+/* A row that opens something, without buttons of its own (utils/pressable.ts) */
+.owl-scope :is(div, span)[role="button"][tabindex]:focus-visible { outline: 2px solid var(--acid); outline-offset: 2px; }
+.owl-scope .client-dot:focus-visible { outline: 3px solid var(--text-primary); }
+/* A table row that opens something: the button in its main cell covers the whole row; other buttons stay on top */
+.owl-scope .row-open { position: relative; }
+.owl-scope button.row-open__btn { max-width: 100%; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.owl-scope .row-open__btn::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius-xs); }
+.owl-scope button.row-open__btn:focus-visible { outline: none; }
+.owl-scope .row-open__btn:focus-visible::after { outline: 2px solid var(--acid); outline-offset: -2px; }
+.owl-scope .row-open :is(.cfg-rrow__own, .cfg-rrow__actions) { position: relative; z-index: 1; }
+@media (min-width: 761px) { .owl-scope button.filter-fold__toggle { display: none; } }
+
+/* ── A failed request: plain words, the code on request (plainError.ts) ──── */
+.owl-scope .error-note {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px;
+  padding: 10px 12px;
+  border-left: 3px solid var(--pink);
+  border-radius: var(--radius-xs);
+  background: rgba(var(--rgb-ink), 0.05);
+  color: var(--text-strong);
+  font-size: 14px; line-height: 1.4;
+}
+.owl-scope .error-note__text { flex: 1 1 220px; }
+.owl-scope .tech-detail { flex: 1 1 100%; margin-top: 4px; color: var(--text-secondary); font-size: 12px; }
+.owl-scope .tech-detail > summary { cursor: pointer; min-height: 24px; }
+.owl-scope .tech-detail > code { display: block; margin-top: 4px; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 12px; }
+
+/* ── How an action is going (actionState.ts): one line below the button ──── */
+.owl-scope .action-note {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 4px 12px;
+  padding: 8px 0;
+  color: var(--text-secondary);
+  font-size: 14px; line-height: 1.45;
+}
+.owl-scope .action-note__text { flex: 1 1 220px; }
+.owl-scope .action-note__slow { flex: 1 1 100%; }
+.owl-scope .action-note--done { color: var(--text-strong); }
+.owl-scope .action-note--failed,
+.owl-scope .action-note--unavailable,
+.owl-scope .action-note--denied {
+  padding: 10px 12px;
+  border-left: 3px solid var(--pink);
+  border-radius: var(--radius-xs);
+  background: rgba(var(--rgb-ink), 0.05);
+  color: var(--text-strong);
+}

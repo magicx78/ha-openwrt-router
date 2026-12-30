@@ -11,6 +11,10 @@ import { signalQualityText } from '../layout';
 import { countLabel } from '../utils/format';
 import { StatusDot } from './StatusDot';
 import { IconRouter, IconAP, IconSmartphone, IconLaptop, IconIoT, IconGuest, IconOther } from './Icons';
+import { pressable } from '../utils/pressable';
+import { CsvButton } from './ListTools';
+import { alertTable, shownName } from '../utils/listExport';
+import { saveCsv } from '../utils/csv';
 
 interface Props {
   data: TopologyData;
@@ -33,7 +37,8 @@ function ClientIcon({ category }: { category: Client['category'] }) {
 }
 
 export function AlertsView({ data, onSelectGateway, onSelectAP, onSelectClient, children }: Props) {
-  const { critical, warning, statusGateway, statusAPs, statusClients, hints, hintClients, total } = useProblems(data);
+  const problems = useProblems(data);
+  const { critical, warning, statusGateway, statusAPs, statusClients, hints, hintClients, total } = problems;
   const hintCount = hints.length + hintClients.length;
 
   // Build AP name lookup
@@ -76,6 +81,7 @@ export function AlertsView({ data, onSelectGateway, onSelectAP, onSelectClient, 
           {hintCount > 0 && ` · ${countLabel(hintCount, 'Hinweis', 'Hinweise')}`}
         </span>
       </div>
+      <div className="list-tools"><CsvButton onClick={() => saveCsv('alarme', alertTable(problems, data))} /></div>
 
       {/* ── Anomaly alerts: critical ── */}
       {critical.length > 0 && (
@@ -171,7 +177,7 @@ function AlertSection({ heading, severity, children }: {
 
 function AnomalyRow({ alert, onClick }: { alert: Alert; onClick: () => void }) {
   return (
-    <div className={`alert-row alert-anomaly alert-anomaly--${alert.severity}`} onClick={onClick}>
+    <div className={`alert-row alert-anomaly alert-anomaly--${alert.severity}`} {...pressable(onClick)}>
       <div className="alert-row__icon">
         <span className={`anomaly-icon anomaly-icon--${alert.severity}`}>
           {alert.severity === 'critical' ? '✕' : alert.severity === 'info' ? 'i' : '!'}
@@ -193,13 +199,13 @@ function AlertNodeRow({ icon, name, sub, status, onClick }: {
   onClick: () => void;
 }) {
   return (
-    <div className={`alert-row alert-row--${status}`} onClick={onClick}>
+    <div className={`alert-row alert-row--${status}`} {...pressable(onClick)}>
       <div className="alert-row__icon">{icon}</div>
       <div className="alert-row__info">
         <div className="alert-row__name">{name}</div>
         <div className="alert-row__sub">{sub}</div>
       </div>
-      <StatusDot status={status} />
+      <StatusDot status={status} named />
     </div>
   );
 }
@@ -210,19 +216,19 @@ function AlertClientRow({ client, apName, onClick }: {
   onClick: () => void;
 }) {
   return (
-    <div className={`alert-row alert-row--${client.status}`} onClick={onClick}>
+    <div className={`alert-row alert-row--${client.status}`} {...pressable(onClick)}>
       <div className="alert-row__icon">
         <ClientIcon category={client.category} />
       </div>
       <div className="alert-row__info">
-        <div className="alert-row__name">{client.name !== client.mac ? client.name : client.hostname || client.mac}</div>
+        <div className="alert-row__name">{shownName(client)}</div>
         {/* a client gets "warning" only for its signal (api.ts signalStatus) */}
         <div className="alert-row__sub">
           {client.status === 'warning' && client.signal ? `Signal ${signalQualityText(client.signal)}: ${client.signal} dBm · ` : ''}
           {client.ip || client.mac} · {apName}
         </div>
       </div>
-      <StatusDot status={client.status} />
+      <StatusDot status={client.status} named />
     </div>
   );
 }

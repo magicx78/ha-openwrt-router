@@ -6,11 +6,51 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Added
 
+- **Ansicht „Experte“: Listen sortieren.** „Clients“ und „Geräte“ lassen sich nach Name, Signal, Status und mehr ordnen, der Pfeil
+  daneben dreht die Reihenfolge um. In „Stabilität“ genügt ein Klick auf die Spalte ([docs/panel-views.md](docs/panel-views.md)).
+- **Clients, Geräte und Alarme als CSV speichern**, so wie sie gerade gefiltert und sortiert sind. Die Datei entsteht im Browser,
+  ohne Abfrage der Router. Besitzer und Notizen stehen nicht darin.
+- **„Einfach“ beantwortet zwei Fragen mehr** ([docs/panel-views.md](docs/panel-views.md)): „Geht mein WLAN?“ hat eine eigene
+  Kachel, und unter dem Zustand steht „Du musst nichts tun.“ oder „Bitte sieh dir unten 2 Dinge an.“
+- **„Was möchtest du tun?“ in „Einfach“:** sieben Aufgaben in Alltagssprache, zum Beispiel „Mein WLAN ist langsam“ oder „Besuch
+  ins WLAN lassen“. Ein Tipp öffnet die passende Stelle auf der Seite.
+- **„Alle Router jetzt sichern“ in „Einfach“** ([docs/configuration-manager.md](docs/configuration-manager.md)): Bisher ging das
+  nur in „Experte“, je Router einzeln.
+- **Von „Einfach“ direkt zur passenden Stelle in „Experte“** ([docs/panel-views.md](docs/panel-views.md)): In jeder geöffneten Zeile
+  steht „In „Experte“ öffnen“, wenn es dort mehr gibt. Heißt der Tab dort anders, nennt er oben den Namen aus „Einfach“.
+- **Fachwörter in „Einfach“ erklären sich** ([docs/panel-glossary.md](docs/panel-glossary.md)): Unter jeder geöffneten Karte steht
+  „Begriffe:“ mit den Wörtern, die darin vorkommen. Neu erklärt sind Firewall, Port-Nummer, SSH, WireGuard, Backup, RSSI, LuCI,
+  WPA2, WPA3 und die Rechte am Router (rpcd, ACL).
 - **Eigene Seite zur WLAN-Funkanalyse:** wann sie sich lohnt, was die Werte bedeuten und was sie den Router kostet
   ([docs/wifi-rf.md](docs/wifi-rf.md)).
 
+### Changed
+
+- **Fehlermeldungen im Panel in Alltagssprache.** Lädt das Panel nicht, stand dort bisher „Topology load failed: HTTP 500“. Jetzt
+  steht da, was los ist und was zu tun ist; die technische Angabe lässt sich darunter aufklappen. Der Hinweis „nicht aktuell“
+  lässt sich schließen. „Diagnose“, „Stabilität“, „Adressen im Netz“, „WLAN-Passwort“ und „Router ersetzen“ nennen bei einem
+  Fehler denselben Satz statt eines Codes ([docs/panel-look.md](docs/panel-look.md), „Fehlertexte“).
+- **Panel, Ansicht „Experte“: alles geht jetzt auch ohne Maus.** Die Zeilen in „Geräte“, „Clients“, „Verkabelung“, „Alarme“,
+  „Traffic“ und „Konfiguration“ sowie die Geräte-Punkte in der Topologie erreichst du mit der Tabulatortaste und öffnest sie mit
+  Eingabe oder Leertaste. Escape schließt das Seitenfenster, danach geht es in derselben Zeile weiter (von „Traffic“ aus in der Topologie). Bildschirmleser nennen
+  jede Zeile als Knopf und sagen „Online“, „Warnung“ oder „Offline“ dazu, das war bisher nur eine Farbe
+  ([docs/panel-look.md](docs/panel-look.md)).
+- **Panel am Handy, Ansicht „Experte“: mehr Platz für den Inhalt.** Die Fußleiste ist dort eine Zeile mit Zustand und Durchsatz,
+  Antippen zeigt den Rest, und das Panel merkt sich die Wahl. Die Filter der Topologie und der Clients stecken bis 760 px Breite
+  hinter „Filter“, mit der Zahl der aktiven Filter. Die Suche bleibt sichtbar.
+- **Kleinste Schrift im Panel ist jetzt 11 px** (bisher zum Teil 8 bis 10), in den Listen am Handy 12. Ausgenommen sind Zeichnungen und die Linien der Karte. Fachbegriffe, die Einträge von
+  „Top Talker“ und Ankreuzfelder sind leichter zu treffen.
+
+- **Das Panel wartet beim Laden nicht mehr endlos.** Kommt beim Laden des Panels oder der meisten Karten 90 Sekunden lang
+  keine Antwort, steht da „Home Assistant braucht zu lange für die Antwort“. Die Tabs unter „Experte“ mit eigenem Abruf
+  folgen noch. „Aufwecken“ und das Notfallblatt sagen in denselben Worten, wie weit sie sind, und nach 8 Sekunden, dass es
+  länger dauert
+  ([docs/panel-look.md](docs/panel-look.md), „Zustand einer Aktion“).
+
 ### Fixed
 
+- **Router-Updates am schmalen Handy:** Der Name des Routers bricht nicht mehr mitten im Wort, der Knopf steht jetzt darunter.
+- **Handy quer:** „Top Talker“ in der Fußleiste ragt nicht mehr rechts aus dem Bild.
 - **Einrichtung: Hinweis, wenn der Anmeldedienst des Routers nicht antwortet** ([docs/setup-guide.md](docs/setup-guide.md)). Er
   nannte nur einen Befehl, den es ab OpenWrt 25.12 nicht mehr gibt. Jetzt steht zuerst da, was los ist und dass meist ein
   Neustart reicht. Die Befehle folgen darunter, für neue und für ältere Versionen getrennt.

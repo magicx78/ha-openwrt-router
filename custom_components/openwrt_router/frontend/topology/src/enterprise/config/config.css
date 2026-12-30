@@ -57,7 +57,7 @@
 
 /* Badges */
 .cfg-badge, .cfg-risk {
-  display: inline-block; font-size: 10.5px; font-weight: 600; padding: 1px 7px; border-radius: 999px;
+  display: inline-block; font-size: 11px; font-weight: 600; padding: 1px 7px; border-radius: 999px;
   white-space: nowrap; background: rgba(var(--rgb-ink), 0.07); color: var(--text-secondary);
 }
 .cfg-badge--ok, .cfg-risk--low { background: var(--green-dim); color: var(--green); }
@@ -85,13 +85,11 @@
   border: none; border-radius: var(--radius-xs); background: rgba(var(--rgb-ink), 0.03);
   color: inherit; font: inherit; font-size: 12.5px; text-align: left; width: 100%;
 }
-.cfg-rrow--open { cursor: pointer; }
 .cfg-rrow--open:hover { background: var(--surface-hover); }
 button.cfg-rrow__name { border: none; background: none; padding: 0; font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
-button.cfg-rrow__name:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
-.cfg-rrow__actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; cursor: default; }
+.cfg-rrow__actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .cfg-rrow > span { min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
-.cfg-rrow--head { background: none; color: var(--text-muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; padding-top: 0; padding-bottom: 0; }
+.cfg-rrow--head { background: none; color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; padding-top: 0; padding-bottom: 0; }
 .cfg-rrow--disabled { opacity: 0.65; }
 .cfg-rrow button.cfg-rrow__name { font-weight: 600; color: var(--text-primary); }
 .cfg-cell-label { display: none; }
@@ -118,7 +116,7 @@ button.cfg-rrow__name:focus-visible { outline: 2px solid var(--border-focus); ou
   border-radius: var(--radius-xs); background: rgba(var(--rgb-ink), 0.03); font-size: 12.5px;
 }
 .cfg-vrow > span { min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
-.cfg-vrow--head { background: none; color: var(--text-muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; padding-top: 0; padding-bottom: 0; }
+.cfg-vrow--head { background: none; color: var(--text-muted); font-size: 11px; text-transform: uppercase; letter-spacing: 0.04em; padding-top: 0; padding-bottom: 0; }
 .cfg-vrow--marked { outline: 2px solid var(--teal); outline-offset: -2px; }
 .cfg-vrow--failed { border-left: 3px solid var(--red); }
 .cfg-vrow--partial { border-left: 3px solid var(--amber); }
@@ -148,7 +146,7 @@ button.cfg-rrow__name:focus-visible { outline: 2px solid var(--border-focus); ou
 .cfg-change__new { color: var(--acid); overflow-wrap: anywhere; min-width: 0; }
 .cfg-change__arrow { color: var(--text-muted); }
 .cfg-change__secret { color: var(--amber); font-family: inherit; }
-.cfg-op { font-size: 10.5px; font-weight: 600; padding: 0 6px; border-radius: 999px; background: rgba(var(--rgb-ink), 0.07); white-space: nowrap; }
+.cfg-op { font-size: 11px; font-weight: 600; padding: 0 6px; border-radius: 999px; background: rgba(var(--rgb-ink), 0.07); white-space: nowrap; }
 .cfg-op--added { color: var(--green); }
 .cfg-op--removed { color: var(--red); }
 .cfg-op--changed { color: var(--amber); }

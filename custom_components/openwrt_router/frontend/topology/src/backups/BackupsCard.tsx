@@ -2,7 +2,7 @@
  * BackupsCard — the stored router backups in the view "Einfach": are all
  * routers backed up, what is stored, describe and delete a backup, compare
  * two routers, encrypt. Same client and dialogs as the tab "Konfiguration".
- * For administrators only; backups are never started or restored here.
+ * For administrators only; restoring stays in "Experte".
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
@@ -86,6 +86,54 @@ function Backups({ api, router, onChanged }: { api: ConfigApi; router: RouterSum
   );
 }
 
+export interface BackupRun { done: number; failed: Array<{ router: RouterSummary; message: string }> }
+
+/** Backs up one router after the other: Home Assistant runs only one backup at a time. */
+export async function backupAll(api: Pick<ConfigApi, 'backup'>, routers: readonly RouterSummary[], onRouter: (index: number) => void): Promise<BackupRun> {
+  const run: BackupRun = { done: 0, failed: [] };
+  for (const [i, r] of routers.entries()) {
+    onRouter(i);
+    try {
+      const { status } = await api.backup(r.routerId);
+      if (status === 'partial' || status === 'failed') run.failed.push({ router: r, message: 'Nur ein Teil wurde gesichert. Warum, steht in „Experte“ unter „Konfiguration“.' });
+      else run.done += 1;
+    } catch (e) {
+      run.failed.push({ router: r, message: errorInfo(e).message });
+    }
+  }
+  return run;
+}
+
+function BackupNow({ api, routers, onChanged }: { api: ConfigApi; routers: readonly RouterSummary[]; onChanged: () => void }) {
+  // The list a run started with: the overview may reload in the middle.
+  const [at, setAt] = useState<{ index: number; list: readonly RouterSummary[] } | null>(null);
+  const [run, setRun] = useState<BackupRun | null>(null);
+  const failed = run?.failed ?? [];
+  const start = async (list: readonly RouterSummary[]) => {
+    setRun(null);
+    setRun(await backupAll(api, list, index => setAt({ index, list })));
+    setAt(null);
+    onChanged();
+  };
+  return (
+    <div className="backups-now">
+      <button type="button" className="simple-link btn-go" disabled={at !== null} onClick={() => void start(failed.length > 0 ? failed.map(f => f.router) : routers)}>
+        {at !== null ? 'Wird gesichert …' : failed.length > 0 ? 'Die fehlenden noch einmal sichern' : routers.length === 1 ? 'Jetzt sichern' : 'Alle Router jetzt sichern'}
+      </button>
+      <div role="status">
+        {at !== null && <p className="simple-note">Router {at.index + 1} von {at.list.length}: {at.list[at.index].name}. Internet und WLAN laufen weiter.</p>}
+        {run && run.failed.length === 0 && <p className="simple-note">✓ {run.done === 1 ? 'Der Router ist gesichert.' : `${run.done} Router sind gesichert.`}</p>}
+        {run && failed.length > 0 && (
+          <>
+            <p className="simple-note">! {run.done} von {run.done + failed.length} Routern neu gesichert. Hier hat es nicht geklappt:</p>
+            <ul className="backups-now__failed">{failed.map(f => <li key={f.router.routerId}><strong>{f.router.name}:</strong> {f.message}</li>)}</ul>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 /** A <details> whose content is mounted (and loaded) only while it is open. */
 function Fold({ className, summary, children }: { className: string; summary: React.ReactNode; children: () => React.ReactNode }) {
   const [open, setOpen] = useState(false);
@@ -117,6 +165,7 @@ export function BackupsCard({ api, initial = null }: { api: ConfigApi; initial?:
   const head = overview && backupHeadline(overview);
   // Stored backups stay reachable when the option was switched off later.
   const routers = overview?.routers.filter(r => r.enabled || r.versions > 0) ?? [];
+  const active = routers.filter(r => r.enabled);
   const now = Date.now();
   return (
     <section className="simple-card backups">
@@ -136,6 +185,7 @@ export function BackupsCard({ api, initial = null }: { api: ConfigApi; initial?:
       {routers.length > 0 && (
         <>
           <p className="simple-note">Eine Sicherung merkt sich alle Einstellungen eines Routers. Sie liegt in Home Assistant, nicht auf dem Router.</p>
+          {active.length > 0 && <BackupNow api={api} routers={active} onChanged={() => void load()} />}
           <ul className="simple-list">
             {routers.map(r => (
               <li key={r.routerId}>
@@ -159,7 +209,7 @@ export function BackupsCard({ api, initial = null }: { api: ConfigApi; initial?:
           <Fold className="simple-help" summary="Sicherungen verschlüsseln">
             {() => <ConfigEncryption api={api} />}
           </Fold>
-          <p className="simple-note">Sichern, herunterladen und Wiederherstellen stehen in der Ansicht „Experte“ unter Enterprise, „Konfiguration“.</p>
+          <p className="simple-note">Herunterladen und Wiederherstellen stehen in der Ansicht „Experte“ unter Enterprise, „Konfiguration“.</p>
         </>
       )}
     </section>

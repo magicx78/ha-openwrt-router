@@ -1,7 +1,7 @@
 // View "Einfach" and the switch to "Experte" (node:test, rendered on the server).
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
@@ -21,6 +21,11 @@ before(async () => {
         "export * from './simpleModel';",
         "export * from './foldModel';",
         "export { SimpleView } from './SimpleView';",
+        "export * from './tasks';",
+        "export * from './expertTargets';",
+        "export { registerEnterpriseTab, openEnterpriseTab, entrySection } from '../enterprise/registry';",
+        "export { EnterpriseView } from '../components/EnterpriseView';",
+        "export { TaskList } from './TaskList';",
         "export { PanelRoot } from './PanelRoot';",
         "export * from './GuestWifiCard';",
         "export * from './guestApi';",
@@ -61,7 +66,7 @@ const store = (init = {}) => {
 };
 const plain = data => M.plainProblems(M.collectProblems(data));
 const head = data => M.headline(data, plain(data));
-const simple = data => renderToStaticMarkup(React.createElement(M.SimpleView, { data, onViewChange: noop, onOpenAlerts: noop }));
+const simple = data => renderToStaticMarkup(React.createElement(M.SimpleView, { data, onViewChange: noop, onOpenExpert: noop }));
 const root = isAdmin => renderToStaticMarkup(React.createElement(M.PanelRoot, { data: net(), isAdmin }));
 
 test('admins start with "Experte", everybody else with "Einfach"; a saved choice wins', () => {
@@ -153,6 +158,101 @@ test('Internet: says only what the data says', () => {
   assert.equal(label({ wanConnected: undefined, pingMs: undefined }), 'Unbekannt');
   assert.equal(label({ status: 'offline' }), 'Unbekannt');
   assert.equal(M.internetInfo(net({ noRouters: true })).label, 'Unbekannt');
+});
+
+test('Wi-Fi: on, partly on, switched off or unknown, only from what the routers report', () => {
+  const on = [{ ssid: 'Zuhause', band: '5 GHz' }];
+  const off = [{ ssid: 'Zuhause', band: '5 GHz', off: true }];
+  const label = (gw, aps = []) => M.wifiInfo(net({ gateway: gw, accessPoints: aps })).label;
+  assert.equal(label({ ssids: on }), 'WLAN läuft');
+  assert.equal(label({ ssids: on }, [ap('1')]), 'WLAN läuft', 'a router without a reading is no fault');
+  assert.equal(label({}, [ap('1', { ssids: on })]), 'WLAN läuft', 'a main router without Wi-Fi is no fault');
+  assert.equal(label({ ssids: on }, [ap('1', { ssids: off })]), 'WLAN läuft', 'switched off on purpose is no fault');
+  assert.equal(label({ ssids: on }, [ap('1', { ssids: on, status: 'offline' })]), 'An 1 von 2 Routern');
+  assert.equal(label({ ssids: off }), 'Ausgeschaltet');
+  assert.equal(label({ ssids: off }, [ap('1', { ssids: off })]), 'Ausgeschaltet');
+  assert.equal(label({ ssids: off }, [ap('1')]), 'Unbekannt', 'a router without a reading may be sending');
+  assert.equal(label({ ssids: off }, [ap('1', { ssids: on, status: 'offline' })]), 'Unbekannt');
+  assert.equal(label({}), 'Unbekannt');
+  assert.equal(M.wifiInfo(net({ noRouters: true, gateway: { ssids: on } })).label, 'Unbekannt');
+  assert.match(simple(net({ gateway: { ssids: on } })), /simple-tile__title">WLAN<\/span><span class="simple-tile__value">WLAN läuft</);
+});
+
+test('the adapter marks networks that are off; the link of a repeater is no network for devices', () => {
+  const iface = (id, attributes) => ({ id, type: 'interface', label: id, attributes: { band: '5g', ...attributes } });
+  const ifaces = [
+    iface('a', { ssid: 'An', enabled: true, mode: 'ap' }), iface('b', { ssid: 'Aus', enabled: false, mode: 'ap' }),
+    iface('c', { ssid: 'Alt' }), iface('d', { ssid: 'Uplink', mode: 'Client' }),
+    iface('e', { ssid: 'Doppelt', enabled: false }), iface('f', { ssid: 'Doppelt', enabled: true }),
+  ];
+  const data = M.adaptSnapshot({
+    generated_at: '2026-12-30T10:00:00Z', interfaces: [], meta: {}, clients: [],
+    nodes: [{ id: 'gw', label: 'gw', type: 'router', role: 'gateway', attributes: {} }, ...ifaces],
+    edges: ifaces.map(i => ({ id: i.id, from: 'gw', to: i.id, relationship: 'has_interface' })),
+  });
+  assert.deepEqual(data.gateway.ssids.map(s => [s.ssid, !!s.off]), [['An', false], ['Aus', true], ['Alt', false], ['Uplink', true], ['Doppelt', false]]);
+});
+
+test('"Muss ich etwas tun?": one sentence, never an all-clear without a reading', () => {
+  const todo = (data, lines = 0, settled = true) => {
+    data.gateway.ssids ??= [{ ssid: 'Zuhause', band: '5 GHz' }];
+    return M.todoLine(data, plain(data), lines, settled);
+  };
+  assert.equal(todo(net()), 'Du musst nichts tun.');
+  assert.equal(todo(net({ clients: [client('a', -85)] })), 'Du musst nichts tun.', 'poor reception is a hint');
+  assert.equal(todo(net({ gateway: { pingMs: 300 } })), 'Du musst nichts tun.', 'slow internet passes by itself');
+  assert.equal(todo(net({ accessPoints: [ap('1', { status: 'offline' })] })), 'Bitte sieh dir unten eine Sache an.');
+  assert.equal(todo(net({ accessPoints: [ap('1', { status: 'offline' })] }), 1), 'Bitte sieh dir unten 2 Dinge an.');
+  assert.equal(todo(net(), 1), 'Bitte sieh dir unten eine Sache an.', 'a line that warns counts');
+  assert.equal(todo(net({ noRouters: true })), null);
+  const quiet = net({ gateway: { ssids: [{ ssid: 'Zuhause', band: '5 GHz' }] } });
+  assert.equal(todo(quiet), 'Du musst nichts tun.');
+  assert.doesNotMatch(simple(quiet), /Du musst nichts tun\./, 'the page waits for its cards');
+  assert.equal(todo(net(), 0, false), null, 'no all-clear while the cards may still be loading');
+  assert.equal(todo(net(), 1, false), 'Bitte sieh dir unten eine Sache an.', 'a warning does not wait');
+  assert.equal(todo(net({ gateway: { ssids: [] } })), null, 'nothing known about the Wi-Fi');
+  assert.equal(todo(net({ gateway: { wanConnected: undefined, pingMs: undefined } })), null);
+});
+
+test('"Was möchtest du tun?": every task opens a line of the page that exists', () => {
+  const view = readFileSync(join(here, 'SimpleView.tsx'), 'utf8');
+  const topics = [...view.matchAll(/topic="([a-z]+)"/g)].map(m => m[1]);
+  assert.equal(new Set(topics).size, topics.length, 'a topic names one line');
+  assert.equal((view.match(/<Fold[\s>]/g) ?? []).length, topics.length, 'every line has its topic');
+  topics.push(...[...readFileSync(join(here, '../vpn/VpnCard.tsx'), 'utf8').matchAll(/<Wrap topic="([a-z]+)"/g)].map(m => m[1]));
+  assert.deepEqual(Object.keys(M.EXPERT_TARGETS).sort(), [...topics].sort(), 'every line has a target in "Experte", or null');
+  assert.equal(M.TASKS.length, 7, 'with "Mein Internet geht nicht" above them: eight');
+  for (const task of M.TASKS) for (const topic of task.topics) assert.ok(topics.includes(topic), `${task.id}: ${topic}`);
+});
+
+test('jump to "Experte": the tab exists, and it says what the line is called in "Einfach"', () => {
+  const src = join(here, '..');
+  const files = readdirSync(src, { recursive: true }).map(String).filter(f => /\.tsx?$/.test(f)).map(f => readFileSync(join(src, f), 'utf8'));
+  const cards = files.join('\n');
+  for (const [topic, target] of Object.entries(M.EXPERT_TARGETS)) {
+    if (!target) continue;
+    if (target.module) assert.match(cards, new RegExp(`(registerEnterpriseTab\\(\\{\\s*id: |TAB_ID = )'${target.module}'`), topic);
+    if (target.name) assert.ok(new RegExp(`<h2[^>]*>${target.name.replace(/[()]/g, '\\$&')}</h2>`).test(cards), `${topic}: no card is called "${target.name}"`);
+  }
+  M.registerEnterpriseTab({ id: 'security', title: 'Security Center', order: 1, component: () => 'inhalt' });
+  assert.match(renderToStaticMarkup(React.createElement(M.EnterpriseView)), /In „Einfach“ heißt das „Sicherheit“\.[^]*inhalt/);
+  const entry = { tab: 'security', objectType: null, objectId: null, versionId: null, routerId: null };
+  M.openEnterpriseTab({ ...entry, fresh: true });
+  assert.equal(M.entrySection('security', 'history', 'overview'), 'overview', 'a jump to the topic starts at the beginning');
+  M.openEnterpriseTab(entry);
+  assert.equal(M.entrySection('security', 'history', 'overview'), 'history', 'the Time Machine goes to the event');
+  assert.equal(M.simpleName('weekly'), null, 'same name in both views: nothing to say');
+});
+
+test('a task without a line on the page is not offered; others learn who can do the rest', () => {
+  const ids = shown => M.tasksFor(new Set(shown)).map(t => t.id);
+  assert.deepEqual(ids([]), []);
+  assert.deepEqual(ids(['usage', 'trouble']), ['slow', 'drops']);
+  assert.deepEqual(M.tasksFor(new Set(['usage', 'choice']))[0].topics, ['choice', 'usage'], 'only the lines that are there');
+  const list = lines => renderToStaticMarkup(React.createElement(M.TaskList, { lines: new Map(lines), onOpen: noop }));
+  assert.equal(list([]), '');
+  assert.match(list([['guest', 'Gäste-WLAN']]), /Besuch ins WLAN lassen[^]*kann ein Administrator/);
+  assert.doesNotMatch(list([['guest', 'Gäste-WLAN'], ['backups', 'Router-Sicherungen']]), /kann ein Administrator/);
 });
 
 test('reception: three steps; none for cable, old data or a missing reading', () => {
