@@ -6,6 +6,8 @@
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { ActionNote } from '../brand/Controls';
+import { useActionState } from '../brand/useActionState';
 import type { TopologyData } from '../types';
 import { sheetErrorText, type SheetApi, type SheetData, type SheetNotes } from './sheetApi';
 import { missingText, sheetDevices, TEXT_MAX, type SheetDevice } from './sheetModel';
@@ -83,9 +85,9 @@ interface Props {
 export function SheetCard({ api, topology, initial = null, inApp = isHomeAssistantApp(typeof navigator === 'undefined' ? '' : navigator.userAgent) }: Props) {
   const [data, setData] = useState<SheetData | null>(initial);
   const [edit, setEdit] = useState(false);
-  const [busy, setBusy] = useState(false);
+  const action = useActionState();
+  const busy = action.busy;
   const [saved, setSaved] = useState(false);
-  const [error, setError] = useState<string | null>(null);
   const devices = useMemo(() => sheetDevices(topology), [topology]);
   const [root, setRoot] = useState<ShadowRoot | null>(null);
   const cleanup = useRef<() => void>(() => {});
@@ -101,16 +103,8 @@ export function SheetCard({ api, topology, initial = null, inApp = isHomeAssista
   if (!data || devices.length === 0) return null;
 
   const save = async (notes: SheetNotes) => {
-    setBusy(true);
-    setError(null);
-    try {
-      const next = await api.save(notes);
-      if (alive.current) { setData(next); setEdit(false); }
-    } catch (err) {
-      if (alive.current) setError(sheetErrorText(err));
-    } finally {
-      if (alive.current) setBusy(false);
-    }
+    const next = await action.run(() => api.save(notes), { text: 'Wird gespeichert …', done: 'Gespeichert.', errorText: sheetErrorText });
+    if (next && alive.current) { setData(next); setEdit(false); }
   };
   const article = () => root?.querySelector('article')?.outerHTML ?? '';
   const file = () => void saveSheet(article(), inApp).then(() => { if (alive.current) setSaved(true); });
@@ -120,9 +114,9 @@ export function SheetCard({ api, topology, initial = null, inApp = isHomeAssista
     <section className="simple-card">
       <h2>Notfallblatt</h2>
       <p className="nsheet-note">Eine Seite auf Papier, die auch ohne Internet hilft: was neu zu starten ist, wo es steht und wen man anruft. Häng sie zum Beispiel neben den Hauptrouter.</p>
-      {error && <div className="guest-error" role="alert">{error}</div>}
+      <ActionNote state={action.state} />
       {edit ? (
-        <SheetForm devices={devices} data={data} busy={busy} onSave={n => void save(n)} onCancel={() => { setError(null); setEdit(false); }} />
+        <SheetForm devices={devices} data={data} busy={busy} onSave={n => void save(n)} onCancel={() => { action.reset(); setEdit(false); }} />
       ) : (
         <>
           {missing && (
@@ -133,7 +127,7 @@ export function SheetCard({ api, topology, initial = null, inApp = isHomeAssista
           <div className="nsheet-buttons">
             {!inApp && <button type="button" className="simple-link btn-go" onClick={() => { cleanup.current = printSheet(article()); }}>Drucken</button>}
             <button type="button" className="simple-link" onClick={file}>Als Datei speichern</button>
-            {data.can_edit && <button type="button" className="simple-link" onClick={() => setEdit(true)}>Angaben eintragen</button>}
+            {data.can_edit && <button type="button" className="simple-link" onClick={() => { action.reset(); setEdit(true); }}>Angaben eintragen</button>}
           </div>
           {inApp && <p className="nsheet-note">Die Home-Assistant-App kann nicht selbst drucken. Speichere das Blatt, öffne die Datei und wähle dort „Teilen“ und „Drucken“, oder öffne Home Assistant im Browser.</p>}
           <p className="nsheet-note" role="status">

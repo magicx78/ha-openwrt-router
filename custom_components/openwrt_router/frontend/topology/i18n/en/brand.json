@@ -8,5 +8,10 @@
   "Das waren zu viele Versuche. Warte eine Minute.": "That was too many attempts. Wait a minute.",
   "Home Assistant antwortet nicht. Prüfe, ob dein Gerät mit dem Netz verbunden ist.": "Home Assistant does not answer. Check that your device is connected to the network.",
   "Die Anzeige ist nicht aktuell, du siehst den letzten Stand. {0}": "The view is not up to date, you see the last known state. {0}",
-  "Hinweis schließen": "Close this note"
+  "Hinweis schließen": "Close this note",
+  "Wartet auf deine Freigabe.": "Waiting for your go-ahead.",
+  "Läuft …": "Running …",
+  "Das ist gerade nicht verfügbar.": "This is not available right now.",
+  "Das dauert länger als sonst. Es läuft noch, bitte warte.": "This takes longer than usual. It is still running, please wait.",
+  "Home Assistant braucht zu lange für die Antwort. Versuche es in einer Minute noch einmal.": "Home Assistant takes too long to answer. Try again in a minute."
 }

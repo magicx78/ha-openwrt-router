@@ -2,6 +2,7 @@
 
 import React from 'react';
 import type { PlainError } from './plainError';
+import { SLOW_TEXT, type ActionState } from './actionState';
 
 /** A large switch that says "An" or "Aus". ``on`` null = the routers do not agree. */
 export function BigSwitch({ on, label, disabled, onChange }: { on: boolean | null; label: string; disabled?: boolean; onChange: (on: boolean) => void }) {
@@ -52,6 +53,29 @@ export function StaleNote({ error }: { error: PlainError }) {
       <span>Die Anzeige ist nicht aktuell, du siehst den letzten Stand. {error.text}</span>
       <button type="button" className="owl-stale__close" aria-label="Hinweis schließen" onClick={() => setClosed(true)}>×</button>
       <TechDetail detail={error.detail} />
+    </div>
+  );
+}
+
+/**
+ * How an action is going, in the shared words of actionState.ts: one line below the button.
+ * A problem is an alert with the technical line below it; everything else is a quiet status.
+ */
+export function ActionNote({ state, onRetry }: { state: ActionState; onRetry?: () => void }) {
+  if (state.phase === 'idle') return null;
+  if (state.error) {
+    return (
+      <div className={`action-note action-note--${state.phase}`} role="alert">
+        <span className="action-note__text">{state.text}</span>
+        {onRetry && state.phase === 'failed' && <button type="button" className="diag-btn error-note__retry" onClick={onRetry}>Erneut versuchen</button>}
+        <TechDetail detail={state.error.detail} />
+      </div>
+    );
+  }
+  return (
+    <div className={`action-note action-note--${state.phase}`} role="status">
+      <span className="action-note__text">{state.text}</span>
+      {state.slow && <span className="action-note__slow">{SLOW_TEXT}</span>}
     </div>
   );
 }

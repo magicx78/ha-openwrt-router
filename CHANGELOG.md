@@ -21,6 +21,12 @@ All notable changes to the OpenWrt Router integration will be documented in this
   jede Zeile als Knopf und sagen „Online“, „Warnung“ oder „Offline“ dazu, das war bisher nur eine Farbe
   ([docs/panel-look.md](docs/panel-look.md)).
 
+- **Das Panel wartet beim Laden nicht mehr endlos.** Kommt beim Laden des Panels oder der meisten Karten 90 Sekunden lang
+  keine Antwort, steht da „Home Assistant braucht zu lange für die Antwort“. Die Tabs unter „Experte“ mit eigenem Abruf
+  folgen noch. „Aufwecken“ und das Notfallblatt sagen in denselben Worten, wie weit sie sind, und nach 8 Sekunden, dass es
+  länger dauert
+  ([docs/panel-look.md](docs/panel-look.md), „Zustand einer Aktion“).
+
 ### Fixed
 
 - **Einrichtung: Hinweis, wenn der Anmeldedienst des Routers nicht antwortet** ([docs/setup-guide.md](docs/setup-guide.md)). Er
