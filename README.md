@@ -531,9 +531,9 @@ Start with your questions now.
 > [!NOTE]
 > **Aktiv in Entwicklung.** Viele Funktionen aus unserer TODO-Liste sind bereits umgesetzt. Gleichzeitig gibt es offene Punkte, weitere Ideen und Tests auf echter Hardware, an denen wir arbeiten.
 
-**Läuft:** Panel mit „Einfach“ und „Experte“, Dashboard-Karten, Startassistent und automatische Erkennung, WLAN- und Geräteübersicht, Internet-Protokoll, Wochenbericht, Portfreigaben mit Assistent, Firewall, Urlaubsmodus, Rückgängig, Notfallblatt, Fernzugriff, Router-Backups, Netzwerkdiagnose, Security Center, Traffic Analytics und mehr.
+**Läuft:** Panel mit „Einfach“ und „Experte“, Dashboard-Karten, Startassistent und automatische Erkennung, WLAN- und Geräteübersicht, Internet-Protokoll, Wochenbericht, Portfreigaben mit Assistent, Firewall, Urlaubsmodus, Rückgängig, Notfallblatt, Fernzugriff, OpenWrt-Updates per Klick, Router-Backups, Netzwerkdiagnose, Security Center, Traffic Analytics und mehr.
 
-**Gebaut, aber noch gesperrt oder nur in Erprobung:** Selbstheilung (repariert nur an ausgewählten Test-Routern), OpenWrt-Updates per Klick, Internet-Pause je Gerät, Router ersetzen und das Ändern des Adressbereichs (DHCP). Gesperrt bleibt, was wir noch nicht genug an echten Routern geprüft haben.
+**Gebaut, aber noch gesperrt oder nur in Erprobung:** Selbstheilung (repariert nur an ausgewählten Test-Routern), Internet-Pause je Gerät, Router ersetzen und das Ändern des Adressbereichs (DHCP). Gesperrt bleibt, was wir noch nicht genug an echten Routern geprüft haben.
 
 **Daran arbeiten wir unter anderem:** weitere Hardware- und Frontend-Tests, Verbesserungen bei Sicherheit und Zuverlässigkeit sowie zusätzliche Funktionen. Ein automatischer Restore steht noch aus.
 
