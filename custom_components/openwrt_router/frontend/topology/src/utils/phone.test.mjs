@@ -43,7 +43,7 @@ test('no text below 11 px', () => {
 test('the footer is one line on a phone and says the state there', () => {
   const data = { gateway: { id: 'g', name: 'G', status: 'online', wanTraffic: { downstream_bps: 28e6, upstream_bps: 9e5 } }, accessPoints: [], clients: [], switches: [], timestamp: '2026-01-01T10:00:00Z' };
   const html = renderToStaticMarkup(React.createElement(M.GlobalFooter, { data, onHighlightClient() {} }));
-  assert.match(html, /<button type="button" class="global-footer__toggle" aria-expanded="false" aria-label="Zustand und Durchsatz: Alles in Ordnung">/);
+  assert.match(html, /<button type="button" class="global-footer__toggle" aria-expanded="false" aria-controls="[^"]+">.*?Alles in Ordnung/);
   assert.match(CSS, /@media \(max-width: 480px\), \(max-height: 480px\) \{\s*\.global-footer__toggle \{\s*display: flex;/);
   assert.match(CSS, /\.global-footer:not\(\.open\) \.global-footer__grid \{ display: none; \}/);
 });
