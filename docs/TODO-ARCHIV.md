@@ -19,6 +19,10 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
 
 ### Bedienung für Laien und Fachleute (ab 2026-12-30, docs/plans/enterprise-product-audit.md, Abschnitt 9)
 
+- [x] Schritt 11: Seite zur WLAN-Funkanalyse, TODO-Liste gebündelt (Abschnitt „TODO-Liste gebündelt“).
+- [x] Schritt 12: zwanzig Abläufe, je zehn für Laien und Fachleute, als Test im echten Browser mit Beispieldaten
+  ([docs/browser-tests.md](browser-tests.md)), neuer Lauf „browser“ in GitHub. „Router hinzufügen“ ist ein Dialog von Home
+  Assistant und wird in Python geprüft. Offen bleibt, was nur an echten Geräten geht; es steht dort in der letzten Spalte.
 - [x] Schritt 2: Hinweis „Anmeldedienst antwortet nicht“ in Alltagssprache, Befehle für `apk` und `opkg` getrennt, aus derselben
   Quelle wie im Startassistenten (`setup_guide.install_commands`). Geprüft mit Tests, nicht an einem echten Router.
 

@@ -7,6 +7,7 @@
 #   scripts/test.sh lint                  ruff only (same commands as CI)
 #   scripts/test.sh tests/test_api.py -k token   targeted pytest, arguments passed through
 #   scripts/test.sh frontend              tsc --noEmit + npm test (shared node_modules)
+#   scripts/test.sh browser [name]        panel flows in a real browser, example data (docs/browser-tests.md)
 #   scripts/test.sh info                  where the environment lives and what it contains
 #
 # HA_OPENWRT_TEST_PY=3.14 scripts/test.sh   runs against Python 3.14 (CI runs both).
@@ -30,6 +31,11 @@ frontend)
 	cd custom_components/openwrt_router/frontend/topology
 	npx --no-install tsc --noEmit -p .
 	exec npm test
+	;;
+browser)
+	"$HERE/test-env.sh" node >/dev/null
+	shift
+	exec node tests/browser/run.mjs "$@"
 	;;
 esac
 
