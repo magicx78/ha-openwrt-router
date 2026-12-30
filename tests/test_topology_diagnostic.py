@@ -4,7 +4,10 @@ from __future__ import annotations
 import pytest
 
 from custom_components.openwrt_router.coordinator import OpenWrtCoordinatorData
-from custom_components.openwrt_router.topology_diagnostic import build_topology_snapshot
+from custom_components.openwrt_router.topology_diagnostic import (
+    build_topology_snapshot,
+    get_topology_status,
+)
 
 
 def _make_data(
@@ -316,3 +319,26 @@ class TestWlInterfaceNames:
         )
         client = self._client(build_topology_snapshot(data), "02:00:00:00:00:01")
         assert client["attributes"]["band"] == ""
+
+
+class TestInterfaceSwitchedOff:
+    """A network that is off in the config is not an active interface."""
+
+    @staticmethod
+    def _status(**extra) -> tuple[dict, dict]:
+        ap = {"ifname": "guest_5g", "ssid": "Beispiel-Gast", "band": "5g", **extra}
+        snapshot = build_topology_snapshot(_make_data(ap_interfaces=[ap]))
+        return snapshot["interfaces"][0], get_topology_status(snapshot)
+
+    def test_disabled_counts_as_inactive(self):
+        """Radio or network off: no counters, but not active either."""
+        iface, status = self._status(enabled=False)
+        assert (iface["status"], iface["warning"]) == ("inactive", "disabled")
+        assert (status["active_interfaces"], status["inactive_interfaces"]) == (0, 1)
+
+    @pytest.mark.parametrize("extra", [{"enabled": True}, {}])
+    def test_enabled_or_unknown_stays_active(self, extra):
+        """iwinfo entries carry no ``enabled``: they are on air."""
+        iface, status = self._status(**extra)
+        assert (iface["status"], iface["warning"]) == ("active", None)
+        assert status["active_interfaces"] == 1
