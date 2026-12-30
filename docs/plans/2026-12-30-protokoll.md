@@ -1,6 +1,7 @@
 # Plan: gemeinsames Protokoll im Panel
 
-**Stand:** 2026-12-30 · **Phase:** Vorschlag, nichts davon ist gebaut. Gebaut wird erst mit einem Ja des Nutzers.
+**Stand:** 2026-12-30 · **Phase:** gebaut, alle fünf Schritte. Der Nutzer hat am 2026-12-30 zugestimmt. Wie es jetzt
+arbeitet, steht in [docs/log.md](../log.md); Abweichungen vom Plan am Ende.
 
 ## Ziel
 
@@ -130,7 +131,17 @@ Je ein Pull-Request mit Doku, CHANGELOG und TODO.
 - Wer Home Assistant übernimmt, kann das Protokoll löschen. Dagegen hilft nur eine Kopie außerhalb (Log-Server).
 - Das Protokoll liegt im Backup von Home Assistant.
 
-## Offene Entscheidung des Nutzers
+## Entscheidung des Nutzers (2026-12-30)
 
-- Bauen wie beschrieben?
-- Kommen und Gehen aufzeichnen? Empfehlung: nein, der Schalter bleibt aus.
+- Bauen wie beschrieben: ja.
+- Kommen und Gehen aufzeichnen: nein, der Schalter bleibt aus.
+
+## Abweichungen beim Bauen
+
+- **Ein Pull-Request statt fünf**, weil die Schritte aufeinander aufbauen und vorher nichts davon zu sehen wäre.
+- **Eigene Route** `…/log` statt `q` an der Route der Zeitreise. Beide nutzen `tm_query`; die Zeitreise antwortet unverändert, und das
+  Protokoll geht auch, wenn die Time Machine aus ist.
+- **Der Tab heißt „Protokoll“ und hat zwei Bereiche**, „Meldungen“ und „Zeitreise“, statt einer umgebauten Zeitreise.
+- **Suche über Sätze:** Das Panel schickt je Wort die passenden Codes mit (`match`), weil nur es die Sätze kennt.
+- **Geschrieben wird alle 10 Minuten** statt alle 5, früher ab 3000 offenen Einträgen.
+- **Höchstens 10 000 gewöhnliche Einträge je Router und Tag** statt eines Anteils je Router am Platz.

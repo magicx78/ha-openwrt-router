@@ -57,7 +57,7 @@ Phase A hat
 - **keinen eigenen Speicher** (kein Store, keine Datei, nur Zähler im Arbeitsspeicher),
 - **keine zusätzlichen Router-Aufrufe** und keine neuen Router-Rechte,
 - **keinen Listener, keinen Timer, keine Hintergrundaufgabe**, keine HA-Ereignisse,
-- **keine Entitäten**; das Panel zeigt die Zeitleiste im Enterprise-Tab „Zeitreise“ (Abschnitt 14),
+- **keine Entitäten**; das Panel zeigt die Zeitleiste im Enterprise-Tab „Protokoll“, Bereich „Zeitreise“ (Abschnitt 14),
 - **keine Client-Marken**: Ereignisse, die einen einzelnen Client betreffen, werden weggelassen
   und nur gezählt (`omitted_client_marks`, nur für Administratoren; für andere Benutzer 0).
 
@@ -501,6 +501,9 @@ würde in jeder Antwort als gekürzt (`cut: next_page`) erscheinen und das Blät
   Browser-Prüfung“) sind durch node-Tests geprüft.
 
 ## 14. Tab „Zeitreise“
+
+> Seit dem [Protokoll](log.md) heißt der Tab „Protokoll“. Die Zeitreise ist darin ein Bereich neben „Meldungen“, ihr Inhalt ist
+> unverändert. Wer kein Administrator ist, sieht dort nur sie. Die Route aus Abschnitt 4 bleibt, wie sie ist; das Protokoll hat eine eigene.
 
 Enterprise-Tab nach Traffic Analytics (`order` 60), Code in
 `frontend/topology/src/enterprise/timemachine/`. Er liest nur die Route aus Abschnitt 4 und

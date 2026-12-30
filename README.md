@@ -109,6 +109,7 @@ Du möchtest dabei an die Hand genommen werden? [Hier gibt es einen fertigen Tex
 | 🏖️ **Urlaubsmodus** | Ein Tipp vor der Reise: unnötige WLANs aus, gewählte Portfreigaben zu, nur wichtige Nachrichten; ab Werk aus ([docs/vacation-mode.md](docs/vacation-mode.md)). |
 | ♻️ **Router ersetzen** | Ein neuer Router übernimmt die Aufgaben eines defekten aus der Sicherung, auch als anderes Modell. Die Vorschau geht, das Umstellen ist noch gesperrt; nur für Administratoren ([docs/replace-router.md](docs/replace-router.md)). |
 | 🔌 **Fernzugriff schalten** | WireGuard, DuckDNS (DynDNS) und vorhandene Portfreigaben: läuft, gestört oder aus, dazu Schalter für Panel, Dashboards und Automationen, für alles zusammen und einzeln je DuckDNS-Eintrag, VPN-Zugang und Portfreigabe, und fertige Benachrichtigungen, Öffnen nur für eine Zeit, Prüfung, ob der Internet-Name stimmt ([docs/remote-access.md](docs/remote-access.md)) |
+| 📜 **Protokoll** | Was im Netz passiert ist, an einer Stelle und mit Suche: Meldungen der Router, Änderungen, Ausfälle, Störungen. Auf Wunsch hebt Home Assistant die Router-Meldungen auf (ab Werk aus) und lässt eine KI darin lesen; nur für Administratoren ([docs/log.md](docs/log.md)). |
 | 🕰️ **Zeitreise** | Optionaler Verlauf über alle Module: Ereignisse, Zustand zu einem Zeitpunkt und Vergleich (ab 1.50.0). |
 | 🩹 **Self-Healing** | Zeigt, welche Reparatur zu einem Vorfall passen würde; nur beobachten (ab 1.53.0). Eine Wahl für alle Router; Reparieren ist gesperrt, außer für einzelne Router im überwachten Test. |
 | 🔌 **Verwalteter Switch** | Optional ein Switch per SNMP v2c, nur lesend: Ports, Link, Raten, Platz in der Topologie (ab 1.54.0). |
@@ -227,7 +228,7 @@ Zeigt den Verkehr über WAN, Ports, Schnittstellen, VLANs und WLAN-Clients, mit 
 
 ### 🕰️ Zeitreise (Network Time Machine, ab 1.50.0, eigener Verlauf ab 1.51.0, Zustand und Vergleich ab 1.52.0)
 
-Legt die Ereignisse der vorhandenen Module auf eine Zeitleiste (Panel-Tab „Zeitreise“): Audit-Log, Konfigurationsversionen, Ereignisse und Vorfälle von Network Intelligence und die Zeitleiste des Security Center, neueste zuerst und nach Tagen geordnet. Seit 1.51.0 kommt ein **eigener Verlauf** dazu, der HA-Neustarts übersteht.
+Legt die Ereignisse der vorhandenen Module auf eine Zeitleiste (Panel-Tab „Protokoll“, Bereich „Zeitreise“): Audit-Log, Konfigurationsversionen, Ereignisse und Vorfälle von Network Intelligence und die Zeitleiste des Security Center, neueste zuerst und nach Tagen geordnet. Seit 1.51.0 kommt ein **eigener Verlauf** dazu, der HA-Neustarts übersteht.
 
 - **Einschalten** mit einem Schalter für alle Router in den Integrationsoptionen („Zeitreise: Ereignisse aufzeichnen“, `time_machine_enabled`, standardmäßig aus).
 - **Eigener Verlauf** (1.51.0): Router- und Flottenausfälle mit Dauer, HA- und Beobachtungslücken, Kanal-/DFS-Wechsel, fehlende Funkmodule, Uplink- und Rollenwechsel, Konfigurationsänderungen und Verweise auf Audit-Einträge, 14 Tage lang. Ausfälle, die vor dem Zeitfenster begannen, stehen oben im Block „Läuft seit vor dem Zeitfenster“.
@@ -328,7 +329,7 @@ Was gefunden wird, was nicht und wie du es abschaltest: [`docs/discovery.md`](do
 
 ### LLM connector (MCP, English section)
 
-Lets a language model answer questions about your network ("Which router has the most clients?", "Where is the device with IP 192.0.2.40?") through **seven read-only tools**: `network_overview`, `router_detail`, `find_device`, `list_clients`, `radio_plan`, `incidents` and `self_healing_status`. The tools only read what the integration already has; **they never contact a router and never change anything**.
+Lets a language model answer questions about your network ("Which router has the most clients?", "Where is the device with IP 192.0.2.40?") through **nine read-only tools**: `network_overview`, `router_detail`, `find_device`, `list_clients`, `radio_plan`, `incidents`, `self_healing_status`, `log_summary` and `log_search`. The last two read the [log](docs/log.md) and stay off until you allow it there. The tools only read what the integration already has; **they never contact a router and never change anything**.
 
 **Actions (optional, off by default):** a second switch, "AI assistants may also carry out actions" (`llm_actions_enabled`), adds a separate address, `https://<your-ha>/api/mcp/openwrt_router_control`, with the reading tools plus actions: poll routers, run the network test, make a backup, check package updates, wake or name a device, switch a Wi-Fi network, restart a service, reload Wi-Fi, reboot a router. Actions that cut connections first answer with the effect and need `confirm="yes"`. The address `/api/mcp/openwrt_router` always stays read-only. Restoring or deleting backups, OpenWrt updates and passwords are never offered.
 

@@ -6,6 +6,13 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Added
 
+- **Gemeinsames Protokoll** ([docs/log.md](docs/log.md)): eine Seite für Router-Meldungen, Änderungen, Internet-Ausfälle und
+  Störungen, mit Suche, Filter und CSV. In „Experte“ heißt der Tab „Zeitreise“ jetzt „Protokoll“, die Zeitreise ist darin ein
+  Bereich. In „Einfach“ gibt es dazu „Was ist passiert?“ in Alltagssprache. Nur für Administratoren.
+- **Router-Meldungen aufheben** (ab Werk aus): Home Assistant behält sie auch nach einem Neustart des Routers, Warnungen 90 Tage,
+  höchstens 50 MB, ohne Passwörter, Adressen und Namen deiner Geräte. Wann Geräte kommen und gehen, nur mit eigenem Schalter.
+- **Eine KI darf im Protokoll lesen**, wenn du es dort erlaubst (ab Werk aus): zwei neue Werkzeuge des
+  [LLM-Konnektors](docs/llm-connector.md), `log_summary` und `log_search`.
 - **Ansicht „Experte“: Listen sortieren.** „Clients“ und „Geräte“ lassen sich nach Name, Signal, Status und mehr ordnen, der Pfeil
   daneben dreht die Reihenfolge um. In „Stabilität“ genügt ein Klick auf die Spalte ([docs/panel-views.md](docs/panel-views.md)).
 - **Clients, Geräte und Alarme als CSV speichern**, so wie sie gerade gefiltert und sortiert sind. Die Datei entsteht im Browser,

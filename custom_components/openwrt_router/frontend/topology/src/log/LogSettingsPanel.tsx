@@ -1,8 +1,9 @@
 /** LogSettingsPanel — what is kept, who may read it, how much there is, and deleting it (administrators only). */
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { BigSwitch, ErrorNote } from '../brand/Controls';
+import { ActionNote, BigSwitch, ErrorNote } from '../brand/Controls';
 import { plainError } from '../brand/plainError';
+import { useActionState } from '../brand/useActionState';
 import type { LogApi } from './logApi';
 import { deletedText, sizeText, type LogSettings, type LogSwitch } from './logModel';
 
@@ -25,22 +26,21 @@ const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('de
 
 export function LogSettingsPanel({ api, onChanged, initial = null }: { api: LogApi; onChanged: () => void; initial?: LogSettings | null }) {
   const [state, setState] = useState<LogSettings | null>(initial);
-  const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [ask, setAsk] = useState(false);
   const [mac, setMac] = useState('');
-  const [done, setDone] = useState('');
+  const action = useActionState();
+  const busy = action.busy;
 
   const load = useCallback(() => api.settings().then(s => { setState(s); setError(null); }, setError), [api]);
   useEffect(() => { void load(); }, [load]);
 
-  const run = (work: Promise<LogSettings>, say: (s: LogSettings) => string) => {
-    setBusy(true);
-    setDone('');
-    work.then(
-      s => { setState(s); setError(null); setDone(say(s)); setAsk(false); onChanged(); },
-      setError,
-    ).finally(() => setBusy(false));
+  const run = async (work: () => Promise<LogSettings>, done: (s: LogSettings) => string | null) => {
+    const now = await action.run(work, { done });
+    if (!now) return;
+    setState(now);
+    setAsk(false);
+    onChanged();
   };
 
   return (
@@ -54,7 +54,7 @@ export function LogSettingsPanel({ api, onChanged, initial = null }: { api: LogA
               <li key={r.id}>
                 <div><strong>{r.title}</strong><p>{r.text}</p></div>
                 <BigSwitch on={state[r.id]} label={r.title} disabled={busy || (r.id === 'presence' && !state.enabled && !state.presence)}
-                  onChange={on => run(api.change({ [r.id]: on }), () => '')} />
+                  onChange={on => void run(() => api.change({ [r.id]: on }), () => null)} />
               </li>
             ))}
           </ul>
@@ -70,17 +70,17 @@ export function LogSettingsPanel({ api, onChanged, initial = null }: { api: LogA
               <input type="text" value={mac} placeholder="MAC-Adresse" autoComplete="off" spellCheck={false} maxLength={17} onChange={e => setMac(e.target.value)} />
             </label>
             <button type="button" className="diag-btn" disabled={busy || !/^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(mac.trim())}
-              onClick={() => run(api.forget(mac.trim()), s => deletedText(s.deleted ?? 0))}>Gerät löschen</button>
+              onClick={() => void run(() => api.forget(mac.trim()), s => deletedText(s.deleted ?? 0))}>Gerät löschen</button>
           </div>
           {!ask && <button type="button" className="diag-btn btn-danger" disabled={busy || state.bytes === 0} onClick={() => setAsk(true)}>Alles löschen</button>}
           {ask && (
             <div className="change-ask" role="group" aria-label="Wirklich alles löschen?">
               <p>Alle gespeicherten Meldungen der Router und der Integration werden gelöscht. Das lässt sich nicht zurückholen. Änderungen und Internet-Protokoll bleiben.</p>
-              <button type="button" className="diag-btn btn-danger" autoFocus disabled={busy} onClick={() => run(api.forget(null), () => 'Alles gelöscht.')}>Ja, alles löschen</button>
+              <button type="button" className="diag-btn btn-danger" autoFocus disabled={busy} onClick={() => void run(() => api.forget(null), () => 'Alles gelöscht.')}>Ja, alles löschen</button>
               <button type="button" className="diag-btn" disabled={busy} onClick={() => setAsk(false)}>Abbrechen</button>
             </div>
           )}
-          <p className="log-hint" role="status">{done}</p>
+          {(!busy || action.state.slow) && <ActionNote state={action.state} />}
         </>
       )}
     </section>

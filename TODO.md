@@ -266,6 +266,9 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   (docs/setup-guide.md)
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
+- [ ] **Protokoll an der echten Anlage** ([docs/log.md](docs/log.md)): „Router-Meldungen aufheben“ einschalten, nach einem Tag und nach
+  einer Woche ansehen: Wie viele Einträge und MB, füllt der UDP-Weg die Lücken am Gateway, welche häufigen Zeilen sind belanglos,
+  steht irgendwo ein Name oder eine Adresse, die dort nicht hingehört? Danach „KI darf mitlesen“ über den Zugang prüfen. (Protokoll)
 
 ## Machbar ohne echte Hardware
 
@@ -281,8 +284,6 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 
 Dort in Arbeit oder eingeplant.
 
-- [ ] **Gemeinsames Protokoll im Panel** mit Suche, dauerhaft gespeicherten Router-Meldungen und lesendem Zugang über den
-  LLM-Konnektor. Der Plan steht (`docs/plans/2026-12-30-protokoll.md`), gebaut wird erst mit einem Ja des Nutzers. (Protokoll)
 - [ ] **3. Internet-Pause je Gerät** (groß, vor allem Laien, etwa Familien). Ein Schalter je
   ausgewähltem Gerät am Gateway, Zeitpläne über HA-Automationen. Schreibt am Router, deshalb erst Plan
   und Prüfung mit simuliertem Router. Vorher klären: Rechte so eng wie möglich, laufende Verbindungen

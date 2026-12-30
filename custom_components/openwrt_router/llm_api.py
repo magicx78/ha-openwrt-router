@@ -4,7 +4,7 @@ Imported only by ``llm_setup`` after its capability gate passed, so this is
 the one module that may use ``llm.ToolResult``, ``llm.ToolAnnotations``,
 ``llm.API.requires_admin`` and probatio. One API for the whole fleet (id
 ``openwrt_router``), admins only (``requires_admin=True``; every tool checks
-the user once more in ``llm_tools.async_run_tool``). Seven read-only tools;
+the user once more in ``llm_tools.async_run_tool``). Read-only tools;
 their probatio schemas only describe the parameters for the client, the real
 check is ``llm_tools.validate_args``. Nothing here calls a router.
 
