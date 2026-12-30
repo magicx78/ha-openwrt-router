@@ -339,7 +339,11 @@ def _incidents(
         episodes += _internet_episodes(internet)
     for episode in episodes:
         start, end = episode["start"], episode["end"]
-        if start >= until or (end is not None and end < since):
+        if start >= until:
+            continue
+        # [start, end): what ended at midnight has no part in the new week. Only
+        # an event without duration belongs to the moment it happened.
+        if end is not None and (end < since or start < end == since):
             continue
         # still open when the week ended: this week does not know the end
         is_open = end is None or end > until

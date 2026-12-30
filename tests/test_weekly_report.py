@@ -170,6 +170,38 @@ def test_incidents_are_clipped_to_the_week_and_grouped() -> None:
     assert inc["groups"][-1]["severity"] == "info"
 
 
+@pytest.mark.parametrize(
+    ("start", "end", "before", "after"),
+    [
+        # (count, seconds) in the week before and in the week that begins at 0:00
+        (at(-1, 23, 59), at(0) - timedelta(seconds=1), (1, 59), (0, 0)),
+        (at(-1, 23, 59), at(0), (1, 60), (0, 0)),
+        (at(-1, 23, 59), at(0) + timedelta(seconds=1), (1, 60), (1, 1)),
+        (at(0), at(0, 1), (0, 0), (1, 3600)),
+        (at(-1, 23), None, (1, 3600), (1, 3600)),  # still open at 1:00
+        (at(0), at(0), (0, 0), (1, 0)),  # an event without duration
+    ],
+)
+def test_an_incident_belongs_to_the_weeks_it_lasted_in(
+    start: datetime, end: datetime | None, before: tuple, after: tuple
+) -> None:
+    ledger = wm.Ledger()
+    watch(ledger, -1, 60)
+    watch(ledger, 0, 60)
+    ledger.note_episodes([episode("a:0", start, end)], at(0, 1).timestamp())
+    for monday, expected in (
+        (MONDAY - timedelta(days=7), before),
+        (MONDAY, after),
+    ):
+        inc = report(ledger, at(0, 1), monday)["incidents"]
+        count, seconds = expected
+        assert (inc["critical"], inc["items_total"]) == (count, count)
+        assert [i["duration_s"] for i in inc["items"]] == [seconds] * count
+        assert [(g["count"], g["duration_s"]) for g in inc["groups"]] == (
+            [(count, seconds)] if count else []
+        )
+
+
 def test_a_vanished_open_incident_ends_when_it_was_last_seen() -> None:
     ledger = wm.Ledger()
     seen = at(1, 8).timestamp()
