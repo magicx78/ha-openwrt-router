@@ -429,6 +429,32 @@
           "username": "Usually 'root'",
           "password": "The router's password, the same as for its web interface"
         }
+      },
+      "settings_from": {
+        "title": "Take over settings?",
+        "description": "You can take over settings from a router that is already set up, for example the daily backup. You see what is taken over before anything is saved.\n\nNever taken over: anything that switches or changes something, such as Wi-Fi, \"other routers switch their Wi-Fi along\" and port forwards.",
+        "data": {
+          "settings_from": "Settings like"
+        },
+        "data_description": {
+          "settings_from": "With \"Defaults\" the router starts with the default settings. You can change everything later in the options of the router."
+        }
+      },
+      "settings_review": {
+        "title": "These settings are taken over",
+        "description": "From **{source}**:\n\n{settings}\n\nNothing on the router is changed by this. You can change every setting later in the options of the router.",
+        "menu_options": {
+          "settings_apply": "Add the router with these settings",
+          "settings_from": "Choose again"
+        }
+      },
+      "reconfigure": {
+        "title": "Change the login of the router",
+        "description": "**{name}** ({host})\n\nChange the password on the router first, then enter it here. Home Assistant logs in with it and saves it only if that works. The password on the router is not changed by this. Settings and entities stay as they are.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
+        }
       }
     },
     "error": {
@@ -458,7 +484,9 @@
       "cannot_connect": "The device did not answer in time.",
       "not_openwrt_router": "The device does not answer like an OpenWrt router (no ubus over HTTP).",
       "discovery_address_not_supported": "Discovery only handles private IPv4 addresses.",
-      "discovery_off": "Automatic discovery of new routers is switched off."
+      "discovery_off": "Automatic discovery of new routers is switched off.",
+      "reconfigure_successful": "The login was checked and saved.",
+      "switch_reconfigure_not_supported": "The connection of a switch is changed in its options (\"Change connection\")."
     },
     "create_entry": {
       "router_added": "The router has been added. The first values arrive after about a minute. You find the overview of all routers in the sidebar under \"Network\"."
@@ -1275,6 +1303,11 @@
     "switch_port_map": {
       "options": {
         "unknown": "unknown"
+      }
+    },
+    "settings_from": {
+      "options": {
+        "defaults": "Defaults (take nothing over)"
       }
     }
   },

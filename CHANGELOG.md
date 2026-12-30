@@ -4,6 +4,14 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Passwort eines Routers nachtragen, ohne auf eine Fehlermeldung zu warten:** im Menü des Routers unter „Neu konfigurieren“. Home
+  Assistant prüft die Anmeldung und speichert sie nur, wenn sie klappt. Einstellungen und Entitäten bleiben
+  ([docs/setup-guide.md](docs/setup-guide.md)).
+- **Neuer Router mit den Einstellungen eines vorhandenen:** Beim Hinzufügen lassen sich Sicherung, Zeitreise, Funkanalyse und
+  Ähnliches übernehmen. Vor dem Speichern siehst du die genaue Liste. Was etwas schaltet oder ändert, wird nie übernommen.
+
 ### Changed
 
 - **Die Einrichtung sagt jetzt, dass sich Home Assistant auch per SSH anmeldet** und wofür ([docs/setup-guide.md](docs/setup-guide.md)).

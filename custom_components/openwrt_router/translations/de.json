@@ -429,6 +429,32 @@
           "username": "Meist 'root'",
           "password": "Das Passwort des Routers, dasselbe wie für seine Weboberfläche"
         }
+      },
+      "settings_from": {
+        "title": "Einstellungen übernehmen?",
+        "description": "Du kannst Einstellungen von einem schon eingerichteten Router übernehmen, zum Beispiel die tägliche Sicherung. Bevor etwas gespeichert wird, siehst du, was übernommen wird.\n\nNie übernommen wird, was etwas schaltet oder ändert, zum Beispiel WLAN, „Andere Router schalten ihr WLAN mit“ und Portfreigaben.",
+        "data": {
+          "settings_from": "Einstellungen wie bei"
+        },
+        "data_description": {
+          "settings_from": "Mit „Vorgaben“ startet der Router mit den Standardeinstellungen. Ändern kannst du alles später in den Optionen des Routers."
+        }
+      },
+      "settings_review": {
+        "title": "Diese Einstellungen werden übernommen",
+        "description": "Von **{source}**:\n\n{settings}\n\nAm Router selbst ändert sich dadurch nichts. Jede Einstellung kannst du später in den Optionen des Routers ändern.",
+        "menu_options": {
+          "settings_apply": "Router mit diesen Einstellungen hinzufügen",
+          "settings_from": "Neu wählen"
+        }
+      },
+      "reconfigure": {
+        "title": "Anmeldung am Router ändern",
+        "description": "**{name}** ({host})\n\nÄndere das Passwort zuerst am Router und trage es dann hier ein. Home Assistant meldet sich damit an und speichert es nur, wenn das klappt. Am Router wird das Passwort dabei nicht geändert. Einstellungen und Entitäten bleiben, wie sie sind.",
+        "data": {
+          "username": "Benutzername",
+          "password": "Passwort"
+        }
       }
     },
     "error": {
@@ -458,7 +484,9 @@
       "cannot_connect": "Das Gerät hat nicht rechtzeitig geantwortet.",
       "not_openwrt_router": "Das Gerät antwortet nicht wie ein OpenWrt-Router (kein ubus über HTTP).",
       "discovery_address_not_supported": "Die Erkennung behandelt nur private IPv4-Adressen.",
-      "discovery_off": "Die automatische Suche nach neuen Routern ist ausgeschaltet."
+      "discovery_off": "Die automatische Suche nach neuen Routern ist ausgeschaltet.",
+      "reconfigure_successful": "Die Anmeldung wurde geprüft und gespeichert.",
+      "switch_reconfigure_not_supported": "Die Verbindung eines Switches änderst du in seinen Optionen („Verbindung ändern“)."
     },
     "create_entry": {
       "router_added": "Der Router ist hinzugefügt. Nach etwa einer Minute sind die ersten Werte da. Den Überblick über alle Router findest du links in der Seitenleiste unter „Netzwerk“."
@@ -1275,6 +1303,11 @@
     "switch_port_map": {
       "options": {
         "unknown": "unbekannt"
+      }
+    },
+    "settings_from": {
+      "options": {
+        "defaults": "Vorgaben (nichts übernehmen)"
       }
     }
   },

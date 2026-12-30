@@ -10,6 +10,7 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
 - [x] Paket 1: WLAN-Schalter stehen auf „aus“, wenn der Funk am Router aus ist; Einschalten nennt den Grund.
 - [x] Paket 2: Rechteprüfung kennt andere Namen der WLAN-Schnittstellen und sagt, wenn das WLAN aus ist; Hersteller auf der
   Karte „Entdeckt“; Hinweis auf die Anmeldung per SSH; „FRITZ!Box“ mit Ausrufezeichen.
+- [x] Paket 3: Anmeldung eines Routers über „Neu konfigurieren“ ändern; lesende Einstellungen beim Hinzufügen übernehmen.
 
 ### Echte Prozessor-Auslastung (2026-12-28 und 2026-12-29)
 

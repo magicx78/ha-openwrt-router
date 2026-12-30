@@ -1,6 +1,6 @@
 # Einrichtung von ap8 über „Entdeckt“: Befunde und Plan (2026-12-30)
 
-**Stand:** Pakete 1 und 2 sind lokal umgesetzt (2026-12-30), nicht veröffentlicht. **Nächster Schritt:** Paket 3, danach ein Pull-Request für alle drei.
+**Stand:** Alle drei Pakete sind umgesetzt (2026-12-30). **Nächster Schritt:** ein Pull-Request für alle drei.
 Version 1.84.0, Home Assistant 2026.12.4. ap8 ist eine FRITZ!Box 7580 mit OpenWrt SNAPSHOT, nur HTTPS mit
 selbst signiertem Zertifikat, als Zugangspunkt am Kabel. Das WLAN war auf Wunsch ausgeschaltet.
 
@@ -172,11 +172,19 @@ einschalten. ap8 erst dann als Folge-Router des Gateways wählen, wenn sein WLAN
 - B7: Die Anmeldeschritte und „Rechte einrichten“ nennen SSH, Einzelheiten in `docs/setup-guide.md`.
 - Nicht am Gerät geprüft: dass `iwinfo devices` bei ausgeschaltetem WLAN wirklich eine leere Liste liefert.
 
+## Umsetzung von Paket 3
+
+- „Neu konfigurieren“ ändert Benutzername und Passwort, geprüft vor dem Speichern. Home Assistant bietet den Punkt für alle Einträge an; bei einem
+  Switch verweist er auf dessen Optionen.
+- Einstellungen übernehmen: feste Liste nur lesender Optionen in `setup_inherit.py`, Anzeige vor dem Speichern. Ohne passenden
+  Router entfällt der Schritt. Was schaltet, ändert, öffnet oder Geräte nennt, ist ausgeschlossen; ein Test hält die Liste fest.
+- Nicht am Gerät geprüft: beide neuen Wege.
+
 ## Reihenfolge
 
 1. **Paket 1:** B1 und B2, dazu der fehlende Test aus B5. Umgesetzt.
 2. **Paket 2:** B3, B4, B6, B7 (alles im Einrichtungsdialog). Umgesetzt.
-3. **Paket 3:** „Neu konfigurieren“ aus B5 und Optionen für neue Router.
+3. **Paket 3:** „Neu konfigurieren“ aus B5 und Optionen für neue Router. Umgesetzt.
 
 Bis Paket 1 ausgeliefert ist: WLAN-Schalter von ap8 nicht benutzen, ihre Anzeige ist falsch.
 Jedes Paket zieht CHANGELOG, TODO und die genannten Dokumente nach.

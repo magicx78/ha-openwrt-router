@@ -418,8 +418,10 @@ _MENUS = {
     "rights_unreachable": {"checklist", "rights_setup", "finish", "finish_unchanged"},
     "rights_failed": {"rights_setup", "rights_manual", "finish_unchanged"},
     "rights_unchanged": {"finish", "checklist", "rights_manual"},
+    "settings_review": {"settings_apply", "settings_from"},
 }
 _FORMS = {"guide_address", "guide_login", "rights_manual", "finish"}
+_FORMS |= {"settings_from", "reconfigure"}
 
 
 @pytest.mark.parametrize("name", ["strings", "translations/en", "translations/de"])
@@ -437,6 +439,7 @@ def test_every_step_has_texts(name) -> None:
         assert text["title"] and text["description"]
         known = {"host", "example", "packages", "commands", "address"}
         known |= {"name", "model", "system", "features", "acl_path"}
+        known |= {"source", "settings"}
         used = set(re.findall(r"{(\w+)}", text["title"] + text["description"]))
         assert used <= known, step
     assert {"name_unknown", "router_service"} <= set(config["error"])

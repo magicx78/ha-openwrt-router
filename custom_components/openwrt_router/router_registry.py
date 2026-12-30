@@ -721,6 +721,19 @@ class RouterRegistry:
             entry_id=entry_id,
             data={"id_attempts": attempt},
         )
+        if runtime.config_enabled:
+            # Taken over in the setup dialog: no options form reports it.
+            self._emit(
+                CoreEventType.CONFIG_OPTION_CHANGED,
+                router_id=rid,
+                data={
+                    "option": OPTION_CONFIG_BACKUP_ENABLED,
+                    "old": False,
+                    "new": True,
+                    "source": "setup",
+                    "actor_known": False,
+                },
+            )
         self.schedule_save()
         return record
 

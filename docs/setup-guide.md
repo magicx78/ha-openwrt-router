@@ -21,8 +21,11 @@ die Adresse und das Passwort.
    - **Befehle anzeigen:** dieselbe Änderung zum Selbstausführen. Nicht angeboten, wenn schon
      alles funktioniert.
 
-Der Weg **„alle Angaben selbst eintragen“** und die Karte **„Entdeckt“** enden im selben dritten
-Schritt.
+4. **Einstellungen übernehmen (freiwillig).** Kommt nur, wenn ein schon eingerichteter Router Einstellungen hat, die sich
+   übernehmen lassen (siehe unten). Vorgabe: nichts übernehmen.
+
+Der Weg **„alle Angaben selbst eintragen“** und die Karte **„Entdeckt“** enden in denselben
+letzten Schritten.
 
 ## Router ohne Passwort
 
@@ -54,6 +57,32 @@ Die Weboberfläche des Routers liefert nicht alles. Darum meldet sich Home Assis
 
 Der Host-Schlüssel des Routers wird dabei erst geprüft, wenn ein Administrator ihn bestätigt hat. Ist SSH auf dem Router
 ausgeschaltet, klappt „Rechte einrichten“ auf vielen Routern nicht, und die genannten Funktionen fehlen. Der Rest geht.
+
+## Einstellungen von einem anderen Router übernehmen
+
+Du wählst „Einstellungen wie bei …“ und siehst danach die genaue Liste. Gespeichert wird erst mit „Router mit diesen Einstellungen
+hinzufügen“.
+
+- **Übernommen werden** nur Einstellungen, die etwas lesen oder aufzeichnen: Sicherung der Router-Einstellungen mit Uhrzeit und
+  Änderungsprüfung, Zeitreise, Funkanalyse, Datenverkehr, zusätzliche WLAN-Sensoren, Wartezeit für „abwesend“ und der Hinweis
+  auf neue OpenWrt-Versionen. Was auf der Vorgabe steht, taucht nicht auf, außer Einzelheiten einer
+  eingeschalteten Funktion (zum Beispiel die Uhrzeit der Sicherung).
+- **Nie übernommen wird,** was etwas schaltet, ändert, öffnet oder einzelne Geräte nennt: WLAN, „Andere Router schalten ihr WLAN mit“,
+  Portfreigaben, Mesh und Uplink, VPN, Internet-Pause, KI-Zugriff, Panel für alle, Anwesenheit am Kabel.
+- Ob die Rechte-Datei aktuell gehalten wird, entscheidet allein deine Wahl im Schritt davor.
+- Spätere Änderungen am anderen Router wirken hier nicht nach. Ausnahme: Die Zeitreise ist ein Schalter für alle Router.
+
+## Anmeldung später ändern
+
+Hast du das Passwort eines Routers geändert, trage es gleich in Home Assistant nach: **Einstellungen → Geräte & Dienste → OpenWrt Router**,
+beim Router im Menü mit den drei Punkten **„Neu konfigurieren“**. Erst am Router ändern, dann hier eintragen. Home Assistant meldet sich mit den
+neuen Angaben an und speichert sie nur, wenn das klappt; danach lädt es den Router neu. Einstellungen und Entitäten bleiben.
+
+- Bleib bei `root`, wenn du kannst: Mit einem anderen Benutzer fehlen Funktionen, die nur per SSH gehen, auch die Sicherung.
+- Hat der Router gar kein Passwort, nimmt er jede Eingabe an, auch einen Tippfehler. Dann sagt die Prüfung nichts aus.
+
+Ohne diesen Schritt fragt Home Assistant nach einigen abgelehnten Abfragen selbst nach dem neuen Passwort. Die Adresse lässt sich hier
+nicht ändern. Bei einem Switch steht die Verbindung in seinen Optionen („Verbindung ändern“).
 
 ## Wenn etwas nicht klappt
 
@@ -108,8 +137,8 @@ Ein im Enterprise Core freigegebenes, gestuftes Rechte-Paket wird nie überschri
 
 ## Für Entwickler
 
-- Ablauf: `config_flow.py` (`guide_*`, `checklist`, `rights_*`, `finish*`); reine Logik:
-  `setup_guide.py`; Adressprüfung: `api.async_check_address`.
+- Ablauf: `config_flow.py` (`guide_*`, `checklist`, `rights_*`, `finish*`, `settings_*`, `reconfigure`); reine Logik:
+  `setup_guide.py`, erlaubte Einstellungen zum Übernehmen: `setup_inherit.py` (feste Liste, neue Optionen fehlen, bis sie jemand einträgt); Adressprüfung: `api.async_check_address`.
 - Router ohne Passwort: `no_password`, `password_set`, `password_done`, `password_skip`; Regeln in
   `setup_guide.password_problem`; Router-Aufrufe `api.async_accepts_any_password` (ein Login, die
   Probesitzung wird wieder beendet) und `api.async_set_login_password` (`luci setPassword`), beide nur

@@ -103,6 +103,23 @@ async def test_id_is_assigned_before_any_router_contact(disks: FakeDisks) -> Non
     assert [e["router_id"] for e in events] == [record.router_id]
 
 
+@pytest.mark.parametrize("backup", [True, False])
+async def test_backup_taken_over_in_the_setup_is_audited_once(
+    disks: FakeDisks, backup: bool
+) -> None:
+    """Archives hold every secret of the router: switching them on is recorded."""
+    hass = make_hass()
+    entry = FakeEntry("e1", options={"config_backup_enabled": backup})
+    await setup_router(hass, entry, router_data())
+    core_of(hass).registry.ensure_entry(entry)  # a reload adds nothing
+    events = bus_events(hass, CoreEventType.CONFIG_OPTION_CHANGED.value)
+    assert len(events) == int(backup)
+    logged = core_of(hass).audit.events(types=[CoreEventType.CONFIG_OPTION_CHANGED])
+    assert [(e.data["new"], e.data["source"]) for e in logged] == (
+        [(True, "setup")] if backup else []
+    )
+
+
 async def test_poll_fills_identity_without_router_calls(disks: FakeDisks) -> None:
     hass = make_hass()
     hass.devices["e1"] = "dev-1"
