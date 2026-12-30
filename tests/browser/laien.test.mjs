@@ -200,3 +200,15 @@ flow('A10 Fehlermeldung verstehen: fehlende Erlaubnis', phone, async page => {
   await openInHa(page, { 'openwrt_topology/snapshot': { status: 403, body: {} } }, { admin: false });
   await sees(page, /Nur für Administratoren/, /Ein Administrator/);
 });
+
+flow('A11 Nachsehen, was passiert ist: in einem Satz je Ereignis, nie eine rohe Meldung', phone, async page => {
+  await open(page, 'logmock');
+  const card = await fold(page, 'Was ist passiert?');
+  await sees(card, 'Das Internet war weg', 'Der Router meldet einen Fehler', /Hauptrouter ohne Verbindung/);
+  assert.doesNotMatch(await card.innerText(), /ath10k|pppd|LCP/);
+  await card.getByRole('checkbox', { name: 'Nur Probleme' }).tap();
+  await card.getByText(/ausgeschaltet/).waitFor({ state: 'detached' });
+  await card.getByRole('searchbox').fill('internet');
+  await sees(card, 'Das Internet war weg');
+  await card.getByText('Falsches WLAN-Passwort').waitFor({ state: 'detached' });
+});

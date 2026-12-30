@@ -8,7 +8,7 @@
 /** Names of the lines in SimpleView, given as `topic` to <Fold>. */
 export type Topic =
   | 'newdevices' | 'changes' | 'guest' | 'wifipass' | 'dhcp' | 'night' | 'vacation' | 'usage' | 'pause' | 'routers'
-  | 'replace' | 'placement' | 'links' | 'trouble' | 'choice' | 'sheet' | 'internetlog' | 'weekly' | 'security'
+  | 'replace' | 'placement' | 'links' | 'trouble' | 'choice' | 'sheet' | 'happened' | 'internetlog' | 'weekly' | 'security'
   | 'firewall' | 'openings' | 'vpn' | 'ddns' | 'firmware' | 'backups' | 'heal' | 'tune';
 
 export interface Task {

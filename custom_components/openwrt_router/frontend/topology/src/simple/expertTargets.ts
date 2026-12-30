@@ -42,6 +42,7 @@ export const EXPERT_TARGETS: Readonly<Record<Topic, ExpertTarget | null>> = {
   trouble: { tab: 'diagnose', section: 'stability', name: TROUBLE_NAME },
   choice: module('wifitune'), // a section of the tab, under its own name
   sheet: null,
+  happened: module('timemachine', 'Was ist passiert?'),
   internetlog: { tab: 'alerts' },
   weekly: module('weekly'),
   security: module('security', 'Sicherheit'),

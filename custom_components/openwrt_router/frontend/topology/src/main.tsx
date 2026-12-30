@@ -37,6 +37,7 @@ import nightCSS from './nightrest/night.css?inline';
 import sheetCSS from './emergency/sheet.css?inline';
 import whatIfCSS from './whatif/whatif.css?inline';
 import changesCSS from './changes/changes.css?inline';
+import logCSS from './log/log.css?inline';
 import vacationCSS from './vacation/vacation.css?inline';
 import controlsCSS from './brand/controls.css?inline';
 import recordsCSS from './records/records.css?inline';
@@ -57,7 +58,7 @@ import { bindSecurityHass, installSecurityMock, securityCardApi } from './enterp
 import { bindDiagnosticsHass, installDiagMock } from './enterprise/diagnostics/register';
 import { bindWifiHass } from './enterprise/wifi/register';
 import { bindTrafficHass, installUsage } from './enterprise/traffic/register';
-import { bindTimeMachineHass } from './enterprise/timemachine/register';
+import { bindTimeMachineHass, installLog } from './enterprise/timemachine/register';
 import { bindSelfHealingHass, installHealApi, installSelfHealingMock } from './enterprise/selfhealing/register';
 import backupsCSS from './backups/backups.css?inline';
 import { createConfigApi } from './enterprise/config/configApi';
@@ -107,6 +108,7 @@ import { createWhatIfApi } from './whatif/whatifApi';
 import type { WhatIfApi } from './whatif/whatifModel';
 import { installChanges } from './changes/register';
 import { createChangeApi, type ChangeApi } from './changes/changeApi';
+import { createLogApi, type LogApi } from './log/logApi';
 import { installVacation } from './vacation/register';
 import { createVacationApi, type VacationApi } from './vacation/vacationApi';
 
@@ -115,7 +117,7 @@ import { createVacationApi, type VacationApi } from './vacation/vacationApi';
 const REFRESH_MS = 30_000;
 
 /** Brand tokens + theme layer, then the panel's own stylesheet (one <style>). */
-const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${usageCSS}\n${healingCSS}\n${tuneCSS}\n${recordsCSS}\n${vpnCSS}\n${openingsCSS}\n${assistCSS}\n${firewallCSS}\n${remoteCSS}\n${backupsCSS}\n${linksCSS}\n${choiceCSS}\n${troubleCSS}\n${placementCSS}\n${helpCSS}\n${nightCSS}\n${sheetCSS}\n${newcomersCSS}\n${whatIfCSS}\n${changesCSS}\n${vacationCSS}\n${firmwareCSS}\n${wifiPassCSS}\n${dhcpCSS}\n${replaceCSS}\n${controlsCSS}`;
+const PANEL_CSS = `${brandCss()}\n${topologyCSS}\n${simpleCSS}\n${glossaryCSS}\n${internetLogCSS}\n${weeklyCSS}\n${usageCSS}\n${healingCSS}\n${tuneCSS}\n${recordsCSS}\n${vpnCSS}\n${openingsCSS}\n${assistCSS}\n${firewallCSS}\n${remoteCSS}\n${backupsCSS}\n${linksCSS}\n${choiceCSS}\n${troubleCSS}\n${placementCSS}\n${helpCSS}\n${nightCSS}\n${sheetCSS}\n${newcomersCSS}\n${whatIfCSS}\n${changesCSS}\n${logCSS}\n${vacationCSS}\n${firmwareCSS}\n${wifiPassCSS}\n${dhcpCSS}\n${replaceCSS}\n${controlsCSS}`;
 
 /** Why requests are paused / refused: 401 waits for a new token, 403 for rights. */
 type AuthBlock = 'expired' | 'forbidden' | null;
@@ -181,6 +183,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
   private readonly _whatIf = createWhatIfApi(() => this._hass);
   // Changes on the network, each with its way back; administrators only.
   private readonly _changes = createChangeApi(() => this._hass);
+  private readonly _log = createLogApi(() => this._hass);
   // Holiday mode: likewise.
   private readonly _vacation = createVacationApi(() => this._hass);
   // Names and notes of the devices; a saved one shows without waiting for the poll.
@@ -219,6 +222,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
     bindTrafficHass(() => this._hass);
     // Network Time Machine tab (Enterprise): same hass; reads only.
     bindTimeMachineHass(() => this._hass);
+    installLog(this._log);
     // Self-Healing Center tab (Enterprise): same hass; reads only (observe only in 1.53.0).
     bindSelfHealingHass(() => this._hass);
     installHealApi(this._heal);
@@ -417,7 +421,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
     installPlacement(this._hass?.user?.is_admin === true ? this._placement : null);
     this._root?.render(
       <React.StrictMode>
-        <PanelRoot data={data} intel={this._intel} guest={this._guest} pause={this._pause} layout={this._layout} internetLog={this._internetLog} weekly={this._weekly} openings={this._openings} firewall={this._firewall} security={securityCardApi} vpn={this._vpn} wifiPass={this._wifiPass} dhcp={this._dhcp} replace={this._replace} firmware={this._firmware} usage={this._usage} heal={this._heal} tune={this._tune} records={this._records} backups={this._hass?.user?.is_admin === true ? this._backups : undefined} links={this._links} choice={this._choice} trouble={this._intel} placement={this._hass?.user?.is_admin === true ? this._placement : undefined} help={this._help} night={this._night} sheet={this._sheet} newDevices={admin ? this._newDevices : undefined} newFocus={this._newFocus} whatIf={this._whatIf} changes={this._hass?.user?.is_admin === true ? this._changes : undefined} vacation={this._vacation} isAdmin={this._hass?.user?.is_admin === true} start={this.start} language={this._hass?.language} />
+        <PanelRoot data={data} intel={this._intel} guest={this._guest} pause={this._pause} layout={this._layout} internetLog={this._internetLog} weekly={this._weekly} openings={this._openings} firewall={this._firewall} security={securityCardApi} vpn={this._vpn} wifiPass={this._wifiPass} dhcp={this._dhcp} replace={this._replace} firmware={this._firmware} usage={this._usage} heal={this._heal} tune={this._tune} records={this._records} backups={this._hass?.user?.is_admin === true ? this._backups : undefined} links={this._links} choice={this._choice} trouble={this._intel} placement={this._hass?.user?.is_admin === true ? this._placement : undefined} help={this._help} night={this._night} sheet={this._sheet} newDevices={admin ? this._newDevices : undefined} newFocus={this._newFocus} whatIf={this._whatIf} changes={admin ? this._changes : undefined} log={admin ? this._log : undefined} vacation={this._vacation} isAdmin={this._hass?.user?.is_admin === true} start={this.start} language={this._hass?.language} />
         {staleError && <StaleNote error={staleError} />}
       </React.StrictMode>,
     );
@@ -542,12 +546,13 @@ if (rootEl) {
   let devNew: NewApi | undefined;
   let devWhatIf: WhatIfApi | undefined;
   let devChanges: ChangeApi | undefined;
+  let devLogApi: LogApi | undefined;
   let devVacation: VacationApi | undefined;
   let devRecords: RecordApi | undefined;
   const devFocus = focusOf(location.search);
   const renderDev = (data: TopologyData) => devRoot.render(
     <React.StrictMode>
-      <PanelRoot data={data} intel={devIntel} guest={devGuest} pause={devPause} layout={devLayout} internetLog={devLog} weekly={devWeekly} openings={devOpenings} firewall={devFirewall} security={devSecurity} vpn={devVpn} wifiPass={devWifiPass} dhcp={devDhcp} replace={devReplace} firmware={devFirmware} usage={devUsage} heal={devHeal} tune={devTune} records={devRecords} backups={devBackups} links={devLinks} choice={devChoice} trouble={devTrouble} placement={devPlacement} help={devHelp} night={devNight} sheet={devSheet} newDevices={devNew} newFocus={devFocus} whatIf={devWhatIf} changes={devChanges} vacation={devVacation} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
+      <PanelRoot data={data} intel={devIntel} guest={devGuest} pause={devPause} layout={devLayout} internetLog={devLog} weekly={devWeekly} openings={devOpenings} firewall={devFirewall} security={devSecurity} vpn={devVpn} wifiPass={devWifiPass} dhcp={devDhcp} replace={devReplace} firmware={devFirmware} usage={devUsage} heal={devHeal} tune={devTune} records={devRecords} backups={devBackups} links={devLinks} choice={devChoice} trouble={devTrouble} placement={devPlacement} help={devHelp} night={devNight} sheet={devSheet} newDevices={devNew} newFocus={devFocus} whatIf={devWhatIf} changes={devChanges} log={devLogApi} vacation={devVacation} isAdmin={!devParams.has('nonadmin')} language={devParams.get('lang') ?? undefined} />
     </React.StrictMode>,
   );
   renderDev(MOCK_DATA);
@@ -655,6 +660,17 @@ if (rootEl) {
     void import('./changes/changeMock').then(m => {
       devChanges = m.createMockChangeApi(devParams.get('changesmock') || 'default');
       installChanges(devChanges, () => true);
+      renderDev(MOCK_DATA);
+    });
+  }
+  // DEV ONLY — ?logmock[=off|empty|fail] shows the log ("Protokoll", "Was ist passiert?").
+  if (import.meta.env.DEV && devParams.has('logmock')) {
+    void import('./log/logMock').then(m => {
+      const admin = !devParams.has('nonadmin');
+      const api = m.createMockLogApi(devParams.get('logmock') || 'default');
+      bindTimeMachineHass(() => ({ callApi: () => Promise.reject(new Error('mock')), user: { is_admin: admin } }));
+      installLog(api);
+      devLogApi = admin ? api : undefined;
       renderDev(MOCK_DATA);
     });
   }

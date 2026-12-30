@@ -1,6 +1,6 @@
 # Abläufe im Browser prüfen
 
-21 Abläufe, zehn für Laien (A1 bis A10) und elf für Fachleute (B1 bis B11), laufen bei jeder Änderung in einem echten
+23 Abläufe, elf für Laien (A1 bis A11) und zwölf für Fachleute (B1 bis B12), laufen bei jeder Änderung in einem echten
 Browser durch. Der Test bedient das Panel wie ein Mensch: antippen, lesen, bestätigen. Er nutzt nur erfundene Beispieldaten und
 spricht nie mit einem Router oder mit Home Assistant.
 
@@ -41,6 +41,7 @@ Laien: Ansicht „Einfach“, Handy (390 × 844), Fingertipp. Fachleute: Ansicht
 | A8 | Router-Update vorbereiten | Prüfung, Hinweise lesen, abbrechen | – |
 | A9 | Sicherung anlegen | Stand und „Alle Router jetzt sichern“ in „Einfach“, von Hand sichern in „Experte“ | – |
 | A10 | Eine Fehlermeldung verstehen | Aussetzer, Fehler beim ersten Laden, abgelaufene Anmeldung, fehlende Erlaubnis | – |
+| A11 | Nachsehen, was passiert ist | „Was ist passiert?“: Sätze ohne rohe Meldung, „Nur Probleme“, Suche | nach einer Woche |
 | B1 | VLAN untersuchen | VLAN je Port, Firewall-Matrix; der erste Schalter fragt erst um Erlaubnis | Vergleich mit LuCI |
 | B2 | Port-Zuordnung nachvollziehen | Herkunft jeder Verbindung; Gerät am Switch-Port und Gerät in der Liste nur mit der Tastatur | Beschriftung am echten Router |
 | B3 | Roaming analysieren | Roaming-Prüfung je WLAN, Client-Steuerung | Wechsel mit dem Handy |
@@ -52,6 +53,7 @@ Laien: Ansicht „Einfach“, Handy (390 × 844), Fingertipp. Fachleute: Ansicht
 | B9 | Plan der Selbstheilung prüfen | gesperrt nur Anzeige, ohne einen Knopf, der etwas auslöst; ohne bestandene Vorabprüfung keine Freigabe | Abnahme je Router |
 | B10 | Diagnose exportieren | Internet-Protokoll, Clients, Geräte und Alarme als Tabelle, so gefiltert und sortiert wie in der Liste; Zeitreise als Datei | Download in der App, Öffnen in Excel |
 | B11 | „Experte“ am Handy | Filter auf- und zuklappen, der Filter wirkt weiter; Fußleiste aufklappen | mit dem Daumen |
+| B12 | Protokoll durchsuchen | Suche über Sätze und Router, Filter, Einzelheiten, CSV; Aufzeichnung ab Werk aus; ohne Administrator nur die Zeitreise | Menge und Lücken über mehrere Tage |
 
 ## Einen Ablauf ergänzen
 

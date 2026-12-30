@@ -36,12 +36,19 @@
     "Änderungen": "Changes"
   },
   "src/cards/panelView.ts": {
-    "Änderungen": "Changes"
+    "Änderungen": "Changes",
+    "Protokoll": "Log"
   },
   "src/firewall/FirewallView.tsx": {
     "Adressen": "Addresses"
   },
   "src/trouble/troubleModel.ts": {
     "{0} Uhr": "{0}:00"
+  },
+  "src/enterprise/timemachine/register.ts": {
+    "Protokoll": "Log"
+  },
+  "src/enterprise/timemachine/tmTexts.ts": {
+    "Protokoll": "Log"
   }
 }

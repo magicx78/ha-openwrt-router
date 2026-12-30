@@ -1343,7 +1343,7 @@ OPTION_FOLLOW_ALIGN_NOW = "follow_align_now"
 
 # --- LLM connector (v1, read only; plan 2026-12-07-llm-connector-v1) ---
 # ONE fleet-wide switch, OFF by default: on, the integration registers a
-# Home Assistant LLM API (id ``openwrt_router``, admins only) with seven
+# Home Assistant LLM API (id ``openwrt_router``, admins only) with
 # read-only tools that answer from memory (coordinator data and the running
 # modules), never from a router call. Written through to every router entry
 # by the options flow and applied without a reload; the field is only shown

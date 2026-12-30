@@ -11,7 +11,7 @@ abgehakte Punkte im [Archiv](docs/TODO-ARCHIV.md), Wünsche ohne Termin und beka
 | :--- | :--- |
 | [Braucht den Nutzer](#braucht-den-nutzer) | Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe braucht |
 | [Braucht die echte Anlage](#braucht-die-echte-anlage) | Ansehen und Messen an echten Routern oder über mehrere Tage |
-| [Machbar ohne echte Hardware](#machbar-ohne-echte-hardware) | Bedienung für Laien und Fachleute: Rest von Schritt 6, Abschlussbericht; Offenes zu den Zustandsmeldungen |
+| [Machbar ohne echte Hardware](#machbar-ohne-echte-hardware) | Rest von Schritt 6 der Bedienung, ausgeschaltete WLANs im Panel kennzeichnen, Offenes zu den Zustandsmeldungen |
 | [In einem eigenen Thread oder Pull-Request](#in-einem-eigenen-thread-oder-pull-request) | Dort in Arbeit oder eingeplant |
 
 **Fertig gebaut, aber noch gesperrt.** Jeder Riegel öffnet erst nach einer Prüfung am echten Router und mit einem Ja des
@@ -32,6 +32,10 @@ Nutzers, in einem eigenen Pull-Request:
 
 Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe braucht.
 
+- [ ] **Bedienung mit einer Person ohne Vorwissen prüfen:** Sie löst die Aufgaben A1 bis A10 am echten Panel, ohne Hilfe.
+  Dazu einmal am echten Handy und mit einem Bildschirmleser durch „Einfach“ und „Experte“ gehen. Beides ist bisher nur
+  gemessen und im Test-Browser geprüft, siehe [Abschlussbericht](docs/plans/enterprise-product-audit-abschluss.md).
+  (Bedienung für Laien und Fachleute)
 - [ ] **Rundgang an einem Ort ohne WLAN prüfen** (Karte „Router richtig aufstellen“): Am 2026-12-28 brach die Messung an
   einer Stelle mit sehr schwachem WLAN ab. Jetzt soll dort „Kein stabiles WLAN“ stehen, und der Rundgang nach einem Wechsel
   der App weitergehen. Bisher nur mit simulierten Routern geprüft. Dazu: Passt „schwach“ zu dem, was man im Raum merkt?
@@ -277,6 +281,9 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   (docs/setup-guide.md)
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
+- [ ] **Protokoll an der echten Anlage** ([docs/log.md](docs/log.md)): „Router-Meldungen aufheben“ einschalten, nach einem Tag und nach
+  einer Woche ansehen: Wie viele Einträge und MB, füllt der UDP-Weg die Lücken am Gateway, welche häufigen Zeilen sind belanglos,
+  steht irgendwo ein Name oder eine Adresse, die dort nicht hingehört? Danach „KI darf mitlesen“ über den Zugang prüfen. (Protokoll)
 
 ## Machbar ohne echte Hardware
 
@@ -296,8 +303,6 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   angefasst wird. Zeitgrenze beim Lesen auch für die sieben Enterprise-Module mit eigenem Abruf. Ein Test für den Hook im
   Browser (zweiter Tipp, Zeitgeber). Stand: [docs/panel-look.md](docs/panel-look.md), „Zustand einer Aktion“.
   (Bedienung für Laien und Fachleute)
-- [ ] **Bedienung für Laien und Fachleute, Schritt 13:** Abschlussbericht. Was fertig ist, steht im
-  [Archiv](docs/TODO-ARCHIV.md). (Bedienung für Laien und Fachleute)
 - [ ] **Ausgeschaltete WLANs im Panel kennzeichnen.** Sie stehen dort wie laufende: Router-Karte, Details, Kurzinfo,
   Dashboard-Karte und die WLAN-Leuchten im Router-Bild. Der Server liefert je Schnittstelle jetzt `status: inactive` und
   `warning: disabled`, `frontend/topology/src/api.ts` wertet es noch nicht aus. Dort werden Einträge nach Name und Band

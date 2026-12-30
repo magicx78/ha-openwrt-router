@@ -81,6 +81,8 @@ import { RouterRows } from '../whatif/WhatIf';
 import type { WhatIfApi } from '../whatif/whatifModel';
 import { ChangesCard } from '../changes/ChangesCard';
 import type { ChangeApi } from '../changes/changeApi';
+import { HappenedCard } from '../log/HappenedCard';
+import type { LogApi } from '../log/logApi';
 import { VacationCard } from '../vacation/VacationCard';
 import type { VacationApi } from '../vacation/vacationApi';
 
@@ -132,6 +134,8 @@ interface Props {
   whatIf?: WhatIfApi;
   /** Changes with their way back; administrators only. */
   changes?: ChangeApi;
+  /** The log; administrators only. */
+  log?: LogApi;
   /** Holiday mode; the card hides itself from users while it is off. */
   vacation?: VacationApi;
   onViewChange: (view: ViewMode) => void;
@@ -228,7 +232,7 @@ const HELP: ReadonlyArray<readonly [string, string]> = [
   ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Der Hersteller ist oft der des Funkchips und nicht die Marke auf dem Gerät. „Privat-MAC“ heißt: Das Gerät versteckt seine echte Adresse, das machen viele Handys. Dann ist kein Hersteller erkennbar. Weißt du, was es ist, gib ihm einen Namen (nur Administratoren). Unter „Neue Geräte“ kann dich dein Handy künftig fragen. Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, firewall, security, wifiPass, dhcp, replace, firmware, usage, heal, tune, backups, links, choice, trouble, placement, help, night, sheet, newDevices, newFocus, whatIf, changes, vacation, onViewChange, onOpenExpert }: Props) {
+export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, firewall, security, wifiPass, dhcp, replace, firmware, usage, heal, tune, backups, links, choice, trouble, placement, help, night, sheet, newDevices, newFocus, whatIf, changes, log, vacation, onViewChange, onOpenExpert }: Props) {
   const [query, setQuery] = useState('');
   // The page was reloaded in the middle of a walk: go on there.
   const [walkRuns] = useState(() => loadWalk() !== null);
@@ -407,6 +411,8 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
         {choice && !data.noRouters && <Fold topic="choice"><ChoiceCard api={choice} /></Fold>}
 
         {sheet && !data.noRouters && <Fold topic="sheet" hint="Zum Ausdrucken: was tun, wenn das Internet weg ist"><SheetCard api={sheet} topology={data} /></Fold>}
+
+        {log && !data.noRouters && <Fold topic="happened" quiet hint="Änderungen, Ausfälle und Probleme der letzten Tage"><HappenedCard api={log} /></Fold>}
 
         {internetLog && !data.noRouters && <Fold topic="internetlog" hint="Wann und wie lange das Internet weg war"><InternetLogCard load={internetLog} refreshKey={data.timestamp} /></Fold>}
 
