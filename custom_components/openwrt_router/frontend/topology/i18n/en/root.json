@@ -36,10 +36,7 @@
   "TopologyFetchError": null,
   "Bearer {0}": null,
   "Home Assistant not connected": null,
-  "Loading topology…": null,
   "{0} Die Netzwerk-Topologie ist auf Administratoren beschränkt. Ein Administrator kann sie in den Optionen der OpenWrt-Router-Integration („Panel für alle Benutzer öffnen“) für alle Benutzer freigeben.": "{0} The network topology is limited to administrators. An administrator can open it to all users in the options of the OpenWrt Router integration (“Open the panel for all users”).",
-  "Topology load failed: {0}": null,
-  "Aktualisierung fehlgeschlagen — letzter Stand wird angezeigt ({0})": "Update failed — showing the last known state ({0})",
   "Sitzung abgelaufen.": "Session expired.",
   "Seite neu laden": "Reload page",
   "Mock-Modul (nur Dev)": "Mock module (dev only)",
@@ -54,5 +51,8 @@
   "Schwaches Backhaul-Signal: {0} dBm": "Weak backhaul signal: {0} dBm",
   "Schwaches Signal: {0} dBm": "Weak signal: {0} dBm",
   "Möglicher Router/Repeater: {0}": "Possible router/repeater: {0}",
-  "vor {0}h": "{0}h ago"
+  "vor {0}h": "{0}h ago",
+  "Dein Netzwerk wird geladen …": "Loading your network …",
+  "Die Anzeige ist nicht aktuell, du siehst den letzten Stand. {0}{1}": "The view is not up to date, you see the last known state. {0}{1}",
+  "Dein Netzwerk lässt sich gerade nicht laden. {0} Der nächste Versuch läuft von selbst.{1}": "Your network cannot be loaded right now. {0} The next attempt starts by itself.{1}"
 }

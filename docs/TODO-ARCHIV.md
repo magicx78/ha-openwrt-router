@@ -4,6 +4,13 @@ Hintergrund und Erledigtes, nach Themen. **Was noch offen ist, steht nur in der 
 [Ideen](IDEEN.md); „Offen aus …“ in den Überschriften nennt, woher ein Punkt stammt. Was sich für Nutzer geändert hat,
 steht im [Änderungsprotokoll](../CHANGELOG.md).
 
+### Bedienung für Laien und Fachleute (2026-12-30, docs/plans/enterprise-product-audit.md)
+
+- [x] Plan: Bestandsaufnahme aller Funktionen und Durchsicht beider Ansichten, 33 Befunde, 14 Schritte.
+- [x] Schritt 0: Mess-Skript `scripts/ux_audit.cjs` (191 Messungen in fünf Größen).
+- [x] Schritt 1: ein gemeinsamer Baustein für Fehlertexte (`brand/plainError.ts`), kein roher Fehler mehr beim Laden des Panels
+  und in „Diagnose“ und „Stabilität“.
+
 ### Einrichtung von ap8 über „Entdeckt“ (2026-12-30, docs/plans/2026-12-30-ap8-einrichtung-befunde.md)
 
 - [x] Router über die gefundene Karte eingetragen, mit „Rechte einrichten“. Der Ablauf war fehlerfrei, die Befunde stehen im Plan.

@@ -37,3 +37,36 @@ Eine neue Karte benutzt diese Bausteine und schreibt keine eigenen Regeln dafür
 
 `brand.test.mjs` prüft: `controls.css` kommt zuletzt, kein anderes Stylesheet ändert `btn-go`, `btn-danger`, `big-switch` oder
 `state-pill`, jeder Schalter ist ein `BigSwitch`, und jeder Text hat genug Kontrast.
+
+## Fehlertexte
+
+Eine Anfrage, die scheitert, zeigt überall denselben Satz. Er kommt aus `brand/plainError.ts`:
+
+| Antwort | Satz |
+| :--- | :--- |
+| 401 | Die Anmeldung ist abgelaufen. Lade die Seite neu. |
+| 403 | Das dürfen nur Administratoren. |
+| 404, 410 | Das ist gerade nicht verfügbar. Vielleicht startet Home Assistant oder die Integration neu. … |
+| 503 | Die Auswertung startet noch. … |
+| 400, 422 | Diese Eingabe geht nicht. Prüfe die Felder. |
+| 429 | Das waren zu viele Versuche. Warte eine Minute. |
+| keine Antwort | Home Assistant antwortet nicht. Prüfe, ob dein Gerät mit dem Netz verbunden ist. |
+| alles andere | Das hat nicht geklappt. Versuche es in einer Minute noch einmal. |
+
+- **Kein Code im Satz.** „HTTP 500“ und der Text des Servers stehen nur unter „Technische Angaben“ zum Aufklappen
+  (`TechDetail`).
+- **Neue Karte:** `ErrorNote` aus `brand/Controls.tsx` mit `plainError(err)`, auf Wunsch mit „Erneut versuchen“.
+- **Eigene Gründe einer Karte** (zum Beispiel „Gerade läuft ein Router-Update“) schlägt die Karte zuerst in ihrer eigenen
+  Tabelle nach. Für alles andere nimmt sie `plainErrorText(err)` und schreibt keinen eigenen Satz für 403 oder 500.
+- Ausnahme: Lehnt der Server eine Eingabe in den Einstellungen der Diagnose ab, steht sein Grund da.
+
+Noch mit eigenen Sätzen: Firewall, Router-Updates, Konfiguration, Selbstheilung, Dashboard-Karten. Sie zeigen keinen rohen
+Fehler und werden beim nächsten Umbau angeschlossen.
+
+## Messen
+
+`scripts/ux_audit.cjs` öffnet das Panel mit Beispieldaten in fünf Größen (320 bis 1280 px), klappt in „Einfach“ alle Zeilen auf
+und geht in „Experte“ durch alle Bereiche. Es zählt Überlauf, zu kleine Knöpfe, Knöpfe ohne Namen, Felder ohne Beschriftung,
+Flächen ohne Tastatur, kleine Schrift und Fachwörter. Der Aufruf steht im Kopf der Datei. Mit `--strict` endet es mit einem
+Fehler, sobald ein Knopf ohne Namen auftaucht; die Liste `STRICT` wächst mit jedem behobenen Befund aus
+[plans/dual-mode-ux-audit.md](plans/dual-mode-ux-audit.md).

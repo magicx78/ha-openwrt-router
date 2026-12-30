@@ -1,6 +1,7 @@
 /** Controls.tsx — the panel's shared switch and state pill; look in controls.css, rules in docs/panel-look.md. */
 
 import React from 'react';
+import type { PlainError } from './plainError';
 
 /** A large switch that says "An" or "Aus". ``on`` null = the routers do not agree. */
 export function BigSwitch({ on, label, disabled, onChange }: { on: boolean | null; label: string; disabled?: boolean; onChange: (on: boolean) => void }) {
@@ -18,4 +19,26 @@ export function BigSwitch({ on, label, disabled, onChange }: { on: boolean | nul
 /** One short state as a pill: "on" glows, "off" is neutral, "warn" needs a look. */
 export function StatePill({ tone, children }: { tone: 'on' | 'off' | 'warn'; children: React.ReactNode }) {
   return <span className={`state-pill state-pill--${tone}`}>{children}</span>;
+}
+
+/** The technical line of an error, folded away: plain words first, the code on request. */
+export function TechDetail({ detail }: { detail: string | null }) {
+  if (!detail) return null;
+  return (
+    <details className="tech-detail">
+      <summary>Technische Angaben</summary>
+      <code>{detail}</code>
+    </details>
+  );
+}
+
+/** A failed request as every card shows it: a plain sentence, the code on request, "Erneut versuchen". */
+export function ErrorNote({ error, onRetry }: { error: PlainError; onRetry?: () => void }) {
+  return (
+    <div className="error-note" role="alert">
+      <span className="error-note__text">{error.text}</span>
+      {onRetry && <button type="button" className="diag-btn error-note__retry" onClick={onRetry}>Erneut versuchen</button>}
+      <TechDetail detail={error.detail} />
+    </div>
+  );
 }

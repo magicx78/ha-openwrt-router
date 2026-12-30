@@ -7,6 +7,7 @@
  */
 
 import { TopologyFetchError } from '../api';
+import { plainErrorText } from '../brand/plainError';
 import { TITLE_TEXT } from '../enterprise/timemachine/tmTexts';
 import type { CauseLevel, IncidentCounts, IncidentStatus, IntelLogState, Severity } from '../types';
 
@@ -17,7 +18,9 @@ export function errorMessage(err: unknown): string {
     if (err.status === 503) return 'Die Netzwerk-Analyse startet noch – gleich erneut versuchen.';
     if (err.status === 410) return 'Die Integration ist nicht geladen.';
   }
-  return err instanceof Error ? err.message : String(err);
+  // A refused entry carries the reason of the backend: that is the message.
+  if (err instanceof TopologyFetchError && err.status === 400) return err.message;
+  return plainErrorText(err);
 }
 
 const TYPE_LABEL: Record<string, string> = {

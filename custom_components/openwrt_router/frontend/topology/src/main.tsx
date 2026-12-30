@@ -46,6 +46,8 @@ import { createGuestApi, type GuestApi } from './simple/guestApi';
 import { createPauseApi, type PauseApi } from './pause/pauseApi';
 import { adaptSnapshot, createIntelApi, createInternetLogApi, fetchTopologyData, hassAccessToken, TopologyFetchError, type HassLike } from './api';
 import type { TopologyData } from './types';
+import { plainError, type PlainError } from './brand/plainError';
+import { TechDetail } from './brand/Controls';
 import { MOCK_DATA, mockPoll } from './mockData';
 import type { SidebarTab } from './components/Sidebar';
 import type { ViewMode } from './simple/viewMode';
@@ -125,9 +127,6 @@ function httpStatus(err: unknown): number | null {
   return m ? Number(m[1]) : null;
 }
 
-function errorText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
-}
 
 class OpenWrtTopologyPanel extends HTMLElement {
   private _root: Root | null = null;
@@ -275,7 +274,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
       this._renderExpired();
       return;
     }
-    this._renderMessage('Loading topology…', null);
+    this._renderMessage('Dein Netzwerk wird geladen …', null);
 
     // Wait 500 ms for HA navigation transition to complete before first fetch.
     // HA's callApi uses the navigation AbortSignal — fetching immediately
@@ -385,11 +384,11 @@ class OpenWrtTopologyPanel extends HTMLElement {
       // Transient error (500, network, 410 during a reload …): keep the last
       // good topology and flag the problem instead of blanking the view.
       if (this._lastData) {
-        this._renderTopology(this._lastData, errorText(err));
+        this._renderTopology(this._lastData, plainError(err));
         return;
       }
 
-      this._renderMessage(`Topology load failed: ${errorText(err)}`, 'err');
+      this._renderMessage(plainError(err), 'err');
     } finally {
       this._fetching = false;
       if (this._again) {
@@ -408,7 +407,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
     return true;
   }
 
-  private _renderTopology(data: TopologyData, staleError: string | null) {
+  private _renderTopology(data: TopologyData, staleError: PlainError | null) {
     if (this.start?.module) {
       openEnterpriseTab({ tab: this.start.module, objectType: null, objectId: null, versionId: null, routerId: null });
       this.start = { ...this.start, module: null };
@@ -420,8 +419,9 @@ class OpenWrtTopologyPanel extends HTMLElement {
       <React.StrictMode>
         <PanelRoot data={data} intel={this._intel} guest={this._guest} pause={this._pause} layout={this._layout} internetLog={this._internetLog} weekly={this._weekly} openings={this._openings} firewall={this._firewall} security={securityCardApi} vpn={this._vpn} wifiPass={this._wifiPass} dhcp={this._dhcp} replace={this._replace} firmware={this._firmware} usage={this._usage} heal={this._heal} tune={this._tune} records={this._records} backups={this._hass?.user?.is_admin === true ? this._backups : undefined} links={this._links} choice={this._choice} trouble={this._intel} placement={this._hass?.user?.is_admin === true ? this._placement : undefined} help={this._help} night={this._night} sheet={this._sheet} newDevices={admin ? this._newDevices : undefined} newFocus={this._newFocus} whatIf={this._whatIf} changes={this._hass?.user?.is_admin === true ? this._changes : undefined} vacation={this._vacation} isAdmin={this._hass?.user?.is_admin === true} start={this.start} language={this._hass?.language} />
         {staleError && (
-          <div role="status" title={staleError} className="owl-stale">
-            Aktualisierung fehlgeschlagen — letzter Stand wird angezeigt ({staleError})
+          <div role="status" className="owl-stale">
+            Die Anzeige ist nicht aktuell, du siehst den letzten Stand. {staleError.text}
+            <TechDetail detail={staleError.detail} />
           </div>
         )}
       </React.StrictMode>,
@@ -439,10 +439,11 @@ class OpenWrtTopologyPanel extends HTMLElement {
     );
   }
 
-  private _renderMessage(message: string, tone: 'err' | null) {
+  private _renderMessage(message: string | PlainError, tone: 'err' | null) {
+    const plain = typeof message === 'string' ? null : message;
     this._root?.render(
-      <div className={tone ? `owl-msg owl-msg--${tone}` : 'owl-msg'}>
-        {message}
+      <div className={tone ? `owl-msg owl-msg--${tone}` : 'owl-msg'} role={tone ? 'alert' : 'status'}>
+        {plain ? <>Dein Netzwerk lässt sich gerade nicht laden. {plain.text} Der nächste Versuch läuft von selbst.<TechDetail detail={plain.detail} /></> : (message as string)}
       </div>,
     );
   }

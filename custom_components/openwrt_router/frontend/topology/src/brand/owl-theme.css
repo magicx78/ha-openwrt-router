@@ -230,7 +230,7 @@
   border: 1px solid var(--pink);
   color: var(--pink);
   font-size: 12px; font-family: var(--font-body);
-  pointer-events: none; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  max-width: min(360px, calc(100% - 16px)); line-height: 1.4;
 }
 
 .owl-scope ::selection { background: var(--acid); color: var(--on-acid); }

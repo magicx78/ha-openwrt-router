@@ -208,6 +208,8 @@ BUNDLE_VERSIONS = {
     "e5e11cbe6f2793f27e6e6c525929dd3a85a3997271fbbe736b455cce4c22f938": "20261229-tempo-2",
     # with the exact reason for a capped security rating (1.83.0)
     "a577619f29cf346f08f762caf1587cc4bf3ea0fc91a9fefb4d8a2cc37e059ee9": "20261229-walk-1",
+    # one wording for failed requests (plainError.ts), no raw error when the panel loads
+    "df82f86572e606e3f06bec5e629f7edd173cbf7113faed0b68b3ad5e9f37b5f4": "20261230-plainerror-1",
 }
 
 CDN_HOSTS = (
