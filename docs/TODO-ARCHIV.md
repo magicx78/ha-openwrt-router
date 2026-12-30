@@ -14,6 +14,8 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
   Geprüft mit Tests und im Browser mit Beispieldaten, keine echte Sicherung ausgelöst.
 - [x] Schritt 7: Sprung „In „Experte“ öffnen“ in jeder Zeile, die dort ein Gegenstück hat, und der Name aus „Einfach“ im Tab (U12,
   U13). Jeder Sprung im Browser mit Beispieldaten geprüft; ein Test verlangt für jede neue Zeile ein Ziel.
+- [x] Schritt 8: Fachwörter in „Einfach“ (U15, U16): Zeile „Begriffe:“ unter jeder Karte, neun neue Erklärungen, Test über die Texte
+  der Karten. Geprüft im Browser mit Beispieldaten bei 320 und 1000 px.
 
 ### Einrichtung von ap8 über „Entdeckt“ (2026-12-30, docs/plans/2026-12-30-ap8-einrichtung-befunde.md)
 

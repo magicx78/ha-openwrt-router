@@ -56,7 +56,8 @@ jeder braucht; alles andere ist eine Zeile.
    schon kann, und springt dorthin. Der achte Fall, „Mein Internet geht nicht“, hat seinen Knopf unter den Kacheln.
 5. **Geräte** mit Suche.
 6. **Mehr über dein Netzwerk:** je Thema eine Zeile mit Zeichen, Name und einem Satz. Antippen öffnet die
-   Karte, wie sie vorher war. Unten in der Karte führt „In „Experte“ öffnen“ zum passenden Tab, wenn es dort mehr gibt. Router und Wochenbericht bleiben auch mit Warnung hier, weil ihr Inhalt
+   Karte, wie sie vorher war. Unten in der Karte führt „In „Experte“ öffnen“ zum passenden Tab, wenn es dort mehr gibt,
+   und „Begriffe:“ erklärt die Fachwörter der Karte ([panel-glossary.md](panel-glossary.md)). Router und Wochenbericht bleiben auch mit Warnung hier, weil ihr Inhalt
    schon unter „Was ist los?“ steht oder ein Rückblick ist.
 7. **Hilfe.**
 

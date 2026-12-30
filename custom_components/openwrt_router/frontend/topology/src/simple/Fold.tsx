@@ -15,6 +15,9 @@
 import React, { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import type { Tone } from './simpleModel';
 import type { Topic } from './tasks';
+import { TermList } from '../glossary/Glossary';
+import type { TermId } from '../glossary/terms.ts';
+import { termsIn } from '../glossary/words.ts';
 import { foldAttention, foldOrder, readTone, shortText } from './foldModel';
 
 const SIGN: Record<Tone, string> = { ok: '✓', warn: '!', bad: '✕', unknown: '?' };
@@ -65,6 +68,23 @@ function look(body: HTMLElement): Seen | null {
   return { title, tone, status: tone === null ? '' : shortText(line?.textContent ?? '') };
 }
 
+/** Text in a closed <details>, other than its summary, is not on the screen. */
+function inClosedDetails(el: Element | null | undefined): boolean {
+  const closed = el?.closest('details:not([open])');
+  return !!closed && !el?.closest('summary');
+}
+
+/** The technical words of the open card, without the line that explains them. */
+function readTerms(body: HTMLElement): TermId[] {
+  const texts: string[] = [];
+  const walk = document.createTreeWalker(body, NodeFilter.SHOW_TEXT);
+  while (walk.nextNode()) {
+    const at = walk.currentNode.parentElement;
+    if (!at?.closest('.simple-fold__foot') && !inClosedDetails(at)) texts.push(walk.currentNode.textContent ?? '');
+  }
+  return termsIn(texts.join('\n'));
+}
+
 export function Fold({ children, topic, title, tone, status, hint, quiet = false, opened = false }: Props) {
   const body = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState<Seen | null>(null);
@@ -88,6 +108,20 @@ export function Fold({ children, topic, title, tone, status, hint, quiet = false
     watch.observe(el, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['class'] });
     return () => watch.disconnect();
   }, [given]);
+
+  const [terms, setTerms] = useState<readonly TermId[]>([]);
+  useEffect(() => {
+    const el = body.current;
+    if (!el || !open) return undefined;
+    const read = () => {
+      const next = readTerms(el);
+      setTerms(prev => (prev.join() === next.join() ? prev : next));
+    };
+    read();
+    const watch = new MutationObserver(read);
+    watch.observe(el, { childList: true, subtree: true, characterData: true, attributes: true, attributeFilter: ['open'] });
+    return () => watch.disconnect();
+  }, [open]);
 
   const shown: Seen | null = given ? { title, tone: tone ?? null, status: status ?? '' } : seen;
   const attention = !quiet && foldAttention(shown?.tone ?? null);
@@ -138,9 +172,10 @@ export function Fold({ children, topic, title, tone, status, hint, quiet = false
       </button>
       <div id={id} className="simple-fold__body" hidden={!open} ref={body}>
         {children}
-        {open && toExpert && (
-          <div className="simple-fold__expert">
-            <button type="button" className="simple-link" onClick={toExpert}>In „Experte“ öffnen</button>
+        {open && (terms.length > 0 || toExpert) && (
+          <div className="simple-fold__foot">
+            {terms.length > 0 && <TermList label="Begriffe:" ids={terms} />}
+            {toExpert && <button type="button" className="simple-link" onClick={toExpert}>In „Experte“ öffnen</button>}
           </div>
         )}
       </div>

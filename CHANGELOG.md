@@ -14,6 +14,9 @@ All notable changes to the OpenWrt Router integration will be documented in this
   nur in „Experte“, je Router einzeln.
 - **Von „Einfach“ direkt zur passenden Stelle in „Experte“** ([docs/panel-views.md](docs/panel-views.md)): In jeder geöffneten Zeile
   steht „In „Experte“ öffnen“, wenn es dort mehr gibt. Heißt der Tab dort anders, nennt er oben den Namen aus „Einfach“.
+- **Fachwörter in „Einfach“ erklären sich** ([docs/panel-glossary.md](docs/panel-glossary.md)): Unter jeder geöffneten Karte steht
+  „Begriffe:“ mit den Wörtern, die darin vorkommen. Neu erklärt sind Firewall, Port-Nummer, SSH, WireGuard, Backup, RSSI, LuCI,
+  WPA2 und WPA3 und die Rechte am Router (rpcd, ACL).
 
 ### Fixed
 

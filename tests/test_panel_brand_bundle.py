@@ -208,8 +208,8 @@ BUNDLE_VERSIONS = {
     "e5e11cbe6f2793f27e6e6c525929dd3a85a3997271fbbe736b455cce4c22f938": "20261229-tempo-2",
     # with the exact reason for a capped security rating (1.83.0)
     "a577619f29cf346f08f762caf1587cc4bf3ea0fc91a9fefb4d8a2cc37e059ee9": "20261229-walk-1",
-    # Sprung von Einfach nach Experte
-    "87602495c9514a641a2addb7b83c68710f94786270ddba7d078d413ceb152396": "20261230-expert2",
+    # Einfach: Fachwörter unter jeder Karte
+    "b0bfd9284164b099cd6500a56c120e2df983591ad8504e8b17aa08ce989e1a4d": "20261230-terms2",
 }
 
 CDN_HOSTS = (
