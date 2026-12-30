@@ -21,6 +21,7 @@
 .record-form__hint { font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
 .record-form__error { font-size: 15px; line-height: 1.45; color: var(--warn); }
 .record-wake .record-form__hint, .record-wake .record-form__error { padding: 0 4px 16px 34px; }
+.record-wake .action-note { margin: 0 4px 16px 34px; }
 .simple-list { list-style: none; }
 .simple-facts dd { white-space: pre-line; }
 .port-device-row .record-edit, .detail-section .record-edit { margin-top: 10px; }
