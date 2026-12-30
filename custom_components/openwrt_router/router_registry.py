@@ -723,14 +723,17 @@ class RouterRegistry:
         )
         if runtime.config_enabled:
             # Taken over in the setup dialog: no options form reports it.
+            # With a damaged store the router may be an old one: say so
+            # instead of claiming that somebody switched it on.
+            rebuilt = self.load_failed or self.stats["records_skipped_on_load"] > 0
             self._emit(
                 CoreEventType.CONFIG_OPTION_CHANGED,
                 router_id=rid,
                 data={
                     "option": OPTION_CONFIG_BACKUP_ENABLED,
-                    "old": False,
+                    "old": None if rebuilt else False,
                     "new": True,
-                    "source": "setup",
+                    "source": "store_rebuilt" if rebuilt else "setup",
                     "actor_known": False,
                 },
             )

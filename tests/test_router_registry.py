@@ -120,6 +120,21 @@ async def test_backup_taken_over_in_the_setup_is_audited_once(
     )
 
 
+async def test_backup_of_a_router_known_before_a_damaged_store(
+    disks: FakeDisks,
+) -> None:
+    """Rebuilt records: the log does not claim a change nobody made."""
+    hass = make_hass()
+    entry = FakeEntry("e1", options={"config_backup_enabled": True})
+    hass.entries.append(entry)
+    await async_setup_entry_core(hass, FakeEntry("e0"))
+    core = core_of(hass)
+    core.registry.load_failed = True
+    core.registry.ensure_entry(entry)
+    (event,) = core.audit.events(types=[CoreEventType.CONFIG_OPTION_CHANGED])
+    assert (event.data["old"], event.data["source"]) == (None, "store_rebuilt")
+
+
 async def test_poll_fills_identity_without_router_calls(disks: FakeDisks) -> None:
     hass = make_hass()
     hass.devices["e1"] = "dev-1"
