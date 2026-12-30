@@ -4,6 +4,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Eigene Seite zur WLAN-Funkanalyse:** wann sie sich lohnt, was die Werte bedeuten und was sie den Router kostet
+  ([docs/wifi-rf.md](docs/wifi-rf.md)).
+
 ## [1.85.0] - 2026-12-30
 
 ### Added

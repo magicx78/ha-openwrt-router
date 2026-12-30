@@ -187,6 +187,12 @@ Die Diagnose wertet vorhandene Daten aus und zeigt Ereignisse, Vorfälle und mö
 
 ➡️ [Network Intelligence](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/network-intelligence.md) · [Client-Stabilität](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/client-stability.md)
 
+### 📶 WiFi Intelligence (WLAN-Funkanalyse)
+
+Wie voll ist der Kanal, welche Geräte senden vieles doppelt, und hilft ein anderer Kanal? Die Funkanalyse misst das je Funkmodul und schreibt Empfehlungen; am Router ändert sie nichts. Je Router einzuschalten, ab Werk aus. Der Kanalplan geht auch ohne sie.
+
+➡️ [Zur WLAN-Funkanalyse](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/wifi-rf.md)
+
 ### 🗂️ Configuration Manager
 
 Routerkonfigurationen sichern, Versionen und Router vergleichen und Änderungen erkennen, Archive auf Wunsch verschlüsselt: Der Configuration Manager ist pro Router optional und standardmäßig ausgeschaltet. **Die Wiederherstellung erfolgt derzeit manuell.**

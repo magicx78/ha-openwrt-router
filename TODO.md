@@ -39,10 +39,22 @@ Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe 
 - [ ] **Rundgang mit Live-Werten am echten Handy ansehen** (docs/router-placement.md): Durchsatz, Antwortzeit und Jitter beim
   Laufen, Verbindung in Mbit/s, Handy von Hand eintragen, einen Raum zweimal messen. Passt der Durchsatz ungefähr zu einer
   anderen Mess-App? Bisher nur im Browser mit nachgestellter Leitung geprüft. (Hilfe beim Aufstellen)
-- [ ] **Netz-Ampel beim nächsten echten Ausfall ansehen:** Werden die Lampen gelb oder rot, und ist danach alles wieder
-  wie vorher? (Netz-Ampel)
-- [ ] **Notfallblatt vom iPad und Handy drucken** (docs/emergency-sheet.md): im Browser mit „Drucken“, in der
-  Home-Assistant-App über „Als Datei speichern“. Vorher Orte und Telefonnummern eintragen. (Notfallblatt)
+- [ ] **Beim nächsten echten Ausfall oder Router-Neustart ansehen** (Netz-Ampel, Internet-Protokoll, Wochenbericht,
+  Mein Internet geht nicht):
+  - [ ] Netz-Ampel: Werden die Lampen gelb oder rot, und ist danach alles wieder wie vorher?
+  - [ ] „Mein Internet geht nicht“ drücken: Stimmt der Satz? (docs/internet-help.md)
+  - [ ] Internet-Protokoll: Stimmen Grund und Dauer?
+  - [ ] Wochenbericht danach: Nennt er dieselben Zahlen wie das Internet-Protokoll?
+- [ ] **Rundgang in der Companion-App, etwa 20 Minuten,** am eigenen Handy, Notfallblatt auch am iPad. Im Browser ist alles
+  schon geprüft, offen ist nur die App selbst. (Ansichten „Einfach“ und „Experte“, Einheitliches Aussehen, Dashboard-Karten,
+  Internet-Protokoll, Notfallblatt)
+  - [ ] „Einfach“ und „Experte“ durchsehen: Ist das neue Aussehen überall so wie gewünscht? (docs/panel-look.md)
+  - [ ] Einen Fachbegriff antippen, die Erklärung öffnet und schließt.
+  - [ ] „Experte“: Router-Karte ziehen, Kabel antippen, Client-Listen öffnen (Teil A, A13b).
+  - [ ] Dashboard-Karten ansehen.
+  - [ ] Datei des Internet-Protokolls speichern.
+  - [ ] Notfallblatt (docs/emergency-sheet.md): vorher Orte und Telefonnummern eintragen, dann in der App „Als Datei
+    speichern“ und im Browser „Drucken“.
 - [ ] **Jemand ohne Technikwissen probiert Einrichtung und „Einfach“ aus** und sagt, wo er hängen bleibt.
   (Ansichten „Einfach“ und „Experte“)
 - [ ] **Firewall, erste Änderung am echten Router** (docs/firewall.md): nur mit Ja des Nutzers, zu Hause, mit einer
@@ -56,22 +68,10 @@ Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe 
   Test-Gerät wieder entfernen. (Fernzugriff)
 - [ ] **„Neue Geräte“ am eigenen Handy einschalten** (docs/new-devices.md): kommt die Testnachricht an, öffnet Antippen die
   richtige Karte in der App (iPhone und Android), und geht „Erlauben“ direkt? (Neue Geräte)
-- [ ] **Neues Aussehen des Panels am eigenen Handy ansehen** (docs/panel-look.md), nach dem nächsten Update: Ist es überall
-  so wie gewünscht? Bisher nur mit Beispieldaten im Browser geprüft. (Einheitliches Aussehen)
-- [ ] **Karten in der App ansehen.** (Dashboard-Karten)
-- [ ] **In der Companion-App ansehen.** Als normaler Benutzer im Test-Home-Assistant in Ordnung (2026-12-28).
-  (Ansichten „Einfach“ und „Experte“)
-- [ ] **Fachbegriffe in der Companion-App antippen.** Im Browser geprüft (1.61.0, 2026-12-27): Erklärung
-  öffnet und schließt, alle Begriffe stehen in den Panel-Einstellungen. (Ansichten „Einfach“ und „Experte“)
 - [ ] **Gäste-WLAN nach dem Update prüfen** (die Karte erkennt das Gäste-WLAN, Stand 1.61.0): freigeben, QR-Code mit iPhone und Android scannen, als
   normaler Benutzer ansehen; das Haupt-WLAN muss abgelehnt werden. (Ansichten „Einfach“ und „Experte“)
-- [ ] **An einem echten, neuen Router durchspielen,** auch ohne „Rechte einrichten“.
-  (Startassistent für neue Router)
-- [ ] **Panel am echten Handy und in der Companion-App prüfen:** Router-Karte ziehen, Kabel
-  antippen, Client-Listen (Teil A, A13b). Am 2026-12-27 alle Tabs von „Experte“ und die ganze Ansicht
-  „Einfach“ an der echten Instanz in Handy-Breite (390 px, im Browser) angesehen; die zu engen Zeilen in
-  Clients und Verkabelung sind behoben (mit 1.65.0 an der echten Anlage angesehen). Offen bleibt die App selbst. Das Rollen der unteren Leiste ist
-  seit 1.59.11 am Handy bestätigt. (frühere Arbeitssitzungen)
+- [ ] **Einrichtung ohne „Rechte einrichten“ an einem echten, neuen Router durchspielen.** Der Weg mit „Rechte einrichten“ ist
+  seit 2026-12-30 belegt (docs/plans/2026-12-30-ap8-einrichtung-befunde.md). (Startassistent für neue Router)
 - [ ] **Switch:** prüfen, ob die Einstellungen einen Stromausfall überstehen. (frühere Arbeitssitzungen)
 - [ ] **WLAN-Bericht vom 2026-12-08 sichern:** Er und das Diagnose-Werkzeug liegen nur lokal. Darin
   offen: ap2 und ap6 nicht geprüft, Umgang mit `roam_trigger_snr = -78`, Auswertung der
@@ -81,7 +81,6 @@ Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe 
 - [ ] **Alte Zweige und Testordner aufräumen** (Liste:
   `docs/plans/2026-12-21-loeschliste-worktrees-branches.md`; am 2026-12-27 sind 20 vollständig
   gemergte Zweige auf GitHub gelöscht, 49 bleiben; offen sind Testordner und Sicherungen der Abnahmen auf dem HA-Host). (frühere Arbeitssitzungen)
-- [ ] Positivprobe mit einem echten neuen Router. (Automatische Erkennung)
 - [ ] **Verschlüsselung an der echten Instanz einschalten** (macht der Nutzer selbst, er wählt die
       Passphrase): danach ältere Archive umwandeln und einmal mit dem Notfall-Code entsperren.
   (Configuration Manager)
@@ -117,16 +116,14 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 - [ ] **Was wäre, wenn: nach dem Einspielen ansehen.** Stimmen die Router hinter ap2 und ap4 und die Kabelgeräte, wird der
   Platz von Home Assistant erkannt, und passt die Reihenfolge? (Was wäre, wenn)
 - [ ] **Was wäre, wenn: mit einem echten Neustart vergleichen,** zum Beispiel beim nächsten Router-Update: Wechseln die Geräte,
-  bei denen „wechselt vermutlich“ steht? Danach den Startwert −80 dBm anpassen. (Was wäre, wenn)
+  bei denen „wechselt vermutlich“ steht? (Was wäre, wenn)
 - [ ] **Namen von Cast-Geräten und Home Assistant an der echten Anlage ansehen:** Client-Stabilität, „Geräte am besten
   Router“, Security Center und die Ports von Router und Switch nutzen jetzt auch die Namen aus `device_names.py`. Bisher
   nur mit Tests geprüft. (docs/device-records.md)
 - [ ] **Karten im neuen Aussehen am echten Dashboard ansehen** (Flächen statt Linien, größere Knöpfe).
   Mit Beispieldaten geprüft und Bilder neu aufgenommen (2026-12-28). (Dashboard-Karten)
-- [ ] **Grenze −70 dBm für den Platz eines weiteren Routers** an einem echten Beispiel prüfen: Router dort aufstellen,
-  danach den schwachen Raum neu messen. (Hilfe beim Aufstellen)
-- [ ] **„Mein Internet geht nicht“ an der echten Anlage drücken** (nur lesend): zu Hause geprüft (2026-12-28, Gerät erkannt, Satz richtig). Offen:
-  von unterwegs „nicht im Heimnetz“; bei der nächsten echten Störung ansehen. (docs/internet-help.md)
+- [ ] **„Mein Internet geht nicht“ von unterwegs drücken** (nur lesend): Es soll „nicht im Heimnetz“ sagen. Zu Hause geprüft
+  (2026-12-28, Gerät erkannt, Satz richtig). (docs/internet-help.md)
 - [ ] **Passwort für einen neuen Router im Dialog vergeben:** an einem echten, frisch installierten OpenWrt
   durchspielen (Meldung „Dieser Router hat noch kein Passwort“, vergeben, Anmeldung an der Weboberfläche
   danach). Bisher nur mit simuliertem Router im Test-Home-Assistant geprüft (2026-12-28). Schreibt auf den
@@ -146,8 +143,7 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 - [ ] **Schnellen Wechsel am echten Gerät belegen:** Das Log der Router reicht nur wenige Minuten zurück und zeigte keinen
   Wechsel mit 802.11r. Mit einem Handy von einem Router zum nächsten gehen und das Log dabei mitlesen. (Roaming-Prüfung)
 - [ ] **Geräte am besten Router: nach dem Einspielen ansehen.** Erscheinen die am 2026-12-28 gemessenen Fälle (ein
-  Smart Display zwischen ap3 und Gateway, ein Handy an ap5)? Passt der Startwert von 20 Anmeldungen in
-  24 Stunden? (Geräte am besten Router)
+  Smart Display zwischen ap3 und Gateway, ein Handy an ap5)? (Geräte am besten Router)
 - [ ] **Smart Display im IoT-Netz (5 GHz), Versuch an ap3 am 2026-12-31 auswerten:** Seit DTIM 1 und U-APSD aus (2026-12-29)
   wechselte es an einem Nachmittag gar nicht mehr zwischen den Routern, vorher 57- bis 129-mal am Tag im selben
   Zeitfenster (am 2026-12-28 28-mal, nach Neustarts). An ap3 verlor es noch 20-mal in neun Stunden kurz die Verbindung.
@@ -165,21 +161,19 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 - [ ] **Nach den 80 MHz:** Es bleiben 7 Überschneidungen (Stand 28.12.2026), auf 5 GHz Gateway und ap7 auf
   Kanal 36, ap5 und ap2 auf Kanal 100, ap3 und ap5 im Block 52 bis 64. Besser geht
   es nur über Radarkanäle; das entscheidet eine Fachperson. (WLAN-Abstimmung)
-- [ ] **Punkte und Schwellen der Nachbar-Belegung** an echten Suchergebnissen abgleichen (Startwerte).
-  (WLAN-Abstimmung)
-- [ ] **Schwellen für Sendeleistung** (6 dB Unterschied, laut ab 20 dBm) an der echten Flotte prüfen.
-  (WLAN-Abstimmung)
+- [ ] **Startwerte nach vier Wochen an echten Daten prüfen** und bei Fehlalarmen anpassen:
+  - [ ] Nachbar-Belegung: Punkte und Schwellen an echten Suchergebnissen. (WLAN-Abstimmung)
+  - [ ] Sendeleistung: 6 dB Unterschied, laut ab 20 dBm. (WLAN-Abstimmung)
+  - [ ] Platz eines weiteren Routers: −70 dBm. Router dort aufstellen, danach den schwachen Raum neu messen. (Hilfe beim Aufstellen)
+  - [ ] Wechsel beim Ausfall eines Routers: −80 dBm, siehe „Was wäre, wenn: mit einem echten Neustart vergleichen“.
+  - [ ] Geräte am besten Router: 20 Anmeldungen in 24 Stunden.
+  - [ ] Internet-Nutzung: 1,5-fach, 5 GB und 2 GB.
 - [ ] **Installation über den Marketplace** an einem Home Assistant ab 2026.11 einmal durchspielen
   (beschrieben nach der Anleitung von Home Assistant, deutsche Beschriftung von „Add from link“ fehlt).
   (Installation mit KI-Hilfe)
 - [ ] **Wochenbericht: Benachrichtigung einmal einschalten.** Der fertige Bericht stand am Montag, 28.12.2026, da. (Ansichten „Einfach“ und „Experte“)
-- [ ] **Wochenbericht: Internet-Ausfälle aus dem Internet-Protokoll.** Die Anbindung ist gebaut und beides
-  kommt zusammen in 1.61.0; nach einem echten Ausfall die Zahlen beider Ansichten vergleichen.
-  (Ansichten „Einfach“ und „Experte“)
 - [ ] **Noch prüfen:** nach dem Einschalten der Mengen je Gerät richtige Namen, nach fünf ganzen Tagen
   „üblich“ statt „wird gelernt“. (Internet-Nutzung)
-- [ ] **Schwellen nach einigen Wochen prüfen** (1,5-fach, 5 GB / 2 GB) und bei Fehlalarmen anpassen.
-  (Internet-Nutzung)
 - [ ] **Übrige Abschnitte von Traffic Analytics im Browser prüfen,** auch am Handy. (Internet-Nutzung)
 - [ ] **Noch ansehen:** Hersteller an Router-Ports (am Switch am 2026-12-27 richtig).
   (Hersteller bei Geräten ohne Namen)
@@ -187,14 +181,26 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   (Hinweis auf neue OpenWrt-Versionen)
 - [ ] **Ersten Lauf mit der Beta 2027.1 ansehen** (erwartet um den 2026-12-30).
   (Prüfung vor Home-Assistant-Updates)
-- [ ] **Datei-Download prüfen,** auch in der Companion-App. (Neustarts von Home Assistant erscheinen als „nicht
-  gemessen“, live gesehen am 2026-12-27.) (Internet-Protokoll)
-- [ ] **Beim nächsten echten Ausfall oder Router-Neustart** Grund und Dauer gegenprüfen.
-  (Internet-Protokoll)
-- [ ] **Nach dem Update an der echten Instanz prüfen:** Ein wartender Eintrag außerhalb der Planung
-  nennt unter „Was würde blockieren“ nur `blocked_by` (am 2026-12-27 gab es keinen offenen Eintrag).
-  Beim nächsten Setzen der Flottenwartung: Eintrag mit deutschem Titel in der „Zeitreise“.
-  (1.59.14 (Problemzahl, Self-Healing-Anzeige, Wartung im Audit))
+- [ ] **Selbstheilung: Abnahme je Router.** Freigeben nur einzeln und mit Ja des Nutzers, zuletzt beide Riegel
+  (`WRITE_PATH_RELEASED`, `AUTO_HEAL_RELEASED`) in einem eigenen Pull-Request. Auf ap6 und ap7 ist dnsmasq bewusst aus. ap5 hat
+  am 2026-12-22 im Kern bestanden (Archiv, „Offen aus der Self-Healing-Abnahme vom 2026-12-22“). (Self-Healing-Automatik)
+  - [ ] ap3 freigeben und abnehmen.
+  - [ ] ap2 freigeben und abnehmen.
+  - [ ] ap4 freigeben und abnehmen.
+  - [ ] Gateway über das Panel abnehmen.
+- [ ] **Selbstheilung: bei einer dieser Abnahmen mit ansehen** (Hintergrund je Punkt im Archiv):
+  - [ ] Roter Hinweis bei gesperrter Vorabprüfung, nur bei offenem Riegel sichtbar. (1.59.8, #154)
+  - [ ] Ist nach „Vorabprüfung starten“ und einer Ablehnung (`preflight_blocked`) „Freigeben und ausführen“ noch zu drücken? Am
+    2026-12-07 blieb ein solcher Klick ohne Rückmeldung; die Ursache ist nicht gefunden. Inzwischen lädt der Tab alle 2 s nach
+    und zeigt jede Ablehnung. Ist der Knopf noch erreichbar: Ursache suchen und einen Test ergänzen. (Fix „Info-Vorfälle am
+    Uplink“, PR #154)
+  - [ ] Dialog mit Häkchen je abgeschaltetem Router, Freigabe nur mit allen Häkchen; ein geladener Router, der 30 Minuten nicht
+    antwortet, erscheint dort; gleichnamige Router tragen ihre Kurzkennung. (abgeschaltete oder stumme Router-Einträge)
+  - [ ] Zeile „WLAN-Clients am Gateway a → b“ mit wechselnder Zahl (Rest von A16, bisher beide Male 11). (1.59.4)
+  - [ ] Beim SSH-Fallback (Abfrage alle 300 s) deckt `VERIFY_CLEAR_HOLD_S` (300 s) nur eine Abfrage ab: beobachten. (1.59.3)
+  - [ ] Audit-Eintrag bei einem Knopfdruck (Schritt A15 wurde gestrichen).
+  - [ ] Ein wartender Eintrag außerhalb der Planung nennt unter „Was würde blockieren“ nur `blocked_by`; die Flottenwartung
+    erscheint mit deutschem Titel in der „Zeitreise“. (1.59.14)
 - [ ] **ap6 (Mesh):** erneutes Anstecken des Kabels prüfen (läuft seit 25 Tagen ohne Neustart, in sieben Tagen
   kein Abbruch, gelesen am 2026-12-27). (frühere Arbeitssitzungen)
 - [ ] **usteer trennt fest stehende Geräte in WLANs ohne 802.11k/v** (Router-Thema, nicht in
@@ -203,39 +209,6 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   sieben Tagen 1,0 Abbrüche je 100 Client-Stunden, die anderen Access Points am Kabel 1,5 bis 8,0. Das spricht
   für Übernehmen; ein Vergleich mit ap2 vor dem Test fehlt. Befund und
   Vorschläge: `docs/plans/2026-12-21-schwache-wlan-signale.md`. (Feldprüfung 2026-12-21)
-- [ ] **ap3, ap2 und ap4 einzeln freigeben,** jeder nur mit Ja des Nutzers, zuletzt beide Riegel in einem eigenen Pull-Request.
-  Auf ap6 und ap7 ist dnsmasq bewusst aus. (Self-Healing-Automatik)
-- [ ] **Roter Hinweis bei gesperrter Vorabprüfung** im echten Tab ansehen (nur bei offenem Riegel
-  sichtbar). (1.59.8 (Self-Healing Info-Vorfälle am Uplink #154))
-- [ ] **Stiller Klick auf „Freigeben und ausführen“ nachstellen.** Im Lauf vom 2026-12-07 war
-  der Eintrag 2,4 s nach „Vorabprüfung starten“ schon `cancelled`/`preflight_blocked`; der
-  Nutzer konnte danach noch „Freigeben und ausführen“ drücken, beim Server kam laut Audit
-  nichts an, eine Rückmeldung gab es nicht. Der Code gibt das Freigeben nur bei
-  `waiting_approval` frei und sperrt den Dialog bei Änderung (`shFlow.ticketMatches`); wie der
-  Klick möglich war, folgt daraus nicht. Mit dem neuen Nachladen (alle 2 s während
-  `preflight`) und dem Hinweis bei `preflight_blocked` im Browser nachstellen; falls der Knopf
-  noch erreichbar ist: Ursache finden und einen Test im Tab ergänzen.
-  Stand 1.59.10: Nicht dieselbe Stelle wie die stumme 409 der Vorabprüfung (die ist behoben).
-  Der eine stumme Ausstieg im Code (`shFlow.confirm` bei geändertem Eintrag) meldet jetzt
-  „Nicht gesendet: der Vorgang hat sich … geändert“ (`not_sent_changed`), und jede Ablehnung
-  des Servers zeigt einen sichtbaren Hinweis. Die Nachstellung im echten Ablauf fehlt weiter.
-  (Fix „Info-Vorfälle am Uplink“ (Self-Healing, PR #154))
-- [ ] An echter Hardware und im Browser prüfen: Dialog mit Häkchen je abgeschaltetem Router,
-      Freigabe nur mit allen Häkchen; ein geladener Router, der 30 Minuten nicht antwortet,
-      erscheint im Dialog; gleichnamige Router tragen ihre Kurzkennung.
-  (Self-Healing: abgeschaltete oder stumme Router-Einträge)
-- [ ] **Rest von A16:** Zeile „WLAN-Clients am Gateway a → b“ mit wechselnder Zahl ansehen (bei der
-  Prüfung beide Male 11). (1.59.4 (Vorher/Nachher und Schlaf-Erkennung #144, Self-Healing C2-I #143))
-- [ ] **Abnahme des Self-Healing-Schreibwegs über das Panel** an der echten Instanz:
-  an ap5 am 2026-12-22 im Kern bestanden, Rest siehe „Offen aus der Self-Healing-Abnahme vom
-  2026-12-22“. Das Gateway ist nicht abgenommen. Erst danach und nur mit
-  Freigabe des Nutzers `WRITE_PATH_RELEASED` öffnen.
-  (1.59.3 (Switch-Kante #139, Self-Healing C2-G #138 und C2-H #141, Testumgebung #140))
-- [ ] **Self-Healing: `VERIFY_CLEAR_HOLD_S` (300 s) deckt beim SSH-Fallback** (Poll alle
-  300 s) nur einen Poll ab; bei der Panel-Abnahme beobachten.
-  (1.59.3 (Switch-Kante #139, Self-Healing C2-G #138 und C2-H #141, Testumgebung #140))
-- [ ] **Audit-Eintrag bei einem Knopfdruck** an der echten Instanz ansehen (Schritt A15 wurde
-      gestrichen). (Self-Healing)
 - [ ] Auf Hardware prüfen: `rf.*` je Router, sobald die Funkanalyse irgendwo an ist (Router-IDs nach einem
       HA-Neustart am 2026-12-27 richtig: 7 von 7 bestätigt, keine Verwechslung). (Enterprise Core)
 - [ ] **Messung der echten Last** an Geräten: Laufzeit und Größe von `sysupgrade -b`, Last auf
@@ -275,16 +248,12 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 - [ ] **Tests, Rest:** Warnsymbole auf einem echten Handy, AP-Ausfall mit Clients. Einstellungen als normaler Benutzer
       und Flotten-Entitäten beim Neuladen sind im Test-Home-Assistant in Ordnung (2026-12-28). Der Diagnose-Tab ist am 2026-12-27 in Ordnung, der
       Speicher hat 1,5 MB. (Network Intelligence)
-- [ ] **B3: rpcd-Speichermessung mit ACL v6 auswerten** und ins Prüfprotokoll
-      des Plans eintragen. (Fehlerkorrektur nach 1.37)
-- [ ] **Hardware-Prüfung, Rest:** ACL v7 auf Gateway und APs verteilt, „WLAN neu laden“ wendet an, Kanal aus dem
-      `config`-Block. CPU-Sensor (passt zu Last und Kernzahl) und HA-Log nach Neustart (Root-Hinweis einmal je
-      Router, keine `network.reload`- oder `device_registry`-Warnung) sind am 2026-12-27 in Ordnung.
+- [ ] **„WLAN neu laden“ am echten Router drücken** (nur mit Ja des Nutzers, trennt kurz alle Geräte): Wird eine geänderte
+  Einstellung angewendet, und stimmt danach der angezeigte Kanal? Rest aus der Hardware-Prüfung vom 2026-12-27.
   (Fehlerkorrektur nach 1.37)
-- [ ] **Prod-Validierung v1.19/v1.20** — 24h-RSS/rpcd-Beobachtung auf dem
-      Produktiv-Gateway nach dem Session-Leak-Fix (Vergleich gegen
-      `diagnostics/prod-24h-baseline.jsonl`, Sampler: `scripts/_prod_24h_sample.sh`).
-  (Betrieb / Validierung)
+- [ ] **Speicher von rpcd am Gateway einmal 24 Stunden messen,** nur lesend, mit der heutigen Rechte-Datei. Ersetzt die beiden
+  nie gemachten Messungen zu 1.19/1.20 und zur Rechte-Datei v6. Vergleich: `diagnostics/prod-24h-baseline.jsonl`, Werkzeug:
+  `scripts/_prod_24h_sample.sh`. (Betrieb / Validierung)
 - [ ] **Geräteakte noch prüfen:** ein WLAN- und ein Kabelgerät benennen, Name in Karte, Topologie
   und Wochenbericht ansehen. Besitzer und Notiz bleiben normalen Benutzern verborgen (geprüft 2026-12-28).
   (Ideen aus dem Vergleich mit ähnlicher Software)
