@@ -26,6 +26,7 @@ from . import oui, remote_shell, wifi_pass_shell
 from .const import (
     ARP_READ_TRUNCATION_BYTES,
     BRIDGE_PORT_MAP_REFRESH_INTERVAL,
+    CAPABILITY_NO_WIFI,
     CLIENT_KEY_CONFIDENCE,
     CLIENT_KEY_CONNECTED_SINCE,
     CLIENT_KEY_CONNECTION_TYPE,
@@ -787,6 +788,10 @@ def _uci_bool(value: Any) -> bool:
     if isinstance(value, bool):
         return value
     return isinstance(value, str | int) and str(value).strip().lower() in _UCI_TRUE
+
+
+# How many interfaces the setup check asks at most for their Wi-Fi devices.
+_HOSTAPD_CHECKS = 6
 
 
 def _wifi_state(network_off: Any, radio_off: Any) -> dict[str, Any]:
@@ -2239,14 +2244,36 @@ class OpenWrtAPI:
         )
         results["file_list"] = await _probe("file", "list", {"path": "/sys/class/net"})
         results["luci_rpc_dhcp"] = await _probe("luci-rpc", "getDHCPLeases")
-        results["iwinfo"] = await _probe("iwinfo", "devices")
+        # The kernel names differ by driver (phy0-ap0, wl0-ap0, wlan0, ...).
+        wifi_names: list[str] | None = None
+        try:
+            answer = await self._call("iwinfo", "devices", {})
+            results["iwinfo"] = True
+            listed = answer.get("devices") if isinstance(answer, dict) else None
+            if isinstance(listed, list):
+                wifi_names = [n for n in listed if isinstance(n, str) and n]
+        except (
+            OpenWrtConnectionError,
+            OpenWrtTimeoutError,
+            OpenWrtAuthError,
+            OpenWrtMethodNotFoundError,
+            OpenWrtResponseError,
+        ):
+            results["iwinfo"] = False
         results["uci_get"] = await _probe("uci", "get", {"config": "system"})
 
-        # hostapd: try first known interface name, accept any success
-        hostapd_ok = await _probe("hostapd.phy0-ap0", "get_clients")
-        if not hostapd_ok:
-            hostapd_ok = await _probe("hostapd.phy1-ap0", "get_clients")
+        # hostapd: the interfaces the router lists, else the usual names; accept
+        # any success. Access points first: a mesh or uplink has no hostapd.
+        candidates = sorted(wifi_names or [], key=lambda n: ("ap" not in n, n))
+        hostapd_ok = False
+        for name in candidates[:_HOSTAPD_CHECKS] or ("phy0-ap0", "phy1-ap0"):
+            if await _probe(f"hostapd.{name}", "get_clients"):
+                hostapd_ok = True
+                break
         results["hostapd_clients"] = hostapd_ok
+        # The router answered and has no Wi-Fi interface at all: switched off, or
+        # no Wi-Fi in this device. Nothing is missing then.
+        results[CAPABILITY_NO_WIFI] = wifi_names == [] and not hostapd_ok
 
         # Wireless status: netifd's network.wireless/status is the primary source,
         # but some firmwares (e.g. Cudy stock) return ubus INVALID_ARGUMENT (rc 2)

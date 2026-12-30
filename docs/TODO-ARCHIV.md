@@ -4,6 +4,13 @@ Hintergrund und Erledigtes, nach Themen. **Was noch offen ist, steht nur in der 
 [Ideen](IDEEN.md); „Offen aus …“ in den Überschriften nennt, woher ein Punkt stammt. Was sich für Nutzer geändert hat,
 steht im [Änderungsprotokoll](../CHANGELOG.md).
 
+### Einrichtung von ap8 über „Entdeckt“ (2026-12-30, docs/plans/2026-12-30-ap8-einrichtung-befunde.md)
+
+- [x] Router über die gefundene Karte eingetragen, mit „Rechte einrichten“. Der Ablauf war fehlerfrei, die Befunde stehen im Plan.
+- [x] Paket 1: WLAN-Schalter stehen auf „aus“, wenn der Funk am Router aus ist; Einschalten nennt den Grund.
+- [x] Paket 2: Rechteprüfung kennt andere Namen der WLAN-Schnittstellen und sagt, wenn das WLAN aus ist; Hersteller auf der
+  Karte „Entdeckt“; Hinweis auf die Anmeldung per SSH; „FRITZ!Box“ mit Ausrufezeichen.
+
 ### Echte Prozessor-Auslastung (2026-12-28 und 2026-12-29)
 
 - [x] Mit Ja des Nutzers gebaut: Rechenzeit aus `/proc/stat` zwischen zwei Abfragen, Leserecht in der Rechte-Datei (v9), Sensor

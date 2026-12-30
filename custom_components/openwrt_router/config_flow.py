@@ -174,6 +174,7 @@ from .follow_model import (
     validate_master_setup,
 )
 from .issues import async_clear_issue, link_off_blocked_issue_id
+from .oui import lookup_vendor
 from .setup_guide import (
     ERROR_PASSWORD_NOT_SET,
     ERROR_PASSWORD_STILL_MISSING,
@@ -762,7 +763,8 @@ _SNMP_TEST_RETRIES: int = 1
 # Device texts shown in the confirmation step and used as the entry title:
 # short and without characters that the dialog's Markdown would interpret.
 _PLAIN_MAX = 64
-_MARKDOWN_CHARS = frozenset("*_`[]()<>#|\\~!{}")
+# "!" stays: it only means something before "[", which goes (FRITZ!Box).
+_MARKDOWN_CHARS = frozenset("*_`[]()<>#|\\~{}")
 # Identity keys of a switch entry: replaced as a whole on a connection
 # change, never carried over from the old device.
 _SWITCH_IDENTITY_KEYS = (CONF_SWITCH_SYS_OBJECT_ID, CONF_SWITCH_BRIDGE_MAC)
@@ -2463,7 +2465,9 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
             _LOGGER.debug("Discovery: %s does not answer as OpenWrt ubus", ip)
             return self.async_abort(reason=ABORT_NOT_OPENWRT)
 
-        name = _clean(name_raw, 63) or ip
+        # Found by its maker alone, a router with a fixed address has no name
+        # yet: then the card names the maker. The address stands next to it.
+        name = _clean(name_raw, 63) or _clean(lookup_vendor(mac), 63) or "OpenWrt"
         self._discovery = {
             CONF_HOST: ip,
             CONF_PORT: probe.port,

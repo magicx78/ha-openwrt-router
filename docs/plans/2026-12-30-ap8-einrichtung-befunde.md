@@ -1,6 +1,6 @@
 # Einrichtung von ap8 über „Entdeckt“: Befunde und Plan (2026-12-30)
 
-**Stand:** Paket 1 ist lokal umgesetzt (2026-12-30), nicht veröffentlicht. **Nächster Schritt:** Pull-Request für Paket 1 freigeben.
+**Stand:** Pakete 1 und 2 sind lokal umgesetzt (2026-12-30), nicht veröffentlicht. **Nächster Schritt:** Paket 3, danach ein Pull-Request für alle drei.
 Version 1.84.0, Home Assistant 2026.12.4. ap8 ist eine FRITZ!Box 7580 mit OpenWrt SNAPSHOT, nur HTTPS mit
 selbst signiertem Zertifikat, als Zugangspunkt am Kabel. Das WLAN war auf Wunsch ausgeschaltet.
 
@@ -163,10 +163,19 @@ einschalten. ap8 erst dann als Folge-Router des Gateways wählen, wenn sein WLAN
 - Tests: `tests/test_wifi_radio_off.py`, dazu zwei Tests in `test_config_flow.py`, dass nur ein geprüftes Passwort gespeichert wird (B5).
 - Offen: an einem echten Router ansehen (ap8 nach dem Update: Schalter „aus“).
 
+## Umsetzung von Paket 2
+
+- B3: `check_capabilities` liest die Namen aus `iwinfo devices` und fragt diese Schnittstellen (höchstens sechs). Gibt es keine, steht
+  „ℹ️ … (das WLAN des Routers ist aus, oder er hat keins)“ statt ❌.
+- B4: Fehlt der Name, zeigt die Karte den Hersteller aus der MAC-Adresse.
+- B6: „!“ bleibt stehen; `docs/setup-guide.md` nennt den an ap8 geprüften Weg.
+- B7: Die Anmeldeschritte und „Rechte einrichten“ nennen SSH, Einzelheiten in `docs/setup-guide.md`.
+- Nicht am Gerät geprüft: dass `iwinfo devices` bei ausgeschaltetem WLAN wirklich eine leere Liste liefert.
+
 ## Reihenfolge
 
 1. **Paket 1:** B1 und B2, dazu der fehlende Test aus B5. Umgesetzt.
-2. **Paket 2:** B3, B4, B6, B7 (alles im Einrichtungsdialog).
+2. **Paket 2:** B3, B4, B6, B7 (alles im Einrichtungsdialog). Umgesetzt.
 3. **Paket 3:** „Neu konfigurieren“ aus B5 und Optionen für neue Router.
 
 Bis Paket 1 ausgeliefert ist: WLAN-Schalter von ap8 nicht benutzen, ihre Anzeige ist falsch.

@@ -378,10 +378,20 @@ class TestDhcpDiscovery:
         assert result["reason"] == "discovery_address_not_supported"
         probe.assert_not_awaited()
 
-    async def test_name_falls_back_to_ip(self):
+    async def test_without_a_name_the_card_does_not_repeat_the_address(self):
         flow = _flow()
         await _run(flow, "async_step_dhcp", _dhcp(host=""), _probe())
-        assert flow.context["title_placeholders"]["name"] == NEW_IP
+        # a private MAC belongs to no maker
+        assert flow.context["title_placeholders"] == {"name": "OpenWrt", "host": NEW_IP}
+
+    async def test_without_a_name_the_card_names_the_maker(self):
+        """As a renamed router with a fixed address behind a switch is found."""
+        flow = _flow()
+        with patch.object(cf_module, "lookup_vendor", return_value="AVM FRITZ!"):
+            result = await _run(flow, "async_step_dhcp", _dhcp(host=""), _probe())
+        assert flow.context["title_placeholders"]["name"] == "AVM FRITZ!"
+        shown = result["description_placeholders"]
+        assert (shown["name"], shown["host"]) == ("AVM FRITZ!", NEW_IP)
 
     async def test_http_probe_logs_in_on_port_80(self):
         flow = _flow()

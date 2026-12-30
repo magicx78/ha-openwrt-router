@@ -10,7 +10,8 @@ die Adresse und das Passwort.
    (`http://192.168.1.1/cgi-bin/luci/`). Home Assistant probiert HTTPS (443) und HTTP (80) ohne
    Passwort. Eine Adresse mit eigenem Port (`192.168.1.1:8080`) öffnet das volle Formular mit den
    schon bekannten Angaben.
-2. **Anmelden.** Benutzername (meist `root`) und Passwort der Router-Oberfläche.
+2. **Anmelden.** Benutzername (meist `root`) und Passwort der Router-Oberfläche. Mit denselben Zugangsdaten meldet
+   sich Home Assistant auch per SSH an (siehe „Anmeldung per SSH“).
    Hat der Router noch kein Passwort, bleibt das Feld leer (siehe „Router ohne Passwort“).
 3. **Rechte.** Eine Liste zeigt, was funktioniert. Danach entscheidest du:
    - **Rechte einrichten:** schreibt die Datei `/usr/share/rpcd/acl.d/ha-openwrt-router.json` auf den
@@ -42,6 +43,18 @@ Anmeldeversuch mit einem zufälligen Passwort; nimmt der Router ihn an, gibt es 
 Die Prüfung gibt es auf allen drei Wegen des Dialogs (Startassistent, „alle Angaben selbst eintragen“,
 „Entdeckt“), aber nur beim Einrichten. Schon eingerichtete Router werden nicht geprüft.
 
+## Anmeldung per SSH
+
+Die Weboberfläche des Routers liefert nicht alles. Darum meldet sich Home Assistant mit denselben Zugangsdaten auch per SSH an:
+
+- **bei jeder Prüfung der Rechte,** um die Verkabelung zwischen Routern zu lesen (LLDP). Dabei wird nichts geändert;
+- **bei „Rechte einrichten“,** wenn die Weboberfläche das Schreiben der Datei nicht erlaubt;
+- **danach im Betrieb,** für die Verkabelung, als Ersatzweg, wenn Rechte fehlen, und für Funktionen, die nur per SSH gehen,
+  zum Beispiel WLAN-Passwort, Adressen im Netz (DHCP), Firewall und VPN-Geräte ändern.
+
+Der Host-Schlüssel des Routers wird dabei erst geprüft, wenn ein Administrator ihn bestätigt hat. Ist SSH auf dem Router
+ausgeschaltet, klappt „Rechte einrichten“ auf vielen Routern nicht, und die genannten Funktionen fehlen. Der Rest geht.
+
 ## Wenn etwas nicht klappt
 
 | Meldung | Bedeutung | Hilfe im Dialog |
@@ -56,6 +69,7 @@ Die Prüfung gibt es auf allen drei Wegen des Dialogs (Startassistent, „alle A
 | Dieser Router hat noch kein Passwort | Anmeldung klappt mit jeder Eingabe | Passwort im Dialog vergeben |
 | Der Router hat das Passwort nicht übernommen | Aufruf abgelehnt oder Router lässt weiter jeden herein | erneut, oder im Browser vergeben |
 | Rechte konnten nicht eingerichtet werden | ubus und SSH abgelehnt | erneut, Befehle oder ohne Rechte weiter |
+| ℹ️ Verbundene WLAN-Geräte (das WLAN des Routers ist aus, oder er hat keins) | Kein Fehler: Es gibt gerade kein WLAN | nichts zu tun |
 | Rechte sind da, etwas fehlt trotzdem | Paket fehlt oder Gerät hat die Funktion nicht | Liste, Befehle, trotzdem hinzufügen |
 
 Ob das Passwort gilt, fragt der Dialog den Router selbst: Er meldet sich mit dem neuen Passwort an und prüft,
@@ -88,8 +102,8 @@ Ein im Enterprise Core freigegebenes, gestuftes Rechte-Paket wird nie überschri
   ein gültiges Zertifikat prüfen lassen will, wählt „alle Angaben selbst eintragen“.
 - Die Dialoge folgen der Sprache des Nutzers, die Namen in der Funktionsliste der Sprache des
   Home-Assistant-Servers (Deutsch, sonst Englisch).
-- Geprüft mit simulierten Routern und einem Test-Home-Assistant 2026.2.3, noch nicht an echten
-  Routern. Das gilt auch für das Vergeben des Passworts (2026-12-28).
+- An einem echten Router geprüft ist der Weg über „Entdeckt“ mit „Rechte einrichten“ (2026-12-30, Version 1.84.0). Das Vergeben
+  eines Passworts und die anderen Wege sind nur mit simulierten Routern und einem Test-Home-Assistant geprüft.
 - Das Passwort im Dialog ist das des Routers. Das WLAN-Passwort ändert der Assistent nicht.
 
 ## Für Entwickler

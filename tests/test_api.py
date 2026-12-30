@@ -161,6 +161,68 @@ class TestCheckCapabilitiesWireless:
         assert caps["iwinfo"] is False
 
 
+class TestCheckCapabilitiesWifiDevices(TestCheckCapabilitiesWireless):
+    """Which hostapd object is asked, and what a router without Wi-Fi says."""
+
+    async def _caps(self, devices: Any, serving: set[str]) -> tuple[dict, list[str]]:
+        api = self._api()
+        asked: list[str] = []
+
+        async def _call(obj, method, params, *a, **k):
+            if obj == "iwinfo":
+                if isinstance(devices, Exception):
+                    raise devices
+                return devices
+            if obj.startswith("hostapd."):
+                name = obj.removeprefix("hostapd.")
+                asked.append(name)
+                if name not in serving:
+                    raise OpenWrtMethodNotFoundError("not found")
+            return {}
+
+        api._call = AsyncMock(side_effect=_call)
+        api.probe_lldp = AsyncMock(return_value="unavailable")
+        return await api.check_capabilities(), asked
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize("name", ["phy0-ap0", "wl0-ap0", "wlan0", "guest"])
+    async def test_every_kernel_name_works(self, name):
+        caps, asked = await self._caps({"devices": [name]}, {name})
+        assert (caps["hostapd_clients"], caps["no_wifi"]) == (True, False)
+        assert asked == [name]
+
+    @pytest.mark.asyncio
+    async def test_access_points_go_before_mesh_and_uplink(self):
+        names = ["phy0-mesh0", "phy1-sta0", "phy1-ap1"]
+        caps, asked = await self._caps({"devices": names}, {"phy1-ap1"})
+        assert caps["hostapd_clients"] is True
+        assert asked == ["phy1-ap1"]
+
+    @pytest.mark.asyncio
+    async def test_wifi_switched_off_is_told_apart_from_a_missing_right(self):
+        caps, asked = await self._caps({"devices": []}, set())
+        assert (caps["hostapd_clients"], caps["no_wifi"]) == (False, True)
+        assert asked == ["phy0-ap0", "phy1-ap0"]
+
+    @pytest.mark.asyncio
+    @pytest.mark.parametrize(
+        "devices", [OpenWrtMethodNotFoundError("denied"), {}, {"devices": None}]
+    )
+    async def test_an_unclear_answer_is_not_called_switched_off(self, devices):
+        caps, asked = await self._caps(devices, {"phy1-ap0"})
+        assert (caps["hostapd_clients"], caps["no_wifi"]) == (True, False)
+        assert asked == ["phy0-ap0", "phy1-ap0"]
+        caps, _ = await self._caps(devices, set())
+        assert (caps["hostapd_clients"], caps["no_wifi"]) == (False, False)
+
+    @pytest.mark.asyncio
+    async def test_a_hostapd_without_an_answer_stays_missing(self):
+        names = [f"phy0-ap{n}" for n in range(9)]
+        caps, asked = await self._caps({"devices": names}, set())
+        assert (caps["hostapd_clients"], caps["no_wifi"]) == (False, False)
+        assert asked == names[:6]  # not one call per network
+
+
 class TestResetAclBlocked:
     """reset_acl_blocked() must clear cached ACL-blocked methods so they are
     re-probed after an ACL (re)deploy (setup path)."""

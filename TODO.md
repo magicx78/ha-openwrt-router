@@ -298,9 +298,8 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 
 Kann sofort gebaut werden.
 
-- [ ] **Einrichtungsdialog nachbessern,** Pakete 2 und 3 aus `docs/plans/2026-12-30-ap8-einrichtung-befunde.md`: Rechteprüfung bei anderen
-  Namen der WLAN-Schnittstellen, Name auf der Karte „Entdeckt“, Hinweis auf SSH, „FRITZ!Box“ richtig schreiben, Passwort eines
-  Routers vorab ändern, Einstellungen für neue Router übernehmen. (Startassistent für neue Router)
+- [ ] **Einrichtungsdialog nachbessern,** Paket 3 aus `docs/plans/2026-12-30-ap8-einrichtung-befunde.md`: Passwort eines Routers vorab
+  ändern, Einstellungen für neue Router übernehmen. (Startassistent für neue Router)
 
 ## In einem eigenen Thread oder Pull-Request
 

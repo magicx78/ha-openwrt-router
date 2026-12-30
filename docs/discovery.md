@@ -34,6 +34,9 @@ Der Hersteller allein sagt nichts über die Software. Deshalb werden solche Ger�
 
 **Nicht gefunden** wird ein umbenannter Router ohne `lldpd` und `umdns`, wenn sein Hersteller nicht auf der Liste steht oder er eine selbst vergebene MAC-Adresse nutzt. Auch ein Router, auf dem ubus nicht über die Weboberfläche erreichbar ist (`uhttpd-mod-ubus` fehlt), bekommt keine Karte. Es gibt bewusst keinen Netzwerk-Scan: Geräte ohne eines dieser Zeichen werden nie angefragt. Solche Router fügst du von Hand über den Startassistenten hinzu.
 
+Nennt der Router keinen Namen, zeigt die Karte seinen Hersteller, zum Beispiel „AVM FRITZ!“, sonst „OpenWrt“. Der richtige Name erscheint
+nach der Anmeldung.
+
 ## Was nicht als neu gilt
 
 - **Eingerichtete Router und der Switch** erscheinen nicht noch einmal. Nach einem Neustart wartet die Suche bis zu zehn Minuten, bis alle Router geladen sind. Ist danach einer aus, wird er am Namen seines Eintrags erkannt. Solange ein Router seit dem Neustart noch gar nicht geladen wurde, fragt Home Assistant niemanden nur wegen des Herstellers, denn es könnte dieser Router sein. Dasselbe gilt für einen Router, der mit einem Namen statt einer IP-Adresse eingetragen ist und dessen Adresse Home Assistant noch nicht kennt, auch wenn er deaktiviert ist. Einen dauerhaft ausgeschalteten Router deaktivierst du deshalb am besten; ist er mit einem Namen eingetragen, hilft nur Löschen.

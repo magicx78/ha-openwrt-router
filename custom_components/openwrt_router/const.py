@@ -620,6 +620,9 @@ SOURCE_IWINFO = "iwinfo"
 # NOTE: `-f json` is a GLOBAL option and MUST precede the command — lldpd 1.0.20
 # (OpenWrt 25.x) rejects the trailing form `show neighbors -f json` with
 # "unknown command from argument 3: -f". Verified on real hardware.
+# check_capabilities: the router lists no Wi-Fi interface (off, or none there)
+CAPABILITY_NO_WIFI = "no_wifi"
+
 LLDP_CLI_NEIGHBORS_CMD = "lldpcli -f json show neighbors"
 
 # lldp_status values (coordinator + capability)

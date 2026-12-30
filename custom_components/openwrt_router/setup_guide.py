@@ -18,6 +18,7 @@ from typing import Any, NamedTuple
 from urllib.parse import urlsplit
 
 from .const import (
+    CAPABILITY_NO_WIFI,
     PROTOCOL_HTTP,
     PROTOCOL_HTTPS_INSECURE,
 )
@@ -49,6 +50,11 @@ FEATURE_NAMES: dict[str, tuple[str, str]] = {
 
 # LLDP needs an extra package, not a right: a miss is shown but never counts.
 OPTIONAL_FEATURE = "lldp_neighbors"
+WIFI_DEVICES_FEATURE = "hostapd_clients"
+NO_WIFI_NOTE = (
+    " (das WLAN des Routers ist aus, oder er hat keins)",
+    " (the Wi-Fi of the router is off, or it has none)",
+)
 
 # Without these the integration cannot do its basic job.
 REQUIRED_FEATURES: frozenset[str] = frozenset(
@@ -127,17 +133,23 @@ def password_problem(new: str, repeat: str) -> str | None:
 
 
 def missing_features(capabilities: Mapping[str, bool]) -> frozenset[str]:
-    """Features that do not work, without the optional LLDP."""
+    """Features that do not work, without the optional LLDP.
+
+    Without any Wi-Fi interface nobody can be connected: nothing is missing.
+    """
     return frozenset(
         cap
         for cap in FEATURE_NAMES
-        if cap != OPTIONAL_FEATURE and not capabilities.get(cap)
+        if cap != OPTIONAL_FEATURE
+        and not capabilities.get(cap)
+        and not (cap == WIFI_DEVICES_FEATURE and capabilities.get(CAPABILITY_NO_WIFI))
     )
 
 
 def feature_list(capabilities: Mapping[str, bool], language: Any) -> str:
     """One Markdown line per feature with its state."""
     index = 0 if str(language).lower().startswith("de") else 1
+    missing = missing_features(capabilities)
     lines = []
     for cap, names in FEATURE_NAMES.items():
         if capabilities.get(cap):
@@ -146,7 +158,10 @@ def feature_list(capabilities: Mapping[str, bool], language: Any) -> str:
             icon = "ℹ️"
         else:
             icon = "❌"
-        lines.append(f"- {icon} {names[index]}")
+        note = ""
+        if cap == WIFI_DEVICES_FEATURE and cap not in missing and icon == "❌":
+            icon, note = "ℹ️", NO_WIFI_NOTE[index]
+        lines.append(f"- {icon} {names[index]}{note}")
     return "\n".join(lines)
 
 
