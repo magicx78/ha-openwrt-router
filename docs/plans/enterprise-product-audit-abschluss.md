@@ -64,7 +64,7 @@ in „Experte“ 50 Stellen, die meisten in der Topologie.
 | Was ist überholt? | Im Plan Abschnitt 5.2 bis 5.4. Die TODO-Liste ist in Schritt 11 gebündelt worden, gelöscht wurde nichts ohne Beleg |
 | Was wurde verbessert? | Abschnitt 2 und 3 hier |
 | Was fehlt für Laien? | Eine echte Person, die es ausprobiert. Ein Bildschirmleser-Durchgang. Der Rest von Schritt 6. Fünf Bereiche haben noch eigene Sätze für Fehler: Firewall, Router-Updates, Konfiguration, Selbstheilung, Dashboard-Karten |
-| Was fehlt für Fachleute? | Zurückspielen einer Sicherung (L14 im Plan). Die vier gesperrten Funktionen |
+| Was fehlt für Fachleute? | Rollen, mehrere Standorte, Routen-Ansicht, Zurückspielen einer Sicherung per Klick, VLAN anlegen (L14 im Plan, je ein eigener Plan). Die vier gesperrten Funktionen |
 | Welche Prüfungen an Geräten? | Plan, Abschnitt 6, und die Gruppe „Braucht die echte Anlage“ in TODO.md |
 
 ## 5. Weiter gesperrt
