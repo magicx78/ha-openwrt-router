@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.85.0] - 2026-12-30
+
 ### Added
 
 - **Passwort eines Routers nachtragen, ohne auf eine Fehlermeldung zu warten:** im Menü des Routers unter „Neu konfigurieren“. Home
