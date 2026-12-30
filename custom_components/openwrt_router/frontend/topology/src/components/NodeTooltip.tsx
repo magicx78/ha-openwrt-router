@@ -2,6 +2,7 @@ import React from 'react';
 import { meanSignal } from '../layout';
 import { TopologyData } from '../types';
 import { STALE_HINT, parallelLinkLabel } from '../utils/hints';
+import { apClientsText } from '../utils/format';
 
 interface Props {
   nodeId: string;
@@ -122,7 +123,7 @@ export function NodeTooltip({ nodeId, data, anchorRect }: Props) {
           <Row label="RAM" value={`${ap.memUsage.toFixed(0)}%`} warn={ap.memUsage > 85} />
         )}
         {ap.firmwareVersion && <Row label="Firmware" value={ap.firmwareVersion} />}
-        <Row label="Clients" value={ap.clientCount} />
+        <Row label="Clients" value={apClientsText(ap)} />
         {avgSig != null && (
           <Row
             label="Ø Signal"

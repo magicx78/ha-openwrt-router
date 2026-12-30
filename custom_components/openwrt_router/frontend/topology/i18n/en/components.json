@@ -700,5 +700,6 @@
   "OpenWrt-Version": "OpenWrt version",
   "Stufe": "Level",
   "Meldung": "Message",
-  "Diesen Eintrag gibt es nicht mehr. Lade die Ansicht neu.": "This entry no longer exists. Reload the view."
+  "Diesen Eintrag gibt es nicht mehr. Lade die Ansicht neu.": "This entry no longer exists. Reload the view.",
+  "Clients: {0}": "Clients: {0}"
 }

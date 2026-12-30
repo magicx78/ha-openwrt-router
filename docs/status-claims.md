@@ -23,6 +23,7 @@ Keine dieser Antworten ersetzt eine andere. Deshalb gilt:
 | Hauptrouter antwortet nicht, ein anderer Router hat eine Antwort aus dem Internet | „Internet läuft“, dazu der Hinweis auf den Router | Ping mit Quelle, Router „nicht erreichbar“ |
 | Hauptrouter antwortet nicht, kein anderer Router | Home Assistant prüft selbst, einmal je fehlgeschlagener Abfrage; das Ergebnis gilt 330 s | Ping mit Quelle „Home Assistant“ |
 | Hauptrouter antwortet nicht, keine aktuelle Prüfung | „Ungeprüft“ und der Satz „Home Assistant erreicht den Hauptrouter gerade nicht. Der Internetzugang ist ungeprüft.“ | „Ping zuletzt, vor dem Ausfall“ als alter Wert |
+| Hauptrouter antwortet nicht, die eigene Prüfung bleibt ohne Antwort | „Antwortet nicht“ | Regel `gw-wan-offline`: „… Der Internet-Test von Home Assistant aus bekommt keine Antwort.“ Im Protokoll zählt das als „Router nicht erreichbar“, nicht als Ausfall |
 | Router meldet „getrennt“ | „Kein Internet“ | Regel `gw-wan-offline` |
 | Router meldet „verbunden“, Prüfung ohne Antwort, Daten fließen (ab 100 kbit/s) | „Test ohne Antwort“, abwarten statt eingreifen | Regel `gw-ping-null`: „Internet-Test ohne Antwort, aber Daten fließen“ mit Messpunkt und Ziel |
 | Router meldet „verbunden“, Prüfung ohne Antwort, keine Daten | „Antwortet nicht“ | Regel `gw-ping-null`: „Internet nicht erreichbar (kein Ping)“ |
@@ -36,7 +37,8 @@ Hauptrouters, nie nebeneinander doppelt.
 Antwortet ein Router nicht, liefert `topology_mesh` seine letzten Geräte und Verbindungen mit `stale: true`.
 
 - Solche Geräte heißen „zuletzt gesehen“, nie „verbunden“. Die Kachel „Geräte“ zählt sie getrennt.
-- Empfang, Last, Speicher, WAN-Zustand und Durchsatz eines Routers ohne Antwort sind **unbekannt**, nicht der letzte Wert.
+- Empfang, Last, Speicher, Laufzeit, WAN-Zustand, Durchsatz und die Zahl der Geräte eines Routers ohne Antwort sind
+  **unbekannt**, nicht der letzte Wert.
 - Alte Geräte lösen keine Hinweise zum Empfang aus und zählen nicht als Problem.
 - „Mein Internet geht nicht“ sagt bei einer alten Angabe „zuletzt im WLAN von …, Empfang nicht neu gemessen“ (Felder `stale` und
   `last_signal` im Schritt „device“; ohne die Felder bleibt der Satz wie bisher).
@@ -73,7 +75,7 @@ Die Kennungen der Regeln sind unverändert, damit Automationen und gespeicherte 
 - Nie pauschal „Stecker ziehen“. Der Rat steht nur dort, wo ein Router nicht antwortet, und nur mit dem Zusatz, dass
   gerade kein Update läuft.
 - Installiert ein Router gerade eine Firmware, sagt der Knopf „Mein Internet geht nicht“: warten, Strom dran lassen
-  (`update_running`).
+  (`update_running`). Das gilt auch, wenn der Hauptrouter während des Updates noch antwortet und das Internet fehlt.
 - Ohne Messung gibt es keine Aufforderung, höchstens „warten und noch einmal prüfen“.
 
 ## Rechte

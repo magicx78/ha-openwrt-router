@@ -509,7 +509,8 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
     model: gwAttr.model ?? '',
     ip: gwAttr.host_ip ?? '',
     wanIp: gwNode.ip ?? '',
-    uptime: gwAttr.uptime != null ? formatUptime(gwAttr.uptime as number) : '',
+    // The uptime of a router that does not answer is an old value.
+    uptime: !gwStale && gwAttr.uptime != null ? formatUptime(gwAttr.uptime as number) : '',
     status: (gwAttr.node_status as NodeStatus | undefined) ?? 'online',
     wanConnected: !gwStale && typeof gwAttr.wan_connected === 'boolean' ? gwAttr.wan_connected : undefined,
     firmwareVersion: (gwAttr.firmware as string | undefined) || undefined,
@@ -702,7 +703,7 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
       lastSeenCount: staleCountMap.get(n.id) || undefined,
       backhaulSignal: uplink?.backhaulSignal ?? -60,
       backhaulSignalKnown: uplink?.backhaulSignalKnown ?? false,
-      uptime: n.attributes?.uptime != null ? formatUptime(n.attributes.uptime as number) : undefined,
+      uptime: n.attributes?.node_status !== 'offline' && n.attributes?.uptime != null ? formatUptime(n.attributes.uptime as number) : undefined,
       status: (n.attributes?.node_status as NodeStatus | undefined) ?? 'online',
       firmwareVersion: (n.attributes?.firmware as string | undefined) || undefined,
       events: ((n.attributes?.events as RouterEvent[] | undefined) ?? []).slice(0, 30),

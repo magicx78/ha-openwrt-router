@@ -108,5 +108,6 @@
   "CPU-Last erhöht": "CPU load high",
   "CPU-Last normalisiert": "CPU load back to normal",
   "RAM-Auslastung erhöht": "RAM usage high",
-  "RAM-Auslastung normalisiert": "RAM usage back to normal"
+  "RAM-Auslastung normalisiert": "RAM usage back to normal",
+  "{0} zuletzt gesehen": "{0} last seen"
 }

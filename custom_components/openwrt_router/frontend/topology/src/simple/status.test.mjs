@@ -100,6 +100,11 @@ test('A: a current answer measured from elsewhere stays visible', () => {
   assert.equal(info.label, 'Internet läuft');
   assert.match(info.detail, /Home Assistant bekommt Antwort aus dem Internet/);
   assert.match(alert(data, 'gw-wan-offline').message, /erreicht den Hauptrouter gerade nicht\. .*bekommt aber Antwort/);
+  // old uptime is no current value
+  assert.equal(M.adaptSnapshot(snapshot({ node_status: 'offline', uptime: 86400 })).gateway.uptime, '');
+  // tested without an answer is not "unchecked"
+  const silent = M.adaptSnapshot(snapshot({ node_status: 'offline', ping_ms: null, ping_source: 'home_assistant' }));
+  assert.match(alert(silent, 'gw-wan-offline').message, /bekommt keine Antwort/);
   // no answer from elsewhere either: that is a measurement, not "unchecked"
   const dead = M.adaptSnapshot(snapshot({ node_status: 'offline', ping_ms: null, ping_source: 'fleet' }));
   assert.equal(M.internetInfo(dead).label, 'Antwortet nicht');

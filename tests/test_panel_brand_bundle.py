@@ -221,7 +221,7 @@ BUNDLE_VERSIONS = {
     # Protokoll: Meldungen, Zeitreise, Was ist passiert?
     "169a6a6a9461b8bd104e94bb9758115c5a540337afab2eb99d967ad876de89cb": "20261230-log-1",
     # status messages say only what is measured (docs/status-claims.md)
-    "921b33d8e41277a91df919c84f26442f254fa373b14e85d8b995db276b9a23a4": "20261230-status-4",
+    "9fb4082e0d38e0062e0f11cecc10559c2c3058498059ea7c3e82f17020491feb": "20261230-status-5",
 }
 
 CDN_HOSTS = (

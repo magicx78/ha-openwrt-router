@@ -154,6 +154,39 @@ async def test_a_silent_main_router_without_internet_is_booked(clock: Any) -> No
     assert engine.current_test(clock.t) is None, "tested, no answer"
 
 
+async def test_router_silent_first_then_no_internet_is_no_proven_outage(
+    clock: Any,
+) -> None:
+    """The log forgot the silent router while the internet answered. When the
+    answers stop, the router is still silent: "not reachable", no outage."""
+    hass, coord = make_hass("gw"), coordinator()
+    await mod.async_setup_internet_log(hass, entry("gw"), coord)
+    engine = mod.async_get_internet_log(hass)
+    coord.observer(poll(12.0))
+    for answer, polls in ((18.0, 3), (None, 3)):
+        with patch.object(mod, "async_help_internet", AsyncMock(return_value=answer)):
+            for _ in range(polls):
+                clock.t += 60
+                coord.observer(None)
+                await engine.async_settle()
+    report = engine.report(0, clock.t)
+    assert report["offline_s"] == 0
+    assert engine.log.state_at(clock.t)[0] == "unreachable"
+
+
+async def test_a_broken_own_test_is_no_current_result(clock: Any) -> None:
+    hass, coord = make_hass("gw"), coordinator()
+    await mod.async_setup_internet_log(hass, entry("gw"), coord)
+    engine = mod.async_get_internet_log(hass)
+    coord.observer(poll(12.0))
+    for answer in (AsyncMock(return_value=18.0), AsyncMock(side_effect=RuntimeError)):
+        with patch.object(mod, "async_help_internet", answer):
+            clock.t += 60
+            coord.observer(None)
+            await engine.async_settle()
+    assert engine.current_test(clock.t) is mod.NO_TEST
+
+
 async def test_silent_access_point_books_nothing(clock: Any) -> None:
     hass, coord = make_hass("ap"), coordinator()
     await mod.async_setup_internet_log(hass, entry("ap"), coord)

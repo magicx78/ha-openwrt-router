@@ -55,5 +55,6 @@
   "Home Assistant erreicht den Hauptrouter gerade nicht. Der Internet-Test von Home Assistant aus bekommt aber Antwort.": "Home Assistant cannot reach the main router right now. But the internet test from Home Assistant gets an answer.",
   "Internet-Test ohne Antwort, aber Daten fließen (Messpunkt: Home Assistant, Ziel 8.8.8.8)": "Internet test unanswered, but data is flowing (measured from Home Assistant, target 8.8.8.8)",
   "WAN-Buchse fast voll: {0} von {1} Mbit/s (Geschwindigkeit der Buchse, nicht des Tarifs)": "WAN socket almost full: {0} of {1} Mbit/s (speed of the socket, not of your plan)",
-  "Viele Geräte: {0} Geräte an diesem Router (kein Nachweis für Last)": "Many devices: {0} devices on this router (no proof of load)"
+  "Viele Geräte: {0} Geräte an diesem Router (kein Nachweis für Last)": "Many devices: {0} devices on this router (no proof of load)",
+  "Home Assistant erreicht den Hauptrouter gerade nicht. Der Internet-Test von Home Assistant aus bekommt keine Antwort.": "Home Assistant cannot reach the main router right now. Home Assistant's own internet test gets no answer."
 }

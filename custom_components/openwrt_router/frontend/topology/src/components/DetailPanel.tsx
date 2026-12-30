@@ -168,7 +168,7 @@ function GatewayDetail({ data, actions, accessPoints }: { data: Gateway; actions
         <div className="detail-section__heading">Netzwerk</div>
         <Row label="LAN IP"  value={data.ip} />
         <Row label="WAN IP"  value={data.wanIp} />
-        <Row label="Uptime"  value={data.uptime} />
+        {data.uptime && <Row label="Uptime"  value={data.uptime} />}
         {hasPing && <Row label="Ping (8.8.8.8, von Home Assistant)" value={`${data.pingMs} ms`} />}
         {data.pingMs === null && <Row label="Ping (8.8.8.8, von Home Assistant)" value="keine Antwort" />}
         {data.stale && data.lastPingMs != null && <Row label="Ping zuletzt, vor dem Ausfall" value={`${data.lastPingMs} ms`} />}

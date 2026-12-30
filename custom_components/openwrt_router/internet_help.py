@@ -135,6 +135,8 @@ class Device:
 
 # Causes that name routers which do not answer.
 _SILENT_ROUTER: Final = ("main_down", "all_routers_down", "router_down", "main_silent")
+# Causes whose advice is to restart the modem and then the main router.
+_RESTART_ADVICE: Final = ("line_down", "provider", "no_answer", "unclear")
 
 
 def _names(routers: Iterable[RouterFact]) -> list[str]:
@@ -252,6 +254,12 @@ def conclude(house: House, device: Device) -> dict[str, Any]:
         # A router that installs firmware must not lose power: that comes
         # before any advice to restart it.
         busy = [name for name in names if name in house.updating]
+        if busy:
+            code, names = "update_running", busy
+    elif code in _RESTART_ADVICE:
+        # These causes advise to restart the main router. One that still
+        # answers while it writes its firmware must not lose power either.
+        busy = [r.name for r in house.routers if r.main and r.name in house.updating]
         if busy:
             code, names = "update_running", busy
     wifi = {True: OK, False: WARN, None: UNKNOWN}[house.wifi_on]

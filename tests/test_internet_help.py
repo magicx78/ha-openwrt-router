@@ -110,6 +110,19 @@ def test_with_internet_the_rest_is_checked(
     assert cause(home, **device) == expected
 
 
+@pytest.mark.parametrize("line_up", [False, True, None])
+def test_a_main_router_that_answers_during_its_update_is_not_restarted(
+    line_up: bool | None,
+) -> None:
+    """Without internet the advice is "restart modem, then main router": not now."""
+    home = house(MAIN, FLOOR, ha_ms=None, line_up=line_up, updating=("Hauptrouter",))
+    answer = ih.conclude(home, ih.Device())
+    assert (answer["cause"], answer["names"]) == ("update_running", ["Hauptrouter"])
+    # an access point in an update does not hide the cause
+    other = house(MAIN, FLOOR, ha_ms=None, line_up=line_up, updating=("Flur",))
+    assert ih.conclude(other, ih.Device())["cause"] != "update_running"
+
+
 @pytest.mark.parametrize(
     ("home", "names"),
     [

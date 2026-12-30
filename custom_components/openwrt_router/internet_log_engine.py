@@ -135,6 +135,10 @@ class InternetLogEngine:
                 and entry_id not in self._mains
             ):
                 return  # a silent access point says nothing about the internet
+            # The log forgot it while the internet answered without it. It is
+            # silent all the same: a test without an answer is then "router
+            # not reachable", not a proven outage.
+            self.log.gateway_silent(entry_id, now)
             # The failed poll tested nothing: measure before anything is booked.
             if self._alone_task is None or self._alone_task.done():
                 self._alone_task = self.hass.async_create_background_task(
@@ -168,6 +172,7 @@ class InternetLogEngine:
             ms = await async_help_internet()
         except Exception:  # a broken test is "not measured"
             _LOGGER.debug("Own internet test failed", exc_info=True)
+            self._alone = None  # an older result is no current one
             return
         now = dt_util.utcnow().timestamp()
         self._alone = (now, ms)

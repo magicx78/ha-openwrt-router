@@ -40,6 +40,7 @@ export function wanPortSpeed(gw: Gateway): number | null {
 export const internetAnswers = (gw: Gateway): boolean => gw.pingMs != null && gw.pingMs > 0;
 
 export const GATEWAY_UNCHECKED = 'Home Assistant erreicht den Hauptrouter gerade nicht. Der Internetzugang ist ungeprüft.';
+export const GATEWAY_SILENT = 'Home Assistant erreicht den Hauptrouter gerade nicht. Der Internet-Test von Home Assistant aus bekommt keine Antwort.';
 export const GATEWAY_ANSWERED = 'Home Assistant erreicht den Hauptrouter gerade nicht. Der Internet-Test von Home Assistant aus bekommt aber Antwort.';
 
 /** Threshold rules of the panel. Severity "info" is a hint, not a problem. */
@@ -58,7 +59,7 @@ export function collectAlerts(data: TopologyData): Alert[] {
     alerts.push({
       id: 'gw-wan-offline',
       severity: 'critical',
-      message: internetAnswers(gw) ? GATEWAY_ANSWERED : GATEWAY_UNCHECKED,
+      message: internetAnswers(gw) ? GATEWAY_ANSWERED : gw.pingMs === null ? GATEWAY_SILENT : GATEWAY_UNCHECKED,
       nodeId: gw.id,
       nodeName: gw.name,
       nodeType: 'gateway',
