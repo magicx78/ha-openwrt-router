@@ -2936,7 +2936,7 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_reauth_rpcd_setup(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Show rpcd setup instructions with a 'I've fixed it — retry' button."""
+        """The router answers but not as rpcd: restart first, packages second."""
         reauth_entry = self._get_reauth_entry()
         errors: dict[str, str] = {}
 
@@ -2949,7 +2949,7 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
 
             try:
                 await self._validate_input(host, port, username, password, protocol)
-            except OpenWrtResponseError:
+            except (OpenWrtResponseError, OpenWrtRpcdSetupError):
                 errors["base"] = ERROR_RPCD_SETUP
             except (OpenWrtConnectionError, OpenWrtTimeoutError):
                 return await self.async_step_reauth_cannot_connect()
@@ -2967,6 +2967,7 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
             errors=errors,
             description_placeholders={
                 "host": reauth_entry.data.get(CONF_HOST, ""),
+                "packages": install_commands(),
             },
         )
 

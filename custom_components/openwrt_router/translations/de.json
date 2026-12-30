@@ -404,12 +404,12 @@
         "description": "**Name:** {name}{model}\n**Beschreibung:** {description}\n**Schnittstellen:** {interfaces}\n**Verkehrszähler:** {counters} Bit\n\nBestätige, um den Switch hinzuzufügen."
       },
       "reauth_rpcd_setup": {
-        "title": "rpcd antwortet nicht auf {host}",
-        "description": "Der Router **{host}** blockiert die Anmeldung — rpcd ist möglicherweise nicht konfiguriert.\n\nPer SSH auf dem Router ausführen:\n\n`opkg update && opkg install rpcd rpcd-mod-rpcsys && uci set rpcd.@rpcd[0].socket='/var/run/ubus/ubus.sock' && uci set rpcd.@rpcd[0].timeout=30 && uci commit rpcd && service rpcd restart`\n\nDanach auf **Senden** klicken, um es erneut zu versuchen."
+        "title": "Der Anmeldedienst von {host} antwortet nicht",
+        "description": "**{host}** ist erreichbar, aber der Dienst, über den sich Home Assistant anmeldet (rpcd), antwortet nicht richtig. An deinem Passwort liegt es wahrscheinlich nicht.\n\n1. Starte den Router neu. Internet und WLAN sind dabei kurz weg.\n2. Warte zwei Minuten.\n3. Klicke hier auf **OK**. Home Assistant prüft dann noch einmal.\n\n**Hilft das nicht?** Dann fehlt dem Router vermutlich ein Paket, zum Beispiel nach einem Update von OpenWrt. Melde dich mit `ssh root@{host}` am Router an und führe zuerst die Zeile aus, die zu deiner OpenWrt-Version passt, danach die letzte Zeile. Der Router braucht dafür Internet.\n\n{packages}"
       },
       "reauth_cannot_connect": {
         "title": "Router nicht erreichbar: {host}",
-        "description": "**{host}** ist nicht erreichbar. Stelle sicher, dass der Router eingeschaltet und im Netzwerk erreichbar ist.\n\nKlicke **Senden**, um es erneut zu versuchen."
+        "description": "**{host}** ist nicht erreichbar. Stelle sicher, dass der Router eingeschaltet und im Netzwerk erreichbar ist.\n\nKlicke auf **OK**, um es erneut zu versuchen."
       },
       "reauth_confirm": {
         "title": "Neu am OpenWrt-Router anmelden",
@@ -463,7 +463,7 @@
       "invalid_host": "Diese Adresse geht nicht. Gib eine IP-Adresse wie 192.168.1.1 oder einen Namen wie openwrt.lan ein.",
       "timeout": "Zeitüberschreitung bei der Verbindung. Der Router ist möglicherweise nicht erreichbar oder überlastet.",
       "unknown": "Ein unerwarteter Fehler ist aufgetreten. Details stehen im Home-Assistant-Log.",
-      "rpcd_setup_required": "rpcd ist auf diesem Router nicht konfiguriert. Per SSH auf dem Router ausführen: opkg update && opkg install rpcd rpcd-mod-rpcsys && uci set rpcd.@rpcd[0].socket='/var/run/ubus/ubus.sock' && uci set rpcd.@rpcd[0].timeout=30 && uci commit rpcd && service rpcd restart",
+      "rpcd_setup_required": "Der Router antwortet, aber sein Anmeldedienst (rpcd) arbeitet noch nicht richtig. Warte nach einem Neustart zwei Minuten und versuche es noch einmal. Hilft das nicht, installiere die Pakete wie oben beschrieben.",
       "snmp_no_answer": "Der Switch hat nicht geantwortet. SNMP v2c kann die drei möglichen Ursachen nicht unterscheiden: Der Switch ist unter dieser Adresse und diesem Port nicht erreichbar, SNMP ist auf dem Switch ausgeschaltet, oder die Community ist falsch (ein Switch ignoriert eine falsche Community stillschweigend). Bitte alle drei prüfen.",
       "snmp_bad_community": "Die Community muss 1 bis 255 Zeichen lang sein.",
       "snmp_other_device": "Unter dieser Adresse antwortet ein anderes Gerät (System-Objekt-ID oder Bridge-MAC weichen vom gespeicherten Switch ab, oder es meldet sie nicht mehr). Füge es stattdessen als neuen Switch hinzu.",

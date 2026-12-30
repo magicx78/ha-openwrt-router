@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 from options_kit import flat_schema
@@ -573,6 +575,39 @@ class TestReauthRpcdSetupStep:
         result = await flow.async_step_reauth_rpcd_setup(user_input=None)
         assert result["type"] == "form"
         assert result["step_id"] == "reauth_rpcd_setup"
+
+    @pytest.mark.asyncio
+    async def test_commands_cover_both_package_managers(self):
+        flow, _ = _make_reauth_flow(_REAUTH_DATA)
+        result = await flow.async_step_reauth_rpcd_setup(user_input=None)
+        packages = result["description_placeholders"]["packages"]
+        assert "apk update && apk add" in packages
+        assert "opkg update && opkg install" in packages
+
+    @pytest.mark.parametrize(
+        "name", ["strings.json", "translations/en.json", "translations/de.json"]
+    )
+    def test_texts_start_with_plain_words(self, name):
+        """The restart comes first; commands only come from the placeholder."""
+        root = Path(__file__).parent.parent / "custom_components/openwrt_router"
+        config = json.loads((root / name).read_text(encoding="utf-8"))["config"]
+        text = config["step"]["reauth_rpcd_setup"]["description"]
+        assert "{host}" in text
+        assert text.endswith("{packages}")
+        assert text.index("1. ") < text.index("ssh root@")
+        for shown in (text, config["error"][ERROR_RPCD_SETUP]):
+            assert "opkg" not in shown
+            assert "uci set" not in shown
+
+    @pytest.mark.asyncio
+    async def test_retry_rpcd_error_does_not_ask_for_the_password(self):
+        flow, _ = _make_reauth_flow(_REAUTH_DATA)
+        with patch.object(
+            flow, "_validate_input", side_effect=OpenWrtRpcdSetupError("rpcd")
+        ):
+            result = await flow.async_step_reauth_rpcd_setup(user_input={})
+        assert result["step_id"] == "reauth_rpcd_setup"
+        assert result["errors"]["base"] == ERROR_RPCD_SETUP
 
     @pytest.mark.asyncio
     async def test_retry_success_auto_resolves(self):
