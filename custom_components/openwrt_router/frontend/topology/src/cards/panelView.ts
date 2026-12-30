@@ -7,7 +7,7 @@ export const PANEL_TABS: Record<string, string> = {
   'enterprise/config': 'Configuration Manager', 'enterprise/security': 'Security Center',
   'enterprise/diagnostics': 'Netzwerkdiagnose', 'enterprise/wifi': 'WiFi Intelligence',
   'enterprise/wifitune': 'WLAN-Abstimmung', 'enterprise/placement': 'Aufstellen', 'enterprise/nightrest': 'WLAN-Nachtruhe', 'enterprise/whatif': 'Was wäre, wenn', 'enterprise/changes': 'Änderungen', 'enterprise/vacation': 'Urlaubsmodus', 'enterprise/traffic': 'Traffic Analytics',
-  'enterprise/timemachine': 'Zeitreise', 'enterprise/selfhealing': 'Selbstheilung',
+  'enterprise/timemachine': 'Protokoll', 'enterprise/selfhealing': 'Selbstheilung',
   'enterprise/weekly': 'Wochenbericht', 'enterprise/vpn': 'VPN & DynDNS', 'enterprise/openings': 'Portfreigaben', 'enterprise/firewall': 'Firewall',
   'enterprise/firmware': 'Updates', 'enterprise/wifipass': 'WLAN-Passwort', 'enterprise/newdevices': 'Neue Geräte', 'enterprise/dhcp': 'Adressen (DHCP)', 'enterprise/replace': 'Router ersetzen',
 };

@@ -70,6 +70,8 @@ BUNDLE_VERSIONS = {
     "1e0065aab5b846dc393493c715d9a05e922c73ebe4e9b001e4335e8705106e3f": "20261230-cards-simple-1",
     # reads give up after 90 s (api.withReadLimit)
     "e66fd542cf68b4814747db773e3b494a368443ff45f1bca92e60ecf7e4c2d1b9": "20261230-cards-limit-1",
+    # tab "Protokoll" in the choice of views
+    "d50b934a327140a309c2c7e7079a57800204d1fb71701642a507fdaaf12632f1": "20261230-cards-log-1",
 }
 
 

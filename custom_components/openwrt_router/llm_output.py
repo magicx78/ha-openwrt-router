@@ -102,14 +102,14 @@ class OutputError(Exception):
         self.code = code
 
 
-def clean_text(value: Any) -> str | None:
+def clean_text(value: Any, limit: int = MAX_TEXT_CHARS) -> str | None:
     """Foreign text for the ``untrusted`` block, or None.
 
     Strings and numbers only (no bool, no container). NFKC first; line
     breaks become a space, control, format and other invisible characters
     are dropped, whitespace runs collapse, every MAC-shaped part and short
     MAC suffix becomes ``[mac]`` (before the cut, so no half MAC is left),
-    then the result is cut to MAX_TEXT_CHARS and checked once more. Empty ->
+    then the result is cut to ``limit`` and checked once more. Empty ->
     None.
     """
     if isinstance(value, bool) or not isinstance(value, str | int | float):
@@ -122,7 +122,7 @@ def clean_text(value: Any) -> str | None:
             chars.append(char)
     text = _mask_macs(_SPACES_RE.sub(" ", "".join(chars)).strip())
     # once more after the cut: cutting a longer hex run can leave a MAC
-    return _mask_macs(text[:MAX_TEXT_CHARS]).strip() or None
+    return _mask_macs(text[:limit]).strip() or None
 
 
 def _mask_macs(text: str) -> str:

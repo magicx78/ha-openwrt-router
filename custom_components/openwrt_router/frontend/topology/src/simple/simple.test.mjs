@@ -232,7 +232,7 @@ test('jump to "Experte": the tab exists, and it says what the line is called in 
   for (const [topic, target] of Object.entries(M.EXPERT_TARGETS)) {
     if (!target) continue;
     if (target.module) assert.match(cards, new RegExp(`(registerEnterpriseTab\\(\\{\\s*id: |TAB_ID = )'${target.module}'`), topic);
-    if (target.name) assert.ok(new RegExp(`<h2[^>]*>${target.name.replace(/[()]/g, '\\$&')}</h2>`).test(cards), `${topic}: no card is called "${target.name}"`);
+    if (target.name) assert.ok(new RegExp(`<h2[^>]*>${target.name.replace(/[()?]/g, '\\$&')}</h2>`).test(cards), `${topic}: no card is called "${target.name}"`);
   }
   M.registerEnterpriseTab({ id: 'security', title: 'Security Center', order: 1, component: () => 'inhalt' });
   assert.match(renderToStaticMarkup(React.createElement(M.EnterpriseView)), /In „Einfach“ heißt das „Sicherheit“\.[^]*inhalt/);
