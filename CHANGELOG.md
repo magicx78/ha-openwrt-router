@@ -8,6 +8,10 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 - **„Einfach“ beantwortet zwei Fragen mehr** ([docs/panel-views.md](docs/panel-views.md)): „Geht mein WLAN?“ hat eine eigene
   Kachel, und unter dem Zustand steht „Du musst nichts tun.“ oder „Bitte sieh dir unten 2 Dinge an.“
+- **„Was möchtest du tun?“ in „Einfach“:** sieben Aufgaben in Alltagssprache, zum Beispiel „Mein WLAN ist langsam“ oder „Besuch
+  ins WLAN lassen“. Ein Tipp öffnet die passende Stelle auf der Seite.
+- **„Alle Router jetzt sichern“ in „Einfach“** ([docs/configuration-manager.md](docs/configuration-manager.md)): Bisher ging das
+  nur in „Experte“, je Router einzeln.
 
 ### Fixed
 

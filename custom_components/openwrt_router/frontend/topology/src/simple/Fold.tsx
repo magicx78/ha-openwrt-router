@@ -14,12 +14,21 @@
 
 import React, { createContext, useContext, useEffect, useId, useRef, useState } from 'react';
 import type { Tone } from './simpleModel';
+import type { Topic } from './tasks';
 import { foldAttention, foldOrder, readTone, shortText } from './foldModel';
 
 const SIGN: Record<Tone, string> = { ok: '✓', warn: '!', bad: '✕', unknown: '?' };
 
-/** Told whenever a line starts or stops warning; SimpleView counts them for "Muss ich etwas tun?". */
-export const AttentionContext = createContext<((id: string, attention: boolean) => void) | null>(null);
+/** What a line tells SimpleView about itself; null when it is not on the page. */
+export interface FoldState { topic?: Topic; title: string; attention: boolean }
+
+export interface FoldPage {
+  report: (id: string, state: FoldState | null) => void;
+  /** The line a task wants open; `n` grows with every tap, so the same line opens again. */
+  wanted: { topic: Topic; n: number } | null;
+}
+
+export const FoldContext = createContext<FoldPage | null>(null);
 
 interface Seen {
   title: string;
@@ -29,6 +38,8 @@ interface Seen {
 
 interface Props {
   children: React.ReactNode;
+  /** Which line this is: a task or a jump can open it. */
+  topic?: Topic;
   /** For content that is no card of its own: name, state and sentence given here. */
   title?: string;
   tone?: Tone | null;
@@ -52,7 +63,7 @@ function look(body: HTMLElement): Seen | null {
   return { title, tone, status: tone === null ? '' : shortText(line?.textContent ?? '') };
 }
 
-export function Fold({ children, title, tone, status, hint, quiet = false, opened = false }: Props) {
+export function Fold({ children, topic, title, tone, status, hint, quiet = false, opened = false }: Props) {
   const body = useRef<HTMLDivElement>(null);
   const [seen, setSeen] = useState<Seen | null>(null);
   // While open, the line keeps the place it had: somebody is reading or pressing in it.
@@ -78,12 +89,35 @@ export function Fold({ children, title, tone, status, hint, quiet = false, opene
 
   const shown: Seen | null = given ? { title, tone: tone ?? null, status: status ?? '' } : seen;
   const attention = !quiet && foldAttention(shown?.tone ?? null);
-  const report = useContext(AttentionContext);
+  const page = useContext(FoldContext);
+  const report = page?.report;
+  const name = shown?.title;
   useEffect(() => {
-    if (!attention || !report) return undefined;
-    report(id, true);
-    return () => report(id, false);
-  }, [attention, report, id]);
+    if (!report || name === undefined) return undefined;
+    report(id, { topic, title: name, attention });
+    return () => report(id, null);
+  }, [report, id, topic, name, attention]);
+
+  const wanted = topic !== undefined && page?.wanted?.topic === topic ? page.wanted.n : 0;
+  const head = useRef<HTMLButtonElement>(null);
+  const toHead = useRef(false);
+  const [jump, setJump] = useState(0);
+  useEffect(() => {
+    if (wanted === 0) return;
+    toHead.current = true;
+    setHeldUp(prev => prev ?? attention);
+    setJump(wanted);
+  }, [wanted]); // only a tap opens; a line that starts to warn later does not
+  // After the render that opened it: the line is at its place by then.
+  useEffect(() => {
+    if (!toHead.current) return;
+    toHead.current = false;
+    const line = head.current;
+    line?.focus({ preventScroll: true });
+    // Only the page moves: scrollIntoView would also push the bar on top out of the frame around it.
+    const page = line?.closest('.simple-main');
+    if (line && page) page.scrollTop += line.getBoundingClientRect().top - page.getBoundingClientRect().top - 8;
+  }, [jump]);
 
   return (
     <section
@@ -91,7 +125,7 @@ export function Fold({ children, title, tone, status, hint, quiet = false, opene
       style={foldOrder(heldUp, attention)}
       hidden={shown === null}
     >
-      <button type="button" className="simple-fold__head" aria-expanded={open} aria-controls={id} onClick={() => setHeldUp(open ? null : attention)}>
+      <button ref={head} type="button" className="simple-fold__head" aria-expanded={open} aria-controls={id} onClick={() => setHeldUp(open ? null : attention)}>
         <span className={`simple-sign${shown?.tone ? '' : ' simple-sign--none'}`} aria-hidden="true">{shown?.tone ? SIGN[shown.tone] : ''}</span>
         <span className="simple-fold__text">
           <span className="simple-fold__title">{shown?.title}</span>

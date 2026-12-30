@@ -22,5 +22,13 @@
   " · ausgeschaltet": " · switched off",
   "Zwei Router vergleichen": "Compare two routers",
   "Sicherungen verschlüsseln": "Encrypt backups",
-  "Sichern, herunterladen und Wiederherstellen stehen in der Ansicht „Experte“ unter Enterprise, „Konfiguration“.": "Backing up, downloading and restoring are in the “Expert” view under Enterprise, “Configuration”."
+  "Herunterladen und Wiederherstellen stehen in der Ansicht „Experte“ unter Enterprise, „Konfiguration“.": "Downloading and restoring are in the “Expert” view under Enterprise, “Configuration”.",
+  "Alle Router jetzt sichern": "Back up all routers now",
+  "Wird gesichert …": "Backing up …",
+  "Router {0} von {1}: {2}. Internet und WLAN laufen weiter.": "Router {0} of {1}: {2}. Internet and Wi-Fi keep running.",
+  "Der Router ist gesichert.": "The router is backed up.",
+  "Nur ein Teil wurde gesichert. Warum, steht in „Experte“ unter „Konfiguration“.": "Only part of it was backed up. The reason is in “Expert” under “Configuration”.",
+  "Die fehlenden noch einmal sichern": "Back up the missing ones again",
+  "{0} Router sind gesichert.": "{0} routers are backed up.",
+  "! {0} von {1} Routern neu gesichert. Hier hat es nicht geklappt:": "! {0} of {1} routers backed up now. It did not work here:"
 }

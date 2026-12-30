@@ -21,6 +21,8 @@ before(async () => {
         "export * from './simpleModel';",
         "export * from './foldModel';",
         "export { SimpleView } from './SimpleView';",
+        "export * from './tasks';",
+        "export { TaskList } from './TaskList';",
         "export { PanelRoot } from './PanelRoot';",
         "export * from './GuestWifiCard';",
         "export * from './guestApi';",
@@ -200,10 +202,33 @@ test('"Muss ich etwas tun?": one sentence, never an all-clear without a reading'
   assert.equal(todo(net({ accessPoints: [ap('1', { status: 'offline' })] }), 1), 'Bitte sieh dir unten 2 Dinge an.');
   assert.equal(todo(net(), 1), 'Bitte sieh dir unten eine Sache an.', 'a line that warns counts');
   assert.equal(todo(net({ noRouters: true })), null);
+  const quiet = net({ gateway: { ssids: [{ ssid: 'Zuhause', band: '5 GHz' }] } });
+  assert.equal(todo(quiet), 'Du musst nichts tun.');
+  assert.doesNotMatch(simple(quiet), /Du musst nichts tun\./, 'the page waits for its cards');
   assert.equal(todo(net(), 0, false), null, 'no all-clear while the cards may still be loading');
   assert.equal(todo(net(), 1, false), 'Bitte sieh dir unten eine Sache an.', 'a warning does not wait');
   assert.equal(todo(net({ gateway: { ssids: [] } })), null, 'nothing known about the Wi-Fi');
   assert.equal(todo(net({ gateway: { wanConnected: undefined, pingMs: undefined } })), null);
+});
+
+test('"Was möchtest du tun?": every task opens a line of the page that exists', () => {
+  const view = readFileSync(join(here, 'SimpleView.tsx'), 'utf8');
+  const topics = [...view.matchAll(/topic="([a-z]+)"/g)].map(m => m[1]);
+  assert.equal(new Set(topics).size, topics.length, 'a topic names one line');
+  assert.equal((view.match(/<Fold[\s>]/g) ?? []).length, topics.length, 'every line has its topic');
+  assert.equal(M.TASKS.length, 7, 'with "Mein Internet geht nicht" above them: eight');
+  for (const task of M.TASKS) for (const topic of task.topics) assert.ok(topics.includes(topic), `${task.id}: ${topic}`);
+});
+
+test('a task without a line on the page is not offered; others learn who can do the rest', () => {
+  const ids = shown => M.tasksFor(new Set(shown)).map(t => t.id);
+  assert.deepEqual(ids([]), []);
+  assert.deepEqual(ids(['usage', 'trouble']), ['slow', 'drops']);
+  assert.deepEqual(M.tasksFor(new Set(['usage', 'choice']))[0].topics, ['choice', 'usage'], 'only the lines that are there');
+  const list = lines => renderToStaticMarkup(React.createElement(M.TaskList, { lines: new Map(lines), onOpen: noop }));
+  assert.equal(list([]), '');
+  assert.match(list([['guest', 'Gäste-WLAN']]), /Besuch ins WLAN lassen[^]*kann ein Administrator/);
+  assert.doesNotMatch(list([['guest', 'Gäste-WLAN'], ['backups', 'Router-Sicherungen']]), /kann ein Administrator/);
 });
 
 test('reception: three steps; none for cable, old data or a missing reading', () => {

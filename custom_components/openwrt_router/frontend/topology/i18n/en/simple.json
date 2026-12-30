@@ -129,5 +129,14 @@
   "Ein neues Passwort auf allen Routern zugleich": "A new password on all routers at once",
   "Mit dem Handy durchs Haus: wo ist der Empfang gut?": "Walk through the house with your phone: where is reception good?",
   "WLANs nachts aus, morgens wieder an": "Wi-Fi networks off at night, on again in the morning",
-  "Vor der Reise antippen: sparsamer, strenger, nur Wichtiges": "Tap before a trip: less on, stricter, only what matters"
+  "Vor der Reise antippen: sparsamer, strenger, nur Wichtiges": "Tap before a trip: less on, stricter, only what matters",
+  "Was möchtest du tun?": "What would you like to do?",
+  "Mein WLAN ist langsam": "My Wi-Fi is slow",
+  "Suche zuerst dein Gerät unter „Geräte“. Steht dort „Empfang schwach“, geh näher an einen Router. Ist der Empfang gut, sieh hier nach:": "First find your device under “Devices”. If it says “Signal weak”, move closer to a router. If the signal is good, look here:",
+  "Ein Gerät verliert die Verbindung": "A device keeps losing its connection",
+  "Ein neues Gerät ist im Netz": "A new device is in the network",
+  "Besuch ins WLAN lassen": "Let guests use the Wi-Fi",
+  "Router aktualisieren": "Update routers",
+  "Router sichern": "Back up routers",
+  "Passwort ändern, aktualisieren und sichern kann ein Administrator.": "An administrator can change the password, update and back up."
 }

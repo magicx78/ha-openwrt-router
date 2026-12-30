@@ -208,8 +208,8 @@ BUNDLE_VERSIONS = {
     "e5e11cbe6f2793f27e6e6c525929dd3a85a3997271fbbe736b455cce4c22f938": "20261229-tempo-2",
     # with the exact reason for a capped security rating (1.83.0)
     "a577619f29cf346f08f762caf1587cc4bf3ea0fc91a9fefb4d8a2cc37e059ee9": "20261229-walk-1",
-    # Einfach: Kachel WLAN, Satz Du musst nichts tun
-    "7740f49e1abe5ee5590c551ccc171764f4ca64a6d2c11cde363ae00a6a01e3ba": "20261230-answers2",
+    # Einfach: Was möchtest du tun?, alle Router sichern
+    "a3f7c9329f117a022c32bdcbfe591ce364146eddfa6e74eb1cfde15b751168d2": "20261230-tasks3",
 }
 
 CDN_HOSTS = (

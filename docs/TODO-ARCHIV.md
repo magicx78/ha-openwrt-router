@@ -10,6 +10,8 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
   Quelle wie im Startassistenten (`setup_guide.install_commands`). Geprüft mit Tests, nicht an einem echten Router.
 - [x] Schritt 4: Kachel „WLAN“ und der Satz „Du musst nichts tun“ in „Einfach“, aus der letzten Abfrage. Geprüft mit Tests und im
   Browser mit Beispieldaten, nicht am echten Panel.
+- [x] Schritt 5: „Was möchtest du tun?“ mit sieben Aufgaben, die vorhandene Zeilen öffnen, und „Alle Router jetzt sichern“ (U11).
+  Geprüft mit Tests und im Browser mit Beispieldaten, keine echte Sicherung ausgelöst.
 
 ### Einrichtung von ap8 über „Entdeckt“ (2026-12-30, docs/plans/2026-12-30-ap8-einrichtung-befunde.md)
 

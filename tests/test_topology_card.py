@@ -66,8 +66,8 @@ BUNDLE_VERSIONS = {
     "1323f01a73b3481a24010e05a8c2ae31b22400e8a20c4ac7cb2234e5cc1cb22b": "20261228-cards-look-2",
     # real CPU use instead of the load average
     "1478424fadcd420796dfe5a02660f0200b34a1f2f6dd514a5c2b8a02044e8661": "20261228-cards-cpu-1",
-    # Einfach: Kachel WLAN, Satz Du musst nichts tun
-    "9f962cea7c124540d8ec113c41f3a3f4052f316ad329e655a22ddf7dd7f12a5b": "20261230-cards-answers2",
+    # Einfach: Was möchtest du tun?, alle Router sichern
+    "9f962cea7c124540d8ec113c41f3a3f4052f316ad329e655a22ddf7dd7f12a5b": "20261230-cards-tasks3",
 }
 
 

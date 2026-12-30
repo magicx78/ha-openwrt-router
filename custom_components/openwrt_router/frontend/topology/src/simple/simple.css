@@ -65,7 +65,7 @@
 .simple-main > * { flex-shrink: 0; }
 /* What is shown where: state and problems, lines that warn, devices, the rest. */
 .simple-fold--attention { order: 1; }
-.simple-devices { order: 2; }
+.simple-tasks, .simple-devices { order: 2; }
 .simple-more { order: 3; }
 .simple-fold { order: 4; }
 .simple-fold.simple-fold--attention { order: 1; }
@@ -139,6 +139,14 @@
 .simple-problem__title { font-size: 16px; font-weight: 600; color: var(--text-strong); }
 .simple-problem__names { margin-top: 2px; font-size: 14px; color: var(--text-secondary); overflow-wrap: anywhere; }
 .simple-problem__advice { margin-top: 6px; font-size: 15px; line-height: 1.45; color: var(--text-primary); }
+
+/* ── "Was möchtest du tun?" ─────────────────────────────────────────────── */
+.simple-tasks__row { display: flex; flex-wrap: wrap; gap: 10px; }
+.simple-tasks__row .simple-link { margin-top: 0; }
+.simple-tasks__row .simple-link[aria-expanded="true"] { border-color: var(--accent); }
+/* Right under the task that was tapped, on every screen: the keyboard goes the same way. */
+.simple-tasks__choice { flex: 1 1 100%; padding: 2px 0 14px 12px; border-left: 2px solid var(--accent); }
+.simple-tasks__choice p { margin-bottom: 12px; font-size: 15px; line-height: 1.45; color: var(--text-primary); }
 
 /* ── Devices ─────────────────────────────────────────────────────────────── */
 .simple-search {
@@ -245,6 +253,7 @@
   .simple-hero { padding: 16px; gap: 14px; }
   .simple-hero__title { font-size: 20px; }
   .simple-card { padding: 14px; }
+  .simple-tasks__row .simple-link { flex: 1 1 100%; }
   .simple-facts { padding-left: 4px; }
 }
 .simple-help .term-list { padding: 4px 4px 16px; }

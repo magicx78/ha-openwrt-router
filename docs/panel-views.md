@@ -27,7 +27,7 @@ Das Topologie-Panel hat zwei Ansichten auf dieselben Daten. Code:
 | Sorgenkinder | Karte: welche Geräte immer wieder rausfliegen, Grund oder Vermutung, Rat ([trouble-devices.md](trouble-devices.md)) | Diagnose, „Stabilität“: dazu Messwerte und Fehlerzahlen, Antippen öffnet das Gerät |
 | Geräte am besten Router | Karte: welches Gerät woanders besser verbunden wäre, mit Rat ([router-choice.md](router-choice.md)) | Abschnitt im Tab „WLAN-Abstimmung“: Messwerte, mögliche Ursache, Lücken an den Routern |
 | Aufstellen (nur Administratoren) | Karte „Router richtig aufstellen“: Rundgang mit dem Handy, Empfang je Raum, Platz für einen weiteren Router ([router-placement.md](router-placement.md)) | dieselbe Karte als Tab „Aufstellen“ unter „Enterprise“, mit dBm, Router und Band |
-| Router-Sicherungen | Karte, nur für Administratoren: gesichert oder nicht, beschreiben, löschen, zwei Router vergleichen, verschlüsseln ([configuration-manager.md](configuration-manager.md)) | Tab „Konfiguration“: dazu sichern, prüfen, Export, Drift, Anleitung zum Wiederherstellen |
+| Router-Sicherungen | Karte, nur für Administratoren: gesichert oder nicht, „Alle Router jetzt sichern“, beschreiben, löschen, zwei Router vergleichen, verschlüsseln ([configuration-manager.md](configuration-manager.md)) | Tab „Konfiguration“: dazu einzeln sichern mit Beschreibung, prüfen, Export, Drift, Anleitung zum Wiederherstellen |
 | Router ersetzen (nur Administratoren, Umstellen noch gesperrt) | Karte: welcher Router vorbereitet ist, geführt vom Anschließen bis „Alles gut“ ([replace-router.md](replace-router.md)) | Tab „Router ersetzen“ unter „Enterprise“: dazu immer die Tabelle der Buchsen |
 | Portfreigaben (nur Administratoren) | Karte: was ist aus dem Internet erreichbar, Risiko, Rat, Knopf je Portfreigabe, Assistent für neue Zugänge, Löschen und Zurückholen ([port-openings.md](port-openings.md)) | Tab unter „Enterprise“: Ports, Ziele, Absender, UPnP, nicht Ausgewertetes; Freigaben anlegen, ändern, löschen |
 | Firewall (nur Administratoren) | Karte „Netze trennen“: welches Netz wohin darf, ein Schalter je Zeile, Hinweise mit „Beheben“ ([firewall.md](firewall.md)) | Tab unter „Enterprise“: Matrix, Regeln, Weiterleitungen, Grundeinstellung je Router, Unterschiede |
@@ -52,20 +52,26 @@ jeder braucht; alles andere ist eine Zeile.
 3. **Zeilen, die etwas wollen:** Meldet eine Karte „Achtung“ oder „Problem“, rückt ihre Zeile von selbst
    hierher, mit Zeichen und einem Satz („Sicherheit: 2 Dinge solltest du ansehen“). Eine
    geöffnete Zeile bleibt an ihrem Platz, bis du sie schließt.
-4. **Geräte** mit Suche.
-5. **Mehr über dein Netzwerk:** je Thema eine Zeile mit Zeichen, Name und einem Satz. Antippen öffnet die
+4. **Was möchtest du tun?** Sieben Aufgaben in Alltagssprache („Besuch ins WLAN lassen“). Ein Tipp öffnet die Zeile, die das
+   schon kann, und springt dorthin. Der achte Fall, „Mein Internet geht nicht“, hat seinen Knopf unter den Kacheln.
+5. **Geräte** mit Suche.
+6. **Mehr über dein Netzwerk:** je Thema eine Zeile mit Zeichen, Name und einem Satz. Antippen öffnet die
    Karte, wie sie vorher war. Router und Wochenbericht bleiben auch mit Warnung hier, weil ihr Inhalt
    schon unter „Was ist los?“ steht oder ein Rückblick ist.
-6. **Hilfe.**
+7. **Hilfe.**
 
 Die Tabelle oben gilt weiter: Sie sagt, was eine Karte zeigt, wenn sie offen ist.
 
-**Neue Karte einhängen:** in `SimpleView.tsx` als `<Fold hint="…"><Karte … /></Fold>`. `Fold`
+**Neue Karte einhängen:** in `SimpleView.tsx` als `<Fold topic="…" hint="…"><Karte … /></Fold>`. `Fold`
 (`simple/Fold.tsx`, Regeln in `foldModel.ts`) liest aus der Karte: `section.simple-card > h2` als Name,
 das erste Element mit `simple-tone--ok|warn|bad|unknown` als Zustand (eine Listenzeile nur mit
 `simple-problem`), darin das Element mit `__title` in der Klasse als Satz. Ohne Zustand steht der
 `hint` da. Zeigt die Karte nichts, gibt es keine Zeile. `warn` und `bad` nur setzen, wenn jemand etwas
-tun soll. `quiet` hält eine Zeile an ihrem Platz (Wochenbericht, WLAN-Abstimmung).
+tun soll. `quiet` hält eine Zeile an ihrem Platz (Wochenbericht, WLAN-Abstimmung). `topic` ist der feste Name der Zeile
+(`Topic` in `simple/tasks.ts`), jeder nur einmal.
+
+**Neue Aufgabe:** Eintrag in `TASKS` (`simple/tasks.ts`) mit den Namen der Zeilen. Eine Aufgabe bringt nie einen eigenen Ablauf
+mit. Fehlt ihre Zeile auf der Seite, etwa weil sie nur Administratoren sehen, fehlt auch die Aufgabe.
 
 **Erste Wahl:** Ein Administrator ohne gespeicherte Ansicht wird einmal gefragt: „Wie möchtest du dein
 Netzwerk sehen?“ mit „Einfach“ und „Experte“ (`FirstChoice.tsx`). Wer die Integration einrichtet, ist
