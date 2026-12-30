@@ -14,6 +14,10 @@ export interface HelpStep {
   place?: string;
   router?: string | null;
   weak?: boolean;
+  /** Router and place are from before a failed poll. */
+  stale?: boolean;
+  /** Last reception in dBm, only with `stale`. */
+  last_signal?: number | null;
   paused?: boolean;
   online?: boolean | null;
   down?: string[];
@@ -240,7 +244,10 @@ const STEP_LABEL: Record<string, string> = {
 function deviceText(s: HelpStep): string {
   if (s.paused) return 'Internet pausiert';
   if (s.place === 'outside') return 'nicht im Heimnetz';
-  const place = s.place === 'wifi'
+  // An old place is said as old; its reception was not measured again.
+  const place = s.place === 'wifi' && s.stale
+    ? (s.router ? `zuletzt im WLAN von „${s.router}“, Empfang nicht neu gemessen` : 'zuletzt im WLAN, Empfang nicht neu gemessen')
+    : s.place === 'wifi'
     ? (s.router ? `im WLAN von „${s.router}“` : 'im WLAN')
     : s.place === 'home' ? 'im Heimnetz' : null;
   const finding = s.weak ? 'schlechter Empfang' : s.online === true ? 'kommt ins Internet' : s.online === false ? 'kommt nicht ins Internet' : null;

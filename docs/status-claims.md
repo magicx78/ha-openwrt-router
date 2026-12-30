@@ -38,6 +38,8 @@ Antwortet ein Router nicht, liefert `topology_mesh` seine letzten Geräte und Ve
 - Solche Geräte heißen „zuletzt gesehen“, nie „verbunden“. Die Kachel „Geräte“ zählt sie getrennt.
 - Empfang, Last, Speicher, WAN-Zustand und Durchsatz eines Routers ohne Antwort sind **unbekannt**, nicht der letzte Wert.
 - Alte Geräte lösen keine Hinweise zum Empfang aus und zählen nicht als Problem.
+- „Mein Internet geht nicht“ sagt bei einer alten Angabe „zuletzt im WLAN von …, Empfang nicht neu gemessen“ (Felder `stale` und
+  `last_signal` im Schritt „device“; ohne die Felder bleibt der Satz wie bisher).
 - Sieht ein anderer Router dasselbe Gerät frisch, gewinnt die frische Beobachtung (Wechsel des Routers). Das Gerät steht
   dann nur dort.
 

@@ -71,6 +71,8 @@
   "nicht im Heimnetz": "not on the home network",
   "im WLAN von „{0}“": "on the Wi-Fi of “{0}”",
   "im WLAN": "on Wi-Fi",
+  "zuletzt im WLAN von „{0}“, Empfang nicht neu gemessen": "last seen on the Wi-Fi of “{0}”, reception not measured again",
+  "zuletzt im WLAN, Empfang nicht neu gemessen": "last seen on Wi-Fi, reception not measured again",
   "im Heimnetz": "on the home network",
   "schlechter Empfang": "poor reception",
   "kommt ins Internet": "reaches the internet",

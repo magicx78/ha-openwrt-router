@@ -46,7 +46,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
   nach der Rückmeldung des Routers da.
 - **„Mein Internet geht nicht“ rät nie zum Stromziehen, während ein Router ein Update installiert**
   ([docs/internet-help.md](docs/internet-help.md)). Dann heißt es: warten, Strom dran lassen. Auch sonst steht der Rat nur noch
-  mit dem Zusatz da, dass gerade kein Update laufen darf.
+  mit dem Zusatz da, dass gerade kein Update laufen darf. Stammt der Ort des Geräts von vor einer fehlgeschlagenen Abfrage,
+  heißt es „zuletzt im WLAN von …, Empfang nicht neu gemessen“.
 - **Fehlermeldungen im Panel in Alltagssprache.** Lädt das Panel nicht, stand dort bisher „Topology load failed: HTTP 500“. Jetzt
   steht da, was los ist und was zu tun ist; die technische Angabe lässt sich darunter aufklappen. Der Hinweis „nicht aktuell“
   lässt sich schließen. „Diagnose“, „Stabilität“, „Adressen im Netz“, „WLAN-Passwort“ und „Router ersetzen“ nennen bei einem

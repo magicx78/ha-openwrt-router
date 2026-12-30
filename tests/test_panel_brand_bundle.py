@@ -219,7 +219,7 @@ BUNDLE_VERSIONS = {
     # one vocabulary for running actions, reads give up after 90 s
     "be856fa03f7d6a891a320a64282b766d592053c2dc16a56fcb0659f124352535": "20261230-action-1",
     # status messages say only what is measured (docs/status-claims.md)
-    "9c6ec21637df6f2b8155af7b6b675cb474065b02bc758dab0e48c31bbde125f4": "20261230-status-2",
+    "9ad84b8b747b0f16fa67213184795f5fc626d40ca4cb520632460f5c3da99707": "20261230-status-3",
 }
 
 CDN_HOSTS = (
