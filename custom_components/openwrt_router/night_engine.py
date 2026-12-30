@@ -53,7 +53,12 @@ from .change_log import (
     switched,
     wifi_uid,
 )
-from .const import DOMAIN
+from .const import (
+    DOMAIN,
+    RADIO_KEY_ENABLED,
+    RADIO_KEY_RADIO_OFF,
+    RADIO_KEY_UCI_SECTION,
+)
 from .discovery_model import build_known_fleet, normalize_mac
 from .follow_engine import async_get_follow_controller, known_uplinks
 from .follow_model import WifiNet, master_bands, networks_of, uplinks_of
@@ -686,7 +691,15 @@ class NightRest:
         for held in self.held.values():
             data = self.data_of(held.entry_id)
             radios = getattr(data, "wifi_radios", None) or ()
-            if not any(r.get("enabled") and r.get("band") == held.band for r in radios):
+            if any(
+                r.get(RADIO_KEY_UCI_SECTION) == held.section
+                and r.get(RADIO_KEY_RADIO_OFF)
+                for r in radios
+            ):
+                continue  # its radio is off on the router: not the night rest
+            if not any(
+                r.get(RADIO_KEY_ENABLED) and r.get("band") == held.band for r in radios
+            ):
                 return True
         return False
 

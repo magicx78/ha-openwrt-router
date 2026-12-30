@@ -1033,6 +1033,9 @@
     "action_failed": {
       "message": "{router} hat die Aktion nicht bestätigt ({reason}). Sie wurde möglicherweise nicht ausgeführt; Details stehen im Protokoll."
     },
+    "radio_off": {
+      "message": "„{network}“ bleibt aus: Der Funk ({band}) ist an {router} ausgeschaltet. Schalte ihn auf der Weboberfläche des Routers unter „Netzwerk“, „WLAN“ ein. Damit senden auch die anderen eingeschalteten Netze dieses Funkmoduls."
+    },
     "link_off_blocked": {
       "message": "„{network}“ bleibt an: Es verbindet Router miteinander, ohne es könnte {router} oder ein anderer Router unerreichbar werden. Ein Administrator kann es in den Optionen von {router} erlauben („Mesh und Uplink dürfen ausgeschaltet werden“)."
     },

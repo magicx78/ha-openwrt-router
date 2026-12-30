@@ -37,6 +37,7 @@ from custom_components.openwrt_router.const import (
 # _validate_host (pure function)
 # =====================================================================
 
+
 @pytest.fixture(autouse=True)
 def _router_has_a_password(monkeypatch):
     """These tests fake the login; the password probe would dial out."""
@@ -394,7 +395,11 @@ class TestNoSwitchOrFritzboxSteps:
 
     def test_flow_has_no_switch_or_fritzbox_steps(self):
         flow = _make_flow()
-        for step in ("async_step_devices", "async_step_fritzbox", "async_step_switch_dev"):
+        for step in (
+            "async_step_devices",
+            "async_step_fritzbox",
+            "async_step_switch_dev",
+        ):
             assert not hasattr(flow, step), f"{step} should have been removed"
 
     @pytest.mark.asyncio
@@ -784,7 +789,9 @@ class TestValidateInputClosesApi:
             api.test_connection = AsyncMock(side_effect=OpenWrtAuthError("bad"))
             api.async_close = AsyncMock()
             with pytest.raises(OpenWrtAuthError):
-                await flow._validate_input("192.168.1.1", 80, "root", "pw", PROTOCOL_HTTP)
+                await flow._validate_input(
+                    "192.168.1.1", 80, "root", "pw", PROTOCOL_HTTP
+                )
         api.async_close.assert_awaited_once()
 
 
@@ -824,6 +831,43 @@ class TestWrongPasswordEndToEnd:
         assert result["step_id"] == "reauth_confirm"
 
 
+class TestReauthStoresTheNewPassword:
+    """Plan 2026-12-30: nothing checked that the typed password is stored."""
+
+    @pytest.mark.asyncio
+    async def test_only_the_password_of_the_entry_changes(self):
+        flow, entry = _make_reauth_flow(_REAUTH_DATA)
+        check = AsyncMock(return_value={"hostname": "AP4"})
+        done = MagicMock(return_value={"type": "abort", "reason": "reauth_successful"})
+        with (
+            patch.object(flow, "_validate_input", check),
+            patch.object(flow, "async_update_reload_and_abort", done),
+        ):
+            result = await flow.async_step_reauth_confirm(
+                user_input={"password": "new-password"}
+            )
+        assert result["reason"] == "reauth_successful"
+        # checked at the router first, with the new password
+        check.assert_awaited_once_with(
+            "10.10.10.4", 443, "root", "new-password", PROTOCOL_HTTPS_INSECURE
+        )
+        done.assert_called_once_with(entry, data_updates={"password": "new-password"})
+
+    @pytest.mark.asyncio
+    async def test_a_refused_password_is_not_stored(self):
+        flow, _entry = _make_reauth_flow(_REAUTH_DATA)
+        done = MagicMock()
+        with (
+            patch.object(flow, "_validate_input", side_effect=OpenWrtAuthError("bad")),
+            patch.object(flow, "async_update_reload_and_abort", done),
+        ):
+            result = await flow.async_step_reauth_confirm(
+                user_input={"password": "wrong"}
+            )
+        assert result["errors"]["base"] == ERROR_INVALID_AUTH
+        done.assert_not_called()
+
+
 class TestReauthRpcdSetupRouting:
     @pytest.mark.asyncio
     async def test_rpcd_setup_error_routes_to_rpcd_step(self):
@@ -846,7 +890,9 @@ class TestReauthStepsWithResponseError:
         with patch.object(
             flow, "_validate_input", side_effect=OpenWrtResponseError("HTTP 502")
         ):
-            result = await flow.async_step_reauth_confirm(user_input={"password": "new"})
+            result = await flow.async_step_reauth_confirm(
+                user_input={"password": "new"}
+            )
         assert result["type"] == "form"
         assert result["errors"]["base"] == ERROR_CANNOT_CONNECT
 

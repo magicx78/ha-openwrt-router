@@ -1,6 +1,6 @@
 # Einrichtung von ap8 über „Entdeckt“: Befunde und Plan (2026-12-30)
 
-**Stand:** Einrichtung geprüft, nichts umgesetzt. **Nächster Schritt:** Paket 1 freigeben.
+**Stand:** Paket 1 ist lokal umgesetzt (2026-12-30), nicht veröffentlicht. **Nächster Schritt:** Pull-Request für Paket 1 freigeben.
 Version 1.84.0, Home Assistant 2026.12.4. ap8 ist eine FRITZ!Box 7580 mit OpenWrt SNAPSHOT, nur HTTPS mit
 selbst signiertem Zertifikat, als Zugangspunkt am Kabel. Das WLAN war auf Wunsch ausgeschaltet.
 
@@ -75,12 +75,11 @@ Geprüft etwa zwei Minuten nach dem Abschluss, **verifiziert**:
 - **Beleg (verifiziert):** Kartentitel und Dialogtext nennen die Adresse als Namen und noch einmal als Adresse. Bei der
   Erkennung über den Hersteller kommt der Name nur aus einem DHCP-Lease (`discovery_candidates.py`, `vendor_candidates`),
   ein Router mit fester Adresse hat keinen. Danach gilt `name = … or ip` (`config_flow.py`, `_async_discovered`).
-- **Vermutung:** Der LLDP-Nachbar war schon da, hatte aber keine Verwaltungsadresse und wurde verworfen
-  (`candidates_of_router`, `if ip is None: continue`). Vor der Umsetzung an den Poll-Daten des Gateways prüfen.
-- **Vorschlag:** Bei der Hersteller-Erkennung den Namen auch über die MAC aus den LLDP-Nachbarn nehmen. Ohne Namen den
-  Hersteller zeigen („OpenWrt-Router (AVM)“) und im Text die Adresse nur einmal nennen.
+- **Vermutung widerlegt** (2026-12-30, nur gelesen): Das Gateway sieht ap8 in seiner LLDP-Liste gar nicht, vermutlich weil der Switch
+  dazwischen die Meldungen nicht weitergibt. Von dort ist kein Name zu holen.
+- **Vorschlag:** Ohne Namen den Hersteller aus der eingebauten Liste zeigen und die Adresse nur einmal nennen.
 - **Dateien:** `discovery_candidates.py`, `config_flow.py`, `strings.json`, `translations/`, `docs/discovery.md`.
-- **Test:** `tests/test_discovery_scout.py`: Name aus LLDP ohne Verwaltungsadresse, Name aus Lease, kein Name.
+- **Test:** `tests/test_discovery_scout.py`: Name aus Lease, kein Name mit und ohne bekannten Hersteller.
 - **Aufwand:** klein.
 
 ### B5 – Router-Passwort lässt sich nicht vorab ändern (mittel)
@@ -150,14 +149,28 @@ vorhandenen Router zu übernehmen, ohne schreibende Funktionen. Aufwand mittel.
 Für die Anlage selbst, **nur Vorschlag, nicht gesetzt**: bei ap8 Backups (täglich, mit Prüfung auf Abweichungen) und Zeitreise
 einschalten. ap8 erst dann als Folge-Router des Gateways wählen, wenn sein WLAN laufen soll.
 
+## Umsetzung von Paket 1
+
+- `api.py`: alle drei Lesewege berücksichtigen Netz und Radio (`_wifi_state`), in allen UCI-Schreibweisen. Auch der
+  SSH-Leseweg hatte die Lücke, das stand noch nicht im Befund.
+- `switch.py`: Schalter auf „aus“ mit Attribut `radio_off`; „Einschalten“ wird mit einer klaren Meldung abgelehnt, ohne Schreibaufruf.
+- „Master folgen“, Nachtruhe und Urlaubsmodus vergleichen bewusst weiter die Einstellung des Netzes (`network_enabled`). Sonst
+  hätte ein ausgeschaltetes Radio am Master die Netze auf allen Folge-Routern ausgeschaltet. An einem Router mit ausgeschaltetem Radio
+  stellen sie das Netz also weiter mit um; das ist richtig, falls der Funk später eingeschaltet wird.
+- Aus dem unabhängigen Review nachgezogen: Ein Router mit ausgeschaltetem Radio hält die nächtliche Kanalwahl nicht auf, „Änderungen am
+  Netz“ mit „Rückgängig“ und die Zeitreise arbeiten mit der Einstellung des Netzes, und der Urlaubsmodus zählt nur Netze, die
+  wirklich senden, als letztes eigenes WLAN.
+- Tests: `tests/test_wifi_radio_off.py`, dazu zwei Tests in `test_config_flow.py`, dass nur ein geprüftes Passwort gespeichert wird (B5).
+- Offen: an einem echten Router ansehen (ap8 nach dem Update: Schalter „aus“).
+
 ## Reihenfolge
 
-1. **Paket 1:** B1 und B2, dazu der fehlende Test aus B5.
+1. **Paket 1:** B1 und B2, dazu der fehlende Test aus B5. Umgesetzt.
 2. **Paket 2:** B3, B4, B6, B7 (alles im Einrichtungsdialog).
 3. **Paket 3:** „Neu konfigurieren“ aus B5 und Optionen für neue Router.
 
 Bis Paket 1 ausgeliefert ist: WLAN-Schalter von ap8 nicht benutzen, ihre Anzeige ist falsch.
-Jedes Paket zieht CHANGELOG, TODO und die genannten Dokumente nach. `TODO.md` ist mit diesem Plan noch nicht geändert.
+Jedes Paket zieht CHANGELOG, TODO und die genannten Dokumente nach.
 
 ## Nicht geprüft
 

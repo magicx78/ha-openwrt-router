@@ -463,7 +463,11 @@ KEY_ADDON_UPDATES = "addon_updates"
 RADIO_KEY_NAME = "name"
 RADIO_KEY_SSID = "ssid"
 RADIO_KEY_BAND = "band"
-RADIO_KEY_ENABLED = "enabled"
+RADIO_KEY_ENABLED = "enabled"  # transmits: the radio is on and the network is on
+# Only while the radio itself (wifi-device) is switched off on the router: True,
+# and what the network's own setting (wifi-iface) says meanwhile.
+RADIO_KEY_RADIO_OFF = "radio_off"
+RADIO_KEY_NETWORK_ENABLED = "network_enabled"
 RADIO_KEY_IS_GUEST = "is_guest"
 RADIO_KEY_IFNAME = "ifname"
 RADIO_KEY_UCI_SECTION = "uci_section"

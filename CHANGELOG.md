@@ -6,6 +6,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Fixed
 
+- **WLAN-Schalter zeigten „an“, obwohl der Funk am Router ausgeschaltet war.** Gezählt hat nur die Einstellung des einzelnen
+  Netzes, nicht die des Funkmoduls. Jetzt steht der Schalter auf „aus“ und nennt den Grund im Attribut `radio_off`. Beim
+  Einschalten erscheint eine Meldung, wo sich der Funk am Router einschalten lässt; bisher geschah nichts, und Home Assistant
+  meldete Erfolg. „Master folgen“ und die WLAN-Nachtruhe richten sich weiter nach der Einstellung des Netzes: Ein
+  ausgeschaltetes Funkmodul schaltet auf keinem anderen Router etwas aus.
 - **Automatische Erkennung:** Ein eigener Router erscheint auch in drei seltenen Fällen nicht mehr als neu: mit zwei Adressen
   an einem Anschluss, wenn Home Assistant ihn über SSH abfragt, und mit einem Namen statt einer IP-Adresse eingetragen,
   solange seine Adresse unbekannt ist oder der Eintrag deaktiviert ist.

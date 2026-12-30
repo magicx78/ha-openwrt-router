@@ -43,7 +43,7 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 from . import OpenWrtConfigEntry
 from .action_errors import action_failed, visible_action_errors
 from .api import OpenWrtAPI
-from .change_log import KIND_SERVICE, KIND_WIFI, Change
+from .change_log import KIND_SERVICE, KIND_WIFI, Change, async_get_changes
 from .const import (
     CLIENT_KEY_CONNECTED_SINCE,
     CLIENT_KEY_DHCP_EXPIRES,
@@ -63,12 +63,15 @@ from .const import (
     RADIO_KEY_IFNAME,
     RADIO_KEY_IS_GUEST,
     RADIO_KEY_MESH_ID,
+    RADIO_KEY_NETWORK_ENABLED,
+    RADIO_KEY_RADIO_OFF,
     RADIO_KEY_SSID,
     RADIO_KEY_UCI_SECTION,
     url_scheme_for,
 )
 from .coordinator import OpenWrtCoordinator
 from .follow_engine import async_after_manual_switch, follow_attributes
+from .follow_model import network_enabled
 from .heal_guard import (
     TARGET_WIFI,
     ManualAction,
@@ -355,6 +358,10 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
             "connected_clients": None if clients is None else len(clients),
             "clients": clients or [],
         }
+        if radio.get(RADIO_KEY_RADIO_OFF):
+            # "off" here means the radio; the network's own setting may be on
+            attrs[RADIO_KEY_RADIO_OFF] = True
+            attrs[RADIO_KEY_NETWORK_ENABLED] = network_enabled(radio)
         if radio.get(RADIO_KEY_MESH_ID):
             attrs["mesh_id"] = radio[RADIO_KEY_MESH_ID]
         if not is_ap:
@@ -367,7 +374,7 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
                 self._entry.entry_id,
                 ssid,
                 radio.get(RADIO_KEY_BAND, ""),
-                radio.get(RADIO_KEY_ENABLED),
+                network_enabled(radio),
             )
         )
         return attrs
@@ -382,6 +389,7 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
                 "Cannot enable WiFi: UCI section unknown for %s", self._ifname
             )
             raise action_failed(self._entry.title, "uci section unknown")
+        self._refuse_on_a_dark_radio()
         with visible_action_errors(self._entry.title):
             async with async_manual_action(
                 self.hass,
@@ -433,14 +441,39 @@ class OpenWrtWifiSwitchEntity(CoordinatorEntity[OpenWrtCoordinator], SwitchEntit
 
     def _change(self, on: bool) -> Change:
         """For the list of changes; pressed "on" while on is no change."""
-        radio = self._get_current_radio() or {}
+        now = self._get_current_radio()
+        radio = now or {}
         return Change(
             kind=KIND_WIFI,
             ref=str(self.unique_id),
             name=radio.get(RADIO_KEY_SSID) or self._ssid,
-            before=(not on) if self.is_on is None else self.is_on,
+            before=(not on) if now is None else network_enabled(now),
             after=on,
             detail={"band": radio.get(RADIO_KEY_BAND) or self._band},
+        )
+
+    def _refuse_on_a_dark_radio(self) -> None:
+        """Say why the network cannot come on while its radio is switched off.
+
+        The write would succeed and nothing would transmit. The radio is not
+        switched on along with it: that would bring up all its networks.
+        Taking a change back restores the network's setting all the same.
+        """
+        log = async_get_changes(self.hass)
+        if log is not None and log.takes_back(self._context):
+            return
+        radio = self._get_current_radio() or {}
+        if not radio.get(RADIO_KEY_RADIO_OFF):
+            return
+        band = self._format_band(radio.get(RADIO_KEY_BAND) or self._band)
+        raise ServiceValidationError(
+            translation_domain=DOMAIN,
+            translation_key="radio_off",
+            translation_placeholders={
+                "router": self._entry.title,
+                "network": self.name,
+                "band": band or "–",
+            },
         )
 
     def _refuse_link_off(self) -> None:

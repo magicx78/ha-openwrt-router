@@ -1033,6 +1033,9 @@
     "action_failed": {
       "message": "{router} did not confirm the action ({reason}). It may not have been carried out; details are in the log."
     },
+    "radio_off": {
+      "message": "“{network}” stays off: the Wi-Fi radio ({band}) is switched off on {router}. Switch the radio on in the router's web interface under “Network”, “Wireless”. This also brings up the other networks of this radio that are switched on."
+    },
     "link_off_blocked": {
       "message": "“{network}” stays on: it links routers with each other, and without it {router} or another router could become unreachable. An administrator can allow it in the options of {router} (“Allow mesh and uplink to be switched off”)."
     },

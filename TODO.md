@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-29 · Version: v1.84.0
+Stand: 2026-12-30 · Version: v1.84.0
 
 Hier steht nur, was noch offen ist. Was fertig ist, steht im [Änderungsprotokoll](CHANGELOG.md), Hintergrund und
 abgehakte Punkte im [Archiv](docs/TODO-ARCHIV.md), Wünsche ohne Termin und bekannte Grenzen in [Ideen](docs/IDEEN.md).
@@ -94,6 +94,8 @@ Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe 
 
 Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur lesend.
 
+- [ ] **WLAN-Schalter bei ausgeschaltetem Funk ansehen:** Nach dem nächsten Update müssen die Schalter eines Routers mit
+  ausgeschaltetem Funkmodul auf „aus“ stehen und beim Einschalten den Grund nennen. (Startassistent für neue Router)
 - [ ] **Router ersetzen, erster Lauf auf einem echten Gerät** (docs/replace-router.md). Es gibt zurzeit keinen übrigen Router
   (2026-12-28); laufende Router werden dafür nicht benutzt. Es bleibt gesperrt, bis einmal wirklich einer ersetzt wird, dann mit Ja
   des Nutzers. Nur so zu prüfen: ein anderes Modell mit anderen Buchsen und Funkmodulen, Radar-Wartezeit im 5-GHz-Band, PPPoE oder
@@ -294,8 +296,11 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 
 ## Machbar ohne echte Hardware
 
-Kann sofort gebaut werden. Zurzeit ist hier nichts offen.
+Kann sofort gebaut werden.
 
+- [ ] **Einrichtungsdialog nachbessern,** Pakete 2 und 3 aus `docs/plans/2026-12-30-ap8-einrichtung-befunde.md`: Rechteprüfung bei anderen
+  Namen der WLAN-Schnittstellen, Name auf der Karte „Entdeckt“, Hinweis auf SSH, „FRITZ!Box“ richtig schreiben, Passwort eines
+  Routers vorab ändern, Einstellungen für neue Router übernehmen. (Startassistent für neue Router)
 
 ## In einem eigenen Thread oder Pull-Request
 
