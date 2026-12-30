@@ -95,6 +95,7 @@ nicht ändern. Bei einem Switch steht die Verbindung in seinen Optionen („Verb
 | Wohl kein OpenWrt-Router | andere Weboberfläche | Adresse prüfen |
 | Benutzername oder Passwort stimmt nicht | Anmeldung abgelehnt | Hinweis, welches Passwort gemeint ist |
 | Anmeldedienst arbeitet nicht richtig | `rpcd` antwortet mit Fehlern | Router neu starten |
+| Der Anmeldedienst von … antwortet nicht (schon eingerichteter Router) | dasselbe, oder seit einem Update fehlt ein Paket | Router neu starten, sonst Paketbefehle für `apk` und `opkg` |
 | Dieser Router hat noch kein Passwort | Anmeldung klappt mit jeder Eingabe | Passwort im Dialog vergeben |
 | Der Router hat das Passwort nicht übernommen | Aufruf abgelehnt oder Router lässt weiter jeden herein | erneut, oder im Browser vergeben |
 | Rechte konnten nicht eingerichtet werden | ubus und SSH abgelehnt | erneut, Befehle oder ohne Rechte weiter |
