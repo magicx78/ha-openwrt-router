@@ -300,9 +300,8 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 ## Machbar ohne echte Hardware
 
 - [ ] **Bedienung für Laien und Fachleute, Schritte 0 bis 13** (Plan: `docs/plans/enterprise-product-audit.md`, Abschnitt 9;
-  Befunde: `docs/plans/dual-mode-ux-audit.md`). Vom Nutzer am 2026-12-30 beauftragt. Fertig: Schritt 3 (Listen mit Tastatur), 9 (Handy), 10 (Sortieren und CSV). Zuerst: Mess-Skript ins Repo,
-  verständliche Fehlertexte beim Laden, veralteter Befehl in der Einrichtung, Antwort
-  „Geht mein WLAN?“ auf der Startseite. (Bedienung für Laien und Fachleute)
+  Befunde: `docs/plans/dual-mode-ux-audit.md`). Vom Nutzer am 2026-12-30 freigegeben, je Schritt ein eigener Pull-Request.
+  Was fertig ist, steht im [Archiv](docs/TODO-ARCHIV.md). (Bedienung für Laien und Fachleute)
 
 ## In einem eigenen Thread oder Pull-Request
 
