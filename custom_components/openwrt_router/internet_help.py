@@ -463,8 +463,11 @@ def find_device(hass: HomeAssistant, remote: str | None, online: bool | None) ->
     routers = _routers(hass)
     own = str(address)
     mac: str | None = None
+    current = False
     wifi: tuple[_Router, Mapping[str, Any]] | None = None
-    for router in routers:
+    # Routers with a current answer first: an address can have a new owner.
+    for router in sorted(routers, key=lambda r: not r.current):
+        known = mac is not None
         if (getattr(router.data, "wan_status", None) or {}).get("ipv4") == own:
             # Home, but through the router's public address: which device is unknown.
             return Device(online=online)
@@ -472,6 +475,9 @@ def find_device(hass: HomeAssistant, remote: str | None, online: bool | None) ->
             if client.get(CLIENT_KEY_IP) != own:
                 continue
             mac = mac or client.get(CLIENT_KEY_MAC)
+            other = str(client.get(CLIENT_KEY_MAC)).upper() != str(mac).upper()
+            if known and other and not router.current:
+                continue
             if client.get(CLIENT_KEY_SSID) and (router.current or wifi is None):
                 wifi = router, client
         for table_mac, ip in (getattr(router.data, "arp_table", None) or {}).items():
@@ -482,13 +488,15 @@ def find_device(hass: HomeAssistant, remote: str | None, online: bool | None) ->
         ).items():
             if lease.get("ip") == own:
                 mac = mac or lease_mac
+        if mac is not None and not known:
+            current = router.current
     if mac is None:
         # IPv6 addresses at home are public too, so only IPv4 tells.
         outside = address.version == 4 and address.is_global
         return Device(place=OUTSIDE if outside else UNKNOWN, online=online)
     paused = _paused(hass, routers, mac)
     if wifi is None:
-        return Device(place=HOME, paused=paused, online=online)
+        return Device(place=HOME, paused=paused, online=online, stale=not current)
     router, client = wifi
     signal = client.get(CLIENT_KEY_SIGNAL)
     measured = isinstance(signal, int) and not isinstance(signal, bool) and signal < 0

@@ -54,8 +54,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
   dann „unbekannt“ und die Lampe aus. Gelb und Rot kommen wie bisher. Eigene Automationen, die dort auf Grün warten, bitte anpassen.
 - **Fällt am Hauptrouter die Internet-Leitung aus, bleibt er der Hauptrouter.** „Internet-Nutzung“, „Portfreigaben“, „Adressen im
   Netz“, „Firewall“ und „Mein Internet geht nicht“ verloren ihn bisher in genau diesem Fall, weil sie ihn unter der falschen
-  Kennung suchten. Sie benutzen jetzt dieselbe Regel wie die Topologie. Auch nach einem Start von Home Assistant mitten in einem
-  Ausfall ist er bekannt.
+  Kennung suchten. Sie benutzen jetzt dieselbe Regel wie die Topologie. Startet Home Assistant mitten in einem Ausfall, ist er
+  weiterhin bekannt, wenn es nur einen Hauptrouter gibt.
 - **„Mein Internet geht nicht“ gibt alten Werten keine Schuld mehr** ([docs/internet-help.md](docs/internet-help.md)). Schlug die
   letzte Abfrage eines Routers fehl, konnte ein früherer schlechter Empfang als Ursache erscheinen oder „WLAN aus“ dastehen.
 - **Wochenbericht:** Ein Problem, das genau am Montag um 00:00 endete, stand auch noch in der neuen Woche.

@@ -496,6 +496,42 @@ def test_a_pause_is_told_although_the_reading_is_old() -> None:
     assert ih.conclude(house(MAIN, FLOOR), device)["cause"] == "paused"
 
 
+@pytest.mark.parametrize("table", ["arp_table", "dhcp_leases"])
+def test_a_wired_device_from_an_old_answer_gets_no_all_clear(table: str) -> None:
+    lines = {
+        "arp_table": {"02:00:00:00:00:31": "192.0.2.51"},
+        "dhcp_leases": {"02:00:00:00:00:31": {"ip": "192.0.2.51"}},
+    }
+    old, other = two(**{table: lines[table]})
+    setattr(other.runtime_data.coordinator.data, table, {})
+    hass = make_hass(old, other)
+
+    def step() -> dict[str, Any]:
+        return ih._device_step(ih.find_device(hass, "192.0.2.51", None))
+
+    assert (step()["place"], step()["stale"], step()["state"]) == ("home", False, "ok")
+    old.runtime_data.coordinator.last_update_success = False
+    assert (step()["stale"], step()["state"]) == (True, "unknown")
+    # another router sees it now
+    setattr(other.runtime_data.coordinator.data, table, lines[table])
+    assert (step()["stale"], step()["state"]) == (False, "ok")
+
+
+def test_an_address_belongs_to_the_device_that_has_it_now() -> None:
+    """The silent router still has the former device, which is paused."""
+    old, other = two(clients=[PHONE])
+    old.runtime_data.coordinator.last_update_success = False
+    other.runtime_data.coordinator.data.clients = []
+    other.runtime_data.coordinator.data.arp_table = {"02:00:00:00:00:31": PHONE["ip"]}
+    hass = make_hass(old, other)
+    controller = MagicMock()
+    controller.devices = {"d": SimpleNamespace(device_id="d", macs=(PHONE["mac"],))}
+    controller.state.return_value = PauseState.PAUSED
+    hass.data[DATA_INTERNET_PAUSE] = {"a": controller}
+    device = ih.find_device(hass, PHONE["ip"], None)
+    assert (device.place, device.paused, device.stale) == ("home", False, False)
+
+
 async def test_an_old_answer_does_not_say_the_wifi_is_off(net: SimpleNamespace) -> None:
     off = [{"ssid": "Test", "enabled": False, "mode": "ap"}]
     entries = two(wifi_radios=off)
