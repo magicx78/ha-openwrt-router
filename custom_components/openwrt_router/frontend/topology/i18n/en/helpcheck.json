@@ -31,15 +31,12 @@
   "Kommt dein WLAN von einem anderen Gerät, prüfe, ob dieses Strom hat.": "If your Wi-Fi comes from another device, check that it has power.",
   "Der Router {0} antwortet nicht. Das Internet selbst läuft.": "The router {0} is not answering. The internet itself is working.",
   "Diese Router antworten nicht: {0}. Das Internet selbst läuft.": "These routers are not answering: {0}. The internet itself is working.",
-  "Prüfe dort Strom und Kabel. Hilft das nicht: Stecker ziehen, 10 Sekunden warten, wieder einstecken.": "Check power and cables there. If that doesn't help: unplug it, wait 10 seconds and plug it in again.",
   "Bis dahin geh näher an einen anderen Router.": "Until then, move closer to another router.",
   "Der Hauptrouter {0} antwortet nicht.": "The main router {0} is not answering.",
   "Prüfe, ob er Strom hat und seine Lampen leuchten.": "Check that it has power and its lights are on.",
-  "Ziehe den Stecker, warte 10 Sekunden und stecke ihn wieder ein. Warte dann 5 Minuten.": "Unplug it, wait 10 seconds and plug it in again. Then wait 5 minutes.",
   "Kein Router antwortet.": "No router is answering.",
   "Prüfe, ob der Strom ausgefallen oder eine Steckdosenleiste aus ist.": "Check whether the power is out or a power strip is switched off.",
   "Laufen alle Router, prüfe das Netzwerkkabel am Gerät, auf dem Home Assistant läuft.": "If all routers are running, check the network cable of the device that runs Home Assistant.",
-  "Sonst starte den Hauptrouter neu: Stecker ziehen, 10 Sekunden warten, wieder einstecken.": "Otherwise restart the main router: unplug it, wait 10 seconds and plug it in again.",
   "Dein Router läuft, bekommt aber keine Verbindung zum Internetanbieter.": "Your router is running but gets no connection to the internet provider.",
   "Prüfe das Kabel zwischen Router und Modem oder Anschlussdose.": "Check the cable between the router and the modem or wall socket.",
   "Es liegt wahrscheinlich am Internetanbieter: Dein Router ist verbunden, aber aus dem Internet kommt keine Antwort.": "The problem is probably your internet provider: your router is connected, but nothing answers from the internet.",
@@ -87,5 +84,11 @@
   "keine Verbindung zum Anbieter": "no connection to the provider",
   "keine Antwort": "no answer",
   "alle antworten": "all answering",
-  "keine Antwort von {0}": "no answer from {0}"
+  "keine Antwort von {0}": "no answer from {0}",
+  "Hilft das nicht und läuft dort kein Update: Stecker ziehen, 10 Sekunden warten, wieder einstecken. Warte dann 5 Minuten.": "If that does not help and no update is running there: unplug it, wait 10 seconds and plug it back in. Then wait 5 minutes.",
+  "Prüfe dort Strom und Kabel.": "Check power and cables there.",
+  "Der Router {0} wird gerade aktualisiert und antwortet deshalb nicht.": "The router {0} is being updated right now and therefore does not answer.",
+  "Diese Router werden gerade aktualisiert und antworten deshalb nicht: {0}.": "These routers are being updated right now and therefore do not answer: {0}.",
+  "Warte, bis das Update fertig ist. Das dauert meist 5 bis 10 Minuten.": "Wait until the update has finished. That usually takes 5 to 10 minutes.",
+  "Trenne den Router so lange nicht vom Strom. Das kann ihn unbrauchbar machen.": "Leave the router plugged in until then. Cutting the power can make it unusable."
 }

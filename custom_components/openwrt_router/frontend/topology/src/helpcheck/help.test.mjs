@@ -29,7 +29,7 @@ const text = el => renderToStaticMarkup(el).replace(/<[^>]+>/g, ' ').replace(/\s
 const causes = () => [...readFileSync(join(here, 'helpModel.ts'), 'utf8').matchAll(/^ {4}case '([a-z_]+)':/gm)].map(m => m[1]);
 
 test('every cause is one sentence with something to do; only "ok" is green', () => {
-  assert.equal(causes().length, 18);
+  assert.equal(causes().length, 19);
   for (const cause of causes()) {
     const answer = M.helpAnswer({ cause, names: ['Flur'] });
     assert.ok(answer.title.endsWith('.'), cause);

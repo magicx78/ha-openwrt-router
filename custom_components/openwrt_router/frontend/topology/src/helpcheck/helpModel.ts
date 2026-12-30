@@ -46,6 +46,8 @@ export interface HelpAnswer {
 
 const RESTART_MODEM = 'Ziehe den Stecker des Modems, warte 10 Sekunden und stecke ihn wieder ein. Danach dasselbe mit dem Hauptrouter. Warte dann 5 Minuten.';
 const CALL_PROVIDER = 'Geht es danach nicht, rufe deinen Internetanbieter an. Du kannst ihm die Datei aus dem „Internet-Protokoll“ schicken.';
+/** Pulling the plug is the last step, and never while firmware is being installed. */
+const UNPLUG_IF_NO_UPDATE = 'Hilft das nicht und läuft dort kein Update: Stecker ziehen, 10 Sekunden warten, wieder einstecken. Warte dann 5 Minuten.';
 const WIFI_AGAIN = 'Schalte am Gerät das WLAN aus und wieder ein.';
 
 /** Causes with a working internet at home. */
@@ -100,7 +102,8 @@ export function helpAnswer({ cause, names }: Pick<HelpResult, 'cause' | 'names'>
           ? `Der Router ${quoted(names)} antwortet nicht. Das Internet selbst läuft.`
           : `Diese Router antworten nicht: ${quoted(names)}. Das Internet selbst läuft.`,
         todo: [
-          'Prüfe dort Strom und Kabel. Hilft das nicht: Stecker ziehen, 10 Sekunden warten, wieder einstecken.',
+          'Prüfe dort Strom und Kabel.',
+          UNPLUG_IF_NO_UPDATE,
           'Bis dahin geh näher an einen anderen Router.',
         ],
       };
@@ -110,7 +113,7 @@ export function helpAnswer({ cause, names }: Pick<HelpResult, 'cause' | 'names'>
         title: names.length > 0 ? `Der Hauptrouter ${quoted(names)} antwortet nicht.` : 'Der Hauptrouter antwortet nicht.',
         todo: [
           'Prüfe, ob er Strom hat und seine Lampen leuchten.',
-          'Ziehe den Stecker, warte 10 Sekunden und stecke ihn wieder ein. Warte dann 5 Minuten.',
+          UNPLUG_IF_NO_UPDATE,
         ],
       };
     case 'all_routers_down':
@@ -119,7 +122,7 @@ export function helpAnswer({ cause, names }: Pick<HelpResult, 'cause' | 'names'>
         todo: [
           'Prüfe, ob der Strom ausgefallen oder eine Steckdosenleiste aus ist.',
           'Laufen alle Router, prüfe das Netzwerkkabel am Gerät, auf dem Home Assistant läuft.',
-          'Sonst starte den Hauptrouter neu: Stecker ziehen, 10 Sekunden warten, wieder einstecken.',
+          UNPLUG_IF_NO_UPDATE,
         ],
       };
     case 'line_down':
@@ -151,6 +154,17 @@ export function helpAnswer({ cause, names }: Pick<HelpResult, 'cause' | 'names'>
         todo: [
           'Dein Handy und andere Geräte sind davon nicht betroffen.',
           'Bitte den Administrator, die Netzwerk-Einstellungen von Home Assistant zu prüfen. Oft hilft ein Neustart.',
+        ],
+      };
+    case 'update_running':
+      return {
+        tone: 'warn',
+        title: names.length === 1
+          ? `Der Router ${quoted(names)} wird gerade aktualisiert und antwortet deshalb nicht.`
+          : `Diese Router werden gerade aktualisiert und antworten deshalb nicht: ${quoted(names)}.`,
+        todo: [
+          'Warte, bis das Update fertig ist. Das dauert meist 5 bis 10 Minuten.',
+          'Trenne den Router so lange nicht vom Strom. Das kann ihn unbrauchbar machen.',
         ],
       };
     case 'main_silent':

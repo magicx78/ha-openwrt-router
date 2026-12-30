@@ -845,6 +845,19 @@ def notification_text(run: Run, german: bool) -> tuple[str, str]:
     return "OpenWrt updates", text
 
 
+def updating_routers(hass: HomeAssistant) -> frozenset[str]:
+    """Entry ids of the routers that are being written or restart right now.
+
+    Read from memory only. Such a router does not answer on purpose, and it
+    must not lose power: whoever gives advice asks here first.
+    """
+    updater = hass.data.get(DATA_KEY)
+    run = updater.run if isinstance(updater, FirmwareUpdater) else None
+    if run is None or run.state != "running":
+        return frozenset()
+    return frozenset(item.entry_id for item in run.items if item.step in WRITING)
+
+
 async def async_get_updater(hass: HomeAssistant) -> FirmwareUpdater:
     """The one updater of this Home Assistant, with its last run."""
     updater = hass.data.get(DATA_KEY)
