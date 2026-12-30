@@ -263,7 +263,7 @@
       },
       "guide_login": {
         "title": "Step 2 of 3: Log in",
-        "description": "OpenWrt found at **{address}**.\n\nLog in with the same details as on the web interface of the router. If the router has no password yet, leave the field empty: Home Assistant helps you set one in the next step.\n\nHome Assistant stores the password and sends it only to this router. If the address starts with `http://`, it travels unencrypted through your home network.",
+        "description": "OpenWrt found at **{address}**.\n\nLog in with the same details as on the web interface of the router. If the router has no password yet, leave the field empty: Home Assistant helps you set one in the next step.\n\nHome Assistant stores the password and sends it only to this router. If the address starts with `http://`, it travels unencrypted through your home network. With this login Home Assistant also connects over SSH, for example to read the cabling between routers.",
         "data": {
           "username": "Username",
           "password": "Password"
@@ -305,7 +305,7 @@
       },
       "router": {
         "title": "Connect to OpenWrt Router",
-        "description": "Enter all connection details yourself, for example for a changed port. The router must run rpcd and uhttpd with ubus.",
+        "description": "Enter all connection details yourself, for example for a changed port. The router must run rpcd and uhttpd with ubus. With this login Home Assistant also connects over SSH, for example to read the cabling between routers.",
         "data": {
           "host": "Host / IP Address",
           "port": "Port",
@@ -323,7 +323,7 @@
       },
       "rights_ok": {
         "title": "Last step: Everything important works",
-        "description": "**{name}** ({model}, {system})\n\nYou can add the router now. **Best choose \"Set up the rights\":** then the extra functions work too.\n\n**What \"Set up the rights\" does:** Home Assistant writes a single file to the router (`{acl_path}`) and restarts the login service (rpcd) there. Internet and Wi-Fi keep running. The file lets the integration read the state and switch or reload the Wi-Fi. If it is missing or outdated later, it is renewed when the integration starts.\n\nIf you pick \"without changing anything on the router\", the file is never written. You can change that at any time in the options of the router.\n\nWhat was checked:\n\n{features}",
+        "description": "**{name}** ({model}, {system})\n\nYou can add the router now. **Best choose \"Set up the rights\":** then the extra functions work too.\n\n**What \"Set up the rights\" does:** Home Assistant writes a single file to the router (`{acl_path}`) and restarts the login service (rpcd) there, over SSH if the web interface does not allow it. Internet and Wi-Fi keep running. The file lets the integration read the state and switch or reload the Wi-Fi. If it is missing or outdated later, it is renewed when the integration starts.\n\nIf you pick \"without changing anything on the router\", the file is never written. You can change that at any time in the options of the router.\n\nWhat was checked:\n\n{features}",
         "menu_options": {
           "rights_setup": "Set up the rights (recommended, changes one file on the router)",
           "finish_unchanged": "Add without changing anything on the router"
@@ -331,7 +331,7 @@
       },
       "rights_partial": {
         "title": "Last step: Almost everything works",
-        "description": "**{name}** ({model}, {system})\n\nThe basic functions work. **Best choose \"Set up the rights\":** usually the rest works afterwards.\n\n**What \"Set up the rights\" does:** Home Assistant writes a single file to the router (`{acl_path}`) and restarts the login service (rpcd) there. Internet and Wi-Fi keep running. The file lets the integration read the state and switch or reload the Wi-Fi. If it is missing or outdated later, it is renewed when the integration starts.\n\nIf you pick \"without changing anything on the router\", the file is never written. You can change that at any time in the options of the router.\n\nWhat was checked (❌ means that a right or a package is missing, or that the device does not have the function, for example a router without Wi-Fi):\n\n{features}",
+        "description": "**{name}** ({model}, {system})\n\nThe basic functions work. **Best choose \"Set up the rights\":** usually the rest works afterwards.\n\n**What \"Set up the rights\" does:** Home Assistant writes a single file to the router (`{acl_path}`) and restarts the login service (rpcd) there, over SSH if the web interface does not allow it. Internet and Wi-Fi keep running. The file lets the integration read the state and switch or reload the Wi-Fi. If it is missing or outdated later, it is renewed when the integration starts.\n\nIf you pick \"without changing anything on the router\", the file is never written. You can change that at any time in the options of the router.\n\nWhat was checked (❌ means that a right or a package is missing, or that the device does not have the function, for example a router without Wi-Fi):\n\n{features}",
         "menu_options": {
           "rights_setup": "Set up the rights (recommended, changes one file on the router)",
           "finish_unchanged": "Add without changing anything on the router",
@@ -341,7 +341,7 @@
       },
       "rights_missing": {
         "title": "Last step: Allow Home Assistant to read the router",
-        "description": "**{name}** ({model}, {system})\n\nThe login is right. To show your network, Home Assistant still needs a permission on the router. **Choose \"Set up the rights\"**, that is the normal way for a new router.\n\n**What \"Set up the rights\" does:** Home Assistant writes a single file to the router (`{acl_path}`) and restarts the login service (rpcd) there. Internet and Wi-Fi keep running. The file lets the integration read the state and switch or reload the Wi-Fi. If it is missing or outdated later, it is renewed when the integration starts.\n\nIf you pick \"without changing anything on the router\", the file is never written, and Home Assistant shows only little. You can change that at any time in the options of the router.\n\nWhat was checked (❌ means: works only with the rights):\n\n{features}",
+        "description": "**{name}** ({model}, {system})\n\nThe login is right. To show your network, Home Assistant still needs a permission on the router. **Choose \"Set up the rights\"**, that is the normal way for a new router.\n\n**What \"Set up the rights\" does:** Home Assistant writes a single file to the router (`{acl_path}`) and restarts the login service (rpcd) there, over SSH if the web interface does not allow it. Internet and Wi-Fi keep running. The file lets the integration read the state and switch or reload the Wi-Fi. If it is missing or outdated later, it is renewed when the integration starts.\n\nIf you pick \"without changing anything on the router\", the file is never written, and Home Assistant shows only little. You can change that at any time in the options of the router.\n\nWhat was checked (❌ means: works only with the rights):\n\n{features}",
         "menu_options": {
           "rights_setup": "Set up the rights (recommended, changes one file on the router)",
           "finish_unchanged": "Add without changing anything on the router",
@@ -420,7 +420,7 @@
       },
       "discovery_confirm": {
         "title": "Discovered OpenWrt router",
-        "description": "Home Assistant found the OpenWrt router **{name}** at **{host}** by itself. Enter its login and the setup guide continues with the rights. Nothing changes on the router without your consent.\n\nA brand-new router has no password yet. Then leave the field empty: Home Assistant notices and helps you set one in the next step.\n\nYou do not want this router? Close the dialog and choose \"Ignore\" on the card.",
+        "description": "Home Assistant found the OpenWrt router **{name}** at **{host}** by itself. Enter its login and the setup guide continues with the rights. Nothing changes on the router without your consent. With this login Home Assistant also connects over SSH, for example to read the cabling between routers.\n\nA brand-new router has no password yet. Then leave the field empty: Home Assistant notices and helps you set one in the next step.\n\nYou do not want this router? Close the dialog and choose \"Ignore\" on the card.",
         "data": {
           "username": "Username",
           "password": "Password"
@@ -428,6 +428,32 @@
         "data_description": {
           "username": "Usually 'root'",
           "password": "The router's password, the same as for its web interface"
+        }
+      },
+      "settings_from": {
+        "title": "Take over settings?",
+        "description": "You can take over settings from a router that is already set up, for example the daily backup. You see what is taken over before anything is saved.\n\nNever taken over: anything that switches or changes something, such as Wi-Fi, \"other routers switch their Wi-Fi along\" and port forwards.",
+        "data": {
+          "settings_from": "Settings like"
+        },
+        "data_description": {
+          "settings_from": "With \"Defaults\" the router starts with the default settings. You can change everything later in the options of the router."
+        }
+      },
+      "settings_review": {
+        "title": "These settings are taken over",
+        "description": "From **{source}**:\n\n{settings}\n\nNothing on the router is changed by this. You can change every setting later in the options of the router.",
+        "menu_options": {
+          "settings_apply": "Add the router with these settings",
+          "settings_from": "Choose again"
+        }
+      },
+      "reconfigure": {
+        "title": "Change the login of the router",
+        "description": "**{name}** ({host})\n\nChange the password on the router first, then enter it here. Home Assistant logs in with it and saves it only if that works. The password on the router is not changed by this. Settings and entities stay as they are.",
+        "data": {
+          "username": "Username",
+          "password": "Password"
         }
       }
     },
@@ -458,7 +484,9 @@
       "cannot_connect": "The device did not answer in time.",
       "not_openwrt_router": "The device does not answer like an OpenWrt router (no ubus over HTTP).",
       "discovery_address_not_supported": "Discovery only handles private IPv4 addresses.",
-      "discovery_off": "Automatic discovery of new routers is switched off."
+      "discovery_off": "Automatic discovery of new routers is switched off.",
+      "reconfigure_successful": "The login was checked and saved.",
+      "switch_reconfigure_not_supported": "The connection of a switch is changed in its options (\"Change connection\")."
     },
     "create_entry": {
       "router_added": "The router has been added. The first values arrive after about a minute. You find the overview of all routers in the sidebar under \"Network\"."
@@ -1033,6 +1061,9 @@
     "action_failed": {
       "message": "{router} did not confirm the action ({reason}). It may not have been carried out; details are in the log."
     },
+    "radio_off": {
+      "message": "“{network}” stays off: the Wi-Fi radio ({band}) is switched off on {router}. Switch the radio on in the router's web interface under “Network”, “Wireless”. This also brings up the other networks of this radio that are switched on."
+    },
     "link_off_blocked": {
       "message": "“{network}” stays on: it links routers with each other, and without it {router} or another router could become unreachable. An administrator can allow it in the options of {router} (“Allow mesh and uplink to be switched off”)."
     },
@@ -1272,6 +1303,11 @@
     "switch_port_map": {
       "options": {
         "unknown": "unknown"
+      }
+    },
+    "settings_from": {
+      "options": {
+        "defaults": "Defaults (take nothing over)"
       }
     }
   },

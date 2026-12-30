@@ -83,6 +83,8 @@ direkt am Router.
 - Eine Router-Sicherung von nachts enthält die WLANs als ausgeschaltet.
 - Erlaubt ein Router das Schalten nicht (keine WLAN-Schalter in Home Assistant), bleibt das WLAN dort an.
   Die Karte nennt ihn.
+- Ist das ganze Funkmodul am Router ausgeschaltet, stellt die Nachtruhe das Netz dort trotzdem mit um. Der Funk bleibt aus; wird er
+  später am Router eingeschaltet, stimmt das Netz dann schon.
 
 ## Technik
 

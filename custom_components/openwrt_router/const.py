@@ -463,7 +463,11 @@ KEY_ADDON_UPDATES = "addon_updates"
 RADIO_KEY_NAME = "name"
 RADIO_KEY_SSID = "ssid"
 RADIO_KEY_BAND = "band"
-RADIO_KEY_ENABLED = "enabled"
+RADIO_KEY_ENABLED = "enabled"  # transmits: the radio is on and the network is on
+# Only while the radio itself (wifi-device) is switched off on the router: True,
+# and what the network's own setting (wifi-iface) says meanwhile.
+RADIO_KEY_RADIO_OFF = "radio_off"
+RADIO_KEY_NETWORK_ENABLED = "network_enabled"
 RADIO_KEY_IS_GUEST = "is_guest"
 RADIO_KEY_IFNAME = "ifname"
 RADIO_KEY_UCI_SECTION = "uci_section"
@@ -543,6 +547,7 @@ ERROR_SNMP_OTHER_DEVICE = "snmp_other_device"
 # Own abort reasons, so no switch text says "router".
 ABORT_SWITCH_ALREADY_CONFIGURED = "switch_already_configured"
 ABORT_SWITCH_REAUTH = "switch_reauth_not_supported"
+ABORT_SWITCH_RECONFIGURE = "switch_reconfigure_not_supported"
 # Discovery (1.56.0): the address answers, but not as OpenWrt's ubus, or it
 # is no private IPv4 unicast address.
 ABORT_NOT_OPENWRT = "not_openwrt_router"
@@ -616,6 +621,9 @@ SOURCE_IWINFO = "iwinfo"
 # NOTE: `-f json` is a GLOBAL option and MUST precede the command — lldpd 1.0.20
 # (OpenWrt 25.x) rejects the trailing form `show neighbors -f json` with
 # "unknown command from argument 3: -f". Verified on real hardware.
+# check_capabilities: the router lists no Wi-Fi interface (off, or none there)
+CAPABILITY_NO_WIFI = "no_wifi"
+
 LLDP_CLI_NEIGHBORS_CMD = "lldpcli -f json show neighbors"
 
 # lldp_status values (coordinator + capability)

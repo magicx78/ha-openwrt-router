@@ -31,6 +31,7 @@ class SimRouter:
         rights: bool = False,
         write_allowed: bool = True,
         wifi: bool = True,
+        radio_off: bool = False,
         broken_rpcd: bool = False,
         password: str | None = PASSWORD,
         keeps_password: bool = True,
@@ -44,6 +45,7 @@ class SimRouter:
         self.rights = rights
         self.write_allowed = write_allowed
         self.wifi = wifi
+        self.radio_off = radio_off  # has Wi-Fi, no interface is up
         self.broken_rpcd = broken_rpcd
         self.acl_text: str | None = None
         self.calls: list[tuple[str, str]] = []
@@ -119,6 +121,10 @@ class SimRouter:
             if self.acl_text is None:
                 return {"result": [4]}
             return {"result": [0, {"data": self.acl_text}]}
+        if self.radio_off and (obj, method) == ("iwinfo", "devices"):
+            return {"result": [0, {"devices": []}]}
+        if self.radio_off and obj.startswith("hostapd"):
+            return {"result": [4]}
         if not self.wifi and (obj == "iwinfo" or obj.startswith("hostapd")):
             return {"result": [4]}
         return {"result": [0, {}]}

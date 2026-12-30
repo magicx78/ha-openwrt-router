@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-29 · Version: v1.84.0
+Stand: 2026-12-30 · Version: v1.85.0
 
 Hier steht nur, was noch offen ist. Was fertig ist, steht im [Änderungsprotokoll](CHANGELOG.md), Hintergrund und
 abgehakte Punkte im [Archiv](docs/TODO-ARCHIV.md), Wünsche ohne Termin und bekannte Grenzen in [Ideen](docs/IDEEN.md).
@@ -11,7 +11,7 @@ abgehakte Punkte im [Archiv](docs/TODO-ARCHIV.md), Wünsche ohne Termin und beka
 | :--- | :--- |
 | [Braucht den Nutzer](#braucht-den-nutzer) | Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe braucht |
 | [Braucht die echte Anlage](#braucht-die-echte-anlage) | Ansehen und Messen an echten Routern oder über mehrere Tage |
-| [Machbar ohne echte Hardware](#machbar-ohne-echte-hardware) | Kann sofort gebaut werden |
+| [Machbar ohne echte Hardware](#machbar-ohne-echte-hardware) | Zurzeit nichts |
 | [In einem eigenen Thread oder Pull-Request](#in-einem-eigenen-thread-oder-pull-request) | Dort in Arbeit oder eingeplant |
 
 **Fertig gebaut, aber noch gesperrt.** Jeder Riegel öffnet erst nach einer Prüfung am echten Router und mit einem Ja des
@@ -94,6 +94,8 @@ Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe 
 
 Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur lesend.
 
+- [ ] **WLAN-Schalter bei ausgeschaltetem Funk ansehen:** Nach dem nächsten Update müssen die Schalter eines Routers mit
+  ausgeschaltetem Funkmodul auf „aus“ stehen und beim Einschalten den Grund nennen. (Startassistent für neue Router)
 - [ ] **Router ersetzen, erster Lauf auf einem echten Gerät** (docs/replace-router.md). Es gibt zurzeit keinen übrigen Router
   (2026-12-28); laufende Router werden dafür nicht benutzt. Es bleibt gesperrt, bis einmal wirklich einer ersetzt wird, dann mit Ja
   des Nutzers. Nur so zu prüfen: ein anderes Modell mit anderen Buchsen und Funkmodulen, Radar-Wartezeit im 5-GHz-Band, PPPoE oder
@@ -289,13 +291,15 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 - [ ] **5. Gerät aufwecken:** An einem echten Gerät prüfen (Computer am Kabel, Wake-on-LAN eingeschaltet), auch in einem anderen
   VLAN: Dort muss das Panel sagen, dass es wahrscheinlich nicht ankommt.
   (Ideen aus dem Vergleich mit ähnlicher Software)
+- [ ] **Anmeldung ändern und Einstellungen übernehmen:** An der echten Anlage prüfen: Passwort eines Routers ändern und über „Neu
+  konfigurieren“ nachtragen; beim nächsten neuen Router die Einstellungen eines vorhandenen übernehmen.
+  (docs/setup-guide.md)
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
 
 ## Machbar ohne echte Hardware
 
-Kann sofort gebaut werden. Zurzeit ist hier nichts offen.
-
+Zurzeit nichts offen.
 
 ## In einem eigenen Thread oder Pull-Request
 

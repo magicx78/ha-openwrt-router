@@ -61,7 +61,7 @@ def network_rows(
             {"ssid": net.ssid, "guest": False, "on": False, "not_switchable": set()},
         )
         row["guest"] |= net.is_guest
-        row["on"] |= net.enabled
+        row["on"] |= net.transmits
         if not net.switchable:
             row["not_switchable"].add(night.title_of(entry_id))
     devices, blocked = night_devices(hass, night), night.blocked()

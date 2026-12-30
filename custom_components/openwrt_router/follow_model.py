@@ -44,6 +44,8 @@ from .const import (
     RADIO_KEY_IFNAME,
     RADIO_KEY_IS_GUEST,
     RADIO_KEY_MODE,
+    RADIO_KEY_NETWORK_ENABLED,
+    RADIO_KEY_RADIO_OFF,
     RADIO_KEY_SSID,
     RADIO_KEY_UCI_SECTION,
 )
@@ -218,8 +220,14 @@ class WifiNet:
     ifname: str
     ssid: str
     band: str
-    enabled: bool
+    enabled: bool  # the network's own setting, also while its radio is off
     is_guest: bool = False
+    radio_off: bool = False
+
+    @property
+    def transmits(self) -> bool:
+        """What people see: on, and its radio is on too."""
+        return self.enabled and not self.radio_off
 
     @property
     def switchable(self) -> bool:
@@ -229,6 +237,17 @@ class WifiNet:
 
 def _mode(value: Any) -> str:
     return str(value or "").strip().lower()
+
+
+def network_enabled(radio: Mapping[str, Any]) -> bool:
+    """The network's own setting, whether or not its radio is switched off.
+
+    Routers are compared and switched by this one: a radio switched off on
+    one router is no reason to switch networks off on the others.
+    """
+    if radio.get(RADIO_KEY_RADIO_OFF):
+        return bool(radio.get(RADIO_KEY_NETWORK_ENABLED, False))
+    return bool(radio.get(RADIO_KEY_ENABLED, False))
 
 
 def ap_networks(
@@ -280,8 +299,9 @@ def ap_networks(
                 ifname=ifname,
                 ssid=str(radio.get(RADIO_KEY_SSID) or ""),
                 band=str(radio.get(RADIO_KEY_BAND) or ""),
-                enabled=bool(radio.get(RADIO_KEY_ENABLED, False)),
+                enabled=network_enabled(radio),
                 is_guest=bool(radio.get(RADIO_KEY_IS_GUEST, False)),
+                radio_off=bool(radio.get(RADIO_KEY_RADIO_OFF, False)),
             )
         )
     return nets

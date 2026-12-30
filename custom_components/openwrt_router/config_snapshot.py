@@ -851,7 +851,12 @@ def fingerprint_from_coordinator(data: Any) -> str:
             "radio": _fp_scalar(radio.get("name")),
             "ssid": _fp_scalar(radio.get("ssid")),
             "band": _fp_scalar(radio.get("band")),
-            "enabled": _fp_scalar(radio.get("enabled")),
+            # the network's own setting, also while its radio is off
+            "enabled": _fp_scalar(
+                radio.get("network_enabled")
+                if radio.get("radio_off")
+                else radio.get("enabled")
+            ),
             "mode": _fp_scalar(radio.get("mode")),
         }
         for radio in _fp_dicts(_field(data, "wifi_radios"))

@@ -174,7 +174,7 @@ def overview(
             },
         )
         row["guest"] |= net.is_guest
-        row["on"] |= net.enabled
+        row["on"] |= net.transmits
         row["routers"].add(entry_id)
         if not net.switchable:
             row["fixed"].add(engine.title_of(entry_id))

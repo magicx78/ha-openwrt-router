@@ -26,6 +26,7 @@ from . import oui, remote_shell, wifi_pass_shell
 from .const import (
     ARP_READ_TRUNCATION_BYTES,
     BRIDGE_PORT_MAP_REFRESH_INTERVAL,
+    CAPABILITY_NO_WIFI,
     CLIENT_KEY_CONFIDENCE,
     CLIENT_KEY_CONNECTED_SINCE,
     CLIENT_KEY_CONNECTION_TYPE,
@@ -95,7 +96,9 @@ from .const import (
     RADIO_KEY_MESH_ID,
     RADIO_KEY_MODE,
     RADIO_KEY_NAME,
+    RADIO_KEY_NETWORK_ENABLED,
     RADIO_KEY_PHY,
+    RADIO_KEY_RADIO_OFF,
     RADIO_KEY_ROAMING,
     RADIO_KEY_SSID,
     RADIO_KEY_TXPOWER,
@@ -785,6 +788,26 @@ def _uci_bool(value: Any) -> bool:
     if isinstance(value, bool):
         return value
     return isinstance(value, str | int) and str(value).strip().lower() in _UCI_TRUE
+
+
+# How many interfaces the setup check asks at most for their Wi-Fi devices.
+_HOSTAPD_CHECKS = 6
+
+
+def _wifi_state(network_off: Any, radio_off: Any) -> dict[str, Any]:
+    """The state fields of a network from both UCI ``disabled`` options.
+
+    A network on a radio that is switched off does not transmit, whatever its
+    own option says. Then the two facts are kept apart, see RADIO_KEY_RADIO_OFF.
+    """
+    network_on = not _uci_bool(network_off)
+    if not _uci_bool(radio_off):
+        return {RADIO_KEY_ENABLED: network_on}
+    return {
+        RADIO_KEY_ENABLED: False,
+        RADIO_KEY_RADIO_OFF: True,
+        RADIO_KEY_NETWORK_ENABLED: network_on,
+    }
 
 
 # How a refused call reads after _call: rpcd's "Access denied", ubus
@@ -2221,14 +2244,36 @@ class OpenWrtAPI:
         )
         results["file_list"] = await _probe("file", "list", {"path": "/sys/class/net"})
         results["luci_rpc_dhcp"] = await _probe("luci-rpc", "getDHCPLeases")
-        results["iwinfo"] = await _probe("iwinfo", "devices")
+        # The kernel names differ by driver (phy0-ap0, wl0-ap0, wlan0, ...).
+        wifi_names: list[str] | None = None
+        try:
+            answer = await self._call("iwinfo", "devices", {})
+            results["iwinfo"] = True
+            listed = answer.get("devices") if isinstance(answer, dict) else None
+            if isinstance(listed, list):
+                wifi_names = [n for n in listed if isinstance(n, str) and n]
+        except (
+            OpenWrtConnectionError,
+            OpenWrtTimeoutError,
+            OpenWrtAuthError,
+            OpenWrtMethodNotFoundError,
+            OpenWrtResponseError,
+        ):
+            results["iwinfo"] = False
         results["uci_get"] = await _probe("uci", "get", {"config": "system"})
 
-        # hostapd: try first known interface name, accept any success
-        hostapd_ok = await _probe("hostapd.phy0-ap0", "get_clients")
-        if not hostapd_ok:
-            hostapd_ok = await _probe("hostapd.phy1-ap0", "get_clients")
+        # hostapd: the interfaces the router lists, else the usual names; accept
+        # any success. Access points first: a mesh or uplink has no hostapd.
+        candidates = sorted(wifi_names or [], key=lambda n: ("ap" not in n, n))
+        hostapd_ok = False
+        for name in candidates[:_HOSTAPD_CHECKS] or ("phy0-ap0", "phy1-ap0"):
+            if await _probe(f"hostapd.{name}", "get_clients"):
+                hostapd_ok = True
+                break
         results["hostapd_clients"] = hostapd_ok
+        # The router answered and has no Wi-Fi interface at all: switched off, or
+        # no Wi-Fi in this device. Nothing is missing then.
+        results[CAPABILITY_NO_WIFI] = wifi_names == [] and not hostapd_ok
 
         # Wireless status: netifd's network.wireless/status is the primary source,
         # but some firmwares (e.g. Cudy stock) return ubus INVALID_ARGUMENT (rc 2)
@@ -4676,17 +4721,17 @@ class OpenWrtAPI:
 
         radios: list[dict[str, Any]] = []
         for radio_name, iface_list in radio_ifaces.items():
-            band = self._detect_band(radio_name, uci.get(radio_name, {}))
+            device = uci.get(radio_name, {})
+            band = self._detect_band(radio_name, device)
 
             for uci_section, attrs in iface_list:
-                is_disabled = attrs.get("disabled", "0") == "1"
                 ssid = attrs.get("ssid", "")
                 is_guest = "guest" in uci_section.lower() or "guest" in ssid.lower()
                 radios.append(
                     {
                         RADIO_KEY_NAME: radio_name,
                         RADIO_KEY_BAND: band,
-                        RADIO_KEY_ENABLED: not is_disabled,
+                        **_wifi_state(attrs.get("disabled"), device.get("disabled")),
                         RADIO_KEY_SSID: ssid,
                         RADIO_KEY_IFNAME: uci_section,
                         # The UCI section name stands in for the kernel ifname
@@ -7110,13 +7155,15 @@ class OpenWrtAPI:
                 channel = _channel_number(radio_data.get("channel"))
             hwmode = radio_config.get("hwmode") or radio_data.get("hwmode")
             htmode = radio_config.get("htmode") or radio_data.get("htmode")
+            radio_off = _uci_bool(radio_config.get("disabled")) or _uci_bool(
+                radio_data.get("disabled")
+            )
 
             interfaces: list[dict[str, Any]] = radio_data.get("interfaces", [])
             for iface in interfaces:
                 config = iface.get("config", {})
                 ssid: str = config.get("ssid", "")
                 ifname: str = iface.get("ifname", "")
-                disabled: bool = bool(config.get("disabled", False))
                 band: str = self._detect_band(radio_name, radio_data)
 
                 radios.append(
@@ -7125,7 +7172,7 @@ class OpenWrtAPI:
                         RADIO_KEY_IFNAME: ifname,
                         RADIO_KEY_SSID: ssid,
                         RADIO_KEY_BAND: band,
-                        RADIO_KEY_ENABLED: not disabled,
+                        **_wifi_state(config.get("disabled"), radio_off),
                         RADIO_KEY_IS_GUEST: self._is_guest_ssid(ssid),
                         RADIO_KEY_UCI_SECTION: config.get("section", ""),
                         RADIO_KEY_CHANNEL: channel,
@@ -7220,9 +7267,6 @@ class OpenWrtAPI:
 
             device_name: str = section_data.get("device", "")
             ssid: str = section_data.get("ssid", "")
-            disabled_str: str = str(section_data.get("disabled", "0"))
-            enabled: bool = disabled_str == "0"
-
             device_data = devices.get(device_name, {})
             band: str = self._detect_band(device_name, device_data)
 
@@ -7240,7 +7284,9 @@ class OpenWrtAPI:
                         RADIO_KEY_IFNAME: "",
                         RADIO_KEY_SSID: ssid,
                         RADIO_KEY_BAND: band,
-                        RADIO_KEY_ENABLED: enabled,
+                        **_wifi_state(
+                            section_data.get("disabled"), device_data.get("disabled")
+                        ),
                         RADIO_KEY_IS_GUEST: self._is_guest_ssid(ssid),
                         RADIO_KEY_UCI_SECTION: section_name,
                         # The configured mode (UCI default "ap"), from the

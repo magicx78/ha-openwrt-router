@@ -32,7 +32,7 @@ from homeassistant.core import Context, HomeAssistant, callback
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 
-from .const import DOMAIN
+from .const import DOMAIN, RADIO_KEY_NETWORK_ENABLED, RADIO_KEY_RADIO_OFF
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -490,6 +490,10 @@ class ChangeLog:
                 # same context: remember it a while.
                 self._forget_undoing()
 
+    def takes_back(self, context: Context | None) -> bool:
+        """This write belongs to a change somebody takes back right now."""
+        return context is not None and context.id in self._undoing
+
     def _forget_undoing(self) -> None:
         for old in list(self._undoing)[:-20]:
             del self._undoing[old]
@@ -586,6 +590,11 @@ async def _switch_state(hass: HomeAssistant, item: Item) -> bool:
     state = hass.states.get(_switch_entity(hass, item))
     if state is None or state.state not in ("on", "off"):
         raise ChangeUnknownError
+    attrs = getattr(state, "attributes", None) or {}
+    if attrs.get(RADIO_KEY_RADIO_OFF):
+        # a Wi-Fi network whose radio is off on the router: the switch says
+        # "off", but the list is about the network's own setting
+        return bool(attrs.get(RADIO_KEY_NETWORK_ENABLED))
     return bool(state.state == "on")
 
 

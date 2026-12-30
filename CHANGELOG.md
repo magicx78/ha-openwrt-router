@@ -4,8 +4,31 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.85.0] - 2026-12-30
+
+### Added
+
+- **Passwort eines Routers nachtragen, ohne auf eine Fehlermeldung zu warten:** im Menü des Routers unter „Neu konfigurieren“. Home
+  Assistant prüft die Anmeldung und speichert sie nur, wenn sie klappt. Einstellungen und Entitäten bleiben
+  ([docs/setup-guide.md](docs/setup-guide.md)).
+- **Neuer Router mit den Einstellungen eines vorhandenen:** Beim Hinzufügen lassen sich Sicherung, Zeitreise, Funkanalyse und
+  Ähnliches übernehmen. Vor dem Speichern siehst du die genaue Liste. Was etwas schaltet oder ändert, wird nie übernommen.
+
+### Changed
+
+- **Die Einrichtung sagt jetzt, dass sich Home Assistant auch per SSH anmeldet** und wofür ([docs/setup-guide.md](docs/setup-guide.md)).
+  Am Ablauf ändert sich nichts.
+
 ### Fixed
 
+- **WLAN-Schalter zeigten „an“, obwohl der Funk am Router ausgeschaltet war.** Gezählt hat nur die Einstellung des einzelnen
+  Netzes, nicht die des Funkmoduls. Jetzt steht der Schalter auf „aus“ und nennt den Grund im Attribut `radio_off`. Beim
+  Einschalten erscheint eine Meldung, wo sich der Funk am Router einschalten lässt; bisher geschah nichts, und Home Assistant
+  meldete Erfolg. „Master folgen“ und die WLAN-Nachtruhe richten sich weiter nach der Einstellung des Netzes: Ein
+  ausgeschaltetes Funkmodul schaltet auf keinem anderen Router etwas aus.
+- **Einrichtung neuer Router:** „Verbundene WLAN-Geräte“ steht nicht mehr auf ❌, nur weil der Router seine WLAN-Schnittstellen
+  anders nennt. Ist das WLAN aus, steht das jetzt da. Eine FRITZ!Box behält ihr Ausrufezeichen.
+- **Karte „Entdeckt“:** Kennt Home Assistant den Namen des Routers noch nicht, steht dort der Hersteller statt zweimal die IP-Adresse.
 - **Automatische Erkennung:** Ein eigener Router erscheint auch in drei seltenen Fällen nicht mehr als neu: mit zwei Adressen
   an einem Anschluss, wenn Home Assistant ihn über SSH abfragt, und mit einem Namen statt einer IP-Adresse eingetragen,
   solange seine Adresse unbekannt ist oder der Eintrag deaktiviert ist.

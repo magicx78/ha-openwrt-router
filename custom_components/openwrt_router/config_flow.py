@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING, Any, Final, NamedTuple
 
 import voluptuous as vol
 from homeassistant.config_entries import (
+    SOURCE_IGNORE,
     ConfigEntry,
     ConfigEntryState,
     ConfigFlow,
@@ -29,6 +30,7 @@ from homeassistant.helpers.selector import (
     NumberSelector,
     NumberSelectorConfig,
     NumberSelectorMode,
+    SelectOptionDict,
     SelectSelector,
     SelectSelectorConfig,
     SelectSelectorMode,
@@ -58,6 +60,7 @@ from .const import (
     ABORT_SWITCH_ALREADY_CONFIGURED,
     ABORT_SWITCH_PORTS_UNKNOWN,
     ABORT_SWITCH_REAUTH,
+    ABORT_SWITCH_RECONFIGURE,
     AWAY_DELAY_MAX_S,
     AWAY_DELAY_MIN_S,
     CONF_COMMUNITY,
@@ -174,6 +177,7 @@ from .follow_model import (
     validate_master_setup,
 )
 from .issues import async_clear_issue, link_off_blocked_issue_id
+from .oui import lookup_vendor
 from .setup_guide import (
     ERROR_PASSWORD_NOT_SET,
     ERROR_PASSWORD_STILL_MISSING,
@@ -187,6 +191,7 @@ from .setup_guide import (
     password_problem,
     system_name,
 )
+from .setup_inherit import inherited_options, settings_list
 from .snmp_api import (
     DOT1D_BASE_BRIDGE_ADDRESS_OID,
     SnmpDeviceInfo,
@@ -762,7 +767,8 @@ _SNMP_TEST_RETRIES: int = 1
 # Device texts shown in the confirmation step and used as the entry title:
 # short and without characters that the dialog's Markdown would interpret.
 _PLAIN_MAX = 64
-_MARKDOWN_CHARS = frozenset("*_`[]()<>#|\\~!{}")
+# "!" stays: it only means something before "[", which goes (FRITZ!Box).
+_MARKDOWN_CHARS = frozenset("*_`[]()<>#|\\~{}")
 # Identity keys of a switch entry: replaced as a whole on a connection
 # change, never carried over from the old device.
 _SWITCH_IDENTITY_KEYS = (CONF_SWITCH_SYS_OBJECT_ID, CONF_SWITCH_BRIDGE_MAC)
@@ -1870,6 +1876,8 @@ def _login_schema(username: str) -> vol.Schema:
     )
 
 
+_SETTINGS_FROM = "settings_from"
+_SETTINGS_DEFAULTS = "defaults"
 _NEW_PASSWORD = "new_password"
 _NEW_PASSWORD_REPEAT = "new_password_repeat"
 
@@ -1894,9 +1902,10 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
     router is changed by ``rights_setup`` alone, which runs only when the
     owner picks it (docs/setup-guide.md).
 
-    No ``reconfigure`` step on purpose: Home Assistant would offer it on
-    every entry of the domain, routers included. A switch changes its
-    connection in its options (``SwitchOptionsFlow``).
+    ``reconfigure`` changes the login of a router that is already set up.
+    Home Assistant offers it on every entry of the domain; on a switch it only
+    points to the options, where its connection is changed
+    (``SwitchOptionsFlow``).
 
     The unique_id is derived from the router's host:port (see
     :meth:`_compute_unique_id`). Host-based identity guarantees that routers at
@@ -1938,6 +1947,9 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
         self._user_data: dict[str, Any] = {}
         self._switch_data: dict[str, Any] = {}
         self._switch_info: SnmpDeviceInfo | None = None
+        # options of the new entry, and what it takes over (setup_inherit)
+        self._entry_options: dict[str, Any] = {}
+        self._inherited: dict[str, Any] = {}
         # discovered address, probe result and card name (1.56.0)
         self._discovery: dict[str, Any] = {}
 
@@ -2463,7 +2475,9 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
             _LOGGER.debug("Discovery: %s does not answer as OpenWrt ubus", ip)
             return self.async_abort(reason=ABORT_NOT_OPENWRT)
 
-        name = _clean(name_raw, 63) or ip
+        # Found by its maker alone, a router with a fixed address has no name
+        # yet: then the card names the maker. The address stands next to it.
+        name = _clean(name_raw, 63) or _clean(lookup_vendor(mac), 63) or "OpenWrt"
         self._discovery = {
             CONF_HOST: ip,
             CONF_PORT: probe.port,
@@ -2747,14 +2761,99 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_finish(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Create the entry; the rights file is set up and kept up to date."""
-        return self._create_router_entry({})
+        """Finish; the rights file is set up and kept up to date."""
+        return await self._async_offer_settings({})
 
     async def async_step_finish_unchanged(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """Create the entry without ever writing the rights file."""
-        return self._create_router_entry({OPTION_ACL_AUTO_DEPLOY: False})
+        """Finish without ever writing the rights file."""
+        return await self._async_offer_settings({OPTION_ACL_AUTO_DEPLOY: False})
+
+    async def _async_offer_settings(self, options: dict[str, Any]) -> ConfigFlowResult:
+        """Create the entry, or first ask when a router has settings to offer."""
+        self._entry_options = options
+        if not self._settings_sources():
+            return self._create_router_entry(options)
+        return await self.async_step_settings_from()
+
+    def _settings_sources(self) -> dict[str, Any]:
+        """Router entries with settings a new router can take over."""
+        return {
+            entry.entry_id: entry
+            for entry in _router_entries(self.hass)
+            if entry.source != SOURCE_IGNORE
+            and not is_switch_entry(entry)
+            and inherited_options(entry.options)
+        }
+
+    async def async_step_settings_from(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Offer the settings of another router, then show the chosen ones."""
+        sources = self._settings_sources()
+        if user_input is not None:
+            chosen = user_input.get(_SETTINGS_FROM)
+            if chosen == _SETTINGS_DEFAULTS:
+                return self._create_router_entry(self._entry_options)
+            if chosen in sources:
+                source = sources[chosen]
+                # kept: exactly what is shown is what is stored
+                self._inherited = inherited_options(source.options)
+                return self.async_show_menu(
+                    step_id="settings_review",
+                    menu_options=["settings_apply", "settings_from"],
+                    description_placeholders={
+                        "source": _plain(source.title),
+                        "settings": settings_list(
+                            self._inherited, self.hass.config.language
+                        ),
+                    },
+                )
+        return self.async_show_form(
+            step_id="settings_from",
+            data_schema=vol.Schema(
+                {
+                    vol.Required(
+                        _SETTINGS_FROM, default=_SETTINGS_DEFAULTS
+                    ): SelectSelector(
+                        SelectSelectorConfig(
+                            options=[
+                                SelectOptionDict(
+                                    value=_SETTINGS_DEFAULTS, label="Defaults"
+                                ),
+                                *(
+                                    SelectOptionDict(value=key, label=entry.title)
+                                    for key, entry in sources.items()
+                                ),
+                            ],
+                            mode=SelectSelectorMode.DROPDOWN,
+                            translation_key=_SETTINGS_FROM,
+                        )
+                    )
+                }
+            ),
+        )
+
+    # only shown (see the rights_* steps above)
+    async_step_settings_review = async_step_settings_from
+
+    async def async_step_settings_apply(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Create the entry with the settings just shown.
+
+        The time machine is one switch for all routers, on while any entry has
+        it on. Switched off since the list was shown, it stays off.
+        """
+        entries = _router_entries(self.hass)
+        taken = {
+            key: value
+            for key, value in self._inherited.items()
+            if key not in (OPTION_TIME_MACHINE_ENABLED, OPTION_TIME_MACHINE_CLIENTS)
+            or any(entry.options.get(key) is True for entry in entries)
+        }
+        return self._create_router_entry({**taken, **self._entry_options})
 
     def _create_router_entry(self, options: dict[str, Any]) -> ConfigFlowResult:
         return self.async_create_entry(
@@ -2762,6 +2861,44 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
             data=self._user_data,
             options=options,
             description="router_added",
+        )
+
+    async def async_step_reconfigure(
+        self, user_input: dict[str, Any] | None = None
+    ) -> ConfigFlowResult:
+        """Change the login of a router; stored only after it worked.
+
+        Address, options, unique_id and entities stay as they are.
+        """
+        entry = self._get_reconfigure_entry()
+        if is_switch_entry(entry):
+            return self.async_abort(reason=ABORT_SWITCH_RECONFIGURE)
+        host: str = entry.data[CONF_HOST]
+        username: str = entry.data[CONF_USERNAME]
+        errors: dict[str, str] = {}
+        if user_input is not None:
+            username = user_input[CONF_USERNAME].strip()
+            password: str = user_input[CONF_PASSWORD]
+            board_info, errors = await self._async_try_router(
+                host,
+                entry.data[CONF_PORT],
+                entry.data.get(CONF_PROTOCOL, DEFAULT_PROTOCOL),
+                username,
+                password,
+                response_error=ERROR_ROUTER_SERVICE,
+            )
+            if board_info is not None:
+                return self.async_update_reload_and_abort(
+                    entry,
+                    data_updates={CONF_USERNAME: username, CONF_PASSWORD: password},
+                    # named, or Home Assistant shows its own general text
+                    reason="reconfigure_successful",
+                )
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=_login_schema(username),
+            errors=errors,
+            description_placeholders={"name": _plain(entry.title), "host": host},
         )
 
     async def async_step_reauth(self, entry_data: dict[str, Any]) -> ConfigFlowResult:

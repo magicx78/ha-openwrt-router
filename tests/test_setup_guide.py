@@ -28,6 +28,7 @@ from custom_components.openwrt_router.setup_guide import (
     FEATURE_NAMES,
     TypedAddress,
     feature_list,
+    missing_features,
     parse_address,
 )
 
@@ -205,6 +206,18 @@ async def test_router_without_wifi_is_not_an_error(guide) -> None:
         assert entry["options"] == {}
 
 
+async def test_wifi_switched_off_is_not_counted_as_missing(guide) -> None:
+    """The radios are off: the list says so, and the rights are complete."""
+    async with running_router(SimRouter(radio_off=True)) as router:
+        flow = guide(router.port)
+        menu = await _to_rights(flow)
+        done = await _choose(flow, menu, "rights_setup")
+    assert (done["type"], done["step_id"]) == ("form", "finish")
+    features = done["description_placeholders"]["features"]
+    assert "ℹ️ Verbundene WLAN-Geräte" in features
+    assert "❌" not in features
+
+
 async def test_refused_write_offers_a_way_on(guide) -> None:
     async with running_router(SimRouter(write_allowed=False)) as router:
         flow = guide(router.port)
@@ -373,6 +386,27 @@ def test_feature_names_follow_the_language() -> None:
     assert "❌" not in feature_list(everything_else, "en")
 
 
+def test_no_wifi_is_no_missing_right() -> None:
+    """Wi-Fi switched off on the router: nobody can be connected."""
+    caps = {c: c != "hostapd_clients" for c in FEATURE_NAMES}
+    assert missing_features(caps) == {"hostapd_clients"}
+    assert "- ❌ Verbundene WLAN-Geräte\n" in feature_list(caps, "de")
+    caps["no_wifi"] = True
+    assert missing_features(caps) == frozenset()
+    assert "- ℹ️ Verbundene WLAN-Geräte (das WLAN" in feature_list(caps, "de")
+    assert "- ℹ️ Connected Wi-Fi devices (the Wi-Fi" in feature_list(caps, "en")
+    # it explains nothing else
+    caps["iwinfo"] = False
+    assert missing_features(caps) == {"iwinfo"}
+
+
+@pytest.mark.parametrize("model", ["AVM FRITZ!Box 7580", "Sim (v1) [x] *y*"])
+def test_the_dialog_keeps_the_exclamation_mark(model: str) -> None:
+    from custom_components.openwrt_router.config_flow import _plain
+
+    assert _plain(model) == model.translate(str.maketrans("", "", "()[]*"))
+
+
 _MENUS = {
     "guide_no_answer": {"guide_check", "guide_address", "router"},
     "guide_closed": {"guide_check", "guide_address", "router"},
@@ -384,8 +418,10 @@ _MENUS = {
     "rights_unreachable": {"checklist", "rights_setup", "finish", "finish_unchanged"},
     "rights_failed": {"rights_setup", "rights_manual", "finish_unchanged"},
     "rights_unchanged": {"finish", "checklist", "rights_manual"},
+    "settings_review": {"settings_apply", "settings_from"},
 }
 _FORMS = {"guide_address", "guide_login", "rights_manual", "finish"}
+_FORMS |= {"settings_from", "reconfigure"}
 
 
 @pytest.mark.parametrize("name", ["strings", "translations/en", "translations/de"])
@@ -403,6 +439,7 @@ def test_every_step_has_texts(name) -> None:
         assert text["title"] and text["description"]
         known = {"host", "example", "packages", "commands", "address"}
         known |= {"name", "model", "system", "features", "acl_path"}
+        known |= {"source", "settings"}
         used = set(re.findall(r"{(\w+)}", text["title"] + text["description"]))
         assert used <= known, step
     assert {"name_unknown", "router_service"} <= set(config["error"])

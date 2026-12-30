@@ -4,6 +4,10 @@ Diese Seite erklärt jedes Feld unter „Einstellungen → Geräte & Dienste →
 Die Vorgaben passen für die meisten. Ausgeschaltet heißt nur, dass eine Zusatzfunktion nicht läuft.
 Der Name in Klammern ist der interne Schlüssel, unter dem die Einstellung gespeichert wird.
 
+Beim Hinzufügen eines Routers lassen sich einige dieser Einstellungen von einem vorhandenen übernehmen, siehe
+[setup-guide.md](setup-guide.md#einstellungen-von-einem-anderen-router-übernehmen). Benutzername und Passwort änderst du nicht hier,
+sondern im Menü des Routers unter „Neu konfigurieren“.
+
 ## Nur dieser Router: Grundeinstellungen
 
 ### Hinweis auf neue OpenWrt-Versionen (`release_check_enabled`)

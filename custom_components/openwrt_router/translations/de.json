@@ -263,7 +263,7 @@
       },
       "guide_login": {
         "title": "Schritt 2 von 3: Anmelden",
-        "description": "OpenWrt gefunden unter **{address}**.\n\nMelde dich mit denselben Daten an wie auf der Weboberfläche des Routers. Hat der Router noch kein Passwort, lass das Feld leer: Home Assistant hilft dir im nächsten Schritt, eines zu vergeben.\n\nHome Assistant speichert das Passwort bei sich und schickt es nur an diesen Router. Beginnt die Adresse mit `http://`, geht es unverschlüsselt durch dein Heimnetz.",
+        "description": "OpenWrt gefunden unter **{address}**.\n\nMelde dich mit denselben Daten an wie auf der Weboberfläche des Routers. Hat der Router noch kein Passwort, lass das Feld leer: Home Assistant hilft dir im nächsten Schritt, eines zu vergeben.\n\nHome Assistant speichert das Passwort bei sich und schickt es nur an diesen Router. Beginnt die Adresse mit `http://`, geht es unverschlüsselt durch dein Heimnetz. Mit diesen Zugangsdaten meldet sich Home Assistant auch per SSH an, zum Beispiel um die Verkabelung zwischen Routern zu lesen.",
         "data": {
           "username": "Benutzername",
           "password": "Passwort"
@@ -305,7 +305,7 @@
       },
       "router": {
         "title": "Mit OpenWrt-Router verbinden",
-        "description": "Gib alle Verbindungsdaten selbst ein, zum Beispiel bei einem geänderten Port. Auf dem Router müssen rpcd und uhttpd mit ubus laufen.",
+        "description": "Gib alle Verbindungsdaten selbst ein, zum Beispiel bei einem geänderten Port. Auf dem Router müssen rpcd und uhttpd mit ubus laufen. Mit diesen Zugangsdaten meldet sich Home Assistant auch per SSH an, zum Beispiel um die Verkabelung zwischen Routern zu lesen.",
         "data": {
           "host": "Host / IP-Adresse",
           "port": "Port",
@@ -323,7 +323,7 @@
       },
       "rights_ok": {
         "title": "Letzter Schritt: Alles Wichtige klappt",
-        "description": "**{name}** ({model}, {system})\n\nDu kannst den Router jetzt hinzufügen. **Nimm am besten „Rechte einrichten“:** Dann funktionieren auch die Zusatzfunktionen.\n\n**Was „Rechte einrichten“ macht:** Home Assistant schreibt eine einzige Datei auf den Router (`{acl_path}`) und startet dort den Anmeldedienst (rpcd) neu. Internet und WLAN laufen weiter. Die Datei erlaubt der Integration, den Zustand zu lesen und das WLAN zu schalten oder neu zu laden. Fehlt sie später oder ist sie veraltet, wird sie beim Start der Integration erneuert.\n\nWählst du „ohne am Router etwas zu ändern“, bleibt die Datei aus dem Spiel. Umstellen kannst du das jederzeit in den Optionen des Routers.\n\nGeprüft wurde:\n\n{features}",
+        "description": "**{name}** ({model}, {system})\n\nDu kannst den Router jetzt hinzufügen. **Nimm am besten „Rechte einrichten“:** Dann funktionieren auch die Zusatzfunktionen.\n\n**Was „Rechte einrichten“ macht:** Home Assistant schreibt eine einzige Datei auf den Router (`{acl_path}`) und startet dort den Anmeldedienst (rpcd) neu, per SSH, wenn es über die Weboberfläche nicht erlaubt ist. Internet und WLAN laufen weiter. Die Datei erlaubt der Integration, den Zustand zu lesen und das WLAN zu schalten oder neu zu laden. Fehlt sie später oder ist sie veraltet, wird sie beim Start der Integration erneuert.\n\nWählst du „ohne am Router etwas zu ändern“, bleibt die Datei aus dem Spiel. Umstellen kannst du das jederzeit in den Optionen des Routers.\n\nGeprüft wurde:\n\n{features}",
         "menu_options": {
           "rights_setup": "Rechte einrichten (empfohlen, ändert eine Datei auf dem Router)",
           "finish_unchanged": "Hinzufügen, ohne am Router etwas zu ändern"
@@ -331,7 +331,7 @@
       },
       "rights_partial": {
         "title": "Letzter Schritt: Fast alles klappt",
-        "description": "**{name}** ({model}, {system})\n\nDie Grundfunktionen gehen. **Nimm am besten „Rechte einrichten“:** Meist klappt danach auch der Rest.\n\n**Was „Rechte einrichten“ macht:** Home Assistant schreibt eine einzige Datei auf den Router (`{acl_path}`) und startet dort den Anmeldedienst (rpcd) neu. Internet und WLAN laufen weiter. Die Datei erlaubt der Integration, den Zustand zu lesen und das WLAN zu schalten oder neu zu laden. Fehlt sie später oder ist sie veraltet, wird sie beim Start der Integration erneuert.\n\nWählst du „ohne am Router etwas zu ändern“, bleibt die Datei aus dem Spiel. Umstellen kannst du das jederzeit in den Optionen des Routers.\n\nGeprüft wurde (bei ❌ fehlt ein Recht oder ein Paket, oder das Gerät hat die Funktion nicht, zum Beispiel ein Router ohne WLAN):\n\n{features}",
+        "description": "**{name}** ({model}, {system})\n\nDie Grundfunktionen gehen. **Nimm am besten „Rechte einrichten“:** Meist klappt danach auch der Rest.\n\n**Was „Rechte einrichten“ macht:** Home Assistant schreibt eine einzige Datei auf den Router (`{acl_path}`) und startet dort den Anmeldedienst (rpcd) neu, per SSH, wenn es über die Weboberfläche nicht erlaubt ist. Internet und WLAN laufen weiter. Die Datei erlaubt der Integration, den Zustand zu lesen und das WLAN zu schalten oder neu zu laden. Fehlt sie später oder ist sie veraltet, wird sie beim Start der Integration erneuert.\n\nWählst du „ohne am Router etwas zu ändern“, bleibt die Datei aus dem Spiel. Umstellen kannst du das jederzeit in den Optionen des Routers.\n\nGeprüft wurde (bei ❌ fehlt ein Recht oder ein Paket, oder das Gerät hat die Funktion nicht, zum Beispiel ein Router ohne WLAN):\n\n{features}",
         "menu_options": {
           "rights_setup": "Rechte einrichten (empfohlen, ändert eine Datei auf dem Router)",
           "finish_unchanged": "Hinzufügen, ohne am Router etwas zu ändern",
@@ -341,7 +341,7 @@
       },
       "rights_missing": {
         "title": "Letzter Schritt: Home Assistant den Zugriff erlauben",
-        "description": "**{name}** ({model}, {system})\n\nDie Anmeldung stimmt. Damit Home Assistant dein Netzwerk anzeigen kann, braucht es auf dem Router noch eine Erlaubnis. **Wähle „Rechte einrichten“**, das ist der normale Weg bei einem neuen Router.\n\n**Was „Rechte einrichten“ macht:** Home Assistant schreibt eine einzige Datei auf den Router (`{acl_path}`) und startet dort den Anmeldedienst (rpcd) neu. Internet und WLAN laufen weiter. Die Datei erlaubt der Integration, den Zustand zu lesen und das WLAN zu schalten oder neu zu laden. Fehlt sie später oder ist sie veraltet, wird sie beim Start der Integration erneuert.\n\nWählst du „ohne am Router etwas zu ändern“, bleibt die Datei aus dem Spiel, und Home Assistant zeigt nur wenig an. Umstellen kannst du das jederzeit in den Optionen des Routers.\n\nGeprüft wurde (❌ heißt: geht erst mit den Rechten):\n\n{features}",
+        "description": "**{name}** ({model}, {system})\n\nDie Anmeldung stimmt. Damit Home Assistant dein Netzwerk anzeigen kann, braucht es auf dem Router noch eine Erlaubnis. **Wähle „Rechte einrichten“**, das ist der normale Weg bei einem neuen Router.\n\n**Was „Rechte einrichten“ macht:** Home Assistant schreibt eine einzige Datei auf den Router (`{acl_path}`) und startet dort den Anmeldedienst (rpcd) neu, per SSH, wenn es über die Weboberfläche nicht erlaubt ist. Internet und WLAN laufen weiter. Die Datei erlaubt der Integration, den Zustand zu lesen und das WLAN zu schalten oder neu zu laden. Fehlt sie später oder ist sie veraltet, wird sie beim Start der Integration erneuert.\n\nWählst du „ohne am Router etwas zu ändern“, bleibt die Datei aus dem Spiel, und Home Assistant zeigt nur wenig an. Umstellen kannst du das jederzeit in den Optionen des Routers.\n\nGeprüft wurde (❌ heißt: geht erst mit den Rechten):\n\n{features}",
         "menu_options": {
           "rights_setup": "Rechte einrichten (empfohlen, ändert eine Datei auf dem Router)",
           "finish_unchanged": "Hinzufügen, ohne am Router etwas zu ändern",
@@ -420,7 +420,7 @@
       },
       "discovery_confirm": {
         "title": "OpenWrt-Router gefunden",
-        "description": "Home Assistant hat den OpenWrt-Router **{name}** unter **{host}** selbst gefunden. Gib seine Zugangsdaten ein, dann führt dich der Startassistent durch die Rechte. Ohne dein Ja ändert sich auf dem Router nichts.\n\nEin fabrikneuer Router hat noch kein Passwort. Lass das Feld dann leer: Home Assistant merkt das und hilft dir im nächsten Schritt, eines zu vergeben.\n\nDu möchtest diesen Router nicht? Schließe das Fenster und wähle auf der Karte „Ignorieren“.",
+        "description": "Home Assistant hat den OpenWrt-Router **{name}** unter **{host}** selbst gefunden. Gib seine Zugangsdaten ein, dann führt dich der Startassistent durch die Rechte. Ohne dein Ja ändert sich auf dem Router nichts. Mit diesen Zugangsdaten meldet sich Home Assistant auch per SSH an, zum Beispiel um die Verkabelung zwischen Routern zu lesen.\n\nEin fabrikneuer Router hat noch kein Passwort. Lass das Feld dann leer: Home Assistant merkt das und hilft dir im nächsten Schritt, eines zu vergeben.\n\nDu möchtest diesen Router nicht? Schließe das Fenster und wähle auf der Karte „Ignorieren“.",
         "data": {
           "username": "Benutzername",
           "password": "Passwort"
@@ -428,6 +428,32 @@
         "data_description": {
           "username": "Meist 'root'",
           "password": "Das Passwort des Routers, dasselbe wie für seine Weboberfläche"
+        }
+      },
+      "settings_from": {
+        "title": "Einstellungen übernehmen?",
+        "description": "Du kannst Einstellungen von einem schon eingerichteten Router übernehmen, zum Beispiel die tägliche Sicherung. Bevor etwas gespeichert wird, siehst du, was übernommen wird.\n\nNie übernommen wird, was etwas schaltet oder ändert, zum Beispiel WLAN, „Andere Router schalten ihr WLAN mit“ und Portfreigaben.",
+        "data": {
+          "settings_from": "Einstellungen wie bei"
+        },
+        "data_description": {
+          "settings_from": "Mit „Vorgaben“ startet der Router mit den Standardeinstellungen. Ändern kannst du alles später in den Optionen des Routers."
+        }
+      },
+      "settings_review": {
+        "title": "Diese Einstellungen werden übernommen",
+        "description": "Von **{source}**:\n\n{settings}\n\nAm Router selbst ändert sich dadurch nichts. Jede Einstellung kannst du später in den Optionen des Routers ändern.",
+        "menu_options": {
+          "settings_apply": "Router mit diesen Einstellungen hinzufügen",
+          "settings_from": "Neu wählen"
+        }
+      },
+      "reconfigure": {
+        "title": "Anmeldung am Router ändern",
+        "description": "**{name}** ({host})\n\nÄndere das Passwort zuerst am Router und trage es dann hier ein. Home Assistant meldet sich damit an und speichert es nur, wenn das klappt. Am Router wird das Passwort dabei nicht geändert. Einstellungen und Entitäten bleiben, wie sie sind.",
+        "data": {
+          "username": "Benutzername",
+          "password": "Passwort"
         }
       }
     },
@@ -458,7 +484,9 @@
       "cannot_connect": "Das Gerät hat nicht rechtzeitig geantwortet.",
       "not_openwrt_router": "Das Gerät antwortet nicht wie ein OpenWrt-Router (kein ubus über HTTP).",
       "discovery_address_not_supported": "Die Erkennung behandelt nur private IPv4-Adressen.",
-      "discovery_off": "Die automatische Suche nach neuen Routern ist ausgeschaltet."
+      "discovery_off": "Die automatische Suche nach neuen Routern ist ausgeschaltet.",
+      "reconfigure_successful": "Die Anmeldung wurde geprüft und gespeichert.",
+      "switch_reconfigure_not_supported": "Die Verbindung eines Switches änderst du in seinen Optionen („Verbindung ändern“)."
     },
     "create_entry": {
       "router_added": "Der Router ist hinzugefügt. Nach etwa einer Minute sind die ersten Werte da. Den Überblick über alle Router findest du links in der Seitenleiste unter „Netzwerk“."
@@ -1033,6 +1061,9 @@
     "action_failed": {
       "message": "{router} hat die Aktion nicht bestätigt ({reason}). Sie wurde möglicherweise nicht ausgeführt; Details stehen im Protokoll."
     },
+    "radio_off": {
+      "message": "„{network}“ bleibt aus: Der Funk ({band}) ist an {router} ausgeschaltet. Schalte ihn auf der Weboberfläche des Routers unter „Netzwerk“, „WLAN“ ein. Damit senden auch die anderen eingeschalteten Netze dieses Funkmoduls."
+    },
     "link_off_blocked": {
       "message": "„{network}“ bleibt an: Es verbindet Router miteinander, ohne es könnte {router} oder ein anderer Router unerreichbar werden. Ein Administrator kann es in den Optionen von {router} erlauben („Mesh und Uplink dürfen ausgeschaltet werden“)."
     },
@@ -1272,6 +1303,11 @@
     "switch_port_map": {
       "options": {
         "unknown": "unbekannt"
+      }
+    },
+    "settings_from": {
+      "options": {
+        "defaults": "Vorgaben (nichts übernehmen)"
       }
     }
   },

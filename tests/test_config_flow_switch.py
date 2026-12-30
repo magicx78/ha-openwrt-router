@@ -506,17 +506,24 @@ async def test_community_never_in_logs_or_errors(caplog) -> None:
     assert shown[4]["errors"] == {"base": "snmp_no_answer"}
 
 
-# --- no reconfigure; re-auth of a switch -------------------------------------------------
+# --- reconfigure and re-auth of a switch -------------------------------------------------
 
 
-def test_flow_has_no_reconfigure_step() -> None:
-    """Home Assistant offers "Reconfigure" on every entry of a domain whose
-    flow class has this step (routers included), so it must not exist."""
-    assert not hasattr(OpenWrtConfigFlow, "async_step_reconfigure")
+async def test_reconfigure_of_a_switch_points_to_its_options() -> None:
+    """Home Assistant offers "Reconfigure" on every entry of the domain; for a
+    switch it changes nothing and says where the connection is changed."""
+    entry = _switch_entry()
+    flow = _flow([entry], source="reconfigure", entry_id=entry.entry_id)
+    flow.hass.config_entries.async_get_known_entry = MagicMock(return_value=entry)
+    with patch.object(flow, "_validate_input", side_effect=AssertionError):
+        result = await flow.async_step_reconfigure()
+    assert (result["type"], result["reason"]) == (
+        "abort",
+        "switch_reconfigure_not_supported",
+    )
     for name in ("strings.json", "translations/en.json", "translations/de.json"):
         texts = json.loads((COMPONENT / name).read_text("utf-8"))["config"]
-        assert "reconfigure" not in texts["step"]
-        assert not {"reconfigure_successful", "reconfigure_router_not_supported"} & set(
+        assert {"reconfigure_successful", "switch_reconfigure_not_supported"} <= set(
             texts["abort"]
         )
 
