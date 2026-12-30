@@ -4,7 +4,7 @@ Imported only by ``llm_setup`` after its capability gate passed, so this is
 the one module that may use ``llm.ToolResult``, ``llm.ToolAnnotations``,
 ``llm.API.requires_admin`` and probatio. One API for the whole fleet (id
 ``openwrt_router``), admins only (``requires_admin=True``; every tool checks
-the user once more in ``llm_tools.async_run_tool``). Seven read-only tools;
+the user once more in ``llm_tools.async_run_tool``). Read-only tools;
 their probatio schemas only describe the parameters for the client, the real
 check is ``llm_tools.validate_args``. Nothing here calls a router.
 
@@ -23,7 +23,7 @@ import probatio
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import llm
 
-from . import llm_actions, llm_tools
+from . import llm_actions, llm_log, llm_tools
 from .const import DOMAIN, LLM_API_ID, LLM_CONTROL_API_ID
 
 _LOGGER = logging.getLogger(__name__)
@@ -142,7 +142,11 @@ class OpenWrtLlmApi(llm.API):
             name=CONTROL_API_NAME if control else API_NAME,
             requires_admin=True,
         )
-        table = llm_actions.CONTROL_TOOLS if control else llm_tools.TOOLS
+        table: dict[str, llm_tools.ToolSpec] = (
+            {**llm_actions.CONTROL_TOOLS, **llm_log.CODE_TOOLS}
+            if control
+            else {**llm_tools.TOOLS, **llm_log.TEXT_TOOLS}
+        )
         self._prompt = CONTROL_API_PROMPT if control else API_PROMPT
         self._tools = tuple(
             OpenWrtLlmTool(spec, audit, table) for spec in table.values()

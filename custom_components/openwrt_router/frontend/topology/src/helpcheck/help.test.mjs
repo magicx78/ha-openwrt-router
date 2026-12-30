@@ -29,7 +29,7 @@ const text = el => renderToStaticMarkup(el).replace(/<[^>]+>/g, ' ').replace(/\s
 const causes = () => [...readFileSync(join(here, 'helpModel.ts'), 'utf8').matchAll(/^ {4}case '([a-z_]+)':/gm)].map(m => m[1]);
 
 test('every cause is one sentence with something to do; only "ok" is green', () => {
-  assert.equal(causes().length, 18);
+  assert.equal(causes().length, 19);
   for (const cause of causes()) {
     const answer = M.helpAnswer({ cause, names: ['Flur'] });
     assert.ok(answer.title.endsWith('.'), cause);
@@ -55,6 +55,11 @@ test('steps say what is not known', () => {
   const view = s => { const v = M.stepView(s); return `${v.tone} ${v.label}: ${v.text}`; };
   assert.equal(view({ id: 'device', state: 'unknown', place: 'unknown', online: null }), 'unknown Dieses Gerät: nicht erkannt');
   assert.equal(view({ id: 'device', state: 'warn', place: 'wifi', router: 'Flur', weak: true, online: true }), 'warn Dieses Gerät: im WLAN von „Flur“, schlechter Empfang');
+  // An old place is no current one: the router's poll failed since.
+  assert.equal(view({ id: 'device', state: 'unknown', place: 'wifi', router: 'Flur', stale: true, last_signal: -80, weak: false, online: null }),
+    'unknown Dieses Gerät: zuletzt im WLAN von „Flur“, Empfang nicht neu gemessen');
+  assert.equal(view({ id: 'device', state: 'ok', place: 'wifi', router: null, stale: true, online: true }),
+    'ok Dieses Gerät: zuletzt im WLAN, Empfang nicht neu gemessen, kommt ins Internet');
   assert.equal(view({ id: 'wifi', state: 'unknown' }), 'unknown WLAN: nicht prüfbar');
   assert.equal(view({ id: 'internet', state: 'unknown', value: 'unclear' }), 'unknown Internet: nicht prüfbar');
   assert.equal(view({ id: 'router', state: 'warn', down: ['Bad'], total: 3 }), 'warn Router: keine Antwort von „Bad“');

@@ -97,7 +97,7 @@ Ein Knopf, der etwas tut, sagt in denselben Worten, wie weit er ist. Die Worte s
   Enterprise-Module mit eigenem Abruf (Konfiguration, WLAN, Selbstheilung, Zeitreise, Traffic, Diagnose, Sicherheit) und
   Prüfungen, die als POST laufen („Mein Internet geht nicht“).
 
-Angeschlossen: „Aufwecken“ und das Notfallblatt. Der Hook selbst hat noch keinen Test im Browser (zweiter Tipp, Zeitgeber). Alle anderen Karten haben noch ihr eigenes `busy` und kommen Karte für Karte
+Angeschlossen: „Aufwecken“, das Notfallblatt und die Aufzeichnung im [Protokoll](log.md). Der Hook selbst hat noch keinen Test im Browser (zweiter Tipp, Zeitgeber). Alle anderen Karten haben noch ihr eigenes `busy` und kommen Karte für Karte
 dazu, am besten dann, wenn eine Karte ohnehin angefasst wird.
 
 ## Messen

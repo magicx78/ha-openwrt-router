@@ -114,7 +114,7 @@ test('the tab hangs under Enterprise at order 60, after Traffic Analytics', () =
   const tabs = M.getEnterpriseTabs();
   const ids = tabs.map(t => t.id);
   const tm = tabs.find(t => t.id === 'timemachine');
-  assert.equal(tm.title, 'Zeitreise');
+  assert.equal(tm.title, 'Protokoll');
   assert.equal(tm.order, 60);
   assert.ok(ids.indexOf('traffic') < ids.indexOf('timemachine'));
 });

@@ -6,6 +6,13 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Added
 
+- **Gemeinsames Protokoll** ([docs/log.md](docs/log.md)): eine Seite für Router-Meldungen, Änderungen, Internet-Ausfälle und
+  Störungen, mit Suche, Filter und CSV. In „Experte“ heißt der Tab „Zeitreise“ jetzt „Protokoll“, die Zeitreise ist darin ein
+  Bereich. In „Einfach“ gibt es dazu „Was ist passiert?“ in Alltagssprache. Nur für Administratoren.
+- **Router-Meldungen aufheben** (ab Werk aus): Home Assistant behält sie auch nach einem Neustart des Routers, Warnungen 90 Tage,
+  höchstens 50 MB, ohne Passwörter, Adressen und Namen deiner Geräte. Wann Geräte kommen und gehen, nur mit eigenem Schalter.
+- **Eine KI darf im Protokoll lesen**, wenn du es dort erlaubst (ab Werk aus): zwei neue Werkzeuge des
+  [LLM-Konnektors](docs/llm-connector.md), `log_summary` und `log_search`.
 - **Ansicht „Experte“: Listen sortieren.** „Clients“ und „Geräte“ lassen sich nach Name, Signal, Status und mehr ordnen, der Pfeil
   daneben dreht die Reihenfolge um. In „Stabilität“ genügt ein Klick auf die Spalte ([docs/panel-views.md](docs/panel-views.md)).
 - **Clients, Geräte und Alarme als CSV speichern**, so wie sie gerade gefiltert und sortiert sind. Die Datei entsteht im Browser,
@@ -26,6 +33,28 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Changed
 
+- **Zustandsmeldungen sagen nur noch, was gemessen ist** ([docs/status-claims.md](docs/status-claims.md)). Vier Dinge sind
+  jetzt getrennt: ob ein Router antwortet, ob sein Anschluss verbunden ist, ob das Internet antwortet, und wie alt die Angabe
+  ist.
+  - Antwortet der Hauptrouter Home Assistant nicht, steht nicht mehr „Kein Internet“ da. Sieht ein anderer Router das
+    Internet, heißt es „Internet läuft“. Sonst prüft Home Assistant einmal selbst, ohne einen Router zu fragen. Gibt es keine
+    aktuelle Prüfung, steht da „Ungeprüft“. Das gilt für „Einfach“, „Experte“, die Dashboard-Karten, das Internet-Protokoll
+    und die Netz-Ampel.
+  - Geräte an einem Router ohne Antwort heißen „zuletzt gesehen“ statt „verbunden“ und werden getrennt gezählt. Ihr letzter
+    Empfang löst keinen Hinweis mehr aus. Last, Speicher und Durchsatz dieses Routers gelten als unbekannt.
+  - „Router überlastet“ wegen vieler Geräte heißt jetzt „Viele Geräte … (kein Nachweis für Last)“ und ist ein Hinweis.
+  - Die Warnung zur Auslastung des Internetanschlusses rechnet mit der Geschwindigkeit der WAN-Buchse statt mit festen
+    900 Mbit/s. Ist sie unbekannt, gibt es keine Warnung.
+  - Die Kennungen der Meldungen (`gw-wan-offline`, `gw-ping-null`, `gw-wan-traffic-high`, `ap-overloaded-…`) sind gleich
+    geblieben.
+- **Neue Geräte: eine Vermutung ist keine Entwarnung** ([docs/new-devices.md](docs/new-devices.md)). Passt nur der Name zu einem
+  bekannten Gerät, steht da „Möglicherweise ein bekanntes Gerät: bitte prüfen“ statt „Kein fremdes Gerät“. Der Knopf heißt
+  „Sperren“ nur, wenn wirklich gesperrt werden kann, sonst „Nur vermerken“. „Internet gesperrt, vom Router bestätigt“ steht erst
+  nach der Rückmeldung des Routers da.
+- **„Mein Internet geht nicht“ rät nie zum Stromziehen, während ein Router ein Update installiert**
+  ([docs/internet-help.md](docs/internet-help.md)). Dann heißt es: warten, Strom dran lassen. Auch sonst steht der Rat nur noch
+  mit dem Zusatz da, dass gerade kein Update laufen darf. Stammt der Ort des Geräts von vor einer fehlgeschlagenen Abfrage,
+  heißt es „zuletzt im WLAN von …, Empfang nicht neu gemessen“.
 - **Fehlermeldungen im Panel in Alltagssprache.** Lädt das Panel nicht, stand dort bisher „Topology load failed: HTTP 500“. Jetzt
   steht da, was los ist und was zu tun ist; die technische Angabe lässt sich darunter aufklappen. Der Hinweis „nicht aktuell“
   lässt sich schließen. „Diagnose“, „Stabilität“, „Adressen im Netz“, „WLAN-Passwort“ und „Router ersetzen“ nennen bei einem
@@ -40,12 +69,10 @@ All notable changes to the OpenWrt Router integration will be documented in this
   hinter „Filter“, mit der Zahl der aktiven Filter. Die Suche bleibt sichtbar.
 - **Kleinste Schrift im Panel ist jetzt 11 px** (bisher zum Teil 8 bis 10), in den Listen am Handy 12. Ausgenommen sind Zeichnungen und die Linien der Karte. Fachbegriffe, die Einträge von
   „Top Talker“ und Ankreuzfelder sind leichter zu treffen.
-
 - **Das Panel wartet beim Laden nicht mehr endlos.** Kommt beim Laden des Panels oder der meisten Karten 90 Sekunden lang
   keine Antwort, steht da „Home Assistant braucht zu lange für die Antwort“. Die Tabs unter „Experte“ mit eigenem Abruf
   folgen noch. „Aufwecken“ und das Notfallblatt sagen in denselben Worten, wie weit sie sind, und nach 8 Sekunden, dass es
-  länger dauert
-  ([docs/panel-look.md](docs/panel-look.md), „Zustand einer Aktion“).
+  länger dauert ([docs/panel-look.md](docs/panel-look.md), „Zustand einer Aktion“).
 
 ### Fixed
 

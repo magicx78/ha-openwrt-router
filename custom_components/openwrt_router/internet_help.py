@@ -47,6 +47,7 @@ from .const import (
     RADIO_KEY_SSID,
     is_switch_entry,
 )
+from .firmware_engine import updating_routers
 from .internet_log_engine import async_get_internet_log
 from .pause_engine import async_get_pause_controller
 from .pause_model import PauseState
@@ -103,6 +104,8 @@ class House:
     router_online: bool | None = None
     dns_ok: bool | None = None
     outage: Mapping[str, Any] | None = None
+    # Routers that install new firmware right now: silent on purpose.
+    updating: tuple[str, ...] = ()
 
     @property
     def internet(self) -> bool | None:
@@ -132,6 +135,12 @@ class Device:
     def weak(self) -> bool:
         """Poor reception."""
         return self.signal is not None and self.signal < WEAK_DBM
+
+
+# Causes that name routers which do not answer.
+_SILENT_ROUTER: Final = ("main_down", "all_routers_down", "router_down", "main_silent")
+# Causes whose advice is to restart the modem and then the main router.
+_RESTART_ADVICE: Final = ("line_down", "provider", "no_answer", "unclear")
 
 
 def _names(routers: Iterable[RouterFact]) -> list[str]:
@@ -231,7 +240,7 @@ def _internet_step(house: House, code: str) -> dict[str, Any]:
             value = "router_only" if house.ha_test_works else "ok"
         elif house.ha_ms > SLOW_MS:
             state, value = WARN, "slow"
-    elif code in ("main_down", "all_routers_down"):
+    elif code in ("main_down", "all_routers_down", "update_running"):
         # Behind a silent router nobody can look.
         state, value = UNKNOWN, "hidden"
     else:
@@ -247,6 +256,18 @@ def conclude(house: House, device: Device) -> dict[str, Any]:
         code, names = _with_internet(house, device)
     else:
         code, names = _without_internet(house)
+    if code in _SILENT_ROUTER:
+        # A router that installs firmware must not lose power: that comes
+        # before any advice to restart it.
+        busy = [name for name in names if name in house.updating]
+        if busy:
+            code, names = "update_running", busy
+    elif code in _RESTART_ADVICE:
+        # These causes advise to restart the main router. One that still
+        # answers while it writes its firmware must not lose power either.
+        busy = [r.name for r in house.routers if r.main and r.name in house.updating]
+        if busy:
+            code, names = "update_running", busy
     wifi = {True: OK, False: WARN, None: UNKNOWN}[house.wifi_on]
     return {
         "cause": code,
@@ -417,6 +438,11 @@ async def _collect(hass: HomeAssistant) -> House:
         router_online=router_online,
         dns_ok=dns_ok,
         outage=_outage(hass, time.time()),
+        updating=tuple(
+            str(r.entry.title)
+            for r in routers
+            if r.entry.entry_id in updating_routers(hass)
+        ),
     )
 
 

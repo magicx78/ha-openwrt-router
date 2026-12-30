@@ -1834,6 +1834,12 @@ async def async_forget_client(
     engine.emit("time_machine.client_forgotten", data={"deleted": deleted})
     engine.store.schedule(0)
     await engine.store.async_remove_copies()
+    if mac is not None:
+        # The log page has its own pseudonyms, so only a MAC reaches them.
+        from .router_log_engine import async_get_router_log
+
+        if (router_log := async_get_router_log(hass)) is not None:
+            await router_log.async_forget_device(mac)
     return {"deleted": deleted, "not_deleted_in": list(NOT_FORGOTTEN_IN)}
 
 

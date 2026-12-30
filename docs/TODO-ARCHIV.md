@@ -31,6 +31,24 @@ Geprüft mit nachgestellten Routern, nicht an der echten Anlage.
 - [x] Netz-Ampel: ohne gemessenes Internet keine Farbe (Entscheidung des Nutzers, `docs/plans/2026-12-30-netz-ampel-gruen.md`).
 - **Geplant:** Bindung der Modulschlüssel, steht in TODO.md.
 
+### Zustandsmeldungen (2026-12-30, docs/status-claims.md)
+
+Alles mit nachgestellten Routern geprüft, nichts an der echten Anlage.
+
+- [x] Router-Abfrage, WAN-Zustand und Internet-Prüfung getrennt: ein stummer Hauptrouter ist kein „Kein Internet“
+  (`status.test.mjs`, `tests/test_status_truth.py`). Vorher scheiterten 11 von 13 neuen Tests.
+- [x] Home Assistant prüft das Internet selbst, wenn die Abfrage eines Hauptrouters scheitert; kein zusätzlicher Router-Aufruf,
+  gemessen mit vier nachgestellten Routern (`tests/test_internet_log_engine.py`, `tests/test_status_truth.py`).
+- [x] Alte Geräte heißen „zuletzt gesehen“, zählen getrennt und lösen keine Hinweise aus; letzter Empfang ist kein aktueller Wert.
+- [x] Viele Geräte sind ein Hinweis, keine Überlastung; Auslastung gegen die Geschwindigkeit der WAN-Buchse statt 900 Mbit/s.
+  Kennungen der Meldungen unverändert.
+- [x] Neue Geräte: Vermutung ist keine Entwarnung, „Sperren“ nur mit Sperre, Bestätigung des Routers im Text
+  (`newcomers.test.mjs`, `tests/test_new_devices.py`).
+- [x] „Mein Internet geht nicht“ rät nicht zum Stromziehen, während ein Router seine Firmware schreibt
+  (`tests/test_internet_help.py`).
+- [x] Rechte jeder Route als normaler Benutzer festgehalten: 98 schreibende Aufrufe, 4 begründete Ausnahmen, 86 lesende
+  (`tests/test_view_rights_contract.py`).
+
 ### Bedienung für Laien und Fachleute (ab 2026-12-30, docs/plans/enterprise-product-audit.md, Abschnitt 9)
 
 - [x] Plan: Bestandsaufnahme aller Funktionen und Durchsicht beider Ansichten, 33 Befunde, 14 Schritte.
@@ -54,6 +72,15 @@ Geprüft mit nachgestellten Routern, nicht an der echten Anlage.
 - [x] Schritt 6, erster Teil: gemeinsame Worte für den Zustand einer Aktion (`brand/actionState.ts`, `useActionState`,
   `ActionNote`), Zeitgrenze von 90 Sekunden für lesende Anfragen über `apiRequest` (`api.withReadLimit`). Angeschlossen: „Aufwecken“ und das
   Notfallblatt. Geprüft mit Tests, nicht im Browser an einer echten Anlage.
+- [x] Schritt 13: Abschlussbericht mit Nachmessung ([plans/enterprise-product-audit-abschluss.md](plans/enterprise-product-audit-abschluss.md)).
+
+### Gemeinsames Protokoll (2026-12-30, docs/log.md, docs/plans/2026-12-30-protokoll.md)
+
+- [x] Router-Meldungen einordnen, bereinigen, zusammenfassen und in Tagesdateien aufheben, ab Werk aus.
+- [x] Seite „Protokoll“ mit Suche und Filter, „Was ist passiert?“ in „Einfach“, deutsch und englisch.
+- [x] Werkzeuge `log_summary` und `log_search` für den LLM-Konnektor, eigener Schalter.
+- [x] UDP 5514 als Lückenfüller, auch ohne Security Center.
+- Geprüft mit Tests, im Browser und im Test-Home-Assistant mit zwei nachgestellten Routern, nicht an echten Routern.
 
 ### Einrichtung von ap8 über „Entdeckt“ (2026-12-30, docs/plans/2026-12-30-ap8-einrichtung-befunde.md)
 

@@ -95,7 +95,12 @@ export interface Gateway {
   cpuHistoryBackend?: CpuHistoryPoint[]; // 1h history from backend (preferred)
   events?: RouterEvent[]; // recent status-change events (newest first)
   ssids?: SsidInfo[];   // WiFi networks at gateway
+  /** Current test from Home Assistant: number = answer, null = no answer, absent = not measured now. */
   pingMs?: number | null;
+  /** The router's last poll failed: every reading from it is old and left out of the current values. */
+  stale?: boolean;
+  /** Last answer time before the poll failed; shown as "zuletzt", never as current. */
+  lastPingMs?: number;
   ddnsServices?: DdnsService[];
   wanTraffic?: WanTraffic;
   portStats?: PortStat[];
@@ -201,7 +206,10 @@ export interface AccessPoint {
   ip: string;
   uplinkType: UplinkType;
   uplinkTo: string; // gateway id or parent AP id
+  /** Devices the router confirms in its current poll. */
   clientCount: number;
+  /** Devices from its last answer while it does not answer now; absent = none. */
+  lastSeenCount?: number;
   backhaulSignal: number; // dBm — falls back to -60 sentinel when no real measurement
   /** True when backhaulSignal is a real RSSI from the backend (wifi_uplink edges).
    *  False for mesh_member subnet-fallback edges where -60 is just a placeholder. */

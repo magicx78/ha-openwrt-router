@@ -28,6 +28,7 @@ import type { NewApi } from '../newcomers/newApi';
 import type { NewFocus } from '../newcomers/newModel';
 import type { WhatIfApi } from '../whatif/whatifModel';
 import type { ChangeApi } from '../changes/changeApi';
+import type { LogApi } from '../log/logApi';
 import type { VacationApi } from '../vacation/vacationApi';
 import type { RecordApi } from '../records/recordApi';
 import { RecordProvider } from '../records/RecordForm';
@@ -84,6 +85,8 @@ interface Props {
   whatIf?: WhatIfApi;
   /** Changes with their way back; handed over for administrators only. */
   changes?: ChangeApi;
+  /** The log; administrators only. */
+  log?: LogApi;
   /** Holiday mode; absent in tests. */
   vacation?: VacationApi;
   /** Names and notes of the devices; absent in tests. */
@@ -98,7 +101,7 @@ interface Props {
   language?: string;
 }
 
-export function PanelRoot({ data, intel, guest, pause, layout, internetLog, weekly, openings, firewall, security, vpn, wifiPass, dhcp, replace, firmware, usage, heal, tune, records, backups, links, choice, trouble, placement, help, night, sheet, newDevices, newFocus = null, whatIf, changes, vacation, isAdmin, start, language }: Props) {
+export function PanelRoot({ data, intel, guest, pause, layout, internetLog, weekly, openings, firewall, security, vpn, wifiPass, dhcp, replace, firmware, usage, heal, tune, records, backups, links, choice, trouble, placement, help, night, sheet, newDevices, newFocus = null, whatIf, changes, log, vacation, isAdmin, start, language }: Props) {
   const [view, setView] = useState<ViewMode>(() => newFocus ? 'simple' : start?.view ?? initialViewMode(isAdmin));
   const [startTab, setStartTab] = useState<SidebarTab>(start?.tab ?? 'topology');
   const [section, setSection] = useState<ExpertSection | undefined>();
@@ -135,7 +138,7 @@ export function PanelRoot({ data, intel, guest, pause, layout, internetLog, week
       {asking ? (
         <FirstChoice onChoose={onViewChange} />
       ) : view === 'simple' ? (
-        <SimpleView data={data} guest={guest} pause={pause} internetLog={internetLog} weekly={weekly} vpn={vpn} openings={openings} firewall={firewall} security={security} wifiPass={wifiPass} dhcp={dhcp} replace={replace} firmware={firmware} usage={usage} heal={heal} tune={tune} backups={backups} links={links} choice={choice} trouble={trouble} placement={placement} help={help} night={night} sheet={sheet} newDevices={newDevices} newFocus={newFocus} whatIf={whatIf} changes={changes} vacation={vacation} onViewChange={onViewChange} onOpenExpert={openExpert} />
+        <SimpleView data={data} guest={guest} pause={pause} internetLog={internetLog} weekly={weekly} vpn={vpn} openings={openings} firewall={firewall} security={security} wifiPass={wifiPass} dhcp={dhcp} replace={replace} firmware={firmware} usage={usage} heal={heal} tune={tune} backups={backups} links={links} choice={choice} trouble={trouble} placement={placement} help={help} night={night} sheet={sheet} newDevices={newDevices} newFocus={newFocus} whatIf={whatIf} changes={changes} log={log} vacation={vacation} onViewChange={onViewChange} onOpenExpert={openExpert} />
       ) : (
         <TopologyView data={data} intel={intel} pause={pause} layout={layout} internetLog={internetLog} initialTab={startTab} initialSection={section} jumped={jumped} onViewChange={onViewChange} />
       )}

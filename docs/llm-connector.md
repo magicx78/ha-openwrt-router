@@ -2,7 +2,7 @@
 
 Mit dem LLM-Konnektor kann ein Sprachmodell (LLM) Fragen zu deinem Netz beantworten, zum
 Beispiel „Welcher Router hat gerade die meisten Clients?“ oder „Wo hängt das Gerät mit der
-IP 192.0.2.40?“. Das Modell bekommt dafür sieben Werkzeuge. Sie **lesen nur**, was die
+IP 192.0.2.40?“. Das Modell bekommt dafür neun Werkzeuge. Sie **lesen nur**, was die
 Integration ohnehin schon weiß. Sie fragen nie selbst einen Router ab und ändern nichts.
 
 Wer möchte, dass die KI auch handelt, schaltet zusätzlich die [Aktionen](#aktionen) ein. Sie haben eine eigene
@@ -73,7 +73,7 @@ Protocol Server um, eins von beiden:
 - „Nur-Lese-Zugriff“ **ein**.
 
 Die Adresse `/api/mcp/openwrt_router` ist davon nicht betroffen: Sie liefert immer nur die
-sieben lesenden Werkzeuge. Solange ein Eintrag alle Schnittstellen ohne Nur-Lese-Zugriff
+neun lesenden Werkzeuge. Solange ein Eintrag alle Schnittstellen ohne Nur-Lese-Zugriff
 bereitstellt (oder OpenWrt Router neben einer anderen Schnittstelle), zeigt Home Assistant unter
 **Einstellungen → Reparaturen** den Hinweis „LLM-Werkzeuge neben schaltenden Werkzeugen“. Fehlt
 in einem Eintrag die Angabe zum Nur-Lese-Zugriff, gilt er als aus. Der Hinweis wird neu geprüft,
@@ -138,7 +138,7 @@ Screenshot-App. Die eigene Seite des Panels öffnen sie nicht. Dafür gibt es di
 [OpenWrt Netzwerk-Panel](dashboard-cards.md#das-ganze-panel-als-karte): Sie zeigt das Panel in einem normalen Dashboard, je
 Ansicht einen Reiter. Ein Bild zeigt Geräte-Namen, IP- und MAC-Adressen im Klartext und geht an den Anbieter der KI.
 
-## Die sieben lesenden Werkzeuge
+## Die neun lesenden Werkzeuge
 
 | Werkzeug | Was es liefert |
 |---|---|
@@ -149,6 +149,8 @@ Ansicht einen Reiter. Ein Bild zeigt Geräte-Namen, IP- und MAC-Adressen im Klar
 | `radio_plan` | Funkplan: je Funkmodul Band, Kanal, Breite, Sendeleistung und Clients, dazu gefundene Konflikte (gleicher Kanal, Überlappung, unübliche 2,4-GHz-Kanäle, DFS); zwei Funkmodule, die eine bewiesene Mesh-Verbindung auf einen Kanal zwingt, sind wie im Panel kein Konflikt |
 | `incidents` | Offene Vorfälle aus Netzwerk-Intelligenz, Security Center und Netzwerkdiagnose, nach Quelle und Mindestschwere filterbar; höchstens 20 |
 | `self_healing_status` | Stand von Self-Healing: Freigabe-Stand, Modus je Router, Sperren, Pause der Flotte und Zahl der Einträge (ohne Eskalation) |
+| `log_summary` | [Protokoll](log.md): Anzahl der Meldungen je Router, Stufe und Code, verlorene Zeilen; braucht den eigenen Schalter „KI darf mitlesen“ auf der Protokoll-Seite |
+| `log_search` | Einträge des Protokolls nach Zeit, Router, Art, Mindestschwere und Wort; höchstens 50, weiter mit `cursor`. Wortlaut nur hier an der lesenden Adresse, an der Adresse mit Aktionen nur Codes |
 
 Jede Antwort hat denselben Rahmen:
 
@@ -172,6 +174,7 @@ und setzt `truncated`. Fehler kommen nur als feste Codes, nie mit Text aus dem N
 | `unknown_router` | Kein geladener Router mit dieser Kennung oder diesem Namen. Das letzte Wort des Namens genügt (`ap3` für „Büro-AP3“), wenn es nur ein Router hat |
 | `unknown_tool` | Kein Werkzeug mit diesem Namen |
 | `core_not_ready` | Der Kern der Integration läuft (noch) nicht |
+| `switched_off` | „KI darf mitlesen“ ist auf der Protokoll-Seite aus |
 | `not_authorized` | Kein aktiver Administrator (auch Systembenutzer werden abgelehnt) |
 | `rate_limited` | Mehr als 30 Aufrufe in der letzten Minute für diesen Benutzer |
 | `output_too_large` | Die Antwort passt auch gekürzt nicht in 6 KB |

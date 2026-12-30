@@ -218,6 +218,10 @@ BUNDLE_VERSIONS = {
     "8a395c85be92f8574a255f81d3ccb5e1174949f1df1a135e08e118f9ffdfb3dd": "20261230-phone-2",
     # one vocabulary for running actions, reads give up after 90 s
     "be856fa03f7d6a891a320a64282b766d592053c2dc16a56fcb0659f124352535": "20261230-action-1",
+    # Protokoll: Meldungen, Zeitreise, Was ist passiert?
+    "169a6a6a9461b8bd104e94bb9758115c5a540337afab2eb99d967ad876de89cb": "20261230-log-1",
+    # status messages say only what is measured (docs/status-claims.md)
+    "9fb4082e0d38e0062e0f11cecc10559c2c3058498059ea7c3e82f17020491feb": "20261230-status-5",
 }
 
 CDN_HOSTS = (

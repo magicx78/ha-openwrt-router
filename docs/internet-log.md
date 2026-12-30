@@ -19,6 +19,10 @@ Es gibt **keine zusätzliche Abfrage**. Jede Router-Abfrage öffnet seit jeher e
 Home Assistant ins Internet (TCP zu 8.8.8.8, Port 53), daraus stammt auch der Wert „Ping“. Das
 Protokoll merkt sich das Ergebnis. Eine Antwort genügt als Beweis, egal bei welchem Router.
 
+Eine Ausnahme: Scheitert die Abfrage eines Hauptrouters, hat sie auch das Internet nicht geprüft. Dann macht Home
+Assistant dieselbe Prüfung einmal selbst, ohne einen Router zu fragen. So steht ein stummer Hauptrouter nicht als
+„kein Internet“ da, solange das niemand gemessen hat. Das Ergebnis gilt 330 Sekunden.
+
 | Zustand | Wann | Zählt als |
 |---|---|---|
 | Internet lief | Antwort erhalten | verfügbar |

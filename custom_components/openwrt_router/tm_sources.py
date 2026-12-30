@@ -162,6 +162,7 @@ GROUP_SECURITY: Final = "security"
 GROUP_ADMINISTRATION: Final = "administration"
 GROUP_CLIENTS: Final = "clients"
 GROUP_TIME_MACHINE: Final = "time_machine"
+GROUP_LOG: Final = "log"  # only on the log page (log_query)
 
 # kind -> group (plan §5.2 plus the catch-all kinds of Phase A). Kinds that
 # Phase A never produces are listed so the filter accepts them already.
@@ -217,6 +218,11 @@ KIND_GROUP: Final[Mapping[str, str]] = {
     "clock_shift": GROUP_TIME_MACHINE,
     "client_flapping": GROUP_CLIENTS,
     "tm_cleared": GROUP_TIME_MACHINE,  # the history was cleared (action)
+    # the log page (docs/log.md); never in an answer of the timeline
+    "router_message": GROUP_LOG,
+    "own_message": GROUP_LOG,
+    "change": GROUP_LOG,
+    "internet_outage": GROUP_LOG,
 }
 KINDS: Final = tuple(KIND_GROUP)
 # What a non-admin sees while the panel is open to all users (F4):
@@ -822,6 +828,10 @@ JUMP_TARGETS: Final[Mapping[tuple[str, str | None], str | None]] = {
     ("security_center", "drift"): TAB_SECURITY,
     ("security_center", "timeline"): TAB_SECURITY,
     ("time_machine", "mark"): TAB_TIME_MACHINE,
+    # Only on the log page (log_query), which has its own ways.
+    ("router_log", "row"): None,
+    ("changes", "change"): None,
+    ("internet_log", "outage"): None,
 }
 # What the object id of a target names (None: the tab itself).
 _OBJECT: Final[Mapping[tuple[str, str | None], str | None]] = {

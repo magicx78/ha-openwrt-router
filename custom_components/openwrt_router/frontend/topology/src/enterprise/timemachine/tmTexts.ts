@@ -439,6 +439,7 @@ export const GROUP_TEXT: Record<string, string> = {
   'administration': 'Verwaltung',
   'clients': 'Clients',
   'time_machine': 'Zeitreise',
+  'log': 'Protokoll',
 };
 
 export const SEVERITY_TEXT: Record<string, string> = {
@@ -621,7 +622,7 @@ export const JUMP_TAB_TEXT: Record<string, string> = {
   'diagnostics': 'Netzwerkdiagnose',
   'wifi': 'WiFi Intelligence',
   'traffic': 'Traffic Analytics',
-  'timemachine': 'Zeitreise',
+  'timemachine': 'Protokoll',
 };
 
 /**
@@ -639,6 +640,9 @@ export const JUMP_REF_TAB: Record<string, string> = {
   'security_center.drift': 'security',
   'security_center.timeline': 'security',
   'time_machine.mark': 'timemachine',
+  'router_log.row': 'none',
+  'changes.change': 'none',
+  'internet_log.outage': 'none',
 };
 
 /** `kind` of a `core_audit.event` mark -> tab id or `none` (tm_sources.KIND_TABS, KIND_NO_TAB). */

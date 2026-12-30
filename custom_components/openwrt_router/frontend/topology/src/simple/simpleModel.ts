@@ -9,7 +9,7 @@
 
 import { recordText } from '../records/recordModel';
 import type { Client, TopologyData } from '../types';
-import type { Alert, Problems } from '../useAlerts';
+import { GATEWAY_UNCHECKED, WAN_FLOW_MIN_BPS, internetAnswers, type Alert, type Problems } from '../useAlerts';
 import { signalQuality } from '../layout';
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'unknown';
@@ -25,10 +25,18 @@ export function internetInfo(data: TopologyData): InternetInfo {
   if (data.noRouters) {
     return { tone: 'unknown', label: 'Unbekannt', detail: 'Gerade antwortet kein Router.' };
   }
+  const answered = internetAnswers(gw);
   if (gw.status === 'offline') {
-    return { tone: 'unknown', label: 'Unbekannt', detail: 'Home Assistant erreicht den Hauptrouter nicht.' };
+    // The poll failed: that says nothing about the line. Only a test of this
+    // very moment (measured in Home Assistant, api.ts drops old ones) counts.
+    if (answered) {
+      return { tone: 'ok', label: 'Internet läuft', detail: 'Home Assistant bekommt Antwort aus dem Internet, erreicht aber den Hauptrouter gerade nicht.' };
+    }
+    if (gw.pingMs === null) {
+      return { tone: 'warn', label: 'Antwortet nicht', detail: 'Home Assistant erreicht weder den Hauptrouter noch das Internet.' };
+    }
+    return { tone: 'unknown', label: 'Ungeprüft', detail: GATEWAY_UNCHECKED };
   }
-  const answered = gw.pingMs != null && gw.pingMs > 0;
   // An answer from the Internet beats the WAN flag (it can come over another interface).
   if (gw.wanConnected === false && gw.pingMs === undefined) {
     return { tone: 'unknown', label: 'Unbekannt', detail: 'Der Hauptrouter meldet keine Verbindung. Der Test ins Internet läuft noch.' };
@@ -37,13 +45,21 @@ export function internetInfo(data: TopologyData): InternetInfo {
     return { tone: 'bad', label: 'Kein Internet', detail: 'Der Hauptrouter hat keine Verbindung zum Anbieter.' };
   }
   if (gw.pingMs === null) {
-    return { tone: 'warn', label: 'Antwortet nicht', detail: 'Der Test ins Internet blieb ohne Antwort.' };
+    const bps = Math.max(gw.wanTraffic?.downstream_bps ?? 0, gw.wanTraffic?.upstream_bps ?? 0);
+    return bps >= WAN_FLOW_MIN_BPS
+      ? { tone: 'warn', label: 'Test ohne Antwort', detail: 'Der Test ins Internet blieb ohne Antwort, über die Leitung fließen aber Daten.' }
+      : { tone: 'warn', label: 'Antwortet nicht', detail: 'Der Test ins Internet blieb ohne Antwort.' };
   }
   if (gw.pingMs != null && gw.pingMs > PING_SLOW_MS) {
     return { tone: 'warn', label: 'Reagiert langsam', detail: 'Webseiten und Videoanrufe können haken.' };
   }
-  if (answered || gw.wanConnected === true) {
+  if (answered) {
     return { tone: 'ok', label: 'Internet läuft', detail: 'Die Verbindung steht.' };
+  }
+  // The router has a connection to the provider, the test is still to come:
+  // a line is no proof that the Internet answers.
+  if (gw.wanConnected === true) {
+    return { tone: 'unknown', label: 'Wird geprüft', detail: 'Der Hauptrouter meldet eine Verbindung. Der Test ins Internet läuft noch.' };
   }
   return { tone: 'unknown', label: 'Unbekannt', detail: 'Es gibt noch keine Messung.' };
 }
@@ -90,6 +106,32 @@ export const CONNECTION_LABEL: Record<Connection, string> = {
   wlan: 'WLAN', kabel: 'Kabel', unknown: 'Verbindung unbekannt',
 };
 
+/**
+ * What is known about a device right now. `confirmed`: its router names it in
+ * the current poll. `lastSeen`: the router does not answer, the record is its
+ * last word. Whether the device is still there, nobody knows; it is neither
+ * counted as connected nor reported as gone.
+ */
+export type Presence = 'confirmed' | 'lastSeen';
+
+export const presenceOf = (c: Client): Presence => (c.stale ? 'lastSeen' : 'confirmed');
+
+export const PRESENCE_LABEL: Record<Presence, string> = {
+  confirmed: 'verbunden', lastSeen: 'zuletzt gesehen, Router antwortet nicht',
+};
+
+/** `known` false: no router answers, so nobody can count. */
+export function deviceCounts(data: TopologyData): { confirmed: number; lastSeen: number; known: boolean } {
+  const lastSeen = data.clients.filter(c => c.stale).length;
+  return { confirmed: data.clients.length - lastSeen, lastSeen, known: !data.noRouters };
+}
+
+export function devicesLabel(data: TopologyData): string {
+  const n = deviceCounts(data);
+  if (!n.known) return 'Unbekannt';
+  return n.lastSeen > 0 ? `${n.confirmed} verbunden, ${n.lastSeen} zuletzt gesehen` : `${n.confirmed} verbunden`;
+}
+
 /** Reception in three steps; null for cable, old data and when the router sent no value. */
 export function receptionOf(c: Client): Reception | null {
   if (connectionOf(c) !== 'wlan' || c.signalKnown === false || c.stale) return null;
@@ -111,12 +153,19 @@ export function matchesDevice(c: Client, query: string): boolean {
 export function findDevices(clients: readonly Client[], query: string): Client[] {
   return clients
     .filter(c => matchesDevice(c, query))
-    .sort((a, b) => a.name.localeCompare(b.name, 'de', { sensitivity: 'base', numeric: true }));
+    // confirmed devices first, old records stay findable below them
+    .sort((a, b) => Number(!!a.stale) - Number(!!b.stale) || a.name.localeCompare(b.name, 'de', { sensitivity: 'base', numeric: true }));
 }
 
 // ── Routers ──────────────────────────────────────────────────────────────
 
-export interface RouterInfo { id: string; name: string; main: boolean; tone: Tone; label: string; devices: number }
+export interface RouterInfo {
+  id: string; name: string; main: boolean; tone: Tone; label: string;
+  /** Devices confirmed in the current poll. */
+  devices: number;
+  /** Devices from the router's last answer while it does not answer. */
+  lastSeen: number;
+}
 
 export function routerList(data: TopologyData): RouterInfo[] {
   if (data.noRouters) return [];
@@ -126,7 +175,8 @@ export function routerList(data: TopologyData): RouterInfo[] {
     main: i === 0,
     tone: r.status === 'offline' ? 'bad' : r.status === 'warning' ? 'warn' : 'ok',
     label: r.status === 'offline' ? 'antwortet nicht' : r.status === 'warning' ? 'läuft mit Einschränkung' : 'läuft',
-    devices: data.clients.filter(c => c.apId === r.id).length,
+    devices: data.clients.filter(c => c.apId === r.id && !c.stale).length,
+    lastSeen: data.clients.filter(c => c.apId === r.id && c.stale).length,
   }));
 }
 
@@ -154,11 +204,16 @@ interface Kind {
 const KINDS: Record<string, Kind> = {
   gatewayDown: {
     title: () => 'Der Hauptrouter antwortet nicht',
-    advice: 'Prüfe, ob er Strom hat und seine Lampen leuchten. Hilft das nicht: Stecker ziehen, 10 Sekunden warten, wieder einstecken.',
+    advice: 'Ob das Internet geht, ist damit nicht gesagt. Tippe zuerst oben auf „Mein Internet geht nicht“: Das prüft, ohne etwas zu ändern. Läuft gerade ein Router-Update, warte 10 Minuten und trenne den Router nicht vom Strom. Sonst prüfe, ob er Strom hat und seine Lampen leuchten.',
   },
   noAnswer: {
     title: () => 'Das Internet antwortet nicht',
     advice: 'Warte ein paar Minuten. Bleibt es so, starte zuerst das Modem und dann den Hauptrouter neu. Sonst hilft dein Anbieter.',
+  },
+  answerless: {
+    title: () => 'Der Test ins Internet bekommt keine Antwort',
+    advice: 'Über die Leitung fließen aber Daten. Vermutlich ist nur die Testadresse nicht erreichbar. Geht bei dir eine Webseite auf, musst du nichts tun.',
+    waits: true,
   },
   slow: {
     title: () => 'Das Internet reagiert langsam',
@@ -166,7 +221,7 @@ const KINDS: Record<string, Kind> = {
     waits: true,
   },
   busyLine: {
-    title: () => 'Die Internetleitung ist stark ausgelastet',
+    title: () => 'Der Anschluss des Hauptrouters ist fast voll ausgelastet',
     advice: 'Ein Gerät lädt gerade sehr viel. Das ist kein Defekt.',
     waits: true,
   },
@@ -185,8 +240,9 @@ const KINDS: Record<string, Kind> = {
     waits: true,
   },
   crowded: {
-    title: n => (n === 1 ? 'An einem Router hängen sehr viele Geräte' : `An ${n} Routern hängen sehr viele Geräte`),
-    advice: 'Dort kann das WLAN langsamer sein. Näher an einem anderen Router geht es oft schneller.',
+    title: n => (n === 1 ? 'An einem Router hängen viele Geräte' : `An ${n} Routern hängen viele Geräte`),
+    advice: 'Die Anzahl allein ist kein Problem. Ist das WLAN dort langsam, geht es näher an einem anderen Router oft schneller.',
+    waits: true,
   },
   weakLink: {
     title: n => (n === 1 ? 'Ein Router ist nur schwach verbunden' : `${n} Router sind nur schwach verbunden`),
@@ -221,7 +277,8 @@ const RULES: ReadonlyArray<readonly [string, keyof typeof KINDS]> = [
   ['client-signal-poor-', 'reception'],
 ];
 
-export function kindOfAlert(alert: Pick<Alert, 'id'>): string {
+export function kindOfAlert(alert: Pick<Alert, 'id' | 'variant'>): string {
+  if (alert.id === 'gw-ping-null' && alert.variant === 'traffic') return 'answerless';
   return RULES.find(([id]) => alert.id === id || (id.endsWith('-') && alert.id.startsWith(id)))?.[1] ?? 'other';
 }
 

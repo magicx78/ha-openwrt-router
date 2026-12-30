@@ -148,7 +148,7 @@ test('the switch is reachable from both views and from the settings', () => {
 test('Internet: says only what the data says', () => {
   const label = gateway => M.internetInfo(net({ gateway })).label;
   assert.equal(label({}), 'Internet läuft');
-  assert.equal(label({ pingMs: undefined }), 'Internet läuft');
+  assert.equal(label({ pingMs: undefined }), 'Wird geprüft'); // a line is no answer (status.test.mjs)
   assert.equal(label({ pingMs: 250 }), 'Reagiert langsam');
   assert.equal(label({ pingMs: null }), 'Antwortet nicht');
   assert.equal(label({ wanConnected: false, pingMs: null }), 'Kein Internet');
@@ -156,7 +156,7 @@ test('Internet: says only what the data says', () => {
   // before the first ping "Kein Internet" would stand next to "Probleme: Keine"
   assert.equal(label({ wanConnected: false, pingMs: undefined }), 'Unbekannt');
   assert.equal(label({ wanConnected: undefined, pingMs: undefined }), 'Unbekannt');
-  assert.equal(label({ status: 'offline' }), 'Unbekannt');
+  assert.equal(label({ status: 'offline', pingMs: undefined }), 'Ungeprüft');
   assert.equal(M.internetInfo(net({ noRouters: true })).label, 'Unbekannt');
 });
 
@@ -232,7 +232,7 @@ test('jump to "Experte": the tab exists, and it says what the line is called in 
   for (const [topic, target] of Object.entries(M.EXPERT_TARGETS)) {
     if (!target) continue;
     if (target.module) assert.match(cards, new RegExp(`(registerEnterpriseTab\\(\\{\\s*id: |TAB_ID = )'${target.module}'`), topic);
-    if (target.name) assert.ok(new RegExp(`<h2[^>]*>${target.name.replace(/[()]/g, '\\$&')}</h2>`).test(cards), `${topic}: no card is called "${target.name}"`);
+    if (target.name) assert.ok(new RegExp(`<h2[^>]*>${target.name.replace(/[()?]/g, '\\$&')}</h2>`).test(cards), `${topic}: no card is called "${target.name}"`);
   }
   M.registerEnterpriseTab({ id: 'security', title: 'Security Center', order: 1, component: () => 'inhalt' });
   assert.match(renderToStaticMarkup(React.createElement(M.EnterpriseView)), /In „Einfach“ heißt das „Sicherheit“\.[^]*inhalt/);
@@ -309,7 +309,7 @@ test('plain problems add up to the number of the expert view', () => {
     const p = M.collectProblems(data);
     const sum = groups => groups.reduce((n, g) => n + g.count, 0);
     assert.equal(sum(plain(data).filter(g => g.key !== 'reception')), p.total);
-    assert.equal(sum(plain(data).filter(g => g.key === 'reception')), p.hints.length + p.hintClients.length);
+    assert.equal(sum(plain(data).filter(g => g.key === 'reception')), p.hints.filter(a => M.kindOfAlert(a) === 'reception').length + p.hintClients.length);
     const alerts = M.collectAlerts(data).filter(a => a.severity !== 'info');
     for (const a of alerts) assert.notEqual(M.kindOfAlert(a), 'other', `${a.id} has no plain text`);
   }

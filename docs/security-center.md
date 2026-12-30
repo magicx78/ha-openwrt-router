@@ -335,7 +335,7 @@ Ein lokaler UDP-Listener, eine Zeile je Datagramm. Er sendet nichts und ruft kei
 
 | Punkt | Festlegung |
 |---|---|
-| Wann er bindet | **nur**, wenn das Center an ist **und** `log_path` = `syslog`. Sonst gibt es keinen Socket. |
+| Wann er bindet | **nur**, wenn das Center an ist **und** `log_path` = `syslog`. Sonst gibt es keinen Socket. Ausnahme: Hebt das [Protokoll](log.md) Router-Meldungen auf, lauscht es selbst auf Port 5514; das Security Center wertet diese Zeilen nicht aus. |
 | Adresse und Port | `0.0.0.0` (alle IPv4-Adressen) oder eine einzelne Adresse von Home Assistant (`syslog_host`), UDP-Port 5514 (einstellbar 1024 bis 65535). |
 | Absenderliste | Nur Absender, deren Adresse die Verwaltungsadresse eines Routers aus der Router-Registry ist. Ist ein Router mit Hostnamen eingetragen, löst Home Assistant den Namen alle 10 Minuten auf (höchstens 5 s je Name). Ist eine Adresse zwei Routern zugeordnet, gilt sie für keinen. Alles andere wird verworfen und gezählt. Die Router-Zuordnung kommt von der Liste, nie vom HOST-Feld der Zeile. |
 | Zeilenlänge | höchstens 2048 Byte; länger wird abgeschnitten und gezählt. |
