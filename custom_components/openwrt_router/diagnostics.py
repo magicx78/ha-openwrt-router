@@ -655,6 +655,20 @@ async def _async_time_machine_summary(
         return {"loaded": False, "error": True}
 
 
+def _router_log_summary(
+    hass: HomeAssistant, entry: OpenWrtConfigEntry
+) -> dict[str, Any]:
+    """Lines and bytes per program of this router, no text; never fails."""
+    try:
+        from .router_log_engine import async_get_router_log
+
+        log = async_get_router_log(hass)
+        return {"loaded": False} if log is None else log.diagnostics(entry.entry_id)
+    except Exception as err:  # noqa: BLE001 - the download must not fail
+        _LOGGER.debug("Router log diagnostics failed: %s", type(err).__name__)
+        return {"loaded": False, "error": True}
+
+
 @_sec_wraps(_async_get_config_entry_diagnostics_traffic)
 async def async_get_config_entry_diagnostics(
     hass: HomeAssistant,
@@ -663,6 +677,7 @@ async def async_get_config_entry_diagnostics(
     """Diagnostics of the entry plus the Network Time Machine block."""
     diagnostics = await _async_get_config_entry_diagnostics_traffic(hass, entry)
     diagnostics["time_machine"] = await _async_time_machine_summary(hass, entry)
+    diagnostics["router_log"] = _router_log_summary(hass, entry)
     return diagnostics
 
 

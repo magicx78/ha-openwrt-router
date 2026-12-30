@@ -42,6 +42,14 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
   Notfallblatt. Geprüft mit Tests, nicht im Browser an einer echten Anlage.
 - [x] Schritt 13: Abschlussbericht mit Nachmessung ([plans/enterprise-product-audit-abschluss.md](plans/enterprise-product-audit-abschluss.md)).
 
+### Gemeinsames Protokoll (2026-12-30, docs/log.md, docs/plans/2026-12-30-protokoll.md)
+
+- [x] Router-Meldungen einordnen, bereinigen, zusammenfassen und in Tagesdateien aufheben, ab Werk aus.
+- [x] Seite „Protokoll“ mit Suche und Filter, „Was ist passiert?“ in „Einfach“, deutsch und englisch.
+- [x] Werkzeuge `log_summary` und `log_search` für den LLM-Konnektor, eigener Schalter.
+- [x] UDP 5514 als Lückenfüller, auch ohne Security Center.
+- Geprüft mit Tests, im Browser und im Test-Home-Assistant mit zwei nachgestellten Routern, nicht an echten Routern.
+
 ### Einrichtung von ap8 über „Entdeckt“ (2026-12-30, docs/plans/2026-12-30-ap8-einrichtung-befunde.md)
 
 - [x] Router über die gefundene Karte eingetragen, mit „Rechte einrichten“. Der Ablauf war fehlerfrei, die Befunde stehen im Plan.

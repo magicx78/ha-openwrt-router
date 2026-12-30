@@ -272,6 +272,9 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   (docs/setup-guide.md)
 - [ ] **6. Kabelgeräte als Anwesenheit:** An der echten Anlage prüfen: ein Gerät wählen, Kabel ziehen, nach Ablauf der Zeit „abwesend“.
   (Ideen aus dem Vergleich mit ähnlicher Software)
+- [ ] **Protokoll an der echten Anlage** ([docs/log.md](docs/log.md)): „Router-Meldungen aufheben“ einschalten, nach einem Tag und nach
+  einer Woche ansehen: Wie viele Einträge und MB, füllt der UDP-Weg die Lücken am Gateway, welche häufigen Zeilen sind belanglos,
+  steht irgendwo ein Name oder eine Adresse, die dort nicht hingehört? Danach „KI darf mitlesen“ über den Zugang prüfen. (Protokoll)
 
 ## Machbar ohne echte Hardware
 
