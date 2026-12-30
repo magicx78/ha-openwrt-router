@@ -40,12 +40,10 @@ All notable changes to the OpenWrt Router integration will be documented in this
   hinter „Filter“, mit der Zahl der aktiven Filter. Die Suche bleibt sichtbar.
 - **Kleinste Schrift im Panel ist jetzt 11 px** (bisher zum Teil 8 bis 10), in den Listen am Handy 12. Ausgenommen sind Zeichnungen und die Linien der Karte. Fachbegriffe, die Einträge von
   „Top Talker“ und Ankreuzfelder sind leichter zu treffen.
-
 - **Das Panel wartet beim Laden nicht mehr endlos.** Kommt beim Laden des Panels oder der meisten Karten 90 Sekunden lang
   keine Antwort, steht da „Home Assistant braucht zu lange für die Antwort“. Die Tabs unter „Experte“ mit eigenem Abruf
   folgen noch. „Aufwecken“ und das Notfallblatt sagen in denselben Worten, wie weit sie sind, und nach 8 Sekunden, dass es
-  länger dauert
-  ([docs/panel-look.md](docs/panel-look.md), „Zustand einer Aktion“).
+  länger dauert ([docs/panel-look.md](docs/panel-look.md), „Zustand einer Aktion“).
 
 ### Fixed
 

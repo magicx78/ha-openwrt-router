@@ -260,6 +260,8 @@ Standorte, Rollen und das Ändern von Netzen. Das passt zum Ziel „ein Haus ode
 
 ## 9. Umsetzung in kleinen Schritten
 
+Was daraus geworden ist, steht im [Abschlussbericht](enterprise-product-audit-abschluss.md).
+
 Jeder Schritt ist ein eigener Pull-Request mit Tests, CHANGELOG und Doku. Kein Schritt braucht einen neuen Aufruf am Router,
 öffnet einen Riegel oder ändert eine Entitäts-ID. Beide Ansichten nutzen weiter dieselben Daten.
 

@@ -11,7 +11,7 @@ abgehakte Punkte im [Archiv](docs/TODO-ARCHIV.md), Wünsche ohne Termin und beka
 | :--- | :--- |
 | [Braucht den Nutzer](#braucht-den-nutzer) | Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe braucht |
 | [Braucht die echte Anlage](#braucht-die-echte-anlage) | Ansehen und Messen an echten Routern oder über mehrere Tage |
-| [Machbar ohne echte Hardware](#machbar-ohne-echte-hardware) | Bedienung für Laien und Fachleute: Rest von Schritt 6, Abschlussbericht |
+| [Machbar ohne echte Hardware](#machbar-ohne-echte-hardware) | Bedienung für Laien und Fachleute: Rest von Schritt 6 |
 | [In einem eigenen Thread oder Pull-Request](#in-einem-eigenen-thread-oder-pull-request) | Dort in Arbeit oder eingeplant |
 
 **Fertig gebaut, aber noch gesperrt.** Jeder Riegel öffnet erst nach einer Prüfung am echten Router und mit einem Ja des
@@ -274,8 +274,6 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   angefasst wird. Zeitgrenze beim Lesen auch für die sieben Enterprise-Module mit eigenem Abruf. Ein Test für den Hook im
   Browser (zweiter Tipp, Zeitgeber). Stand: [docs/panel-look.md](docs/panel-look.md), „Zustand einer Aktion“.
   (Bedienung für Laien und Fachleute)
-- [ ] **Bedienung für Laien und Fachleute, Schritt 13:** Abschlussbericht. Was fertig ist, steht im
-  [Archiv](docs/TODO-ARCHIV.md). (Bedienung für Laien und Fachleute)
 
 ## In einem eigenen Thread oder Pull-Request
 
