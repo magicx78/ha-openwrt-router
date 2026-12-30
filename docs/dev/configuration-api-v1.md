@@ -1190,7 +1190,9 @@ aus dem Installations-Schlüssel mit HKDF-SHA256 (RFC 5869, nur `hmac`/`hashlib`
   sich ein Modul zweimal an, gelten beide Nachweise, jeder bis zu seinem Abmelden
   (`AuditLog.owns_registration`). Der Name allein genügt also nicht mehr. Gegen absichtlich
   feindlichen Code im selben Python-Prozess schützt auch das nicht (Review L3 von PR #56); es
-  trennt Module gegen Versehen und gegen Code, der nur das gemeinsame `api`-Objekt hält.
+  trennt Module gegen Versehen. Wer das `api`-Objekt hält, kann weiter
+  `async_get_installation_key()` rufen und jeden Modul-Schlüssel selbst ableiten; das ist
+  bekannt und nicht Teil dieser Bindung.
 - `purpose`: höchstens 64 Zeichen `[a-z0-9_.:-]`, ohne `..`. Andere Zwecke ⇒ unabhängige
   Schlüssel.
 - `lost` ⇒ `InstallationKeyLostError`, kein Ersatz. `uninitialised` ⇒ die erste Nutzung legt

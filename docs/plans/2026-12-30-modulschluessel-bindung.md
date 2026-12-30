@@ -79,3 +79,6 @@ Gebaut wie geplant, in einem Schritt mit Pflicht. Der Text oben beschreibt den S
   bis zu seinem eigenen Abmelden. Sonst könnte ein Neuladen ein laufendes Modul aussperren.
 - **Geprüft:** Jedes der sieben Module bekommt am echten Core genau den Schlüssel, den `derive_module_key` schon vorher ergab.
   Ohne die Umstellung der Module scheitern diese sieben Tests. Kein Speicherformat geändert, kein Router nötig.
+- **Unabhängige Prüfung (2026-12-30):** nichts Blockierendes. Nachgezogen: Tests für Neustart des Cores, Aus und Ein, erneuten
+  Versuch und gleichzeitiges Binden (`tests/test_module_key_rebind.py`); Texte nennen die Grenze genauer: Der
+  Installations-Schlüssel steht weiter jedem Modul offen, die Bindung schützt nur gegen Verwechslungen (docs/IDEEN.md).

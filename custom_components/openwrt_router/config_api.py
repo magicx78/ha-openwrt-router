@@ -1146,8 +1146,10 @@ class ConfigurationManager:
 
         ``module`` must own an event prefix registered in this core run,
         and ``registration`` must be the remover that registration returned
-        (not called yet): a module gets its own key only, never the key of
-        another module by naming it. ``core`` is never a module. A lost installation key raises
+        (not called yet): naming another module is not enough to get its
+        key. This guards against mix-ups, not against hostile code in the
+        same process (the installation key itself is open to every holder
+        of the api). ``core`` is never a module. A lost installation key raises
         InstallationKeyLostError (nothing is substituted); while it is
         ``uninitialised`` the first use creates it, exactly as for the
         provider (logged, ``keys_created``).

@@ -148,11 +148,9 @@ async def test_two_routers_share_the_one_registration(disks, tmp_path) -> None:
         mine = env.api.register_event_prefix(f"{OWNER}.", module=OWNER)
         theirs = env.api.register_event_prefix(f"{OTHER}.", module=OTHER)
         installation = await env.api.async_get_installation_key()
-        for _router in env.entries:
-            key = await env.api.async_get_module_key(
-                OWNER, "pseudonyms", registration=mine
-            )
-            assert key == derive_module_key(installation, OWNER, "pseudonyms")
+        assert len(env.entries) == 2  # one core, one registration for both
+        key = await env.api.async_get_module_key(OWNER, "pseudonyms", registration=mine)
+        assert key == derive_module_key(installation, OWNER, "pseudonyms")
         await _refused(env, OWNER, theirs)
         await _refused(env, OTHER, mine)
     finally:
