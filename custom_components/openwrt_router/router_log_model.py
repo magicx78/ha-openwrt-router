@@ -173,9 +173,11 @@ _LOGIN_PREFIX: Final = ("dropbear", "sshd", "smbd", "ksmbd", "login")
 _RESOLVERS: Final = (
     *("adguardhome", "clash", "coredns", "ctrld", "dnscrypt", "dnsdist", "dnsproxy"),
     *("haproxy", "https-dns-proxy", "https_dns_proxy", "kresd", "mihomo", "mosdns"),
-    *("named", "nextdns", "nginx", "pdnsd", "privoxy", "sing-box", "smartdns"),
-    *("squid", "stubby", "tinyproxy", "tor", "unbound", "v2ray", "xray", "zapret"),
+    *("nextdns", "nginx", "pdnsd", "privoxy", "sing-box", "smartdns"),
+    *("squid", "stubby", "tinyproxy", "unbound", "v2ray", "xray", "zapret"),
 )
+# Too short for a prefix (torrentd, namedropper).
+_RESOLVER_WORDS_RE = re.compile(r"(?:tor|named)(?![a-z])", re.IGNORECASE)
 # Programs OpenWrt itself brings, for a reader that must not get free text: a
 # program name comes with the line, too.
 KNOWN_PROGRAMS: Final = LOGIN_PROGRAMS | {
@@ -222,17 +224,18 @@ _ddns = "ddns-scripts"
 _QUOTED_RE = re.compile(r"'[^']*'|\"[^\"]*\"")
 _USER_RE = re.compile(
     r"\b(user(?:name)?|login|account|identity|peer name|name)\b(\s*[=:]?\s*)"
-    r"(?!\[)[^\s,;)]+",
+    r"(?![\[\]]|(?:from|for|by)\b)[^\s,;)]+",
     re.IGNORECASE,
 )
 # "Failed password for hunter2 from …" of a program nobody listed
 _LOGIN_RE = re.compile(
-    r"\b((?:password|publickey|user|login|attempt|auth\w{0,12}) "
-    r"(?:for|by|from) (?:(?:invalid )?user )?)(?!\[)[^\s,;)]+",
+    r"\b((?:password|publickey|user|login|attempt|auth\w{0,12}(?: failure)?) "
+    r"(?:for|by|from) (?:(?:invalid )?user )?)(?!\[|\d{1,3}(?:\.\d{1,3}){3})[^\s,;)]+",
     re.IGNORECASE,
 )
 _MAIL_RE = re.compile(r"[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63})+")
-_IPV4_RE = re.compile(r"(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?!\.?\d)")
+# Also in front of a port as tcpdump writes it (192.168.1.5.53).
+_IPV4_RE = re.compile(r"(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?!\d)")
 # Whatever stands around it ("src:fe80::1", "fe80::1:"); _mask_v6 decides.
 _IPV6_RE = re.compile(
     r"(?:(?<![0-9A-Za-z_])[0-9A-Fa-f]{1,4})?(?::[0-9A-Fa-f]{0,4}){2,}(?P<after>\w?)"
@@ -490,7 +493,7 @@ def _unknown(
     if program.startswith(_ddns):
         # its messages can hold the token of the provider
         return coded("ddns.problem" if severity >= WARNING else "ddns.message")
-    if program.lower().startswith(_RESOLVERS):
+    if program.lower().startswith(_RESOLVERS) or _RESOLVER_WORDS_RE.match(program):
         return COUNT_DNS
     if (
         program in LOGIN_PROGRAMS

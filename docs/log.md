@@ -32,7 +32,8 @@ Fehlt eine Art, steht der Grund über der Liste („Fehlt in der Liste: Sicherhe
 
 Sie stehen unten auf der Seite „Meldungen“, gelten für alle Router und sind ab Werk **aus**.
 
-- **Router-Meldungen aufheben:** Ab dann hebt Home Assistant auf, was die Router melden. Älteres wird nicht nachgeholt.
+- **Router-Meldungen aufheben:** Ab dann hebt Home Assistant auf, was die Router melden. Älteres holt es nicht nach. Ausnahme:
+  Schaltest du gleich nach einem Neustart von Home Assistant ein, kommt mit, was der Router noch im Speicher hat.
 - **Auch Kommen und Gehen der Geräte:** wann welches Gerät ins WLAN kam und ging und eine Adresse bekam. Daraus lässt sich
   ablesen, wer wann zu Hause war. Ohne den Schalter werden diese Zeilen nur gezählt.
 - **KI darf mitlesen:** siehe unten.
@@ -63,6 +64,7 @@ zehn Minuten werden ein Eintrag mit Anzahl.
   beim Anzeigen dazu.
 
 **Grenze:** Einen Gerätenamen, den Home Assistant nicht kennt, erkennt in einer unbekannten Zeile keine Regel sicher.
+Das gilt auch in den ersten Sekunden nach einem Neustart, solange der Router mit der Geräteliste noch nicht verbunden ist.
 Adressen aus dem Internet, die eine Anmeldung versucht haben, sind für Administratoren zu sehen.
 
 ## Lücken
@@ -72,7 +74,7 @@ in der Liste. Gegen Lücken hilft, wenn der Router sein Log zusätzlich an Home 
 [security-center.md](security-center.md), Abschnitt 6). Bei eingeschalteter Aufzeichnung hört Home Assistant dort zu, auch ohne
 Security Center. Angenommen wird nur, was von der Adresse eines eingerichteten Routers kommt. Diese Zeilen füllen nur Lücken und
 sind als „empfangen“ markiert, weil sich ein Absender im Heimnetz fälschen lässt; es werden nie mehr, als wirklich fehlen (nach
-einem Neustart höchstens 500). Ohne den UDP-Weg fehlt nach einem Absturz des
+einem Neustart höchstens 500). Gefälschte Zeilen können aber den Platz verlorener einnehmen. Ohne den UDP-Weg fehlt nach einem Absturz des
 Routers bis zu eine Minute.
 
 Meldungen werden alle zehn Minuten und beim Stoppen von Home Assistant geschrieben. Stürzt Home Assistant ab, liest es nach dem
@@ -86,9 +88,9 @@ Mit **„KI darf mitlesen“** und dem [LLM-Konnektor](llm-connector.md) kann ei
 - `log_search`: Einträge nach Zeit, Router, Art, Stufe und Wort
 
 Die KI sieht nie, wer kam und ging, und keine Gerätenamen. Den bereinigten Wortlaut unbekannter Zeilen bekommt sie nur an der
-Adresse, die ausschließlich lesen kann, und dort unter `untrusted`. An der Adresse mit Aktionen gibt es nur Codes und
-die Namen bekannter Programme: Text im Log
-kann von Fremden stammen und soll nichts auslösen können.
+Adresse, die ausschließlich lesen kann, und dort unter `untrusted`. An der Adresse mit Aktionen gibt es nur Codes sowie
+bekannte Namen von Programmen und Anschlüssen, alles andere heißt dort „other“: Text im Log kann von Fremden stammen und soll
+nichts auslösen können.
 
 ## Was es nicht ist
 

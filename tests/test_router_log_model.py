@@ -128,10 +128,25 @@ def test_names_and_addresses_of_the_own_network_are_replaced() -> None:
             "at 12:34:56 std::bad_alloc a::method",
         ),
         ("pci 0000:01:00.0 1.2.3.4.5", "pci 0000:01:00.0 1.2.3.4.5"),
+        # with a port as tcpdump writes it
+        (
+            "IP 192.168.1.5.53 > 192.168.1.9.4444: UDP",
+            "IP [interne Adresse].53 > [interne Adresse].4444: UDP",
+        ),
+        ("login from 9.9.9.9 refused", "login from 9.9.9.9 refused"),
+        ("Failed password for hunter2 x", "Failed password for [Name] x"),
+        ("authentication failure for hunter2", "authentication failure for [Name]"),
     ],
 )
 def test_addresses_glued_to_other_text(said, kept) -> None:
     assert line(f"foo: {said}").text == kept
+
+
+def test_similar_names_are_no_name_servers() -> None:
+    assert line("torrentd: disk full").text == "disk full"
+    assert line("namedropper: disk full").text == "disk full"
+    for name in ("tor", "named", "Tor", "named-x"):
+        assert isinstance(line(f"{name}: example.org"), str), name
 
 
 def test_an_ipv6_address_never_stays_whatever_stands_around_it() -> None:

@@ -238,10 +238,30 @@ def _may_leave(
     return all(word in hay for word in words)
 
 
-# One plain word with numbers (phy1-ap0, br-lan.10): no room for a sentence.
-_PLAIN_FIELD_RE: Final = re.compile(
-    r"(?:br-)?[a-z]{1,8}\d{0,3}(?:[-.](?:ap|sta|mesh)?\d{1,4}){0,2}|[a-z]+_[a-z]+|\d{1,5}"
+# What a line says about itself is text of a stranger, too: without wording only
+# the usual names of interfaces and zones, and words this integration chose.
+_IFACE_WORDS = (
+    "ap|bat|dmz|eth|guest|iot|lan|lo|loopback|mesh|phy|ppp|pppoe|radio|sfp|sta|tap|tun"
+    "|usb|vlan|vpn|wan|wg|wifi|wlan|wwan"
 )
+_IFACE_RE: Final = re.compile(
+    rf"(?:br-)?(?:{_IFACE_WORDS})\d{{0,4}}(?:[-._](?:{_IFACE_WORDS})?\d{{0,4}}){{0,2}}"
+)
+_FIELD_WORDS: Final = frozenset(
+    {
+        *("bad_password", "unknown_user", "password", "pubkey"),
+        *("tcp", "udp", "icmp", "icmpv6", "igmp", "esp", "gre", "in", "out"),
+    }
+)
+
+
+def _plain_detail(name: str, value: Any) -> Any:
+    """A detail for a reader that must not get words of a stranger."""
+    if not isinstance(value, str) or name in _FIELDS_FIXED or value.isdecimal():
+        return value
+    if name in ("iface", "zone"):
+        return value if _IFACE_RE.fullmatch(value) else "other"
+    return value if value.lower() in _FIELD_WORDS else "other"
 
 
 def _program(name: Any, *, own: bool, wording: bool) -> str | None:
@@ -280,10 +300,9 @@ def _item(
     if more.get("received"):
         item["sender_not_proven"] = True
     details = {
-        name: value
+        name: value if wording else _plain_detail(name, value)
         for name in (*_FIELDS, *_FIELDS_FIXED)
         if (value := _detail(fields.get(name, more.get(name)))) is not None
-        and (wording or not isinstance(value, str) or _PLAIN_FIELD_RE.fullmatch(value))
     }
     if (address := fields.get("ip")) and _foreign(address):
         # the same stranger again, without saying who

@@ -261,8 +261,8 @@ class RouterLog:
                 self.settings[name] = value
         if self.settings["enabled"] and not before["enabled"]:
             self.since = time.time()
-            # The cursors moved on while it was off: the log starts here, and
-            # nothing of before is read again.
+            # The cursors moved on while it was off: the log starts here. Only a
+            # router not read since the start still gives all it has.
             for router in self._routers.values():
                 router.received.clear()
         self._sync_handler()
@@ -463,8 +463,8 @@ class RouterLog:
     ) -> int:
         """Rows for lines the router had already dropped; how many there were.
 
-        Never more than ``most``: a sender can be forged, and invented lines
-        must not hide how many are really lost.
+        Never more than ``most``: a sender can be forged. Invented lines can
+        still take the place of lost ones, that is why each row says "received".
         """
         if before is None or not router.received:
             return 0
