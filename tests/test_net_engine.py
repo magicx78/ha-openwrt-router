@@ -143,6 +143,10 @@ def make_hass() -> MagicMock:
     hass = MagicMock()
     hass.data = {}
     hass.async_add_executor_job = AsyncMock(side_effect=_run_in_executor)
+    # Background jobs of the core do not run in these tests.
+    hass.async_create_task = MagicMock(
+        side_effect=lambda coro, *args, **kwargs: coro.close() or MagicMock()
+    )
     return hass
 
 
@@ -734,7 +738,7 @@ async def test_setup_registers_the_engine_listener_before_the_channel_plan(
 async def test_unload_entry_awaits_the_engine_only_after_a_clean_unload(
     unload_ok: bool,
 ) -> None:
-    hass = MagicMock()
+    hass = make_hass()
     hass.config_entries.async_unload_platforms = AsyncMock(return_value=unload_ok)
     entry = MagicMock()
     entry.entry_id = "r1"
