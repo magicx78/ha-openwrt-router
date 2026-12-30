@@ -274,9 +274,11 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 - [ ] **Bedienung für Laien und Fachleute, Schritte 0 bis 13** (Plan: `docs/plans/enterprise-product-audit.md`, Abschnitt 9;
   Befunde: `docs/plans/dual-mode-ux-audit.md`). Vom Nutzer am 2026-12-30 freigegeben, je Schritt ein eigener Pull-Request.
   Was fertig ist, steht im [Archiv](docs/TODO-ARCHIV.md). (Bedienung für Laien und Fachleute)
-- [ ] **Router-Karte im Panel: ausgeschaltete WLANs kennzeichnen.** Sie stehen dort wie laufende. Der Server liefert je
-  Schnittstelle jetzt `status: inactive` und `warning: disabled`, `frontend/topology/src/api.ts` wertet es noch nicht aus.
-  (Startassistent für neue Router)
+- [ ] **Ausgeschaltete WLANs im Panel kennzeichnen.** Sie stehen dort wie laufende: Router-Karte, Details, Kurzinfo,
+  Dashboard-Karte und die WLAN-Leuchten im Router-Bild. Der Server liefert je Schnittstelle jetzt `status: inactive` und
+  `warning: disabled`, `frontend/topology/src/api.ts` wertet es noch nicht aus. Dort werden Einträge nach Name und Band
+  zusammengefasst; ein ausgeschalteter darf keinen laufenden verdecken. Dasselbe fehlt in der Antwort des LLM-Konnektors
+  (`llm_tools.py`, `_radios`). (Startassistent für neue Router)
 
 ## In einem eigenen Thread oder Pull-Request
 

@@ -191,7 +191,8 @@ Jedes Paket zieht CHANGELOG, TODO und die genannten Dokumente nach.
 
 ## Nachprüfung mit 1.85.0 (2026-12-30, 21:18 Ortszeit, nur gelesen)
 
-- Rund fünf Stunden nach der Einrichtung und nach drei Neustarts der Integration: in der Aufzeichnung kein Verbindungsfehler, keine
+- Rund fünf Stunden nach der Einrichtung und nach drei Neustarts der Integration, mindestens einer davon ein
+  Neustart von Home Assistant (das Update auf 1.85.0 wirkt erst danach): in der Aufzeichnung kein Verbindungsfehler, keine
   Entität „unavailable“, 0 Vorfälle, Router-Log „ok“, Gateway erreichbar, kein Eintrag zu ap8 im Fehlerlog.
 - Auslastung 0,4 %, Speicher 22 %. ap7 mit derselben Firmware: 10,7 % und 62 %, dort aber mit laufendem WLAN und vier Geräten.
 - „Topology Status“ stand trotz B1 weiter auf 8: Der Sensor zählt aus einer anderen Liste (`ap_interfaces`), deren Feld `enabled`

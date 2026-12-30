@@ -30,7 +30,7 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
   Karte „Entdeckt“; Hinweis auf die Anmeldung per SSH; „FRITZ!Box“ mit Ausrufezeichen.
 - [x] Paket 3: Anmeldung eines Routers über „Neu konfigurieren“ ändern; lesende Einstellungen beim Hinzufügen übernehmen.
 - [x] Nachprüfung am echten Router mit 1.85.0: WLAN-Schalter stehen bei ausgeschaltetem Funk auf „aus“, mehrere Stunden und drei
-  Neustarts ohne Fehler. Dabei gefunden und behoben: „Topology Status“ zählte ausgeschaltete WLANs als aktiv.
+  Neustarts der Integration ohne Fehler. Dabei gefunden und behoben: „Topology Status“ zählte ausgeschaltete WLANs als aktiv.
 
 ### Echte Prozessor-Auslastung (2026-12-28 und 2026-12-29)
 
