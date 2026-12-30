@@ -44,6 +44,8 @@ Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe 
   - [ ] Netz-Ampel: Werden die Lampen gelb oder rot, und ist danach alles wieder wie vorher?
   - [ ] „Mein Internet geht nicht“ drücken: Stimmt der Satz? (docs/internet-help.md)
   - [ ] Internet-Protokoll: Stimmen Grund und Dauer?
+  - [ ] „Internet-Nutzung“, „Portfreigaben“, „Adressen im Netz“ und „Firewall“ während des Ausfalls öffnen: Nennen alle
+    weiterhin denselben Hauptrouter?
   - [ ] Wochenbericht danach: Nennt er dieselben Zahlen wie das Internet-Protokoll?
 - [ ] **Rundgang in der Companion-App, etwa 20 Minuten,** am eigenen Handy, Notfallblatt auch am iPad. Im Browser am
   Computer geprüft; offen sind die App und das Drucken am echten Gerät. (Ansichten „Einfach“ und „Experte“, Einheitliches Aussehen, Dashboard-Karten,
@@ -287,6 +289,10 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 ## In einem eigenen Thread oder Pull-Request
 
 Dort in Arbeit oder eingeplant.
+
+- [ ] **Modulschlüssel an die Registrierung binden** (P1 aus dem Code-Audit). Ein Modul kann heute den Schlüssel eines anderen
+  holen, nur innerhalb von Home Assistant. Sieben Module müssen gemeinsam umgestellt werden, die Pseudonyme bleiben gleich.
+  Plan: `docs/plans/2026-12-30-modulschluessel-bindung.md`. (Enterprise Core)
 
 - [ ] **3. Internet-Pause je Gerät** (groß, vor allem Laien, etwa Familien). Ein Schalter je
   ausgewähltem Gerät am Gateway, Zeitpläne über HA-Automationen. Schreibt am Router, deshalb erst Plan
