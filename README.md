@@ -189,7 +189,7 @@ Die Diagnose wertet vorhandene Daten aus und zeigt Ereignisse, Vorfälle und mö
 
 ### 📶 WiFi Intelligence (WLAN-Funkanalyse)
 
-Wie voll ist der Kanal, welche Geräte senden vieles doppelt, und hilft ein anderer Kanal? Die Funkanalyse misst das je Funkmodul und schreibt Empfehlungen; am Router ändert sie nichts. Je Router einzuschalten, ab Werk aus. Der Kanalplan geht auch ohne sie.
+Wie voll ist der Kanal, wie oft muss neu gesendet werden, und hilft ein anderer Kanal? Die Funkanalyse misst das je Funkmodul und schreibt Empfehlungen; am Router ändert sie nichts. Je Router einzuschalten, ab Werk aus. Der Kanalplan geht auch ohne sie.
 
 ➡️ [Zur WLAN-Funkanalyse](https://github.com/magicx78/ha-openwrt-router/blob/main/docs/wifi-rf.md)
 

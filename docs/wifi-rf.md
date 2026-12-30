@@ -1,6 +1,6 @@
 # WLAN-Funkanalyse (WiFi Intelligence)
 
-Wie voll und gestört ist das WLAN, welche Geräte haben Mühe, und hilft ein anderer Kanal? Die Funkanalyse misst das je
+Wie voll und gestört ist das WLAN, wie viele Geräte haben Mühe, und hilft ein anderer Kanal? Die Funkanalyse misst das je
 Funkmodul und schreibt Empfehlungen. **Sie ändert nie etwas am Router und startet keine Suche nach Nachbar-WLANs.**
 
 - **Wo:** Panel, Ansicht „Experte“, Bereich Enterprise, Tab „WiFi Intelligence“. In „Einfach“ hat sie keine eigene Karte;
@@ -13,7 +13,8 @@ Funkmodul und schreibt Empfehlungen. **Sie ändert nie etwas am Router und start
 | Du willst … | Dann |
 | :--- | :--- |
 | wissen, warum das WLAN langsam ist oder abbricht | an, dazu „Auslastung des Kanals messen“ |
-| sehen, bei welchem Gerät Daten mehrfach gesendet werden | zusätzlich „Übertragungsfehler je Gerät“ |
+| sehen, wie oft je Funkmodul Daten erneut gesendet werden und wie viele Geräte Probleme haben | zusätzlich „Übertragungsfehler je Gerät“ |
+| wissen, welches einzelne Gerät Probleme macht | aus lassen, das zeigen [Sorgenkinder](trouble-devices.md) und die [Client-Stabilität](client-stability.md) |
 | Kanalvorschläge, die der Router wirklich darf | zusätzlich „erlaubte Kanäle lesen“ |
 | nur Kanäle und Überschneidungen der eigenen Router sehen | aus lassen, der Kanalplan reicht |
 
@@ -27,7 +28,7 @@ Neustart ist nicht nötig. Jeder Schalter ist in den [Router-Optionen](router-op
 | WLAN-Funkanalyse | nichts, sie nutzt die normale Abfrage | mit jeder Abfrage |
 | Auslastung des Kanals messen | `hostapd get_status`, einmal je Funkmodul | alle N Abfragen, höchstens alle 5 Minuten |
 | Übertragungsfehler je Gerät | `iwinfo assoclist`, einmal je WLAN-Schnittstelle | ebenso |
-| Erlaubte Kanäle lesen | Kanal- und Leistungsliste, einmal je Funkmodul | beim Start und nach einem Kanal- oder Länderwechsel |
+| Erlaubte Kanäle lesen | Kanalliste, einmal je Funkmodul; die Leistungsliste nur, wenn der Router das Recht dafür hat (die mitgelieferte Rechte-Datei gibt es nicht) | beim Start und nach einem Kanal- oder Länderwechsel |
 | Kanal-Messung (vorbereitet) | nichts, das nötige Recht fehlt mit Absicht | – |
 
 „Abstand der Messungen“ ist das N, ab Werk 5. Kleinere Werte bringen bei einer Abfrage je Minute nichts, weil dieselbe
@@ -55,12 +56,14 @@ Kanäle umstellen kann nur die [automatische Kanalwahl](wifi-tuning.md), und die
 - **Wiederholungen** sind erneut gesendete Pakete je gesendetem Paket. Auffällig ist ein Funkmodul ab 0,25. Zwischen
   verschiedenen Funk-Chips sind die Zahlen nicht vergleichbar.
 - **Ein gemeinsamer Kanal allein ist keine Warnung.** „Möglich“ heißt nur, dass es nach dem Plan so sein kann, „gemessen“
-  ist belegt, „unbedenklich“ heißt, beide Funkmodule sind nachweislich wenig belegt (unter 40 %).
+  ist belegt, „laut Messung unkritisch“ heißt, beide Funkmodule sind nachweislich wenig belegt (unter 40 %). Dasselbe steht
+  bei zwei Routern, die per Funk verbunden sind: Sie müssen denselben Kanal nutzen.
 - **Viele Geräte allein** machen ein Funkmodul nicht „überlastet“; dafür braucht es eine gemessene Belastung und ein zweites Anzeichen.
 
 ### Der Gesamtwert (0 bis 100)
 
-Ab 90 „sehr gut“, ab 75 „gut“, ab 50 „mäßig“, darunter „schlecht“. Er mischt nur, was gemessen wurde:
+Ab 90 „sehr gut“, ab 75 „gut“, ab 50 „mäßig“, darunter „schlecht“. Er mischt, was gemessen wurde;
+eine Überschneidung, die nur aus dem Kanalplan bekannt ist, kann ihn zusätzlich senken, aber nie heben:
 
 | Teil | Gewicht |
 | :--- | ---: |
@@ -73,7 +76,8 @@ gemessen“ nie wie „sehr gut“ aussieht. Gewichte und Grenzen sind begründe
 
 ## Sensoren
 
-Nur bei eingeschalteter Funkanalyse; beim Ausschalten verschwinden sie wieder. Ohne frische Messung sind sie „unbekannt“.
+Nur bei eingeschalteter Funkanalyse; beim Ausschalten verschwinden sie wieder, die drei Sensoren für alle
+Router erst, wenn sie bei jedem Router aus ist. Ohne frische Messung sind sie „unbekannt“.
 
 - **Für alle Router:** WLAN-Gesundheit, aktive WLAN-Roaming-Probleme, WLAN-Kanalempfehlungen.
 - **Je Router:** AP-Funkgesundheit.
@@ -83,8 +87,8 @@ Es gibt nie einen Sensor je Gerät oder je fremdem WLAN.
 
 ## Was andere Teile damit machen
 
-- **Kanalplan:** Ein nachweislich unbedenkliches Paar gilt nur noch als Hinweis. Mit den erlaubten Kanälen heißt der
-  Vorschlag nicht mehr „ungeprüft“.
+- **Kanalplan:** Ein nachweislich unbedenkliches Paar gilt nur noch als Hinweis. Der Vorschlag heißt nicht
+  mehr „ungeprüft“, wenn von jedem beteiligten Funkmodul die erlaubten Kanäle bekannt sind.
 - **Diagnose:** Gemessene Störungen, volle Kanäle und viele Wiederholungen erscheinen als Ereignisse, sie eröffnen aber nie
   allein einen Vorfall.
 - **Client-Stabilität:** zeigt einen vollen Kanal neben der letzten Trennung als Hinweis; die Bewertung ändert er nicht.
@@ -95,7 +99,8 @@ Es gibt nie einen Sensor je Gerät oder je fremdem WLAN.
 - Die Zusatzfragen laufen im Hintergrund, 20 Sekunden nach der normalen Abfrage, nacheinander und zusammen höchstens
   20 Sekunden lang. Sie gehen über die normale Verbindung, nie über SSH.
 - Bei hohem Load (ab 70 % über 1 Minute oder 50 % über 5 Minuten) und solange Home Assistant auf SSH ausweicht, pausieren sie.
-- Gemessen an einem Zugangspunkt über 24 Stunden mit Gegenprobe: keine messbare Belastung
+- Gemessen an einem Zugangspunkt über 24 Stunden mit Gegenprobe, mit Auslastung und Kanallisten im Abstand 10: keine
+  messbare Belastung. „Übertragungsfehler je Gerät“ war dabei aus und ist die teuerste der Zusatzfragen, nicht gemessen
   ([Messung](plans/2026-12-21-wlan-funkanalyse-last.md), Abschnitt 6.1).
 
 ## Datenschutz und Speicher

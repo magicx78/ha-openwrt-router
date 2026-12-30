@@ -45,8 +45,8 @@ Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe 
   - [ ] „Mein Internet geht nicht“ drücken: Stimmt der Satz? (docs/internet-help.md)
   - [ ] Internet-Protokoll: Stimmen Grund und Dauer?
   - [ ] Wochenbericht danach: Nennt er dieselben Zahlen wie das Internet-Protokoll?
-- [ ] **Rundgang in der Companion-App, etwa 20 Minuten,** am eigenen Handy, Notfallblatt auch am iPad. Im Browser ist alles
-  schon geprüft, offen ist nur die App selbst. (Ansichten „Einfach“ und „Experte“, Einheitliches Aussehen, Dashboard-Karten,
+- [ ] **Rundgang in der Companion-App, etwa 20 Minuten,** am eigenen Handy, Notfallblatt auch am iPad. Im Browser am
+  Computer geprüft; offen sind die App und das Drucken am echten Gerät. (Ansichten „Einfach“ und „Experte“, Einheitliches Aussehen, Dashboard-Karten,
   Internet-Protokoll, Notfallblatt)
   - [ ] „Einfach“ und „Experte“ durchsehen: Ist das neue Aussehen überall so wie gewünscht? (docs/panel-look.md)
   - [ ] Einen Fachbegriff antippen, die Erklärung öffnet und schließt.
@@ -251,9 +251,10 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 - [ ] **„WLAN neu laden“ am echten Router drücken** (nur mit Ja des Nutzers, trennt kurz alle Geräte): Wird eine geänderte
   Einstellung angewendet, und stimmt danach der angezeigte Kanal? Rest aus der Hardware-Prüfung vom 2026-12-27.
   (Fehlerkorrektur nach 1.37)
-- [ ] **Speicher von rpcd am Gateway einmal 24 Stunden messen,** nur lesend, mit der heutigen Rechte-Datei. Ersetzt die beiden
-  nie gemachten Messungen zu 1.19/1.20 und zur Rechte-Datei v6. Vergleich: `diagnostics/prod-24h-baseline.jsonl`, Werkzeug:
-  `scripts/_prod_24h_sample.sh`. (Betrieb / Validierung)
+- [ ] **Speicher von rpcd am Gateway einmal 24 Stunden messen,** nur lesend, mit der heutigen Rechte-Datei: `VmRSS`
+  aus `/proc/<pid>/status` auf dem Router. Ersetzt die nie gemachte 24-Stunden-Messung zu 1.19/1.20. Mit den Rechte-Dateien
+  v6 und v7 gab es über 3,2 und 1 Stunde kein Leck, am Gateway rund 2,4 bis 2,5 MB
+  (docs/plans/2026-10-28-ssh-polling-und-audit.md, B3 und AK6). (Betrieb / Validierung)
 - [ ] **Geräteakte noch prüfen:** ein WLAN- und ein Kabelgerät benennen, Name in Karte, Topologie
   und Wochenbericht ansehen. Besitzer und Notiz bleiben normalen Benutzern verborgen (geprüft 2026-12-28).
   (Ideen aus dem Vergleich mit ähnlicher Software)
