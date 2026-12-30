@@ -404,8 +404,8 @@
         "description": "**Name:** {name}{model}\n**Description:** {description}\n**Interfaces:** {interfaces}\n**Traffic counters:** {counters} bit\n\nConfirm to add the switch."
       },
       "reauth_rpcd_setup": {
-        "title": "rpcd Not Responding on {host}",
-        "description": "The router **{host}** is blocking authentication — rpcd may not be configured.\n\nSSH into the router and run:\n\n`opkg update && opkg install rpcd rpcd-mod-rpcsys && uci set rpcd.@rpcd[0].socket='/var/run/ubus/ubus.sock' && uci set rpcd.@rpcd[0].timeout=30 && uci commit rpcd && service rpcd restart`\n\nThen click **Submit** to retry."
+        "title": "The login service of {host} is not responding",
+        "description": "**{host}** can be reached, but the service Home Assistant uses to log in (rpcd) is not responding properly. Your password is probably not the problem.\n\n1. Restart the router. Internet and Wi-Fi will be gone for a moment.\n2. Wait two minutes.\n3. Click **Submit** here. Home Assistant then checks again.\n\n**Did that not help?** Then the router is probably missing a package, for example after an OpenWrt update. Log in to the router with `ssh root@{host}` and first run the line that matches your OpenWrt version, then the last line. The router needs internet access for this.\n\n{packages}"
       },
       "reauth_cannot_connect": {
         "title": "Router Unreachable: {host}",
@@ -463,7 +463,7 @@
       "invalid_host": "This address does not work. Enter an IP address such as 192.168.1.1 or a name such as openwrt.lan.",
       "timeout": "Connection timed out. The router may be unreachable or overloaded.",
       "unknown": "An unexpected error occurred. Check the Home Assistant logs for details.",
-      "rpcd_setup_required": "rpcd is not configured on this router. SSH into the router and run: opkg update && opkg install rpcd rpcd-mod-rpcsys && uci set rpcd.@rpcd[0].socket='/var/run/ubus/ubus.sock' && uci set rpcd.@rpcd[0].timeout=30 && uci commit rpcd && service rpcd restart",
+      "rpcd_setup_required": "The router answers, but its login service (rpcd) is not working properly yet. After a restart, wait two minutes and try again. If that does not help, install the packages as described below.",
       "snmp_no_answer": "The switch did not answer. SNMP v2c cannot tell the three possible causes apart: the switch is not reachable at this address and port, SNMP is switched off on the switch, or the community is wrong (a switch silently ignores a wrong community). Check all three.",
       "snmp_bad_community": "The community must have 1 to 255 characters.",
       "snmp_other_device": "Another device answers at this address (its system object ID or bridge MAC differs from the stored switch, or it no longer reports them). Add it as a new switch instead.",
