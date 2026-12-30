@@ -68,6 +68,8 @@ BUNDLE_VERSIONS = {
     "1478424fadcd420796dfe5a02660f0200b34a1f2f6dd514a5c2b8a02044e8661": "20261228-cards-cpu-1",
     # Einfach: WLAN, Aufgaben, Sprung zu Experte, Fachwörter
     "1e0065aab5b846dc393493c715d9a05e922c73ebe4e9b001e4335e8705106e3f": "20261230-cards-simple-1",
+    # same wording as the panel for an unreachable main router; old devices not counted
+    "3014a5d7351708bf16e7b23c4991f71ea1e84b18247f6caed0c248bed86bc19a": "20261230-cards-status-1",
 }
 
 
