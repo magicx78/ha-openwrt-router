@@ -179,6 +179,7 @@ export function StatusBar({
             <IconSearch size={13} />
             <input
               type="text"
+              aria-label="Gerät suchen"
               placeholder="Gerät suchen…"
               value={searchQuery}
               onChange={e => onSearchChange(e.target.value)}

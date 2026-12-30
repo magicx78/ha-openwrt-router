@@ -279,3 +279,14 @@
 .owl-scope .cfg-diff__pick > button { flex: 0 1 auto; align-self: end; }
 @media (max-width: 640px) { .owl-scope .whatif-more { max-width: 112px; white-space: normal; } }
 .owl-scope .whatif-toggle { white-space: nowrap; }
+
+/* A row that opens something, without buttons of its own (utils/pressable.ts) */
+.owl-scope :is(div, span)[role="button"][tabindex]:focus-visible { outline: 2px solid var(--acid); outline-offset: 2px; }
+.owl-scope .client-dot:focus-visible { outline: 3px solid var(--text-primary); }
+/* A table row that opens something: the button in its main cell covers the whole row; other buttons and hints stay on top */
+.owl-scope .row-open { position: relative; }
+.owl-scope button.row-open__btn { max-width: 100%; margin: 0; padding: 0; border: 0; background: none; color: inherit; font: inherit; font-weight: 600; text-align: left; overflow: hidden; text-overflow: ellipsis; cursor: pointer; }
+.owl-scope .row-open__btn::after { content: ''; position: absolute; inset: 0; border-radius: var(--radius-xs); }
+.owl-scope button.row-open__btn:focus-visible { outline: none; }
+.owl-scope .row-open__btn:focus-visible::after { outline: 2px solid var(--acid); outline-offset: -2px; }
+.owl-scope .row-open :is([title], .cfg-rrow__actions) { position: relative; z-index: 1; }

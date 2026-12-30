@@ -7,7 +7,7 @@
 
 import { openMoreInfo, trackerOf } from '../utils/haLink';
 import { serverText } from '../utils/serverText';
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Gateway, AccessPoint, Client, NodeStatus, DdnsService, SsidInfo, PortStat, PortDevice, VlanInfo, RouterEvent, CpuHistoryPoint, LldpUplink, UplinkType, ConnectionType } from '../types';
 import { IconX } from './Icons';
 import { StatusDot, statusLabel } from './StatusDot';
@@ -50,8 +50,35 @@ interface Props {
 }
 
 export function DetailPanel({ entity, onClose, actions, accessPoints = [] }: Props) {
+  const panel = useRef<HTMLDivElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const shown = entity ? `${entity.type}:${entity.type === 'port' ? `${entity.routerName}/${entity.data.name}` : entity.data.id}` : null;
+  // Opened from the keyboard, the panel takes the focus and gives it back on
+  // closing. A click or tap leaves the focus alone.
+  useEffect(() => {
+    const root = panel.current?.getRootNode() as ShadowRoot | Document | undefined;
+    const active = root?.activeElement as HTMLElement | null | undefined;
+    if (shown !== null) {
+      if (!active?.matches(':focus-visible') || active.matches('input, select, textarea') || panel.current?.contains(active)) return;
+      opener.current = active;
+      close.current?.focus();
+      return;
+    }
+    const back = opener.current;
+    opener.current = null;
+    if (back?.isConnected && (!active || panel.current?.contains(active))) back.focus();
+  }, [shown]);
+
   return (
-    <div className={`detail-panel ${entity ? 'open' : ''}`}>
+    <div
+      ref={panel}
+      className={`detail-panel ${entity ? 'open' : ''}`}
+      onKeyDown={e => {
+        // Escape in a field belongs to the field: a typed note must not get lost
+        if (e.key === 'Escape' && !(e.target as HTMLElement).matches('input, select, textarea')) { e.stopPropagation(); onClose(); }
+      }}
+    >
       <div className="detail-panel__handle" aria-hidden="true" />
       <div className="detail-panel__header">
         <span className="detail-panel__title">
@@ -61,7 +88,7 @@ export function DetailPanel({ entity, onClose, actions, accessPoints = [] }: Pro
           {entity?.type === 'port'    && `Port ${shortName(entity.data.name)}`}
           {!entity && 'Details'}
         </span>
-        <button className="detail-panel__close" onClick={onClose}>
+        <button ref={close} className="detail-panel__close" aria-label="Schließen" onClick={onClose}>
           <IconX size={13} />
         </button>
       </div>

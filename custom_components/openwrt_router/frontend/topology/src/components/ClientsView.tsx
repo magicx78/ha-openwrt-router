@@ -14,6 +14,7 @@ import { KnownDevices } from '../records/KnownDevices';
 import { useRecordApi } from '../records/RecordForm';
 import { recordText } from '../records/recordModel';
 import { TermList } from '../glossary/Glossary';
+import { pressable } from '../utils/pressable';
 
 interface Props {
   data: TopologyData;
@@ -116,6 +117,7 @@ export function ClientsView({ data, onSelectClient, children }: Props) {
         <IconSearch size={13} />
         <input
           type="text"
+          aria-label="Clients suchen"
           placeholder="Name, IP, MAC, Hersteller…"
           value={search}
           onChange={e => setSearch(e.target.value)}
@@ -194,7 +196,7 @@ interface ClientRowProps {
 
 function ClientRow({ client, apName, onClick }: ClientRowProps) {
   return (
-    <div className="client-row" onClick={onClick}>
+    <div className="client-row" {...pressable(onClick)}>
       <div className="client-row__icon">
         <CategoryIcon category={client.category} />
       </div>
@@ -211,7 +213,7 @@ function ClientRow({ client, apName, onClick }: ClientRowProps) {
       </div>
       <span className="client-row__band">{client.band}</span>
       <span className="client-row__ap">{apName}</span>
-      <StatusDot status={client.status} />
+      <StatusDot status={client.status} named />
     </div>
   );
 }

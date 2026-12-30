@@ -18,6 +18,8 @@ import {
 import { signalQualityText, signalText } from '../layout';
 import { STALE_HINT } from '../utils/hints';
 import { securityBadgeText, ShieldGlyph } from './SecurityBadge';
+import { statusLabel } from './StatusDot';
+import { hintOnFocus, pressable } from '../utils/pressable';
 
 const MAX_VISIBLE = 8;
 
@@ -74,7 +76,9 @@ function ClientDot({ client, onSelect, vlanMode, hit }: DotProps) {
     <div
       className={`client-dot ${client.status}${client.stale ? ' client-dot--stale' : ''}${hit ? ' client-dot--hit' : ''}`}
       data-vlan={vlanMode && client.vlanId != null ? client.vlanId : undefined}
-      onClick={e => { e.stopPropagation(); onSelect(); }}
+      {...pressable(onSelect, { stop: true })}
+      {...hintOnFocus(setShowTooltip)}
+      aria-label={[client.name, statusLabel(client.status), client.securityHints && securityBadgeText(client.securityHints)].filter(Boolean).join(', ')}
       onMouseEnter={() => setShowTooltip(true)}
       onMouseLeave={() => setShowTooltip(false)}
     >
