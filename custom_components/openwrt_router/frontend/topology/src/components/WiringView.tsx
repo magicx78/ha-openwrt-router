@@ -239,19 +239,20 @@ export function WiringView({ data, onSelectAP }: Props) {
             <div
               key={r.key}
               role="row"
-              className={`wiring-row wiring-row--${r.medium}${r.isUnconfigured ? ' wiring-row--unconfigured' : ''}`}
-              onClick={() => { if (r.ap) onSelectAP(r.ap); }}
+              className={`wiring-row wiring-row--${r.medium}${r.isUnconfigured ? ' wiring-row--unconfigured' : ''}${r.ap ? ' row-open' : ''}`}
               title={r.detail ?? `${r.fromName} ${r.fromPort} → ${r.toName} ${r.toPort}`}
             >
-              <div className="wiring-cell wiring-cell--src">{r.fromName}</div>
-              <div className="wiring-cell wiring-cell--port">{r.fromPort}</div>
-              <div className="wiring-cell wiring-cell--arrow">{r.undirected ? '↔' : '→'}</div>
-              <div className="wiring-cell wiring-cell--dst">{r.toName}</div>
-              <div className="wiring-cell wiring-cell--port">{r.toPort}</div>
-              <div className={`wiring-cell wiring-cell--medium wiring-medium--${r.medium}`}>
+              <div role="cell" className="wiring-cell wiring-cell--src">{r.fromName}</div>
+              <div role="cell" className="wiring-cell wiring-cell--port">{r.fromPort}</div>
+              <div role="cell" className="wiring-cell wiring-cell--arrow">{r.undirected ? '↔' : '→'}</div>
+              <div role="cell" className="wiring-cell wiring-cell--dst">
+                {r.ap ? <button type="button" className="row-open__btn" onClick={() => onSelectAP(r.ap!)}>{r.toName}</button> : r.toName}
+              </div>
+              <div role="cell" className="wiring-cell wiring-cell--port">{r.toPort}</div>
+              <div role="cell" className={`wiring-cell wiring-cell--medium wiring-medium--${r.medium}`}>
                 {mediumLabel(r.medium)}
               </div>
-              <div className="wiring-cell wiring-cell--vlans">
+              <div role="cell" className="wiring-cell wiring-cell--vlans">
                 {r.vlans.length === 0 ? (
                   <span className="wiring-vlan-empty">—</span>
                 ) : (
@@ -268,7 +269,7 @@ export function WiringView({ data, onSelectAP }: Props) {
                   ))
                 )}
               </div>
-              <div className="wiring-cell wiring-cell--status">{r.statusLabel}</div>
+              <div role="cell" className="wiring-cell wiring-cell--status">{r.statusLabel}</div>
             </div>
           ))}
         </div>

@@ -19,6 +19,10 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
 
 ### Bedienung für Laien und Fachleute (ab 2026-12-30, docs/plans/enterprise-product-audit.md, Abschnitt 9)
 
+- [x] Plan: Bestandsaufnahme aller Funktionen und Durchsicht beider Ansichten, 33 Befunde, 14 Schritte.
+- [x] Schritt 0: Mess-Skript `scripts/ux_audit.cjs` (191 Messungen in fünf Größen).
+- [x] Schritt 1: ein gemeinsamer Baustein für Fehlertexte (`brand/plainError.ts`), kein Code mehr im Satz beim Laden des Panels
+  und in „Diagnose“ und „Stabilität“.
 - [x] Schritt 2: Hinweis „Anmeldedienst antwortet nicht“ in Alltagssprache, Befehle für `apk` und `opkg` getrennt, aus derselben
   Quelle wie im Startassistenten (`setup_guide.install_commands`). Geprüft mit Tests, nicht an einem echten Router.
 - [x] Schritt 4: Kachel „WLAN“ und der Satz „Du musst nichts tun“ in „Einfach“, aus der letzten Abfrage. Geprüft mit Tests und im
@@ -1159,6 +1163,11 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
   Geprüft mit simulierten Routern, im Test-Home-Assistant und auf OpenWrt 25.12.7 in einer VM; echter Router offen.
 
 ---
+
+## Bedienung für Laien und Fachleute (Plan vom 2026-12-30)
+
+- [x] **Schritt 3, Listen in „Experte“ mit der Tastatur** (2026-12-30): Zeilen, Geräte-Punkte und Seitenfenster; Regel in
+  `utils/pressable.test.mjs`, im Browser mit Beispieldaten bei 390 und 1280 px durchgespielt. Mit einem Bildschirmleser noch nicht geprüft.
 
 ## Erledigt (Auszug — Details in CHANGELOG.md)
 

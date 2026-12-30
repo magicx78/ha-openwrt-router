@@ -371,9 +371,11 @@ test('focus stays visible: the acid ring, no :focus-visible rule removes the out
   const offenders = [];
   for (const { selector, body, file } of CSS_RULES) {
     if (!/:focus-visible/.test(selector)) continue;
+    if (selector === '.owl-scope button.row-open__btn:focus-visible') continue; // its ring runs around the whole row, checked below
     if (/outline(?:-style)?\s*:\s*(none|0)\b/.test(body) || /outline-width\s*:\s*0/.test(body)) offenders.push(`${file}: ${selector}`);
   }
   assert.deepEqual(offenders, []);
+  assert.ok(CSS_RULES.some(r => /\.row-open__btn:focus-visible::after/.test(r.selector) && /outline: 2px solid var\(--acid\)/.test(r.body)), 'the ring of the row');
   // and no blanket outline reset that would also hide keyboard focus
   for (const { selector, body, file } of CSS_RULES) {
     if (/^(\*|button|a|input|select|:focus)$/.test(selector.trim())) assert.doesNotMatch(body, /outline\s*:\s*(none|0)/, `${file}: ${selector}`);

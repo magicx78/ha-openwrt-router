@@ -8,6 +8,7 @@ import { TopologyData, Client } from '../types';
 import { IconSmartphone, IconLaptop, IconIoT, IconGuest, IconOther } from './Icons';
 import { formatBitRate, formatBytes } from '../utils/format';
 import { TermLabel } from '../glossary/Glossary';
+import { pressable } from '../utils/pressable';
 
 interface Props {
   data: TopologyData;
@@ -94,7 +95,7 @@ function TopTalkerPanel({ data, onHighlightClient }: { data: TopologyData; onHig
             <div
               key={client.id}
               className="talker-row"
-              onClick={() => onHighlightClient(client.id)}
+              {...pressable(() => onHighlightClient(client.id))}
               title="Im Graph anzeigen"
             >
               <div className="talker-row__icon">

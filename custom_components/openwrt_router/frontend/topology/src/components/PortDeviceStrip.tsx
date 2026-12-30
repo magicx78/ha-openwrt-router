@@ -19,6 +19,7 @@ import {
   CONFIDENCE_LABEL,
 } from './PortStrip';
 import { IconIoT, IconLaptop, IconOther, IconRouter } from './Icons';
+import { hintOnFocus, pressable } from '../utils/pressable';
 
 const MAX_DOTS = 4;
 
@@ -72,10 +73,7 @@ function PortDeviceGroup({
       {overflow > 0 && (
         <span
           className="client-dot-overflow client-dot-overflow--port"
-          onClick={(e) => {
-            e.stopPropagation();
-            onSelectPort?.(port);
-          }}
+          {...pressable(() => onSelectPort?.(port), { stop: true })}
         >
           +{overflow}
         </span>
@@ -108,10 +106,9 @@ function PortDeviceDot({
   return (
     <div
       className={`client-dot client-dot--port confidence--${d.confidence}`}
-      onClick={(e) => {
-        e.stopPropagation();
-        onClick();
-      }}
+      {...pressable(onClick, { stop: true })}
+      {...hintOnFocus(setShowTooltip)}
+      aria-label={deviceLabel(d)}
       onMouseEnter={() => setShowTooltip(true)}
       onMouseLeave={() => setShowTooltip(false)}
     >
