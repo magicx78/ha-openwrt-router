@@ -272,7 +272,7 @@ function DdnsRow({ svc }: { svc: DdnsService }) {
         </div>
       )}
       {svc.service_name && (
-        <div style={{ fontSize: 10, color: 'var(--text-muted)', marginTop: 1 }}>
+        <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>
           {svc.service_name}
         </div>
       )}
@@ -664,12 +664,12 @@ function SsidList({ ssids }: { ssids: SsidInfo[] }) {
           </span>
           <span style={{ display: 'flex', gap: 5, flexShrink: 0 }}>
             {s.band && (
-              <span style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, background: 'var(--blue-dim)', color: 'var(--teal)' }}>
+              <span style={{ fontSize: 11, padding: '1px 5px', borderRadius: 4, background: 'var(--blue-dim)', color: 'var(--teal)' }}>
                 {s.band}
               </span>
             )}
             {s.channel && (
-              <span style={{ fontSize: 10, padding: '1px 5px', borderRadius: 4, background: 'rgba(var(--rgb-ink), 0.07)', color: 'var(--text-secondary)' }}>
+              <span style={{ fontSize: 11, padding: '1px 5px', borderRadius: 4, background: 'rgba(var(--rgb-ink), 0.07)', color: 'var(--text-secondary)' }}>
                 ch{s.channel}
               </span>
             )}
@@ -729,19 +729,19 @@ function PortList({ ports, accessPoints }: { ports: PortStat[]; accessPoints: Ac
               {p.name.toUpperCase()}
             </span>
             {p.up && p.speed_mbps != null && (
-              <span style={{ fontSize: 10.5, color: 'var(--green)', fontWeight: 500 }}>
+              <span style={{ fontSize: 11, color: 'var(--green)', fontWeight: 500 }}>
                 {p.speed_mbps >= 1000 ? `${p.speed_mbps / 1000}G` : `${p.speed_mbps}M`}
               </span>
             )}
             {!p.up && (
-              <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>no link</span>
+              <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>no link</span>
             )}
           </div>
           {(p.vlanIds ?? []).length > 0 && (
             <div style={{ display: 'flex', gap: 4, paddingLeft: 16 }}>
               {p.vlanIds!.map(id => (
                 <span key={id} style={{
-                  fontSize: 10, padding: '0 5px', borderRadius: 3,
+                  fontSize: 11, padding: '0 5px', borderRadius: 3,
                   background: `color-mix(in srgb, ${vlanColor(id)} 13%, transparent)`,
                   color: vlanColor(id),
                   border: `1px solid color-mix(in srgb, ${vlanColor(id)} 33%, transparent)`,
@@ -752,7 +752,7 @@ function PortList({ ports, accessPoints }: { ports: PortStat[]; accessPoints: Ac
             </div>
           )}
           {showDevice && (
-            <div style={{ fontSize: 10, color: 'var(--teal)', paddingLeft: 16 }}>
+            <div style={{ fontSize: 11, color: 'var(--teal)', paddingLeft: 16 }}>
               → {deviceLabel}
             </div>
           )}
@@ -775,10 +775,10 @@ function VlanList({ vlans }: { vlans: VlanInfo[] }) {
           <span style={{ fontSize: 11, fontWeight: 600, color: 'var(--accent)', minWidth: 52 }}>
             VLAN {v.id}
           </span>
-          <span style={{ fontSize: 10.5, color: 'var(--text-secondary)', flex: 1 }}>
+          <span style={{ fontSize: 11, color: 'var(--text-secondary)', flex: 1 }}>
             {v.interface}
           </span>
-          <span style={{ fontSize: 10, color: v.status === 'up' ? 'var(--green)' : 'var(--text-muted)' }}>
+          <span style={{ fontSize: 11, color: v.status === 'up' ? 'var(--green)' : 'var(--text-muted)' }}>
             {v.status}
           </span>
         </div>

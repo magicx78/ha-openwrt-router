@@ -42,6 +42,7 @@ import {
 import { ClientStabilityDetail, Score } from './ClientStabilityDetail';
 import { TermList } from '../glossary/Glossary';
 import { TroubleSection } from '../trouble/TroubleCard';
+import { FilterFold } from './FilterFold';
 
 type Section = 'clients' | 'aps' | 'settings';
 
@@ -164,7 +165,6 @@ function ClientTable({
   onOpen: (mac: string) => void;
 }) {
   const [filters, setFilters] = useState<Record<string, string>>({ sort: 'score' });
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const active = activeFilterCount(filters);
   const [search, setSearch] = useState('');
   const q = useDebounced(search.trim(), 400);
@@ -204,12 +204,7 @@ function ClientTable({
           Suche
           <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Name, MAC, IP" spellCheck={false} maxLength={64} />
         </label>
-        {/* Phone width: the six selects fold behind this toggle (CSS). */}
-        <button type="button" className="diag-btn stab-filter-toggle" aria-expanded={filtersOpen}
-          aria-controls="stab-filter-more" onClick={() => setFiltersOpen(o => !o)}>
-          Filter{active > 0 ? ` · ${active} aktiv` : ''} {filtersOpen ? '▴' : '▾'}
-        </button>
-        <div id="stab-filter-more" className={`stab-filter-more${filtersOpen ? ' open' : ''}`}>
+        <FilterFold active={active}>
         <label>
           Access Point
           <select value={filters.router ?? ''} onChange={set('router')}>
@@ -251,7 +246,7 @@ function ClientTable({
             {SORTS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
           </select>
         </label>
-        </div>
+        </FilterFold>
       </div>
       {error && <div className="diag-error">{error}</div>}
       {table && !table.enabled && (

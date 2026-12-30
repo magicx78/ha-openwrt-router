@@ -15,6 +15,7 @@ import { useRecordApi } from '../records/RecordForm';
 import { recordText } from '../records/recordModel';
 import { TermList } from '../glossary/Glossary';
 import { pressable } from '../utils/pressable';
+import { FilterFold } from './FilterFold';
 
 interface Props {
   data: TopologyData;
@@ -113,7 +114,7 @@ export function ClientsView({ data, onSelectClient, children }: Props) {
       </div>
 
       {/* Search */}
-      <div className="view-search">
+      <label className="view-search">
         <IconSearch size={13} />
         <input
           type="text"
@@ -122,7 +123,7 @@ export function ClientsView({ data, onSelectClient, children }: Props) {
           value={search}
           onChange={e => setSearch(e.target.value)}
         />
-      </div>
+      </label>
 
       {records && (
         <div className="view-filters">
@@ -134,6 +135,7 @@ export function ClientsView({ data, onSelectClient, children }: Props) {
       {allKnown ? <KnownDevices query={search} expert refreshKey={data.timestamp} /> : <>
       {/* Filters */}
       <div className="view-filters">
+        <FilterFold active={[bandFilter !== 'all', statusFilter !== 'all', vlanFilter !== null].filter(Boolean).length}>
         {(['all', '2.4', '5', '6'] as BandFilter[])
           .filter(b => b === 'all' || bands.has(b))
           .map(b => (
@@ -162,6 +164,7 @@ export function ClientsView({ data, onSelectClient, children }: Props) {
             {vlans.map(v => <option key={v} value={v}>VLAN {v}</option>)}
           </select>
         )}
+        </FilterFold>
       </div>
 
       <TermList label="Begriffe:" ids={['dbm', 'band', 'access-point', 'ip', 'mac']} />

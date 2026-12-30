@@ -162,8 +162,8 @@
   flex: none;
   display: inline-grid;
   place-items: center;
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   min-height: 0;
   margin: 0;
   padding: 0;
@@ -290,3 +290,4 @@
 .owl-scope button.row-open__btn:focus-visible { outline: none; }
 .owl-scope .row-open__btn:focus-visible::after { outline: 2px solid var(--acid); outline-offset: -2px; }
 .owl-scope .row-open :is([title], .cfg-rrow__actions) { position: relative; z-index: 1; }
+@media (min-width: 761px) { .owl-scope button.filter-fold__toggle { display: none; } }

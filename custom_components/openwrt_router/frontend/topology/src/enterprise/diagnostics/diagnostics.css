@@ -77,7 +77,7 @@
 }
 .dg-chip__name { font-size: 11px; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.04em; }
 .dg-chip__state { font-weight: 600; overflow-wrap: anywhere; }
-.dg-chip__detail { font-size: 10.5px; color: var(--text-secondary); overflow-wrap: anywhere; }
+.dg-chip__detail { font-size: 11px; color: var(--text-secondary); overflow-wrap: anywhere; }
 .dg-chip--ok { border-color: rgba(var(--rgb-acid), 0.45); background: var(--green-dim); }
 .dg-chip--ok .dg-chip__state { color: var(--green); }
 .dg-chip--warn { border-color: rgba(var(--rgb-warn), 0.5); background: var(--amber-dim); }
