@@ -435,7 +435,10 @@ Unter der Übersicht stehen **Router vergleichen** ([Abschnitt 17](#17-zwei-rout
 
 **Ansicht „Einfach“.** Administratoren sehen dort die Karte „Router-Sicherungen“: ein Satz, ob alle
 Router gesichert sind, je Router die gespeicherten Sicherungen mit „Beschreiben“ und „Löschen“, dazu
-„Zwei Router vergleichen“ und „Sicherungen verschlüsseln“. Sichern, Herunterladen und die Anleitung zum
+„Zwei Router vergleichen“ und „Sicherungen verschlüsseln“. „Alle Router jetzt sichern“ sichert jeden Router, dessen
+Sicherung eingeschaltet ist, nacheinander über denselben Weg wie „Jetzt sichern“ in „Experte“. Schlägt es bei einem fehl,
+geht es mit dem nächsten weiter, und am Ende steht da, welcher fehlt und warum. Eine unvollständige Sicherung zählt als
+fehlend. Danach sichert der Knopf nur noch die fehlenden. Herunterladen und die Anleitung zum
 Wiederherstellen stehen nur in „Experte“.
 
 **Zustände** (jede Ansicht zeigt sie): Laden; kein Admin (403); Integration nicht geladen

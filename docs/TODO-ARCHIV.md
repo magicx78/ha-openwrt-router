@@ -25,6 +25,14 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
   und in „Diagnose“ und „Stabilität“.
 - [x] Schritt 2: Hinweis „Anmeldedienst antwortet nicht“ in Alltagssprache, Befehle für `apk` und `opkg` getrennt, aus derselben
   Quelle wie im Startassistenten (`setup_guide.install_commands`). Geprüft mit Tests, nicht an einem echten Router.
+- [x] Schritt 4: Kachel „WLAN“ und der Satz „Du musst nichts tun“ in „Einfach“, aus der letzten Abfrage. Geprüft mit Tests und im
+  Browser mit Beispieldaten, nicht am echten Panel.
+- [x] Schritt 5: „Was möchtest du tun?“ mit sieben Aufgaben, die vorhandene Zeilen öffnen, und „Alle Router jetzt sichern“ (U11).
+  Geprüft mit Tests und im Browser mit Beispieldaten, keine echte Sicherung ausgelöst.
+- [x] Schritt 7: Sprung „In „Experte“ öffnen“ in jeder Zeile, die dort ein Gegenstück hat, und der Name aus „Einfach“ im Tab (U12,
+  U13). Jeder Sprung im Browser mit Beispieldaten geprüft; ein Test verlangt für jede neue Zeile ein Ziel.
+- [x] Schritt 8: Fachwörter in „Einfach“ (U15, U16): Zeile „Begriffe:“ unter jeder Karte, neun neue Erklärungen, Test über die Texte
+  der Karten. Geprüft im Browser mit Beispieldaten bei 320 und 1000 px.
 
 ### Einrichtung von ap8 über „Entdeckt“ (2026-12-30, docs/plans/2026-12-30-ap8-einrichtung-befunde.md)
 

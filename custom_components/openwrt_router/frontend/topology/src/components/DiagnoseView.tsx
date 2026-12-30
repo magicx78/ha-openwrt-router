@@ -9,6 +9,7 @@
  * timer.
  */
 
+import { TROUBLE_NAME } from '../simple/expertTargets';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import type { IntelApi } from '../api';
 import type {
@@ -66,6 +67,8 @@ const PAGE = 100;
 
 interface Props {
   api?: IntelApi;
+  /** Part to start with. */
+  initialTab?: SubTab;
   /** Changes on every snapshot refresh; triggers a reload of the open view. */
   refreshKey: string;
   /** Router (config entry id) preselected from a warning symbol, or null. */
@@ -544,8 +547,8 @@ function Timeline({
 
 // ── Main view ─────────────────────────────────────────────────────────────
 
-export function DiagnoseView({ api, refreshKey, routerFilter, onRouterFilterChange, onBack, clientNames }: Props) {
-  const [tab, setTab] = useState<SubTab>('overview');
+export function DiagnoseView({ api, initialTab = 'overview', refreshKey, routerFilter, onRouterFilterChange, onBack, clientNames }: Props) {
+  const [tab, setTab] = useState<SubTab>(initialTab);
   const [summary, setSummary] = useState<IntelSummary | null>(null);
   const [incidents, setIncidents] = useState<IntelIncident[]>([]);
   const [error, setError] = useState<string | null>(null);
@@ -670,6 +673,7 @@ export function DiagnoseView({ api, refreshKey, routerFilter, onRouterFilterChan
           {tab === 'infra' && summary && (
             <InfraPanel summary={summary} incidents={infra} routerFilter={routerFilter} onOpen={open} />
           )}
+          {tab === 'stability' && <p className="ent-simple-name">{`In „Einfach“ heißt das „${TROUBLE_NAME}“.`}</p>}
           {tab === 'stability' && (
             <StabilityView api={api} refreshKey={refreshKey} routers={summary?.routers ?? []} onOpenIncident={open} />
           )}

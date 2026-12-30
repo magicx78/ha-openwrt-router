@@ -9,6 +9,7 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import { clearEnterpriseEntry, getEnterpriseGroups, getEnterpriseTabs, onEnterpriseOpen, pendingEnterpriseTab } from '../enterprise/registry';
+import { simpleName } from '../simple/expertTargets';
 import { observeRowWidth, revealInRow } from '../utils/revealInRow';
 
 export function EnterpriseView() {
@@ -65,6 +66,7 @@ export function EnterpriseView() {
 
   const active = tabs.find(t => t.id === activeId) ?? tabs[0];
   const Content = active.component;
+  const simple = simpleName(active.id);
 
   const onKeyDown = (e: React.KeyboardEvent, index: number) => {
     const last = tabs.length - 1;
@@ -119,6 +121,7 @@ export function EnterpriseView() {
         ))}
       </div>
       <div className="ent-body" role="tabpanel" id="ent-panel" aria-labelledby={`ent-tab-${active.id}`}>
+        {simple !== null && <p className="ent-simple-name">{`In „Einfach“ heißt das „${simple}“.`}</p>}
         <Content />
       </div>
     </div>

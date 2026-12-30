@@ -212,6 +212,8 @@ BUNDLE_VERSIONS = {
     "d2cf4ac668aab9794ff48b7f8dda6b62b061585062a4620a18b6fe06a48b5894": "20261230-keys-1",
     # one wording for failed requests (plainError.ts), no raw error when the panel loads
     "26518977b91b540b71903c937d55af767af69dbe1e370c0b945281ef10882fd6": "20261230-plainerror-3",
+    # Einfach: WLAN, Aufgaben, Sprung zu Experte, Fachwörter
+    "9cba4354c707d3b78fb4ceb95ea7f242baca5dfc07543242b3cb2a67bb219caf": "20261230-simple-1",
 }
 
 CDN_HOSTS = (

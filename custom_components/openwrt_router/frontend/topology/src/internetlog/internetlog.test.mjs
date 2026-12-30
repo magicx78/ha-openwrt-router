@@ -133,7 +133,7 @@ test('the card: simple has one file, expert has the numbers', () => {
 
 test('both views show it, and only with a source', () => {
   const load = () => new Promise(() => {});
-  const props = { data: M.MOCK_DATA, onViewChange() {}, onOpenAlerts() {} };
+  const props = { data: M.MOCK_DATA, onViewChange() {}, onOpenExpert() {} };
   const simple = p => renderToStaticMarkup(React.createElement(M.SimpleView, { ...props, ...p }));
   assert.match(simple({ internetLog: load }), /Internet-Protokoll/);
   assert.doesNotMatch(simple({}), /Internet-Protokoll/);

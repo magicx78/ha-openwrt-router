@@ -6,6 +6,17 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Added
 
+- **„Einfach“ beantwortet zwei Fragen mehr** ([docs/panel-views.md](docs/panel-views.md)): „Geht mein WLAN?“ hat eine eigene
+  Kachel, und unter dem Zustand steht „Du musst nichts tun.“ oder „Bitte sieh dir unten 2 Dinge an.“
+- **„Was möchtest du tun?“ in „Einfach“:** sieben Aufgaben in Alltagssprache, zum Beispiel „Mein WLAN ist langsam“ oder „Besuch
+  ins WLAN lassen“. Ein Tipp öffnet die passende Stelle auf der Seite.
+- **„Alle Router jetzt sichern“ in „Einfach“** ([docs/configuration-manager.md](docs/configuration-manager.md)): Bisher ging das
+  nur in „Experte“, je Router einzeln.
+- **Von „Einfach“ direkt zur passenden Stelle in „Experte“** ([docs/panel-views.md](docs/panel-views.md)): In jeder geöffneten Zeile
+  steht „In „Experte“ öffnen“, wenn es dort mehr gibt. Heißt der Tab dort anders, nennt er oben den Namen aus „Einfach“.
+- **Fachwörter in „Einfach“ erklären sich** ([docs/panel-glossary.md](docs/panel-glossary.md)): Unter jeder geöffneten Karte steht
+  „Begriffe:“ mit den Wörtern, die darin vorkommen. Neu erklärt sind Firewall, Port-Nummer, SSH, WireGuard, Backup, RSSI, LuCI,
+  WPA2, WPA3 und die Rechte am Router (rpcd, ACL).
 - **Eigene Seite zur WLAN-Funkanalyse:** wann sie sich lohnt, was die Werte bedeuten und was sie den Router kostet
   ([docs/wifi-rf.md](docs/wifi-rf.md)).
 

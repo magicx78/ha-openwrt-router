@@ -3,6 +3,8 @@
 .backups-head { display: flex; align-items: center; gap: 14px; padding-bottom: 6px; }
 .backups-head__title { font-size: 17px; font-weight: 600; color: var(--text-strong); }
 .backups-head__text { margin-top: 2px; font-size: 15px; line-height: 1.45; color: var(--text-primary); }
+.backups-now { padding: 4px 0 10px; }
+.backups-now__failed { padding: 0 4px; font-size: 15px; line-height: 1.5; color: var(--text-primary); }
 .backups-list { padding: 0 4px 12px; }
 .backups-item { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
 .backups-item .simple-device__text { flex: 1 1 220px; }
