@@ -64,7 +64,7 @@ ha-openwrt-router/
 │   ├── config_*.py             # Config Manager: Backups, Diff, Restore (config_manager, config_provider, config_views); Archiv-Verschlüsselung: config_crypto (Format und Programm zum Öffnen, ohne HA-Import), config_vault (Schlüssel, Entsperren); config_fleet_compare (Vergleich zweier Router, reine Logik); core_drift = welche Änderungen am Router die Integration selbst gemacht hat (reine Logik, aus dem Audit)
 │   ├── security_*.py           # Security Center (security_center, security_model, security_rules, security_views); security_polllog = eingebauter Collector aus dem Log des Polls, ohne Router-Aufruf (Vorgabe); Karte „Sicherheit“ in frontend/…/enterprise/security/SecurityCard.tsx
 │   ├── diag_*.py               # Netzwerkdiagnose (diag_runtime, diag_core, diag_chain, diag_views); diag_auto = automatische Prüfung von Home Assistant aus (Option auto_checks, an mit dem Modul; Selbstheilung wertet sie nicht aus); diag_router_tests = Tests vom Router aus (Regeln und Ablauf, Option router_tests, ab Werk aus), dauerhaft einziger Nutzer von api.async_diag_router_ping (dazu einmalig auf Knopfdruck internet_help); Karte in frontend/…/links
-│   ├── rf_*.py, wifi_rf_entities.py  # WiFi RF Intelligence (rf_center, rf_collector, rf_privacy, rf_views)
+│   ├── rf_*.py, wifi_rf_entities.py  # WiFi RF Intelligence (docs/wifi-rf.md; rf_center, rf_collector, rf_privacy, rf_views)
 │   ├── channel_plan.py, channel_suggest.py  # Kanalplan (reine Logik): Befunde, ab 1.59.12 bewiesene Mesh-Paare (mesh_pairs) und Flotten-Kanalvorschlag mit vermeidbar/unvermeidbar (fleet_plan); fleet.fleet_channel_plan für Repair, Sensor und Panel-Route `enterprise/wifi/channel_plan`; nur Anzeige, nie ein Kanalwechsel
 │   ├── wifi_tune*.py, wifi_balance.py, wifi_neighbours.py, wifi_scan.py  # WLAN-Abstimmung (docs/wifi-tuning.md): Schritte, Klassen, Reihenfolge (wifi_tune, reine Logik); automatischer Lauf (wifi_tune_run, reine Logik); automatische Kanalwahl für echte Router (wifi_tune_engine: Schalter ab Werk aus, nächtlicher Lauf, Pause, einziger Nutzer von api.async_set_radio_channel und api.async_set_radio_htmode (160 auf 80 MHz), Riegel WIFI_AUTO_RELEASED); Nachbar-WLANs nur als Kanal und Stärke im Speicher (wifi_neighbours); gemessene Überschneidungen und Hinweise zu Breite, Leistung, Roaming (wifi_balance, reine Logik); Suche nur auf Knopf eines Administrators, einziger Nutzer von api.async_rf_scan (wifi_scan); fleet.wifi_tuning_output für die Routen `enterprise/wifi/tuning`, `tuning/automation` und `neighbours/scan`; Frontend in frontend/…/wifitune
 │   ├── roaming_check.py        # Roaming-Prüfung je WLAN (docs/wifi-roaming.md, reine Logik): ob 802.11r/k/v, Verschlüsselung, Schlüssel und Client-Steuerung zwischen den Routern zusammenpassen; liest api._roaming_settings aus der normalen Abfrage (nie einen Schlüssel); fleet.roaming_check_results sammelt ein, Feld `roaming` der Route `enterprise/wifi/tuning`, fleet.roaming_faults für die Selbstheilung (Ablauf G); nur Anzeige
@@ -249,10 +249,8 @@ HA_OPENWRT_TEST_WORKERS=8 scripts/test.sh  # weniger xdist-Worker, wenn mehrere 
 
 ## Geplante Features
 
-Siehe [TODO.md](TODO.md) — Bandwidth/Traffic, DHCP-Enrichment und HTTPS sind
-inzwischen ausgeliefert; offen sind u. a. Repairs-Migration, Notification-i18n,
-die Ideen aus dem Vergleich mit ähnlicher Software (Firmware-Hinweis,
-Internet-Protokoll, Internet-Pause je Gerät).
+Hier steht mit Absicht keine Liste, sie veraltet. Offenes und gesperrte Funktionen: [TODO.md](TODO.md),
+Ideen ohne Termin und bekannte Grenzen: [docs/IDEEN.md](docs/IDEEN.md), Etappen: [docs/roadmap.json](docs/roadmap.json).
 
 ## HACS Status
 

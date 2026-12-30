@@ -46,7 +46,7 @@ Gründe, warum ein Schritt nicht automatisch ist:
 | Nur zusammen sinnvoll | Fachperson | Allein schafft der Wechsel eine neue Überschneidung |
 
 Welche Kanäle ein Funkmodul benutzen darf, liest die Integration nur, wenn in den Router-Optionen
-„WLAN-Funkanalyse“ und „Funkanalyse: erlaubte Kanäle lesen“ an sind. Dann schlägt der Kanalplan nur
+„[WLAN-Funkanalyse](wifi-rf.md)“ und „Funkanalyse: erlaubte Kanäle lesen“ an sind. Dann schlägt der Kanalplan nur
 Kanäle vor, die das Gerät bei seiner Kanalbreite sicher nutzen darf. Fehlt die Liste bei einem
 Funkmodul, gilt dort die übliche Kanalliste und der Vorschlag heißt „ungeprüft“.
 
