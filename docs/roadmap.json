@@ -1,0 +1,17 @@
+{
+  "titel": "OpenWrt Router für Home Assistant",
+  "etappen": [
+    { "titel": "Router auslesen und schalten", "stand": "fertig" },
+    { "titel": "Panel mit Topologie aller Router", "stand": "fertig" },
+    { "titel": "Enterprise-Module", "stand": "fertig" },
+    { "titel": "Switch und Router-Erkennung", "stand": "fertig" },
+    { "titel": "„Einfach“ und Dashboard-Karten", "stand": "fertig" },
+    { "titel": "Fernzugriff, VPN und Portfreigaben", "stand": "fertig" },
+    { "titel": "OpenWrt-Updates per Klick", "stand": "fertig" },
+    { "titel": "Prüfen an der echten Anlage", "stand": "laeuft" },
+    { "titel": "Selbstheilung je Router freigeben", "stand": "laeuft" },
+    { "titel": "DHCP: Bereich und Optionen freigeben", "stand": "offen" },
+    { "titel": "Internet-Pause je Gerät freigeben", "stand": "offen" },
+    { "titel": "Router ersetzen freigeben", "stand": "offen" }
+  ]
+}
