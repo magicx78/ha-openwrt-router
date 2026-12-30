@@ -4,6 +4,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Added
+
+- **Eigene Seite zur WLAN-Funkanalyse:** wann sie sich lohnt, was die Werte bedeuten und was sie den Router kostet
+  ([docs/wifi-rf.md](docs/wifi-rf.md)).
+
 ### Changed
 
 - **Fehlermeldungen im Panel in Alltagssprache.** Lädt das Panel nicht, stand dort bisher „Topology load failed: HTTP 500“. Jetzt
