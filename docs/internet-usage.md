@@ -24,7 +24,8 @@ Assistant.**
 
 ## Wann etwas „mehr als sonst“ ist
 
-Heute wird mit den vollständig gemessenen Tagen davor verglichen (mindestens 80 % des Tages gemessen).
+Heute wird mit den vollständig gemessenen Tagen davor verglichen (mindestens 80 % des Tages
+gemessen; an den Tagen der Zeitumstellung sind das 80 % von 23 oder 25 Stunden).
 „Mehr als sonst“ heißt, dass die Menge **alle drei** Grenzen übersteigt:
 
 - das 1,5-Fache des mittleren Tages (Median),

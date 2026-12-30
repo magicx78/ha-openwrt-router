@@ -17,8 +17,10 @@ from __future__ import annotations
 
 import statistics
 from collections.abc import Iterable, Mapping, Sequence
-from datetime import date, timedelta
+from datetime import date, timedelta, tzinfo
 from typing import Any, Final
+
+from .weekly_model import day_begin
 
 DAY: Final = 86400
 SHOWN_DAYS: Final = 14
@@ -61,12 +63,16 @@ def compare(today: float, past: Sequence[float], margin: float) -> dict[str, Any
 
 
 def day_rows(
-    days: Mapping[str, Mapping[str, Any]], gateways: Iterable[str], today: date
+    days: Mapping[str, Mapping[str, Any]],
+    gateways: Iterable[str],
+    today: date,
+    tz: tzinfo,
 ) -> list[dict[str, Any]]:
     """The last ``SHOWN_DAYS`` days and today, oldest first.
 
     Only gateways that ever had a counter are asked; a day without one of
     them is not complete. ``down``/``up`` are None without a measurement.
+    ``tz``: Home Assistant's time zone; a day there has 23 to 25 hours.
     """
     known = [
         g
@@ -75,7 +81,9 @@ def day_rows(
     ]
     rows = []
     for offset in range(SHOWN_DAYS, -1, -1):
-        key = (today - timedelta(days=offset)).isoformat()
+        day = today - timedelta(days=offset)
+        key = day.isoformat()
+        length = day_begin(day + timedelta(days=1), tz) - day_begin(day, tz)
         routers = (days.get(key) or {}).get("routers") or {}
         mine = [routers.get(g) or {} for g in known]
         seconds = min((m.get("wan", 0.0) for m in mine), default=0.0)
@@ -86,7 +94,7 @@ def day_rows(
                 "down": round(sum(m.get("rx", 0) for m in mine)) if measured else None,
                 "up": round(sum(m.get("tx", 0) for m in mine)) if measured else None,
                 "measured_s": round(seconds),
-                "complete": offset > 0 and seconds >= COMPLETE_RATIO * DAY,
+                "complete": offset > 0 and seconds >= COMPLETE_RATIO * length,
             }
         )
     return rows
