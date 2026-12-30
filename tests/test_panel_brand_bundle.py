@@ -210,6 +210,8 @@ BUNDLE_VERSIONS = {
     "a577619f29cf346f08f762caf1587cc4bf3ea0fc91a9fefb4d8a2cc37e059ee9": "20261229-walk-1",
     # one wording for failed requests (plainError.ts), no raw error when the panel loads
     "df82f86572e606e3f06bec5e629f7edd173cbf7113faed0b68b3ad5e9f37b5f4": "20261230-plainerror-1",
+    # the note "not up to date" can be closed and sits at the bottom, own sentence for a deleted entry
+    "3f8fb2e7ee53de50485d9fb6eebc8b31b1d2386a44f7811d864ea2200f202366": "20261230-plainerror-2",
 }
 
 CDN_HOSTS = (
