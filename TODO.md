@@ -93,8 +93,10 @@ Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe 
 
 Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur lesend.
 
-- [ ] **WLAN-Schalter bei ausgeschaltetem Funk ansehen:** Nach dem nächsten Update müssen die Schalter eines Routers mit
-  ausgeschaltetem Funkmodul auf „aus“ stehen und beim Einschalten den Grund nennen. (Startassistent für neue Router)
+- [ ] **WLAN bei ausgeschaltetem Funk einschalten:** Home Assistant muss den Grund nennen und darf nichts schalten. Dass die
+  Schalter auf „aus“ stehen, ist seit 2026-12-30 belegt. (Startassistent für neue Router)
+- [ ] **Router vom Typ FRITZ!Box 7580 mit laufendem WLAN ansehen:** Geräte, Funkwerte, Roaming und Kanalwahl. Bisher war das
+  WLAN dort aus; alles andere ist seit 2026-12-30 belegt. (Startassistent für neue Router)
 - [ ] **Router ersetzen, erster Lauf auf einem echten Gerät** (docs/replace-router.md). Es gibt zurzeit keinen übrigen Router
   (2026-12-28); laufende Router werden dafür nicht benutzt. Es bleibt gesperrt, bis einmal wirklich einer ersetzt wird, dann mit Ja
   des Nutzers. Nur so zu prüfen: ein anderes Modell mit anderen Buchsen und Funkmodulen, Radar-Wartezeit im 5-GHz-Band, PPPoE oder
@@ -272,6 +274,9 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 - [ ] **Bedienung für Laien und Fachleute, Schritte 0 bis 13** (Plan: `docs/plans/enterprise-product-audit.md`, Abschnitt 9;
   Befunde: `docs/plans/dual-mode-ux-audit.md`). Vom Nutzer am 2026-12-30 freigegeben, je Schritt ein eigener Pull-Request.
   Was fertig ist, steht im [Archiv](docs/TODO-ARCHIV.md). (Bedienung für Laien und Fachleute)
+- [ ] **Router-Karte im Panel: ausgeschaltete WLANs kennzeichnen.** Sie stehen dort wie laufende. Der Server liefert je
+  Schnittstelle jetzt `status: inactive` und `warning: disabled`, `frontend/topology/src/api.ts` wertet es noch nicht aus.
+  (Startassistent für neue Router)
 
 ## In einem eigenen Thread oder Pull-Request
 

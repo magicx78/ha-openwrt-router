@@ -161,7 +161,7 @@ einschalten. ap8 erst dann als Folge-Router des Gateways wählen, wenn sein WLAN
   Netz“ mit „Rückgängig“ und die Zeitreise arbeiten mit der Einstellung des Netzes, und der Urlaubsmodus zählt nur Netze, die
   wirklich senden, als letztes eigenes WLAN.
 - Tests: `tests/test_wifi_radio_off.py`, dazu zwei Tests in `test_config_flow.py`, dass nur ein geprüftes Passwort gespeichert wird (B5).
-- Offen: an einem echten Router ansehen (ap8 nach dem Update: Schalter „aus“).
+- An ap8 nach dem Update angesehen (siehe „Nachprüfung“): alle Schalter „aus“, `radio_off` gesetzt. Einschalten nicht ausprobiert.
 
 ## Umsetzung von Paket 2
 
@@ -189,10 +189,20 @@ einschalten. ap8 erst dann als Folge-Router des Gateways wählen, wenn sein WLAN
 Bis Paket 1 ausgeliefert ist: WLAN-Schalter von ap8 nicht benutzen, ihre Anzeige ist falsch.
 Jedes Paket zieht CHANGELOG, TODO und die genannten Dokumente nach.
 
+## Nachprüfung mit 1.85.0 (2026-12-30, 21:18 Ortszeit, nur gelesen)
+
+- Rund fünf Stunden nach der Einrichtung und nach drei Neustarts der Integration: in der Aufzeichnung kein Verbindungsfehler, keine
+  Entität „unavailable“, 0 Vorfälle, Router-Log „ok“, Gateway erreichbar, kein Eintrag zu ap8 im Fehlerlog.
+- Auslastung 0,4 %, Speicher 22 %. ap7 mit derselben Firmware: 10,7 % und 62 %, dort aber mit laufendem WLAN und vier Geräten.
+- „Topology Status“ stand trotz B1 weiter auf 8: Der Sensor zählt aus einer anderen Liste (`ap_interfaces`), deren Feld `enabled`
+  `topology_diagnostic.py` nicht beachtete. Behoben, noch nicht am Gerät angesehen.
+- Aus demselben Grund nennt die Router-Karte im Panel ausgeschaltete WLANs wie laufende (im Code gelesen); steht in TODO.md.
+- „Update-Status“ und „OpenWrt-Version“ zeigen „unbekannt“, gewollt bei SNAPSHOT.
+- Die automatische Kanalwahl ist eingeschaltet und lässt ap8 aus, solange sein Funk aus ist.
+
 ## Nicht geprüft
 
 - WLAN-Clients und Funk-Daten, weil das WLAN aus ist; damit auch B3 bei laufendem WLAN.
 - Aussehen im Panel „Netzwerk“; das Werkzeug für Bildschirmfotos öffnet nur Dashboards.
-- Verhalten nach einem Neustart von Home Assistant und über mehrere Stunden.
 - Passwortwechsel und WLAN-Schalter am Gerät, beides nur im Code gelesen.
-- Ob Nachtruhe oder automatische Kanalwahl auf der Anlage eingeschaltet sind.
+- Ob die Nachtruhe auf der Anlage eingeschaltet ist.

@@ -95,7 +95,7 @@ TOPOLOGY_SOURCE = "ha-openwrt.coordinator"
 # Static limitations text — surfaced verbatim in topology_debug attribute
 KNOWN_LIMITATIONS: list[str] = [
     "signal=null when iw station dump returns bracket-format signal line",
-    "inactive = strict 0/0 rx/tx only; 0-rx/non-zero-tx is NOT inactive",
+    "inactive = switched off, or strict 0/0 rx/tx; 0-rx/non-zero-tx is NOT inactive",
     "rx_bytes/tx_bytes per AP interface: not available from HA coordinator",
     "wifi_iface_status={} when provisioning server has no SSH key configured",
 ]
@@ -453,6 +453,11 @@ def build_topology_snapshot(
 
         if not valid:
             iface_status = "error"
+        elif ap.get("enabled") is False:
+            # Read from the UCI config: the network or its radio is switched
+            # off, so nothing is on air and there are no counters to judge by.
+            iface_status = "inactive"
+            warning = "disabled"
         elif warning == "inactive":
             iface_status = "inactive"
         else:
