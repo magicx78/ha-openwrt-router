@@ -108,7 +108,7 @@ Schaltet viele Einzelwerte je Funkmodul, WLAN-Name und Anschluss als Sensoren ei
 
 Zeigt im Panel, wie voll und gestört das WLAN ist, mit Empfehlungen. Am Router wird nichts geändert. Empfehlung: einschalten, wenn das WLAN langsam ist oder abbricht.
 
-**Einzelheiten:** Wertet die WLAN-Funkmodule dieses Routers aus (Auslastung, Rauschen, Konflikte, Client-Qualität, Empfehlungen). Standardmäßig aus. Allein nutzt es nur die Daten, die die Integration ohnehin abfragt, und schickt keine zusätzliche Anfrage an den Router; jede zusätzliche Abfrage hat einen eigenen Schalter. Am Router wird nie etwas geändert und kein Scan gestartet.
+**Einzelheiten** (alles dazu: [WLAN-Funkanalyse](wifi-rf.md)): Wertet die WLAN-Funkmodule dieses Routers aus (Auslastung, Rauschen, Konflikte, Client-Qualität, Empfehlungen). Standardmäßig aus. Allein nutzt es nur die Daten, die die Integration ohnehin abfragt, und schickt keine zusätzliche Anfrage an den Router; jede zusätzliche Abfrage hat einen eigenen Schalter. Am Router wird nie etwas geändert und kein Scan gestartet.
 
 ### Funkanalyse: Auslastung des Kanals messen (`wifi_rf_get_status`)
 
