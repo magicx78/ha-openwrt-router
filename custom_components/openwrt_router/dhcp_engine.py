@@ -235,15 +235,15 @@ class Dhcp:
         return getattr(getattr(entry, "runtime_data", None), "coordinator", None)
 
     def _gateways(self) -> set[str]:
-        from .topology_mesh import _GATEWAY_MEMORY, _resolve_router_roles
+        from .topology_mesh import gateway_keys
 
-        known = [
-            (e.entry_id, str(e.data.get(CONF_HOST, "")), c.data)
-            for e in self._entries()
-            if (c := self._coordinator(e)) is not None and c.data is not None
-        ]
-        roles = _resolve_router_roles(known, _GATEWAY_MEMORY)
-        return {entry_id for entry_id, role in roles.items() if role == "gateway"}
+        return set(
+            gateway_keys(
+                (e.entry_id, str(e.data.get(CONF_HOST, "")), c.data)
+                for e in self._entries()
+                if (c := self._coordinator(e)) is not None and c.data is not None
+            )
+        )
 
     async def _async_read_one(self, entry: Any) -> _Kept:
         """One router; SSH first, else what ubus gives without it."""

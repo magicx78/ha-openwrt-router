@@ -58,6 +58,9 @@ schon offen ist. Lässt sie sich nicht mehr laden, hilft auch der Knopf nicht.
 ## Grenzen
 
 - WLAN, Empfang und der Router des Geräts stammen vom letzten Abruf, meist etwa eine Minute alt.
+- Ist die letzte Abfrage eines Routers fehlgeschlagen, sind seine Angaben von vorher. Sie zählen dann nie als Ursache: Alter
+  schlechter Empfang ergibt nicht `weak`, und „WLAN aus“ wird nur behauptet, wenn jeder Router gerade geantwortet hat.
+  Im Schritt „Gerät“ steht der alte Ort noch da, aber ohne grünen Haken, solange der Browser nicht hinauskommt.
 - Das Gerät wird an seiner IPv4-Adresse erkannt. Über IPv6, einen Proxy oder ein VPN heißt es „nicht
   erkannt“. Der Rest der Prüfung läuft trotzdem.
 - „Wahrscheinlich der Anbieter“ kann auch ein Modem oder eine FRITZ!Box vor dem Router sein. Deshalb steht
@@ -79,7 +82,8 @@ schon offen ist. Lässt sie sich nicht mehr laden, hilft auch der Knopf nicht.
 
 `POST /api/openwrt_topology/internet_help` mit `{"device_online": true|false|null}`. Antwort: `cause`
 (Fall), `names` (betroffene Router), `steps` (Gerät, WLAN, Router, Internet) und `outage` (Ausfall aus dem
-[Internet-Protokoll](internet-log.md)). Die Sätze stehen in `helpcheck/helpModel.ts`; ein Test prüft, dass
+[Internet-Protokoll](internet-log.md)). Im Schritt „Gerät“ heißt `stale`, dass Router und Ort von vor einer
+fehlgeschlagenen Abfrage sind; der Empfang von damals steht in `last_signal` in dBm. Die Sätze stehen in `helpcheck/helpModel.ts`; ein Test prüft, dass
 jeder Fall einen hat.
 
 Ansehen beim Entwickeln: `/?nonadmin&helpmock=provider` (auch `main_down`, `router_down`, `weak`, `device`,

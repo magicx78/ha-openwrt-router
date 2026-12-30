@@ -16,7 +16,7 @@ from __future__ import annotations
 import ipaddress
 import logging
 import time
-from collections.abc import Collection, Mapping
+from collections.abc import Collection, Iterable, Mapping
 from datetime import UTC, datetime
 from typing import Any
 
@@ -211,6 +211,54 @@ def _remember_gateways(
     if strong:
         _GATEWAY_MEMORY.clear()
         _GATEWAY_MEMORY.update(dict.fromkeys(strong, now))
+
+
+def gateway_keys(
+    routers: Iterable[tuple[str, str, OpenWrtCoordinatorData]],
+) -> list[str]:
+    """The routers with the internet line, decided exactly as in the topology.
+
+    ``routers`` are (key, host, data) of every router with data; the answer
+    names the gateways by the caller's key (the config entry id), in the
+    caller's order. Roles and their memory are kept per topology node
+    (:func:`router_node_id`), so everybody outside the topology must ask here
+    instead of handing entry ids to :func:`_resolve_router_roles`: with those
+    the memory never matches, and an outage makes a wrong router the gateway.
+    """
+    nodes = [
+        (key, router_node_id(data.router_info or {}, host), host, data)
+        for key, host, data in routers
+    ]
+    roles = _resolve_router_roles(
+        [(node, host, data) for _key, node, host, data in nodes], _GATEWAY_MEMORY
+    )
+    return [key for key, node, _host, _data in nodes if roles[node] == "gateway"]
+
+
+def remember_polled_gateways(
+    hass: HomeAssistant, entry_id: str, host: str, data: OpenWrtCoordinatorData
+) -> None:
+    """Keep the role memory current without anybody opening the panel.
+
+    Called after a poll of a router with a connected WAN. ``data`` is that
+    poll; the coordinator still holds the one before it.
+    """
+    fleet = [(router_node_id(data.router_info or {}, host), host, data)]
+    for entry in hass.config_entries.async_entries(DOMAIN):
+        coordinator = getattr(getattr(entry, "runtime_data", None), "coordinator", None)
+        known = getattr(coordinator, "data", None)
+        if entry.entry_id == entry_id or known is None or is_switch_entry(entry):
+            continue
+        address = str(entry.data.get("host", ""))
+        fleet.append((router_node_id(known.router_info or {}, address), address, known))
+    _remember_gateways(fleet, datetime.now(UTC).isoformat())
+
+
+def restore_gateway(data: OpenWrtCoordinatorData, host: str) -> None:
+    """Home Assistant started during an outage: the log knows the gateway."""
+    if not _GATEWAY_MEMORY:
+        node = router_node_id(data.router_info or {}, host)
+        _GATEWAY_MEMORY[node] = datetime.now(UTC).isoformat()
 
 
 def _detect_router_role(data: OpenWrtCoordinatorData, host_ip: str) -> str:

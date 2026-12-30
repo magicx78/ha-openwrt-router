@@ -21,8 +21,10 @@ from homeassistant.helpers.http import KEY_HASS
 
 from custom_components.openwrt_router import api as api_mod
 from custom_components.openwrt_router import internet_help as ih
+from custom_components.openwrt_router import internet_log_engine
 from custom_components.openwrt_router.api import DiagRouterPing, DiagTransport
 from custom_components.openwrt_router.const import DATA_INTERNET_PAUSE
+from custom_components.openwrt_router.internet_log import InternetLog
 from custom_components.openwrt_router.pause_model import PauseState
 from custom_components.openwrt_router.topology_panel import (
     _PANEL_ACCESS_KEY,
@@ -245,6 +247,7 @@ def make_entry(
     rid: str, title: str, host: str, *, wan: Any = None, loaded: bool = True, **data: Any
 ) -> SimpleNamespace:
     values = {
+        "router_info": {"hostname": title},
         "wan_status": wan or {"wan_found": False},
         "clients": [],
         "dhcp_leases": {},
@@ -310,7 +313,6 @@ def net(monkeypatch: pytest.MonkeyPatch) -> SimpleNamespace:
     monkeypatch.setattr(ih, "async_help_reaches", world.reaches)
     monkeypatch.setattr(ih, "async_help_router_internet", world.router)
     monkeypatch.setattr(ih, "async_help_dns", world.dns)
-    monkeypatch.setattr(ih, "_GATEWAY_MEMORY", {})
     return world
 
 
@@ -336,6 +338,8 @@ async def test_all_well_and_the_device_is_found(net: SimpleNamespace) -> None:
         "weak": False,
         "paused": False,
         "online": True,
+        "stale": False,
+        "last_signal": None,
     }
     # with internet the routers are not asked at all
     net.router.assert_not_called()
@@ -367,7 +371,7 @@ async def test_home_assistant_alone_without_internet(net: SimpleNamespace) -> No
 
 
 async def test_silent_main_router_that_never_loaded(
-    net: SimpleNamespace, monkeypatch: pytest.MonkeyPatch
+    net: SimpleNamespace,
 ) -> None:
     net.internet.return_value = None
     net.reaches.side_effect = lambda host, port: None if host == "192.0.2.1" else 2.0
@@ -375,8 +379,14 @@ async def test_silent_main_router_that_never_loaded(
     body = json.loads((await post(make_hass(*entries))).body)
     assert body["cause"] == "no_answer"
     assert body["steps"][2]["down"] == ["Hauptrouter"]
-    monkeypatch.setattr(ih, "_GATEWAY_MEMORY", {"a": "2026-12-28"})
-    body = json.loads((await post(make_hass(*entries))).body)
+    # The internet log keeps the main router by its entry, over a restart too.
+    hass = make_hass(*entries)
+    log = InternetLog()
+    log.gateway_ok("a", 1000.0, wan_up=True)
+    hass.data[internet_log_engine._DATA_KEY] = SimpleNamespace(
+        log=log, report=lambda since, until: log.report(since, until, until)
+    )
+    body = json.loads((await post(hass)).body)
     assert (body["cause"], body["names"]) == ("main_down", ["Hauptrouter"])
 
 
@@ -430,6 +440,71 @@ def test_after_roaming_the_fresh_router_counts() -> None:
     for entries in ((first, second), (second, first)):
         device = ih.find_device(make_hass(*entries), "192.0.2.50", None)
         assert device.router == "Flur"
+
+
+@pytest.mark.parametrize("old_first", [True, False])
+def test_an_old_reading_is_history_and_no_cause(old_first: bool) -> None:
+    """A failed poll keeps the old clients: they say where the device was."""
+    old, other = two(clients=[{**PHONE, "signal": -87}])
+    other.runtime_data.coordinator.data.clients = []
+    coordinator = old.runtime_data.coordinator
+    entries = (old, other) if old_first else (other, old)
+
+    def look(online: bool | None = None) -> tuple[ih.Device, dict[str, Any]]:
+        device = ih.find_device(make_hass(*entries), "192.0.2.50", online)
+        return device, ih.conclude(house(MAIN, FLOOR, wifi_on=True, dns_ok=True), device)
+
+    device, answer = look()
+    assert (device.signal, device.stale) == (-87, False)
+    assert (answer["cause"], answer["steps"][0]["state"]) == ("weak", "warn")
+
+    coordinator.last_update_success = False
+    device, answer = look()
+    assert (device.signal, device.last_signal, device.stale) == (None, -87, True)
+    assert answer["cause"] == "ok"
+    first = answer["steps"][0]
+    assert (first["state"], first["weak"]) == ("unknown", False)  # no all-clear either
+    assert (first["stale"], first["last_signal"]) == (True, -87)
+    # what the browser itself found out is current
+    assert look(True)[1]["steps"][0]["state"] == "ok"
+    assert look(False)[1]["cause"] == "device"
+
+    # the device moved: only its new router counts
+    other.runtime_data.coordinator.data.clients = [{**PHONE, "signal": -45}]
+    device, answer = look()
+    assert (device.router, device.signal, device.stale) == ("Flur", -45, False)
+    assert answer["cause"] == "ok"
+
+    # the next poll works again, without a reading
+    other.runtime_data.coordinator.data.clients = []
+    coordinator.last_update_success = True
+    coordinator.data.clients = [{**PHONE, "signal": None}]
+    device, answer = look()
+    assert (device.signal, device.stale, answer["cause"]) == (None, False, "ok")
+
+
+def test_a_pause_is_told_although_the_reading_is_old() -> None:
+    old, other = two(clients=[{**PHONE, "signal": -87}])
+    other.runtime_data.coordinator.data.clients = []
+    old.runtime_data.coordinator.last_update_success = False
+    hass = make_hass(old, other)
+    controller = MagicMock()
+    controller.devices = {"d": SimpleNamespace(device_id="d", macs=(PHONE["mac"],))}
+    controller.state.return_value = PauseState.PAUSED
+    hass.data[DATA_INTERNET_PAUSE] = {"a": controller}
+    device = ih.find_device(hass, "192.0.2.50", None)
+    assert ih.conclude(house(MAIN, FLOOR), device)["cause"] == "paused"
+
+
+async def test_an_old_answer_does_not_say_the_wifi_is_off(net: SimpleNamespace) -> None:
+    off = [{"ssid": "Test", "enabled": False, "mode": "ap"}]
+    entries = two(wifi_radios=off)
+    entries[1].runtime_data.coordinator.data.wifi_radios = off
+    body = json.loads((await post(make_hass(*entries))).body)
+    assert body["cause"] == "wifi_off"
+    entries[1].runtime_data.coordinator.last_update_success = False
+    body = json.loads((await post(make_hass(*entries))).body)
+    assert (body["cause"], body["steps"][1]["state"]) == ("ok", "unknown")
 
 
 def test_the_cloud_is_outside(monkeypatch: pytest.MonkeyPatch) -> None:
