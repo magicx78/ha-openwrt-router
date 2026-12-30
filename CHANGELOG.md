@@ -16,7 +16,9 @@ All notable changes to the OpenWrt Router integration will be documented in this
   steht „In „Experte“ öffnen“, wenn es dort mehr gibt. Heißt der Tab dort anders, nennt er oben den Namen aus „Einfach“.
 - **Fachwörter in „Einfach“ erklären sich** ([docs/panel-glossary.md](docs/panel-glossary.md)): Unter jeder geöffneten Karte steht
   „Begriffe:“ mit den Wörtern, die darin vorkommen. Neu erklärt sind Firewall, Port-Nummer, SSH, WireGuard, Backup, RSSI, LuCI,
-  WPA2 und WPA3 und die Rechte am Router (rpcd, ACL).
+  WPA2, WPA3 und die Rechte am Router (rpcd, ACL).
+- **Eigene Seite zur WLAN-Funkanalyse:** wann sie sich lohnt, was die Werte bedeuten und was sie den Router kostet
+  ([docs/wifi-rf.md](docs/wifi-rf.md)).
 
 ### Fixed
 

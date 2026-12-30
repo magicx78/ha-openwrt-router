@@ -4,6 +4,19 @@ Hintergrund und Erledigtes, nach Themen. **Was noch offen ist, steht nur in der 
 [Ideen](IDEEN.md); „Offen aus …“ in den Überschriften nennt, woher ein Punkt stammt. Was sich für Nutzer geändert hat,
 steht im [Änderungsprotokoll](../CHANGELOG.md).
 
+### TODO-Liste gebündelt (2026-12-30, docs/plans/enterprise-product-audit.md, Abschnitt 5)
+
+- [x] Positivprobe der automatischen Erkennung: Am 2026-12-30 wurde ein neuer Router über „Entdeckt“ eingerichtet, mit
+  „Rechte einrichten“ (docs/plans/2026-12-30-ap8-einrichtung-befunde.md).
+- [x] rpcd-Speichermessung mit ACL v6: am 2026-10-27 an drei Routern gemessen, kein Leck, danach auch mit ACL v7
+  ([Plan](plans/2026-10-28-ssh-polling-und-audit.md), B3 und AK6). Der Punkt stand nur noch versehentlich offen.
+- **Überholt:** „Prod-Validierung v1.19/v1.20“ über 24 Stunden, dazu ist kein Ergebnis festgehalten. Den Stand gibt es nicht
+  mehr, die Rechte-Datei hat Version 9. Dafür steht in TODO.md eine neue Messung.
+- **Neu gefasst:** Der Rest der Hardware-Prüfung zu ACL v7. Offen bleibt „WLAN neu laden“ samt Kanalanzeige.
+- Zusammengelegt, nichts gestrichen: Rundgang in der Companion-App, Prüfungen beim nächsten echten Ausfall, Startwerte nach
+  vier Wochen, Abnahme der Selbstheilung.
+- [x] Eigene Seite für die WLAN-Funkanalyse: [docs/wifi-rf.md](wifi-rf.md).
+
 ### Bedienung für Laien und Fachleute (ab 2026-12-30, docs/plans/enterprise-product-audit.md, Abschnitt 9)
 
 - [x] Schritt 2: Hinweis „Anmeldedienst antwortet nicht“ in Alltagssprache, Befehle für `apk` und `opkg` getrennt, aus derselben
