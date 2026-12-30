@@ -1,0 +1,50 @@
+/* The log: "Protokoll" in "Experte" (.log-*) and "Was ist passiert?" in "Einfach" (.happened*). */
+.log-tab, .log-view { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.log-tab > .view-switch { align-self: flex-start; }
+.log-view .view-header { padding: 0; }
+.log-hint { margin: 0; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
+.log-hint:empty { display: none; }
+.log-hint--off { padding: 10px 12px; border-left: 3px solid var(--warn); background: rgba(var(--rgb-ink), 0.05); color: var(--text-strong); }
+.log-tools { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.log-tools .status-bar__select { height: auto; min-height: var(--control); max-width: 100%; }
+.log-search, .log-delete input {
+  min-height: var(--control); min-width: 0; padding: 4px 10px; font: inherit; font-size: 13px;
+  border: 1px solid var(--border-strong); border-radius: var(--radius-xs); background: var(--surface); color: var(--text-primary);
+}
+.log-search { flex: 1 1 220px; }
+.log-search::placeholder, .log-delete input::placeholder { color: var(--text-muted); }
+.log-counts { display: flex; flex-wrap: wrap; gap: 6px; }
+.log-day { margin: 8px 0 6px; font-size: 14px; font-weight: 600; color: var(--text-secondary); }
+.log-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.log-row { border-left: 3px solid var(--border-strong); border-radius: var(--radius-xs); background: rgba(var(--rgb-ink), 0.04); content-visibility: auto; contain-intrinsic-size: auto 52px; }
+.log-row--warning { border-left-color: var(--warn); }
+.log-row--critical { border-left-color: var(--pink); }
+.log-row summary { display: flex; gap: 12px; align-items: baseline; padding: 8px 12px; cursor: pointer; list-style: none; }
+.log-row summary::-webkit-details-marker { display: none; }
+.log-row summary:hover { background: var(--surface-hover); }
+.log-row summary:focus-visible { outline: 2px solid var(--acid); outline-offset: -2px; }
+.log-row time { flex: 0 0 auto; font-size: 12px; font-variant-numeric: tabular-nums; color: var(--text-secondary); }
+.log-row__main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; overflow-wrap: anywhere; }
+.log-row__title { font-size: 13.5px; color: var(--text-strong); }
+.log-row__level { font-weight: 600; }
+.log-row__note, .log-row__where { font-size: 12px; color: var(--text-secondary); }
+.log-row__facts { padding: 0 12px 12px; }
+.log-more { align-self: flex-start; }
+.log-settings { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border-strong); }
+.log-settings > .diag-btn { align-self: flex-start; }
+.log-switches { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.log-switches li { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 10px 12px; border-radius: var(--radius-xs); background: rgba(var(--rgb-ink), 0.04); }
+.log-switches strong { font-size: 14px; color: var(--text-strong); }
+.log-switches p { margin: 2px 0 0; font-size: 13px; line-height: 1.45; color: var(--text-secondary); }
+.log-delete { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; font-size: 13px; color: var(--text-secondary); }
+.log-delete label { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+@media (max-width: 640px) {
+  .log-row__note, .log-row__where, .log-row time { font-size: 12.5px; }
+}
+@media (pointer: coarse) { .log-search, .log-delete input { font-size: 16px; } }
+
+.happened .view-switch { align-self: flex-start; }
+.happened .simple-search { margin-top: 12px; }
+.happened-only { display: flex; align-items: center; gap: 8px; min-height: 44px; font-size: 15px; color: var(--text-primary); }
+.happened-row { display: flex; align-items: flex-start; gap: 12px; padding: 12px 0; }
+.happened .simple-help { margin-top: 12px; }

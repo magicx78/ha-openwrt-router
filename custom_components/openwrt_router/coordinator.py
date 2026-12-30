@@ -790,6 +790,7 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
         self._outage_tracker: FleetOutageTracker | None = None
         # Told about every finished poll, also each failed one (HA calls the
         # listeners only for the first failure in a row).
+        self._log_observer: Callable[[list[dict[str, Any]]], None] | None = None
         self._poll_observer: Callable[[OpenWrtCoordinatorData | None], None] | None = (
             None
         )
@@ -1709,6 +1710,21 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
         """Report every finished poll; None means it failed (wired in __init__)."""
         self._poll_observer = observer
 
+    def attach_log_observer(
+        self, observer: Callable[[list[dict[str, Any]]], None]
+    ) -> None:
+        """Hand on every line of a log read (wired in __init__)."""
+        self._log_observer = observer
+
+    def _notify_log(self, entries: list[dict[str, Any]]) -> None:
+        """Tell the observer; its failure never reaches the poll."""
+        if self._log_observer is None:
+            return
+        try:
+            self._log_observer(entries)
+        except Exception as err:  # noqa: BLE001 - no text: it may be a log line
+            _LOGGER.debug("%s: log observer failed: %s", self.name, type(err).__name__)
+
     def _notify_poll(self, data: OpenWrtCoordinatorData | None) -> None:
         """Tell the observer; its failure never reaches the poll."""
         if self._poll_observer is None:
@@ -1763,6 +1779,7 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
             self._log_status = LOG_STATUS_ERROR
             return
 
+        self._notify_log(entries)
         try:
             self._process_log(entries, data)
         except Exception:

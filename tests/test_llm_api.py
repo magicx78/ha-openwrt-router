@@ -21,7 +21,7 @@ from homeassistant.core import Context
 from homeassistant.exceptions import HomeAssistantError, Unauthorized
 from homeassistant.helpers import llm
 
-from custom_components.openwrt_router import llm_setup, llm_tools
+from custom_components.openwrt_router import llm_log, llm_setup, llm_tools
 from custom_components.openwrt_router.const import (
     DATA_LLM_CONNECTOR,
     DOMAIN,
@@ -93,13 +93,16 @@ async def test_a_closed_gate_never_imports_the_adapter(monkeypatch, world) -> No
 
 
 @needs_llm
-async def test_one_admin_only_api_with_seven_read_only_tools(world) -> None:
+async def test_one_admin_only_api_with_only_reading_tools(world) -> None:
     unregister = api_module().async_register(world.hass, world.audit)
     [api] = [a for a in llm.async_get_apis(world.hass) if a.id == LLM_API_ID]
     assert api.requires_admin is True and LLM_API_ID == "openwrt_router"
     instance = await llm.async_get_api(world.hass, LLM_API_ID, ctx())
-    assert [t.name for t in instance.tools] == list(llm_tools.TOOLS)
-    assert len(instance.tools) == 7
+    assert [t.name for t in instance.tools] == [
+        *llm_tools.TOOLS,
+        *llm_log.TEXT_TOOLS,
+    ]
+    assert len(instance.tools) == 9
     for tool in instance.tools:
         assert tool.integration == DOMAIN
         assert tool.annotations == llm.ToolAnnotations(

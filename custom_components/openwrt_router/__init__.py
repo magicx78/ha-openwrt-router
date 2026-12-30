@@ -164,6 +164,13 @@ async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
         await async_setup_changes(hass)
     except Exception as err:  # noqa: BLE001 - the routers work without it
         _LOGGER.warning("No list of changes (%s)", type(err).__name__)
+    # Router messages of the log page (off by default).
+    try:
+        from .router_log_engine import async_setup_router_log
+
+        await async_setup_router_log(hass)
+    except Exception as err:  # noqa: BLE001 - the routers work without it
+        _LOGGER.warning("No log page (%s)", type(err).__name__)
     # Firmware updates from the panel (latch: firmware_engine.FIRMWARE_RELEASED).
     try:
         from .firmware_engine import async_get_updater
@@ -722,6 +729,13 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> b
         _LOGGER.warning(
             "Internet log setup failed for '%s'", entry.title, exc_info=True
         )
+    # The log page gets the lines each poll reads anyway (no router call).
+    try:
+        from .router_log_engine import async_attach_router
+
+        await async_attach_router(hass, entry, coordinator)
+    except Exception as err:  # noqa: BLE001 - the router works without it
+        _LOGGER.warning("The log page gets no lines (%s)", type(err).__name__)
 
     # Network intelligence: one fleet-wide engine collects the events of all
     # routers from data the coordinator already has (no extra router calls).
@@ -1600,6 +1614,13 @@ async def async_remove_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> 
     # The list of changes: a removed router takes its changes with it
     if (changes := async_get_changes(hass)) is not None:
         changes.forget_router(entry.entry_id)
+    try:
+        from .router_log_engine import async_get_router_log
+
+        if (router_log := async_get_router_log(hass)) is not None:
+            await router_log.async_forget_router(entry.entry_id)
+    except Exception as err:  # noqa: BLE001 - the removal goes on
+        _LOGGER.warning("Router log not cleaned up (%s)", type(err).__name__)
     # Weekly report: the removed router's records and rows go too
     try:
         from .weekly_engine import async_get_weekly_report

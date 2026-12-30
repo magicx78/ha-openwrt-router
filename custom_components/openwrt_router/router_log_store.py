@@ -1,0 +1,380 @@
+"""Files of the log page: one per router, day and retention class.
+
+``<base>/<router>/<YYYY-MM-DD>.<class>.jsonl``, one JSON row per line, days
+in UTC, readable by the owner only. A finished day is packed (``.gz``; late
+rows are added as a further gzip member, which every reader takes as one
+file). Retention is deleting a file. A line cut off by a crash is skipped.
+
+Everything here blocks: only call it in the executor, one call at a time
+(:class:`LogFiles` holds a lock; the engine and the readers share one).
+"""
+
+from __future__ import annotations
+
+import gzip
+import json
+import logging
+import os
+import re
+import shutil
+import threading
+import time
+import zlib
+from collections import Counter
+from collections.abc import Callable, Iterable, Iterator
+from dataclasses import dataclass, field
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Final
+
+from homeassistant.util.json import json_loads
+
+from .router_log_model import (
+    CLASS_DEVICE,
+    CLASS_NOTE,
+    CLASS_PRESENCE,
+    CLASS_WARN,
+    DAY_MS,
+    RETENTION_DAYS,
+    Row,
+    valid_row,
+)
+
+_LOGGER = logging.getLogger(__name__)
+
+MAX_BYTES: Final = 50 * 1024 * 1024
+# What goes first when space runs out; warnings last.
+_EVICT: Final = (CLASS_PRESENCE, CLASS_NOTE, CLASS_DEVICE, CLASS_WARN)
+_FILE_RE = re.compile(r"(\d{4}-\d{2}-\d{2})\.([wmdc])\.jsonl(\.gz)?")
+_ROUTER_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
+_PLAIN: Final = ".jsonl"
+_PACKED: Final = ".jsonl.gz"
+_CHUNK: Final = 1 << 16
+
+type Test = Callable[[str, Row], bool]
+
+
+def day_of(ts: int) -> str:
+    """The UTC day of a time in milliseconds."""
+    return datetime.fromtimestamp(ts / 1000, UTC).date().isoformat()
+
+
+def day_start(day: str) -> int:
+    """Its first millisecond."""
+    return int(datetime.fromisoformat(day).replace(tzinfo=UTC).timestamp() * 1000)
+
+
+@dataclass(slots=True)
+class Found:
+    """Rows of a search, newest first; complete from ``edge`` on."""
+
+    rows: list[tuple[str, Row]] = field(default_factory=list)
+    # None: everything in the window was read.
+    edge: int | None = None
+
+
+@dataclass(slots=True)
+class Tally:
+    """Sums over a window."""
+
+    rows: int = 0
+    by: Counter[tuple[str, str, int, str]] = field(default_factory=Counter)
+    complete: bool = True
+
+
+class LogFiles:
+    """All files below one folder."""
+
+    def __init__(self, base: Path) -> None:
+        self.base = base
+        self._lock = threading.RLock()
+
+    # --- names -------------------------------------------------------------------
+
+    def _folder(self, router: str) -> Path:
+        if not _ROUTER_RE.fullmatch(router):
+            raise ValueError("router")
+        return self.base / router
+
+    def routers(self) -> list[str]:
+        """Every router that has a folder."""
+        if not self.base.is_dir():
+            return []
+        return sorted(
+            p.name
+            for p in self.base.iterdir()
+            if p.is_dir() and not p.is_symlink() and _ROUTER_RE.fullmatch(p.name)
+        )
+
+    def _files(self, router: str) -> Iterator[tuple[str, str, Path]]:
+        folder = self._folder(router)
+        if not folder.is_dir():
+            return
+        for path in folder.iterdir():
+            match = _FILE_RE.fullmatch(path.name)
+            if match and path.is_file() and not path.is_symlink():
+                yield match.group(1), match.group(2), path
+
+    # --- writing -----------------------------------------------------------------
+
+    def append(self, router: str, rows: Iterable[Row], today: str) -> None:
+        """Add rows; raises OSError when the disk refuses."""
+        parts: dict[tuple[str, str], list[bytes]] = {}
+        for row in rows:
+            data = json.dumps(row, ensure_ascii=False, separators=(",", ":"))
+            parts.setdefault((day_of(row["t"]), row["c"]), []).append(data.encode())
+        if not parts:
+            return
+        with self._lock:
+            folder = self._folder(router)
+            self.base.mkdir(mode=0o700, parents=True, exist_ok=True)
+            folder.mkdir(mode=0o700, exist_ok=True)
+            for (day, cls), lines in parts.items():
+                # The newline comes first, too: a line cut off by a crash must
+                # not swallow the next one.
+                blob = b"\n" + b"\n".join(lines) + b"\n"
+                packed = folder / f"{day}.{cls}{_PACKED}"
+                if day < today and packed.exists():
+                    _add(packed, gzip.compress(blob, 6))
+                else:
+                    _add(folder / f"{day}.{cls}{_PLAIN}", blob)
+
+    def pack(self, today: str) -> None:
+        """Pack finished days."""
+        with self._lock:
+            for router in self.routers():
+                for day, _cls, path in list(self._files(router)):
+                    if day >= today or path.suffix == ".gz":
+                        continue
+                    target = path.with_name(path.name + ".gz")
+                    blob = path.read_bytes()
+                    old = target.read_bytes() if target.exists() else b""
+                    _replace(target, old + gzip.compress(blob, 6))
+                    path.unlink()
+
+    def expire(self, now: int, limit: int = MAX_BYTES) -> int:
+        """Delete what is too old, then the oldest until it fits; files deleted."""
+        gone = 0
+        with self._lock:
+            sizes: dict[str, int] = {}
+            left: list[tuple[int, str, str, int, Path]] = []
+            for router in self.routers():
+                for day, cls, path in list(self._files(router)):
+                    if day_start(day) < now - (RETENTION_DAYS[cls] + 1) * DAY_MS:
+                        path.unlink(missing_ok=True)
+                        gone += 1
+                        continue
+                    size = path.stat().st_size
+                    sizes[router] = sizes.get(router, 0) + size
+                    left.append((_EVICT.index(cls), day, router, size, path))
+            total = sum(sizes.values())
+            if total > limit:
+                share = limit / max(1, len(sizes))
+                left.sort(key=lambda f: f[:3])
+                # First the routers above their share, then whoever is left.
+                for only_big in (True, False):
+                    for _rank, _day, router, size, path in left:
+                        if total <= limit:
+                            break
+                        if only_big and sizes[router] <= share:
+                            continue
+                        if not path.exists():
+                            continue
+                        path.unlink()
+                        gone += 1
+                        total -= size
+                        sizes[router] -= size
+            for router in self.routers():
+                _drop_empty(self._folder(router))
+        return gone
+
+    def forget_device(self, device: str) -> int:
+        """Rewrite every file that names a device; rows deleted."""
+        gone = 0
+        needle = f'"d":"{device}"'.encode()
+        with self._lock:
+            for router in self.routers():
+                for _day, _cls, path in list(self._files(router)):
+                    blob = _read(path)
+                    if needle not in blob:
+                        continue
+                    lines = blob.split(b"\n")
+                    keep = [line for line in lines if needle not in line]
+                    gone += len(lines) - len(keep)
+                    data = b"\n".join(keep)
+                    if not data.strip():
+                        path.unlink()
+                        continue
+                    packed = path.suffix == ".gz"
+                    _replace(path, gzip.compress(data, 6) if packed else data)
+        return gone
+
+    def forget_router(self, router: str) -> None:
+        """Delete one router's folder."""
+        with self._lock:
+            shutil.rmtree(self._folder(router), ignore_errors=True)
+
+    def clear(self) -> None:
+        """Delete everything."""
+        with self._lock:
+            shutil.rmtree(self.base, ignore_errors=True)
+
+    # --- reading -------------------------------------------------------------------
+
+    def usage(self) -> tuple[int, str | None]:
+        """Bytes and the oldest day."""
+        size, oldest = 0, None
+        with self._lock:
+            for router in self.routers():
+                for day, _cls, path in self._files(router):
+                    size += path.stat().st_size
+                    oldest = day if oldest is None else min(oldest, day)
+        return size, oldest
+
+    def _days(
+        self, routers: Iterable[str], classes: Iterable[str], since: int, until: int
+    ) -> list[tuple[str, list[tuple[str, Path]]]]:
+        wanted = set(classes)
+        first, last = day_of(since), day_of(max(since, until - 1))
+        days: dict[str, list[tuple[str, Path]]] = {}
+        for router in routers:
+            for day, cls, path in self._files(router):
+                if cls in wanted and first <= day <= last:
+                    days.setdefault(day, []).append((router, path))
+        return sorted(days.items(), reverse=True)
+
+    def search(
+        self,
+        routers: Iterable[str],
+        since: int,
+        until: int,
+        *,
+        classes: Iterable[str] = tuple(RETENTION_DAYS),
+        test: Test | None = None,
+        limit: int = 1000,
+        budget: float = 1.2,
+    ) -> Found:
+        """Rows in ``[since, until)``, newest day first, until it is enough.
+
+        Stops after ``limit`` rows or ``budget`` seconds (one day is always
+        read whole); ``edge`` then says from where on the answer is complete.
+        """
+        started = time.monotonic()
+        out = Found()
+        with self._lock:
+            days = self._days(routers, classes, since, until)
+            for index, (day, files) in enumerate(days):
+                found = [
+                    (router, row)
+                    for router, path in files
+                    for row in _rows(path)
+                    if since <= row["t"] < until and (test is None or test(router, row))
+                ]
+                found.sort(key=lambda r: (-r[1]["t"], -r[1]["i"]))
+                out.rows += found
+                if len(out.rows) > limit:
+                    # A millisecond stays together; the reader goes on below it.
+                    edge = out.rows[limit - 1][1]["t"]
+                    out.rows = [r for r in out.rows if r[1]["t"] >= edge]
+                    out.edge = edge
+                    return out
+                more = index + 1 < len(days)
+                if more and time.monotonic() - started > budget:
+                    # below this day, which was read whole
+                    out.edge = max(since, day_start(day) - 1)
+                    return out
+        return out
+
+    def tally(
+        self, routers: Iterable[str], since: int, until: int, *, budget: float = 1.5
+    ) -> Tally:
+        """Messages per router, class, severity and code (or program)."""
+        started = time.monotonic()
+        out = Tally()
+        with self._lock:
+            days = self._days(routers, tuple(RETENTION_DAYS), since, until)
+            for index, (_day, files) in enumerate(days):
+                for router, path in files:
+                    for row in _rows(path):
+                        if since <= row["t"] < until:
+                            add_to(out, router, row)
+                if index + 1 < len(days) and time.monotonic() - started > budget:
+                    out.complete = False
+                    break
+        return out
+
+
+def add_to(tally: Tally, router: str, row: Row) -> None:
+    """Count one row."""
+    tally.rows += 1
+    name = row.get("k") or f"program:{row['p'] or 'other'}"
+    tally.by[(router, row["c"], row.get("s", 0), name)] += row.get("n", 1)
+
+
+# --- files ------------------------------------------------------------------------
+
+
+def _private(path: str, flags: int) -> int:
+    return os.open(path, flags, 0o600)
+
+
+def _add(path: Path, blob: bytes) -> None:
+    with open(path, "ab", opener=_private) as file:
+        file.write(blob)
+
+
+def _replace(path: Path, blob: bytes) -> None:
+    temp = path.with_name(path.name + ".tmp")
+    try:
+        with open(temp, "wb", opener=_private) as file:
+            file.write(blob)
+            file.flush()
+            os.fsync(file.fileno())
+        os.replace(temp, path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def _drop_empty(folder: Path) -> None:
+    try:
+        folder.rmdir()
+    except OSError:
+        return
+
+
+def _read(path: Path) -> bytes:
+    """The rows of a file; of a broken packed one what can still be read."""
+    if path.suffix != ".gz":
+        return path.read_bytes()
+    out = bytearray()
+    data = path.read_bytes()
+    try:
+        while data:
+            member = zlib.decompressobj(zlib.MAX_WBITS | 16)
+            for start in range(0, len(data), _CHUNK):
+                out += member.decompress(data[start : start + _CHUNK])
+                if member.eof:
+                    data = member.unused_data + data[start + _CHUNK :]
+                    break
+            else:
+                raise zlib.error("cut off")
+    except zlib.error:
+        _LOGGER.debug("A packed log file is damaged")
+    return bytes(out)
+
+
+def _rows(path: Path) -> Iterator[Row]:
+    try:
+        blob = _read(path)
+    except OSError as err:
+        _LOGGER.debug("A log file is not readable (%s)", type(err).__name__)
+        return
+    for line in blob.split(b"\n"):
+        if not line:
+            continue
+        try:
+            row = json_loads(line)
+        except ValueError:
+            continue
+        if valid_row(row):
+            yield row  # type: ignore[misc]

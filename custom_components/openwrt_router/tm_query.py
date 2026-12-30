@@ -176,6 +176,8 @@ class Query:
     # internal (1.52.0 review I, the export; no query key): no client marks
     # at all, ``tm_clients`` is not read
     no_clients: bool = False
+    # internal (the log page; no query key): one more test of a mark
+    keep: Callable[[Mapping[str, Any]], bool] | None = None
 
 
 @dataclass(slots=True)
@@ -364,6 +366,8 @@ def _visible(mark: Mapping[str, Any], query: Query, admin: bool) -> bool:
     if query.no_clients and mark.get("client") is not None:
         return False
     if query.kind is not None and mark["kind"] != query.kind:
+        return False
+    if query.keep is not None and not query.keep(mark):
         return False
     return query.min_severity is None or (
         SEVERITY_RANK[mark["severity"]] >= SEVERITY_RANK[query.min_severity]

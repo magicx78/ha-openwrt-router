@@ -223,6 +223,8 @@ class SyslogReceiver:
         self._clock = clock
         self._tz_offset_of = tz_offset_of
         self._on_backlog = on_backlog
+        # The log page listens along (router_log_engine); never raises here.
+        self.tap: Callable[[SecLogRecord], None] | None = None
         self._transport: asyncio.DatagramTransport | None = None
         self._started = False
         self._closed = False
@@ -327,7 +329,7 @@ class SyslogReceiver:
 
     # --- LogSource ----------------------------------------------------------------
 
-    async def async_start(self) -> None:
+    async def async_start(self, *, quiet: bool = False) -> None:
         """Bind the socket; a failure sets ``reason`` and is not raised."""
         if self._started or self._closed:
             return
@@ -339,6 +341,8 @@ class SyslogReceiver:
             )
         except OSError as err:
             self.reason = bind_reason(err)
+            if quiet:
+                return
             _LOGGER.warning(
                 "Security Center: the syslog receiver cannot listen on UDP port "
                 "%d (%s); the firewall and DNS log sources stay unavailable",
@@ -451,6 +455,8 @@ class SyslogReceiver:
         if result.record is None:
             return
         self._buffer.append(result.record)
+        if self.tap is not None:
+            self.tap(result.record)
         if len(self._buffer) >= self.limits.drain_at:
             self._wake()
 

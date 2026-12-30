@@ -127,7 +127,8 @@ const PAST = {
 
 flow('B7 Vorfall nachstellen: Zeitleiste, Zustand, Vergleich', {}, async page => {
   await openInHa(page, PAST);
-  await tab(page, 'Zeitreise');
+  await tab(page, 'Protokoll');
+  await press(view(page), 'Zeitreise');
   await sees(view(page), 'Vorfall eröffnet: WAN-Verbindung ausgefallen', '21 von 21 Marken');
   await press(view(page), 'Zustand');
   await sees(view(page), /^Zustand am/, 'nicht erreichbar');
@@ -186,7 +187,8 @@ flow('B10 Diagnose exportieren: Internet-Protokoll als Tabelle', {}, async page 
 
 flow('B10 Diagnose exportieren: Zeitreise fragt nach und speichert, was zu sehen ist', {}, async page => {
   await openInHa(page, PAST);
-  await tab(page, 'Zeitreise');
+  await tab(page, 'Protokoll');
+  await press(view(page), 'Zeitreise');
   await press(view(page), 'Exportieren');
   const file = await download(page, () => view(page).getByRole('button', { name: /speichern|herunterladen|exportieren/i }).last().click());
   assert.equal(JSON.parse(file.text).marks.length, 21);
@@ -252,4 +254,42 @@ flow('B11 „Experte“ am Handy: Filter und Fußleiste aufklappen', { phone: tr
   assert.equal(await talkers.isVisible(), false);
   await page.locator('.global-footer__toggle').click();
   await talkers.waitFor();
+});
+
+flow('B12 Protokoll durchsuchen: suchen, filtern, Zeile aufklappen, als Tabelle speichern', {}, async page => {
+  await open(page, 'logmock');
+  await tab(page, 'Protokoll');
+  const rows = page.locator('.log-row');
+  await sees(view(page), '9 Einträge', 'Das Internet war weg', 'Firewall hat Pakete abgewiesen', /214-mal/);
+  // a word of the title and the name of a router, although the server knows only codes
+  await page.getByRole('searchbox').fill('passwort keller');
+  await sees(view(page), '1 Eintrag', 'Falsches WLAN-Passwort');
+  assert.equal(await rows.count(), 1);
+  await page.getByRole('searchbox').fill('');
+  await sees(view(page), '9 Einträge');
+  await page.getByLabel('Stufe').selectOption({ label: 'Nur kritisch' });
+  await sees(view(page), '2 Einträge');
+  await rows.first().locator('summary').click();
+  await sees(rows.first(), 'Hauptrouter ohne Verbindung zum Anbieter');
+  const file = await download(page, () => press(view(page), 'CSV'));
+  assert.equal(table(file.text).length, 3, 'Kopfzeile und die zwei Zeilen der Liste');
+});
+
+flow('B12 Protokoll durchsuchen: Aufzeichnung ist ab Werk aus und lässt sich einschalten', {}, async page => {
+  await open(page, 'logmock=off');
+  await tab(page, 'Protokoll');
+  const keep = page.getByRole('switch', { name: 'Router-Meldungen aufheben' });
+  assert.equal(await keep.getAttribute('aria-checked'), 'false');
+  for (const name of ['Auch Kommen und Gehen der Geräte', 'KI darf mitlesen']) {
+    assert.equal(await page.getByRole('switch', { name }).getAttribute('aria-checked'), 'false');
+  }
+  await keep.click();
+  await page.getByRole('switch', { name: 'Router-Meldungen aufheben', checked: true }).waitFor();
+});
+
+flow('B12 Protokoll durchsuchen: ohne Administrator nur die Zeitreise', {}, async page => {
+  await openInHa(page, PAST, { admin: false });
+  await tab(page, 'Protokoll');
+  await sees(view(page), '21 von 21 Marken');
+  assert.equal(await page.getByRole('button', { name: 'Meldungen', exact: true }).count(), 0);
 });

@@ -123,6 +123,7 @@ from .core_models import (
 from .device_names import names_by_ip
 from .device_records import async_get_device_records
 from .oui import lookup_vendor
+from .router_log_engine import async_release_log_port
 from .security_baseline import BaselineBook
 from .security_logfmt import FMT_DNS_QUERY, FMT_DNS_REPLY, FMT_FW4, FORMAT_CONFIRMED
 from .security_logsrc import (
@@ -1510,6 +1511,7 @@ class SecurityCenter:
         if receiver is not None:
             self._refresh_senders()
             return
+        await async_release_log_port(self.hass)
         receiver = self.syslog_factory(
             port=port,
             host=host,
