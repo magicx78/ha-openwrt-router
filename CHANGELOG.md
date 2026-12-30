@@ -7,8 +7,9 @@ All notable changes to the OpenWrt Router integration will be documented in this
 ### Changed
 
 - **Fehlermeldungen im Panel in Alltagssprache.** Lädt das Panel nicht, stand dort bisher „Topology load failed: HTTP 500“. Jetzt
-  steht da, was los ist und was zu tun ist. Die technische Angabe lässt sich darunter aufklappen. Dasselbe gilt für „Diagnose“,
-  „Stabilität“, „Adressen im Netz“, „WLAN-Passwort“ und „Router ersetzen“ ([docs/panel-look.md](docs/panel-look.md), „Fehlertexte“).
+  steht da, was los ist und was zu tun ist; die technische Angabe lässt sich darunter aufklappen. Der Hinweis „nicht aktuell“
+  lässt sich schließen. „Diagnose“, „Stabilität“, „Adressen im Netz“, „WLAN-Passwort“ und „Router ersetzen“ nennen bei einem
+  Fehler denselben Satz statt eines Codes ([docs/panel-look.md](docs/panel-look.md), „Fehlertexte“).
 
 ## [1.85.0] - 2026-12-30
 

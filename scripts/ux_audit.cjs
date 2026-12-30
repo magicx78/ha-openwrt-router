@@ -8,6 +8,7 @@
  *
  *   overflow  elements beyond the right edge that cannot be scrolled to
  *   small     controls smaller than 24 x 24 px (WCAG 2.2 AA, target size)
+ *   inline    explained words inside a sentence, smaller than 24 px (exempt in WCAG, counted apart)
  *   unnamed   buttons and links without a name
  *   nolabel   fields without a label (a placeholder is not one)
  *   fake      areas that react to a click but cannot be reached with Tab
@@ -60,16 +61,18 @@ function measure(JARGON, simple) {
   const inter = [...root.querySelectorAll('button, a[href], input, select, textarea, [role=button], [role=tab], [role=switch], [role=checkbox], summary')].filter(deepVis);
   out.interactive = inter.length;
   const small = [], unnamed = [], nolabel = [], clipped = [];
+  let inline = 0;
   for (const e of inter) {
     const r = e.getBoundingClientRect();
     if (r.right < 0 || r.left > W) continue;
     const name = (e.getAttribute('aria-label') || e.getAttribute('title') || e.textContent || e.getAttribute('placeholder') || e.value || '').trim();
-    if ((r.width < 24 || r.height < 24) && !(e.tagName === 'INPUT' && /checkbox|radio/.test(e.type) && e.closest('label'))) small.push(lab(e) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' "' + name.slice(0, 20) + '"');
+    if ((r.width < 24 || r.height < 24) && e.classList.contains('term')) inline++;
+    else if ((r.width < 24 || r.height < 24) && !(e.tagName === 'INPUT' && /checkbox|radio/.test(e.type) && e.closest('label'))) small.push(lab(e) + ' ' + Math.round(r.width) + 'x' + Math.round(r.height) + ' "' + name.slice(0, 20) + '"');
     if (!name && !e.getAttribute('aria-labelledby')) { if (/INPUT|SELECT|TEXTAREA/.test(e.tagName)) { const l = e.closest('label') || (e.id && root.querySelector('label[for="' + e.id + '"]')); if (!l) nolabel.push(lab(e)); } else unnamed.push(lab(e)); }
     else if (/INPUT|SELECT|TEXTAREA/.test(e.tagName) && !e.getAttribute('aria-label') && !e.getAttribute('aria-labelledby') && !e.getAttribute('title')) { const l = e.closest('label') || (e.id && root.querySelector('label[for="' + e.id + '"]')); if (!l) nolabel.push(lab(e) + '(ph)'); }
     if (e.tagName === 'BUTTON' && e.scrollWidth > e.clientWidth + 2 && getComputedStyle(e).overflow !== 'visible') clipped.push(lab(e) + ' "' + name.slice(0, 25) + '"');
   }
-  out.small = [...new Set(small)].slice(0, 15); out.smallN = small.length;
+  out.small = [...new Set(small)].slice(0, 15); out.smallN = small.length; out.inlineN = inline;
   out.lt44 = inter.filter(e => { const r = e.getBoundingClientRect(); return r.height < 44 && r.width < 44; }).length;
   out.unnamed = [...new Set(unnamed)].slice(0, 15); out.unnamedN = unnamed.length;
   out.nolabel = [...new Set(nolabel)].slice(0, 15); out.nolabelN = nolabel.length;
@@ -114,7 +117,7 @@ async function open(browser, w, h, view, admin, errors) {
 }
 
 const shot = async (page, name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.screenshot({ path: path.join(SHOTS, `${name}.png`) }); } };
-const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
+const slug = s => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 40);
 
 (async () => {
   const browser = await chromium.launch();
@@ -150,14 +153,14 @@ const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, 
         }
         for (const group of groups) {
           const groupLabel = (await group.textContent()).trim();
-          await group.click();
+          await group.click({ timeout: 2000 }).catch(e => errors.push(`group ${groupLabel}: ${e.message.slice(0, 80)}`));
           await page.waitForTimeout(300);
           for (const tab of await page.locator('.ent-tabs [role=tab]').all()) {
             const tabLabel = (await tab.textContent()).trim();
             await tab.click({ timeout: 2000 }).catch(e => errors.push(`tab ${tabLabel}: ${e.message.slice(0, 80)}`));
             await page.waitForTimeout(1100);
             rows.push({ view: 'expert', page: `Enterprise / ${groupLabel} / ${tabLabel}`, w, h, admin, ...(await run(page, false)) });
-            await shot(page, `expert-${w}-${who}-${slug(tabLabel)}`);
+            await shot(page, `expert-${w}-${who}-${slug(groupLabel)}-${slug(tabLabel)}`);
           }
         }
       }
@@ -167,7 +170,7 @@ const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, 
   await browser.close();
 
   if (OUT) fs.writeFileSync(OUT, JSON.stringify({ rows, errors }, null, 1));
-  const CHECKS = ['overflowN', 'smallN', 'unnamedN', 'nolabelN', 'fakeN'];
+  const CHECKS = ['overflowN', 'smallN', 'inlineN', 'unnamedN', 'nolabelN', 'fakeN'];
   console.log(`${rows.length} Messungen, ${errors.length} Fehler beim Durchgehen`);
   for (const view of ['simple', 'expert']) {
     const mine = rows.filter(r => r.view === view);

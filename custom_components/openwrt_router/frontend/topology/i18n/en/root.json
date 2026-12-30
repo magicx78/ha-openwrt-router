@@ -53,6 +53,5 @@
   "Möglicher Router/Repeater: {0}": "Possible router/repeater: {0}",
   "vor {0}h": "{0}h ago",
   "Dein Netzwerk wird geladen …": "Loading your network …",
-  "Die Anzeige ist nicht aktuell, du siehst den letzten Stand. {0}{1}": "The view is not up to date, you see the last known state. {0}{1}",
   "Dein Netzwerk lässt sich gerade nicht laden. {0} Der nächste Versuch läuft von selbst.{1}": "Your network cannot be loaded right now. {0} The next attempt starts by itself.{1}"
 }

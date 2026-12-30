@@ -8,7 +8,7 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
 
 - [x] Plan: Bestandsaufnahme aller Funktionen und Durchsicht beider Ansichten, 33 Befunde, 14 Schritte.
 - [x] Schritt 0: Mess-Skript `scripts/ux_audit.cjs` (191 Messungen in fünf Größen).
-- [x] Schritt 1: ein gemeinsamer Baustein für Fehlertexte (`brand/plainError.ts`), kein roher Fehler mehr beim Laden des Panels
+- [x] Schritt 1: ein gemeinsamer Baustein für Fehlertexte (`brand/plainError.ts`), kein Code mehr im Satz beim Laden des Panels
   und in „Diagnose“ und „Stabilität“.
 
 ### Einrichtung von ap8 über „Entdeckt“ (2026-12-30, docs/plans/2026-12-30-ap8-einrichtung-befunde.md)

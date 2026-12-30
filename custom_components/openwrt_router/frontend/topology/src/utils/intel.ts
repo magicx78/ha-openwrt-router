@@ -18,8 +18,12 @@ export function errorMessage(err: unknown): string {
     if (err.status === 503) return 'Die Netzwerk-Analyse startet noch – gleich erneut versuchen.';
     if (err.status === 410) return 'Die Integration ist nicht geladen.';
   }
-  // A refused entry carries the reason of the backend: that is the message.
-  if (err instanceof TopologyFetchError && err.status === 400) return err.message;
+  if (err instanceof TopologyFetchError) {
+    // A refused entry carries the reason of the backend: that is the message.
+    if (err.status === 400) return err.message.replace(/^HTTP 400: /, '');
+    // An incident or a client that is gone; trying again does not bring it back.
+    if (err.status === 404) return 'Diesen Eintrag gibt es nicht mehr. Lade die Ansicht neu.';
+  }
   return plainErrorText(err);
 }
 

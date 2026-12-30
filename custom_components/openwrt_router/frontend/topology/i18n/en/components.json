@@ -650,5 +650,6 @@
   "Anzahl der Geräte im Vergleich zum Access Point mit den meisten Geräten": "Number of devices compared with the access point that has the most",
   "{0} % vom vollsten AP": "{0} % of the fullest AP",
   "WLAN, Band unbekannt": "Wi-Fi, band unknown",
-  "Bereiche": "Sections"
+  "Bereiche": "Sections",
+  "Diesen Eintrag gibt es nicht mehr. Lade die Ansicht neu.": "This entry no longer exists. Reload the view."
 }

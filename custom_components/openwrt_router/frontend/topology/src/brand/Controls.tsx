@@ -42,3 +42,16 @@ export function ErrorNote({ error, onRetry }: { error: PlainError; onRetry?: () 
     </div>
   );
 }
+
+/** The panel shows its last good state: says so, can be closed, and never blocks what lies below for long. */
+export function StaleNote({ error }: { error: PlainError }) {
+  const [closed, setClosed] = React.useState(false);
+  if (closed) return null;
+  return (
+    <div role="status" className="owl-stale">
+      <span>Die Anzeige ist nicht aktuell, du siehst den letzten Stand. {error.text}</span>
+      <button type="button" className="owl-stale__close" aria-label="Hinweis schließen" onClick={() => setClosed(true)}>×</button>
+      <TechDetail detail={error.detail} />
+    </div>
+  );
+}

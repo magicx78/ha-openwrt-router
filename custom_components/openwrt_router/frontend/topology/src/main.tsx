@@ -47,7 +47,7 @@ import { createPauseApi, type PauseApi } from './pause/pauseApi';
 import { adaptSnapshot, createIntelApi, createInternetLogApi, fetchTopologyData, hassAccessToken, TopologyFetchError, type HassLike } from './api';
 import type { TopologyData } from './types';
 import { plainError, type PlainError } from './brand/plainError';
-import { TechDetail } from './brand/Controls';
+import { StaleNote, TechDetail } from './brand/Controls';
 import { MOCK_DATA, mockPoll } from './mockData';
 import type { SidebarTab } from './components/Sidebar';
 import type { ViewMode } from './simple/viewMode';
@@ -242,7 +242,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
   connectedCallback() {
     this.style.display = 'block';
     this.style.height = '100%';
-    // Anchor for the non-blocking error badge.
+    // Anchor for the error note that can be closed.
     this.style.position = 'relative';
     // IoT OWL brand: tokens live on this element; fonts go into document.head
     // (Chrome ignores @font-face inside a shadow root).
@@ -418,12 +418,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
     this._root?.render(
       <React.StrictMode>
         <PanelRoot data={data} intel={this._intel} guest={this._guest} pause={this._pause} layout={this._layout} internetLog={this._internetLog} weekly={this._weekly} openings={this._openings} firewall={this._firewall} security={securityCardApi} vpn={this._vpn} wifiPass={this._wifiPass} dhcp={this._dhcp} replace={this._replace} firmware={this._firmware} usage={this._usage} heal={this._heal} tune={this._tune} records={this._records} backups={this._hass?.user?.is_admin === true ? this._backups : undefined} links={this._links} choice={this._choice} trouble={this._intel} placement={this._hass?.user?.is_admin === true ? this._placement : undefined} help={this._help} night={this._night} sheet={this._sheet} newDevices={admin ? this._newDevices : undefined} newFocus={this._newFocus} whatIf={this._whatIf} changes={this._hass?.user?.is_admin === true ? this._changes : undefined} vacation={this._vacation} isAdmin={this._hass?.user?.is_admin === true} start={this.start} language={this._hass?.language} />
-        {staleError && (
-          <div role="status" className="owl-stale">
-            Die Anzeige ist nicht aktuell, du siehst den letzten Stand. {staleError.text}
-            <TechDetail detail={staleError.detail} />
-          </div>
-        )}
+        {staleError && <StaleNote error={staleError} />}
       </React.StrictMode>,
     );
   }

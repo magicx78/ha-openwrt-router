@@ -19,7 +19,7 @@ before(async () => {
     stdin: {
       contents: [
         "export * from './plainError';",
-        "export { ErrorNote, TechDetail } from './Controls';",
+        "export { ErrorNote, StaleNote, TechDetail } from './Controls';",
         "export { TopologyFetchError } from '../api';",
         "export { errorMessage } from '../utils/intel';",
         "export { errorText as dhcpError } from '../dhcp/dhcpModel';",
@@ -58,6 +58,7 @@ test('the kinds: rights, gone, starting, input, session, busy, offline, failed',
   assert.equal(kind(fetchError(500)), 'failed');
   assert.equal(kind(new TypeError('Failed to fetch')), 'offline');
   assert.equal(kind(new Error('something')), 'failed');
+  assert.equal(kind(new TypeError("Cannot read properties of undefined (reading 'nodes')")), 'failed', 'a bug is not the network');
   assert.equal(kind('HTTP 403'), 'rights', 'a status that only the text carries');
   assert.equal(kind({ status_code: 403 }), 'rights', 'the shape hass.callApi rejects with');
   assert.equal(kind(undefined), 'failed');
@@ -87,7 +88,8 @@ test('the cards fall back to the shared sentences', () => {
     assert.doesNotMatch(f(fetchError(500, 'internal_error')), /HTTP|internal_error/);
   }
   assert.doesNotMatch(M.errorMessage(fetchError(500, 'internal_error')), /HTTP|internal_error/);
-  assert.match(M.errorMessage(fetchError(400, 'weights must add up to 100')), /weights must add up/, 'a refused entry keeps the reason');
+  assert.equal(M.errorMessage(fetchError(400, 'weights must add up to 100')), 'weights must add up to 100', 'a refused entry keeps the reason, without the code');
+  assert.match(M.errorMessage(fetchError(404, 'Unknown client')), /gibt es nicht mehr/, 'trying again does not bring a deleted entry back');
 });
 
 test('the panel element shows no raw error and no English loading text', () => {
@@ -95,4 +97,15 @@ test('the panel element shows no raw error and no English loading text', () => {
   assert.doesNotMatch(main, /Topology load failed|Loading topology/);
   assert.doesNotMatch(main, /err\.message|String\(err\)\s*[;)]\s*\n\s*}\s*\n\s*class/);
   assert.match(main, /plainError\(err\)/);
+});
+
+test('the note "not up to date" can be closed and does not sit on the header', () => {
+  const html = renderToStaticMarkup(React.createElement(M.StaleNote, { error: M.plainError(fetchError(500, 'internal_error')) }));
+  assert.match(html, /role="status"/);
+  assert.match(html, /<button type="button" class="owl-stale__close" aria-label="Hinweis schließen">/);
+  assert.doesNotMatch(html.replace(/<details.*<\/details>/, ''), /HTTP|internal_error/);
+  const css = readFileSync(join(here, 'owl-theme.css'), 'utf8');
+  const rule = /\.owl-scope \.owl-stale \{[^}]*\}/.exec(css)[0];
+  assert.match(rule, /bottom: 8px/);
+  assert.doesNotMatch(rule, /top:/, 'at the top it covered the view switch and the search field');
 });

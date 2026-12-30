@@ -6,5 +6,7 @@
   "Das ist gerade nicht verfügbar. Vielleicht startet Home Assistant oder die Integration neu. Versuche es in einer Minute noch einmal.": "This is not available right now. Home Assistant or the integration may be restarting. Try again in a minute.",
   "Die Auswertung startet noch. Versuche es gleich noch einmal.": "The analysis is still starting. Try again in a moment.",
   "Das waren zu viele Versuche. Warte eine Minute.": "That was too many attempts. Wait a minute.",
-  "Home Assistant antwortet nicht. Prüfe, ob dein Gerät mit dem Netz verbunden ist.": "Home Assistant does not answer. Check that your device is connected to the network."
+  "Home Assistant antwortet nicht. Prüfe, ob dein Gerät mit dem Netz verbunden ist.": "Home Assistant does not answer. Check that your device is connected to the network.",
+  "Die Anzeige ist nicht aktuell, du siehst den letzten Stand. {0}": "The view is not up to date, you see the last known state. {0}",
+  "Hinweis schließen": "Close this note"
 }

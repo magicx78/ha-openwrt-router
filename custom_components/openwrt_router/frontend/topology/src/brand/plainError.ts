@@ -52,8 +52,9 @@ export function errorKind(status: number | null, err?: unknown): ErrorKind {
   if (status === 400 || status === 422) return 'input';
   if (status === 429) return 'busy';
   if (status !== null) return 'failed';
-  // No answer at all: the browser reports a TypeError ("Failed to fetch").
-  return err instanceof TypeError ? 'offline' : 'failed';
+  // No answer at all: the browser reports a TypeError ("Failed to fetch",
+  // "Load failed", "NetworkError …"). Any other TypeError is a bug, not the network.
+  return err instanceof TypeError && /fetch|network|load failed/i.test(err.message) ? 'offline' : 'failed';
 }
 
 /** The technical line of an error; null when it says nothing. */
