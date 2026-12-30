@@ -20,7 +20,7 @@
 }
 .term:hover { color: var(--text-strong); text-decoration-style: solid; }
 /* Larger target for fingers, without moving anything. */
-.term::after { content: ''; position: absolute; inset: -5px -6px; }
+.term::after { content: ''; position: absolute; inset: min(-5px, (100% - 28px) / 2) -6px; }
 
 .term-chip {
   min-height: 32px;

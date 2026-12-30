@@ -112,7 +112,7 @@ ha-openwrt-router/
 │   └── frontend/               # React/TS Topology Panel
 │       ├── dist/topology-bundle.js   # Built bundle (~1,5 MB), eingecheckt; topology-bundle.en.js = englisch, topology-panel.js = Lader, der nach der Sprache wählt (docs/panel-language.md)
 │       ├── dist/router-cards.js      # Bundle der vier Dashboard-Karten (ohne React), eingecheckt; dazu router-cards.en.js und router-cards-loader.js
-│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, brand/ = Farben und gemeinsame Knöpfe, Schalter, Listen und Fehlertexte (plainError.ts) für alle Karten, docs/panel-look.md, neue Karten nur damit, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md (Fold = eine Zeile je Thema, neue Karten dort einhängen; FirstChoice = einmalige Frage „Einfach oder Experte?“), glossary/ = Fachbegriffe, docs/panel-glossary.md, internetlog/ = Internet-Protokoll, helpcheck/ = „Mein Internet geht nicht“, openings/ = Portfreigaben, portassist/ = Assistent und Formular für Portfreigaben, pause/ = Internet-Pause, remote/ = Knöpfe für VPN, DynDNS und Portfreigaben, healing/ = Selbstheilung in „Einfach“ und „Experte“, weekly/ = Wochenbericht, usage/ = Internet-Nutzung, wifitune/ = WLAN-Abstimmung, nightrest/ = WLAN-Nachtruhe, newcomers/ = Neue Geräte, changes/ = Änderungen zurücknehmen, vacation/ = Urlaubsmodus, backups/ = Router-Sicherungen in „Einfach“, links/ = Verbindung der Router, placement/ = Hilfe beim Aufstellen, emergency/ = Notfallblatt, whatif/ = Was wäre, wenn ein Router ausfällt, wifipass/ = WLAN-Passwort, dhcp/ = Adressen im Netz, firewall/ = Firewall, replace/ = Router ersetzen, firmware/ = Router-Updates)
+│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, brand/ = Farben und gemeinsame Knöpfe, Schalter, Listen und Fehlertexte (plainError.ts) und Zustand einer Aktion (actionState.ts, useActionState.ts) für alle Karten, docs/panel-look.md, neue Karten nur damit, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md (Fold = eine Zeile je Thema, neue Karten dort einhängen; FirstChoice = einmalige Frage „Einfach oder Experte?“), glossary/ = Fachbegriffe, docs/panel-glossary.md, internetlog/ = Internet-Protokoll, helpcheck/ = „Mein Internet geht nicht“, openings/ = Portfreigaben, portassist/ = Assistent und Formular für Portfreigaben, pause/ = Internet-Pause, remote/ = Knöpfe für VPN, DynDNS und Portfreigaben, healing/ = Selbstheilung in „Einfach“ und „Experte“, weekly/ = Wochenbericht, usage/ = Internet-Nutzung, wifitune/ = WLAN-Abstimmung, nightrest/ = WLAN-Nachtruhe, newcomers/ = Neue Geräte, changes/ = Änderungen zurücknehmen, vacation/ = Urlaubsmodus, backups/ = Router-Sicherungen in „Einfach“, links/ = Verbindung der Router, placement/ = Hilfe beim Aufstellen, emergency/ = Notfallblatt, whatif/ = Was wäre, wenn ein Router ausfällt, wifipass/ = WLAN-Passwort, dhcp/ = Adressen im Netz, firewall/ = Firewall, replace/ = Router ersetzen, firmware/ = Router-Updates)
 ├── tests/
 │   ├── conftest.py
 │   ├── test_api.py             # ubus + SSH-Fallback
@@ -129,7 +129,7 @@ ha-openwrt-router/
 │   ├── test_wifi_switch_ids_v1492.py   # rpcd-getreues Router-Modell + Aufrufliste 1.47.1
 │   ├── test_unique_ids_snapshot_v1494.py  # 132 unique_ids eines Gateways (Grenzen im Docstring)
 │   ├── full_router_kit.py      # Gateway-Modell: volle ubus-Poll-Daten + rpcd-getreues WLAN
-│   ├── browser/                # zwanzig Abläufe im echten Browser, Node + Playwright (docs/browser-tests.md); neue Karten dort ergänzen
+│   ├── browser/                # 21 Abläufe im echten Browser, Node + Playwright (docs/browser-tests.md); neue Karten dort ergänzen
 │   └── …                       # über 14 000 Tests
 ├── scripts/                    # mock_router.py, dev_start.py, ha_versions.py + check_ha_api.py (ha-compat), ux_audit.cjs (misst das Panel in fünf Größen, docs/panel-look.md „Messen“), …
 ├── .github/workflows/
@@ -212,7 +212,7 @@ scripts/test.sh                        # ruff check + ruff format --check + voll
 scripts/test.sh tests/test_api.py -k x # gezielt, Argumente gehen an pytest
 scripts/test.sh lint                   # nur ruff (wie CI)
 scripts/test.sh frontend               # tsc --noEmit + npm test, node_modules geteilt (Symlink)
-scripts/test.sh browser                # zwanzig Abläufe des Panels im echten Browser (docs/browser-tests.md)
+scripts/test.sh browser                # 21 Abläufe des Panels im echten Browser (docs/browser-tests.md)
 scripts/test.sh info                   # Pfade, Versionen, Alter der Umgebung
 HA_OPENWRT_TEST_PY=3.14 scripts/test.sh  # gegen Python 3.14 (CI prüft 3.13 und 3.14)
 HA_OPENWRT_TEST_WORKERS=8 scripts/test.sh  # weniger xdist-Worker, wenn mehrere Sitzungen testen

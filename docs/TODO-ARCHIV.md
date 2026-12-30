@@ -55,6 +55,9 @@ Alles mit nachgestellten Routern geprüft, nichts an der echten Anlage.
 - [x] Schritt 12: zwanzig Abläufe, je zehn für Laien und Fachleute, als Test im echten Browser mit Beispieldaten
   ([docs/browser-tests.md](browser-tests.md)), neuer Lauf „browser“ in GitHub. „Router hinzufügen“ ist ein Dialog von Home
   Assistant und wird in Python geprüft. Offen bleibt, was nur an echten Geräten geht; es steht dort in der letzten Spalte.
+- [x] Schritt 6, erster Teil: gemeinsame Worte für den Zustand einer Aktion (`brand/actionState.ts`, `useActionState`,
+  `ActionNote`), Zeitgrenze von 90 Sekunden für lesende Anfragen über `apiRequest` (`api.withReadLimit`). Angeschlossen: „Aufwecken“ und das
+  Notfallblatt. Geprüft mit Tests, nicht im Browser an einer echten Anlage.
 
 ### Einrichtung von ap8 über „Entdeckt“ (2026-12-30, docs/plans/2026-12-30-ap8-einrichtung-befunde.md)
 
@@ -1190,6 +1193,10 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
 
 - [x] **Schritt 3, Listen in „Experte“ mit der Tastatur** (2026-12-30): Zeilen, Geräte-Punkte und Seitenfenster; Regel in
   `utils/pressable.test.mjs`, im Browser mit Beispieldaten bei 390 und 1280 px durchgespielt. Mit einem Bildschirmleser noch nicht geprüft.
+- [x] **Schritt 9, Handy** (2026-12-30): Fußleiste und Filter zum Aufklappen, kleinste Schrift 11 px, Router-Updates bei 320 px.
+  Gemessen mit Beispieldaten bei 320, 390, 640 quer, 820 und 1280 px: nichts ragt hinaus. An einem echten Handy noch nicht.
+- [x] **Schritt 10, Sortieren und CSV** (2026-12-30, Befunde U29 und U30): `components/ListTools.tsx`, `utils/listSort.ts`, `utils/csv.ts`,
+  `utils/listExport.ts`. Im Browser mit Beispieldaten sortiert und gespeichert; Speichern in der App von Home Assistant noch nicht geprüft.
 
 ## Erledigt (Auszug — Details in CHANGELOG.md)
 

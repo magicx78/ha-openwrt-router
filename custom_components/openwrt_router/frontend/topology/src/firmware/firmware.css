@@ -50,4 +50,7 @@
 
 @media (max-width: 520px) {
   .fw-row { flex-wrap: wrap; }
+  /* the button goes below the text before a name breaks inside a word */
+  .fw .fw-row > .simple-device__text { flex: 1 1 170px; }
+  .fw .fw-row > .fw-btn { margin-left: 40px; }
 }

@@ -4,6 +4,7 @@ import { GroupBy } from '../TopologyView';
 import { IconSearch, IconFitView, IconTraffic, IconVlan } from './Icons';
 import { countLabel } from '../utils/format';
 import type { ViewMode } from '../simple/viewMode';
+import { FilterFold } from './FilterFold';
 
 // Simple heatmap icon (signal waves)
 function IconHeatmap({ size = 15 }: { size?: number }) {
@@ -163,6 +164,19 @@ export function StatusBar({
         <>
           <span className="status-bar__divider" />
 
+          {/* ── Search ───────────────────────────────────────────── */}
+          <label className="status-bar__search">
+            <IconSearch size={13} />
+            <input
+              type="text"
+              aria-label="Gerät suchen"
+              placeholder="Gerät suchen…"
+              value={searchQuery}
+              onChange={e => onSearchChange(e.target.value)}
+            />
+          </label>
+
+          <FilterFold active={(filter !== 'all' ? 1 : 0) + [healthMode, heatmapMode, ghostMode, vlanMode, trafficMode, groupBy !== 'none'].filter(Boolean).length}>
           {/* ── Filters ──────────────────────────────────────────── */}
           <div className="status-bar__filters">
             {FILTERS.map(f => (
@@ -181,18 +195,6 @@ export function StatusBar({
           </div>
 
           <span className="status-bar__gap" />
-
-          {/* ── Search ───────────────────────────────────────────── */}
-          <div className="status-bar__search">
-            <IconSearch size={13} />
-            <input
-              type="text"
-              aria-label="Gerät suchen"
-              placeholder="Gerät suchen…"
-              value={searchQuery}
-              onChange={e => onSearchChange(e.target.value)}
-            />
-          </div>
 
           {/* ── Health mode toggle ───────────────────────────────── */}
           <button
@@ -314,6 +316,7 @@ export function StatusBar({
           >
             <IconFitView size={15} />
           </button>
+          </FilterFold>
         </>
       )}
 

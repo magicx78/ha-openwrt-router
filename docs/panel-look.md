@@ -20,6 +20,7 @@ Eine neue Karte benutzt diese Bausteine und schreibt keine eigenen Regeln dafür
 | Kurzer Zustand | `StatePill` mit `on`, `off` oder `warn` |
 | Liste | jeder Eintrag ist eine eigene Fläche (`simple-list` und verwandte), keine Haarlinien |
 | Zeile, die etwas öffnet | ohne eigene Knöpfe darin: `{...pressable(…)}` (`utils/pressable.ts`). Tabellenzeile oder Zeile mit eigenen Knöpfen: Klasse `row-open`, darin ein Knopf `row-open__btn` um den Namen. Nie nur `onClick` auf `div`, `span` oder SVG |
+| Liste in „Experte“ sortieren und speichern | `ListTools` (Auswahl, Pfeil, „CSV“), `sortRows`: Unbekanntes steht immer unten. Tabelle mit Spaltenköpfen: der Kopf ist der Knopf (`stab-head-sort`). Dateien nur mit `saveCsv`: Texte, die eine Tabelle als Formel ausführen oder als Zahl oder Datum lesen würde, bekommen ein `'` davor |
 | Mehrere Knöpfe | in eine der Gruppen aus `controls.css` (sonst `btn-row`): Auf dem Handy teilen sie sich die Breite |
 
 - **Breite:** Ein Knopf, der allein steht, ist überall so breit wie sein Text, auch auf dem Handy. Zwei und mehr Knöpfe in einer
@@ -32,6 +33,9 @@ Eine neue Karte benutzt diese Bausteine und schreibt keine eigenen Regeln dafür
   auf dem iPad fand der Nutzer „überproportional groß“ (1.80.0). Für den Finger ist die Tippfläche oben und unten je 4 px größer
   als der Knopf. Schalter (`--switch-w`, `--switch-h`) wachsen mit.
 - **Textfelder** haben bei Bedienung mit dem Finger 16 px Schrift, sonst vergrößern iPhone und iPad beim Tippen die Seite.
+- **Schrift** nie unter 11 px, Zusätze in Listen am Handy 12 px. Nur Zeichnungen (Buchsen, Linien der Karte) haben ihr eigenes Maß.
+- **Am Handy zuerst der Inhalt:** Filter stecken in `FilterFold` (bis 760 px hinter einem Knopf, der die aktiven zählt), die Fußleiste
+  ist eine Zeile (bis 480 px Breite oder Höhe). `utils/phone.test.mjs` prüft beides und die Schriftgröße.
 - **Leuchten:** Die schräge Fläche liegt in `::before` und nimmt ihre Farbe aus `--fill`. Ein `clip-path` würde das Leuchten
   abschneiden. Die Kontrast-Prüfung (`textContrast.mjs`) rechnet mit `--fill`.
 - **Farben** bleiben in `owl-theme.css`.
@@ -54,6 +58,7 @@ Eine Anfrage, die scheitert, zeigt überall denselben Satz. Er kommt aus `brand/
 | 503 | Die Auswertung startet noch. … |
 | 400, 422 | Diese Eingabe geht nicht. Prüfe die Felder. |
 | 429 | Das waren zu viele Versuche. Warte eine Minute. |
+| 408, 504 | Home Assistant braucht zu lange für die Antwort. Versuche es gleich noch einmal. |
 | keine Antwort | Home Assistant antwortet nicht. Prüfe, ob dein Gerät mit dem Netz verbunden ist. |
 | alles andere | Das hat nicht geklappt. Versuche es in einer Minute noch einmal. |
 
@@ -66,6 +71,34 @@ Eine Anfrage, die scheitert, zeigt überall denselben Satz. Er kommt aus `brand/
 
 Noch mit eigenen Sätzen: Firewall, Router-Updates, Konfiguration, Selbstheilung, Dashboard-Karten. Sie zeigen keinen rohen
 Fehler und werden beim nächsten Umbau angeschlossen.
+
+## Zustand einer Aktion
+
+Ein Knopf, der etwas tut, sagt in denselben Worten, wie weit er ist. Die Worte stehen in `brand/actionState.ts`:
+
+| Zustand | Satz | Wann |
+| :--- | :--- | :--- |
+| prüft | Wird geprüft … | Vorschau oder Test, es ändert sich noch nichts |
+| wartet | Wartet auf deine Freigabe. | eine Rückfrage ist offen |
+| läuft | Läuft … | die Aktion selbst |
+| fertig | Erledigt. | |
+| fehlgeschlagen | der Satz aus „Fehlertexte“ | mit „Erneut versuchen“ |
+| nicht verfügbar | Das ist gerade nicht verfügbar. … | 404, 410, 503; noch einmal tippen hilft nicht |
+| Rechte fehlen | Das dürfen nur Administratoren. | 403 |
+
+- **Neue Karte:** `useActionState()` aus `brand/useActionState.ts` und darunter `ActionNote` aus `brand/Controls.tsx`. Kein
+  eigenes `busy`. `run()` lässt einen zweiten Tipp ins Leere laufen, solange der erste läuft.
+- **Eigene Worte** sind erlaubt, wo sie genauer sind („Sendet …“, „Gespeichert.“), über `text`, `done` und `errorText`.
+- **Dauert es länger als 8 Sekunden,** steht darunter „Das dauert länger als sonst. Es läuft noch, bitte warte.“ Die Aktion
+  wird nicht abgebrochen: Eine Änderung am Router darf dauern, und ein Abbruch im Browser hielte sie nicht an.
+- **Lesen hat eine Zeitgrenze.** Kommt auf eine lesende Anfrage 90 Sekunden lang keine Antwort, gibt das Panel sie auf
+  (`api.withReadLimit`) und zeigt den Satz für „braucht zu lange“. Schreibende Anfragen haben keine Grenze. Das gilt für
+  alles, was über `apiRequest` und `panelRequest` läuft, und für das Laden des Panels. Noch ohne Grenze: die sieben
+  Enterprise-Module mit eigenem Abruf (Konfiguration, WLAN, Selbstheilung, Zeitreise, Traffic, Diagnose, Sicherheit) und
+  Prüfungen, die als POST laufen („Mein Internet geht nicht“).
+
+Angeschlossen: „Aufwecken“ und das Notfallblatt. Der Hook selbst hat noch keinen Test im Browser (zweiter Tipp, Zeitgeber). Alle anderen Karten haben noch ihr eigenes `busy` und kommen Karte für Karte
+dazu, am besten dann, wenn eine Karte ohnehin angefasst wird.
 
 ## Messen
 

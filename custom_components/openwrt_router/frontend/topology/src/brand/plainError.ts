@@ -10,7 +10,7 @@
  * falls back to plainErrorText. Rules: docs/panel-look.md, "Fehlertexte".
  */
 
-export type ErrorKind = 'session' | 'rights' | 'gone' | 'starting' | 'input' | 'busy' | 'offline' | 'failed';
+export type ErrorKind = 'session' | 'rights' | 'gone' | 'starting' | 'input' | 'busy' | 'slow' | 'offline' | 'failed';
 
 export interface PlainError {
   kind: ErrorKind;
@@ -28,6 +28,7 @@ const TEXT: Record<ErrorKind, string> = {
   starting: 'Die Auswertung startet noch. Versuche es gleich noch einmal.',
   input: 'Diese Eingabe geht nicht. Prüfe die Felder.',
   busy: 'Das waren zu viele Versuche. Warte eine Minute.',
+  slow: 'Home Assistant braucht zu lange für die Antwort. Versuche es in einer Minute noch einmal.',
   offline: 'Home Assistant antwortet nicht. Prüfe, ob dein Gerät mit dem Netz verbunden ist.',
   failed: 'Das hat nicht geklappt. Versuche es in einer Minute noch einmal.',
 };
@@ -51,6 +52,8 @@ export function errorKind(status: number | null, err?: unknown): ErrorKind {
   if (status === 503) return 'starting';
   if (status === 400 || status === 422) return 'input';
   if (status === 429) return 'busy';
+  // 408: the panel gave a read up (api.withReadLimit); 504: a proxy in between did.
+  if (status === 408 || status === 504) return 'slow';
   if (status !== null) return 'failed';
   // No answer at all: the browser reports a TypeError ("Failed to fetch",
   // "Load failed", "NetworkError …"). Any other TypeError is a bug, not the network.

@@ -214,8 +214,12 @@ BUNDLE_VERSIONS = {
     "26518977b91b540b71903c937d55af767af69dbe1e370c0b945281ef10882fd6": "20261230-plainerror-3",
     # Einfach: WLAN, Aufgaben, Sprung zu Experte, Fachwörter
     "9cba4354c707d3b78fb4ceb95ea7f242baca5dfc07543242b3cb2a67bb219caf": "20261230-simple-1",
-    # what the panel may claim: router poll, WAN and Internet apart, old data marked
-    "3e9effcd686b6b366fab3a76d536542c9c65a80fcab23aa5e2896d0a971a1802": "20261230-status-1",
+    # Schritte 9 und 10: Handy, Sortieren, CSV
+    "8a395c85be92f8574a255f81d3ccb5e1174949f1df1a135e08e118f9ffdfb3dd": "20261230-phone-2",
+    # one vocabulary for running actions, reads give up after 90 s
+    "be856fa03f7d6a891a320a64282b766d592053c2dc16a56fcb0659f124352535": "20261230-action-1",
+    # status messages say only what is measured (docs/status-claims.md)
+    "9c6ec21637df6f2b8155af7b6b675cb474065b02bc758dab0e48c31bbde125f4": "20261230-status-2",
 }
 
 CDN_HOSTS = (

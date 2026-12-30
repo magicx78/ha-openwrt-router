@@ -718,7 +718,7 @@ test('port assignment list: readable text, touch-sized port buttons, no motion',
   }
   const title = varOf(css('.switch-card__assign-title'), 'color');
   assert.ok(contrast(title, surface) >= 3, `title ${title}`);
-  assert.match(css('.sw-assign__port'), /min-height: 22px/);
+  assert.match(css('.sw-assign__port'), /min-height: 24px/);
   for (const sel of ['.sw-assign', '.sw-assign__port', '.switch-card__assign-list']) {
     assert.doesNotMatch(css(sel), /animation|transition/, sel);
   }

@@ -11,7 +11,7 @@ abgehakte Punkte im [Archiv](docs/TODO-ARCHIV.md), Wünsche ohne Termin und beka
 | :--- | :--- |
 | [Braucht den Nutzer](#braucht-den-nutzer) | Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe braucht |
 | [Braucht die echte Anlage](#braucht-die-echte-anlage) | Ansehen und Messen an echten Routern oder über mehrere Tage |
-| [Machbar ohne echte Hardware](#machbar-ohne-echte-hardware) | Bedienung für Laien und Fachleute in 14 kleinen Schritten, dazu Offenes zu den Zustandsmeldungen |
+| [Machbar ohne echte Hardware](#machbar-ohne-echte-hardware) | Bedienung für Laien und Fachleute: Rest von Schritt 6, Abschlussbericht; Offenes zu den Zustandsmeldungen |
 | [In einem eigenen Thread oder Pull-Request](#in-einem-eigenen-thread-oder-pull-request) | Dort in Arbeit oder eingeplant |
 
 **Fertig gebaut, aber noch gesperrt.** Jeder Riegel öffnet erst nach einer Prüfung am echten Router und mit einem Ja des
@@ -289,9 +289,13 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 - [ ] **Auslastung des Anschlusses gegen den Tarif.** Die Warnung rechnet mit der Geschwindigkeit der WAN-Buchse. Bei einem
   Tarif mit 100 Mbit/s an einer Gigabit-Buchse meldet sie sich nie. Fertig, wenn der Nutzer seinen Tarif eintragen kann und
   die Warnung dann damit rechnet; ohne Eintrag bleibt es wie jetzt. (Zustandsmeldungen)
-- [ ] **Bedienung für Laien und Fachleute, Schritte 0 bis 13** (Plan: `docs/plans/enterprise-product-audit.md`, Abschnitt 9;
-  Befunde: `docs/plans/dual-mode-ux-audit.md`). Vom Nutzer am 2026-12-30 freigegeben, je Schritt ein eigener Pull-Request.
-  Was fertig ist, steht im [Archiv](docs/TODO-ARCHIV.md). (Bedienung für Laien und Fachleute)
+- [ ] **Bedienung für Laien und Fachleute, Rest von Schritt 6:** Die übrigen Karten an den gemeinsamen Zustand für Aktionen
+  anschließen (`brand/useActionState.ts`, bisher nur „Aufwecken“ und Notfallblatt), am besten, wenn eine Karte ohnehin
+  angefasst wird. Zeitgrenze beim Lesen auch für die sieben Enterprise-Module mit eigenem Abruf. Ein Test für den Hook im
+  Browser (zweiter Tipp, Zeitgeber). Stand: [docs/panel-look.md](docs/panel-look.md), „Zustand einer Aktion“.
+  (Bedienung für Laien und Fachleute)
+- [ ] **Bedienung für Laien und Fachleute, Schritt 13:** Abschlussbericht. Was fertig ist, steht im
+  [Archiv](docs/TODO-ARCHIV.md). (Bedienung für Laien und Fachleute)
 
 ## In einem eigenen Thread oder Pull-Request
 
