@@ -18,7 +18,7 @@ before(async () => {
   await build({
     stdin: {
       contents: [
-        "export { BackupsCard } from './BackupsCard';",
+        "export { BackupsCard, backupAll } from './BackupsCard';",
         "export { createMockConfigApi } from '../enterprise/config/configMock';",
         "export { ConfigDeleteDialog } from '../enterprise/config/ConfigVersionDialogs';",
         "export { ConfigVersionList } from '../enterprise/config/ConfigVersionList';",
@@ -45,6 +45,30 @@ test('the card names every backed-up router and offers comparing and encrypting'
   for (const r of overview.routers) assert.ok(out.includes(r.name), r.name);
   assert.match(out, /Zwei Router vergleichen/);
   assert.match(out, /Sicherungen verschlüsseln/);
+});
+
+test('"Alle Router jetzt sichern": one after the other, a failure does not stop the rest', async () => {
+  const seen = [];
+  let running = 0;
+  const api = { backup: async id => {
+    assert.equal(++running, 1, 'never two at once');
+    await new Promise(r => setTimeout(r, 1));
+    running -= 1;
+    seen.push(id);
+    if (id === 'b') throw new Error('secret detail');
+    return { backupId: id, created: true, status: 'ok' };
+  } };
+  const steps = [];
+  const run = await M.backupAll(api, ['a', 'b', 'c'].map(id => ({ routerId: id, name: `Router ${id}` })), i => steps.push(i));
+  assert.deepEqual([seen, steps, run.done], [['a', 'b', 'c'], [0, 1, 2], 2]);
+  assert.deepEqual(run.failed.map(f => f.router.name), ['Router b']);
+  assert.doesNotMatch(run.failed[0].message, /secret/);
+  const part = await M.backupAll({ backup: async () => ({ backupId: 'x', created: true, status: 'partial' }) }, [{ routerId: 'a', name: 'A' }], () => {});
+  assert.deepEqual([part.done, part.failed.length], [0, 1], 'half a backup is no backup');
+  const overview = await mock().overview();
+  assert.match(text(html(M.BackupsCard, { api: mock(), initial: overview })), /Alle Router jetzt sichern/);
+  const off = { ...overview, routers: overview.routers.map(r => ({ ...r, enabled: false, versions: 1 })) };
+  assert.doesNotMatch(text(html(M.BackupsCard, { api: mock(), initial: off })), /jetzt sichern/);
 });
 
 test('no card without routers or while another module keeps the backups', async () => {

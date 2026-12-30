@@ -54,6 +54,20 @@ const TERMS = {
       tip: 'If it is weak, move closer to the router or place the router more in the open.',
     },
   },
+  rssi: {
+    labels: [],
+    see: ['dbm', 'signal'],
+    de: {
+      title: 'RSSI',
+      text: 'Der technische Name für die Empfangsstärke: wie stark der Router ein Gerät hört, gemessen in dBm.',
+      tip: 'Bis −65 dBm ist gut, bis −75 dBm mittel, darunter schwach.',
+    },
+    en: {
+      title: 'RSSI',
+      text: 'The technical name for signal strength: how strongly the router hears a device, measured in dBm.',
+      tip: 'Down to −65 dBm is good, down to −75 dBm is fair, below that is weak.',
+    },
+  },
   band: {
     labels: ['Band', 'Funk', 'Funkband'],
     see: ['channel', 'signal'],
@@ -172,6 +186,20 @@ const TERMS = {
     en: {
       title: 'SSID (Wi-Fi name)',
       text: 'The name of a Wi-Fi network as it appears in the list on your phone. One router can offer several names, for example one for guests.',
+    },
+  },
+  wpa: {
+    labels: [],
+    see: ['ssid'],
+    de: {
+      title: 'WPA2 und WPA3',
+      text: 'So ist das WLAN verschlüsselt. WPA3 ist neuer und sicherer, ältere Geräte können nur WPA2.',
+      tip: 'WPA2 und WPA3 zusammen passt in den meisten Haushalten. Das alte WPA ohne Zahl braucht kaum noch ein Gerät.',
+    },
+    en: {
+      title: 'WPA2 and WPA3',
+      text: 'This is how the Wi-Fi is encrypted. WPA3 is newer and safer, older devices only know WPA2.',
+      tip: 'WPA2 and WPA3 together suits most homes. Hardly any device still needs the old WPA without a number.',
     },
   },
   roaming: {
@@ -498,6 +526,88 @@ const TERMS = {
       text: 'How sure the panel is about this detail. Some things come directly from the router, others are worked out from several clues.',
     },
   },
+  firewall: {
+    labels: ['Firewall'],
+    see: ['port-forward', 'network-port'],
+    de: {
+      title: 'Firewall',
+      text: 'Der Türsteher im Router. Sie entscheidet, welche Verbindungen aus dem Internet und zwischen deinen Netzen erlaubt sind.',
+      tip: 'Von außen ist normalerweise alles zu, bis auf das, was du freigibst.',
+    },
+    en: {
+      title: 'Firewall',
+      text: 'The doorkeeper in the router. It decides which connections from the internet and between your networks are allowed.',
+      tip: 'From outside, everything is normally closed except what you open.',
+    },
+  },
+  'network-port': {
+    labels: [],
+    see: ['port-forward', 'firewall'],
+    de: {
+      title: 'Port-Nummer (TCP, UDP)',
+      text: 'Eine Nummer, unter der ein Dienst auf einem Gerät erreichbar ist, wie die Türnummer in einem Haus. TCP und UDP sind zwei Arten, Daten zu schicken.',
+      tip: 'Welche Nummer und Art ein Dienst braucht, steht in seiner Anleitung.',
+    },
+    en: {
+      title: 'Port number (TCP, UDP)',
+      text: 'A number under which a service on a device can be reached, like a door number in a building. TCP and UDP are two ways of sending data.',
+      tip: 'The manual of a service says which number and kind it needs.',
+    },
+  },
+  ssh: {
+    labels: ['SSH-Zugang'],
+    see: ['firewall'],
+    de: {
+      title: 'SSH',
+      text: 'Ein verschlüsselter Weg, einem Router Befehle zu geben. Home Assistant nutzt ihn für das, was über die normale Abfrage nicht geht.',
+      tip: 'Aus dem Internet sollte SSH nicht erreichbar sein.',
+    },
+    en: {
+      title: 'SSH',
+      text: 'An encrypted way to give a router commands. Home Assistant uses it for things the normal query cannot do.',
+      tip: 'SSH should not be reachable from the internet.',
+    },
+  },
+  acl: {
+    labels: [],
+    see: ['ssh', 'luci'],
+    de: {
+      title: 'Rechte am Router (rpcd, ACL)',
+      text: 'rpcd ist der Dienst, den Home Assistant auf dem Router fragt. Die ACL ist seine Liste, was Home Assistant dort lesen und tun darf.',
+      tip: 'Fehlen Rechte: In den Optionen des Routers „Zugriffsrechte auf dem Router aktuell halten“ einschalten.',
+    },
+    en: {
+      title: 'Router permissions (rpcd, ACL)',
+      text: 'rpcd is the service on the router that Home Assistant talks to. The ACL is its list of what Home Assistant may read and do there.',
+      tip: 'If some are missing: switch on “Keep the access rights on the router up to date” in the options of the router.',
+    },
+  },
+  luci: {
+    labels: [],
+    see: ['firmware'],
+    de: {
+      title: 'LuCI',
+      text: 'Die eigene Bedienoberfläche des Routers im Browser. Du öffnest sie mit der Adresse des Routers.',
+    },
+    en: {
+      title: 'LuCI',
+      text: 'The router’s own control page in the browser. You open it with the address of the router.',
+    },
+  },
+  backup: {
+    labels: [],
+    see: ['firmware'],
+    de: {
+      title: 'Backup (Sicherung)',
+      text: 'Eine Kopie aller Einstellungen eines Routers. Damit lässt er sich nach einem Fehler oder Defekt wieder so einrichten wie vorher.',
+      tip: 'Vor jeder größeren Änderung lohnt sich eine frische Sicherung.',
+    },
+    en: {
+      title: 'Backup',
+      text: 'A copy of all settings of a router. With it, the router can be set up as before after a mistake or a defect.',
+      tip: 'A fresh backup is worth it before every larger change.',
+    },
+  },
   // ── VPN ─────────────────────────────────────────────────────────────────
   vpn: {
     labels: ['VPN'],
@@ -509,6 +619,18 @@ const TERMS = {
     en: {
       title: 'VPN',
       text: 'An encrypted tunnel through the internet into your network. It lets you reach your home while you are away as if you were there. The panel shows tunnels of the kind WireGuard.',
+    },
+  },
+  wireguard: {
+    labels: [],
+    see: ['vpn', 'vpn-peer'],
+    de: {
+      title: 'WireGuard',
+      text: 'Ein schnelles, modernes Verfahren für ein VPN. Handy und Router weisen sich mit Schlüsseln aus statt mit einem Passwort.',
+    },
+    en: {
+      title: 'WireGuard',
+      text: 'A fast, modern kind of VPN. Phone and router identify each other with keys instead of a password.',
     },
   },
   'vpn-peer': {

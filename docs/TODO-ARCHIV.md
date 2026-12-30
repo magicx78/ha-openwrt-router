@@ -25,6 +25,18 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
   und in „Diagnose“ und „Stabilität“.
 - [x] Schritt 2: Hinweis „Anmeldedienst antwortet nicht“ in Alltagssprache, Befehle für `apk` und `opkg` getrennt, aus derselben
   Quelle wie im Startassistenten (`setup_guide.install_commands`). Geprüft mit Tests, nicht an einem echten Router.
+- [x] Schritt 4: Kachel „WLAN“ und der Satz „Du musst nichts tun“ in „Einfach“, aus der letzten Abfrage. Geprüft mit Tests und im
+  Browser mit Beispieldaten, nicht am echten Panel.
+- [x] Schritt 5: „Was möchtest du tun?“ mit sieben Aufgaben, die vorhandene Zeilen öffnen, und „Alle Router jetzt sichern“ (U11).
+  Geprüft mit Tests und im Browser mit Beispieldaten, keine echte Sicherung ausgelöst.
+- [x] Schritt 7: Sprung „In „Experte“ öffnen“ in jeder Zeile, die dort ein Gegenstück hat, und der Name aus „Einfach“ im Tab (U12,
+  U13). Jeder Sprung im Browser mit Beispieldaten geprüft; ein Test verlangt für jede neue Zeile ein Ziel.
+- [x] Schritt 8: Fachwörter in „Einfach“ (U15, U16): Zeile „Begriffe:“ unter jeder Karte, neun neue Erklärungen, Test über die Texte
+  der Karten. Geprüft im Browser mit Beispieldaten bei 320 und 1000 px.
+- [x] Schritt 11: Seite zur WLAN-Funkanalyse, TODO-Liste gebündelt (Abschnitt „TODO-Liste gebündelt“).
+- [x] Schritt 12: zwanzig Abläufe, je zehn für Laien und Fachleute, als Test im echten Browser mit Beispieldaten
+  ([docs/browser-tests.md](browser-tests.md)), neuer Lauf „browser“ in GitHub. „Router hinzufügen“ ist ein Dialog von Home
+  Assistant und wird in Python geprüft. Offen bleibt, was nur an echten Geräten geht; es steht dort in der letzten Spalte.
 - [x] Schritt 6, erster Teil: gemeinsame Worte für den Zustand einer Aktion (`brand/actionState.ts`, `useActionState`,
   `ActionNote`), Zeitgrenze von 90 Sekunden für lesende Anfragen über `apiRequest` (`api.withReadLimit`). Angeschlossen: „Aufwecken“ und das
   Notfallblatt. Geprüft mit Tests, nicht im Browser an einer echten Anlage.
@@ -1163,6 +1175,10 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
 
 - [x] **Schritt 3, Listen in „Experte“ mit der Tastatur** (2026-12-30): Zeilen, Geräte-Punkte und Seitenfenster; Regel in
   `utils/pressable.test.mjs`, im Browser mit Beispieldaten bei 390 und 1280 px durchgespielt. Mit einem Bildschirmleser noch nicht geprüft.
+- [x] **Schritt 9, Handy** (2026-12-30): Fußleiste und Filter zum Aufklappen, kleinste Schrift 11 px, Router-Updates bei 320 px.
+  Gemessen mit Beispieldaten bei 320, 390, 640 quer, 820 und 1280 px: nichts ragt hinaus. An einem echten Handy noch nicht.
+- [x] **Schritt 10, Sortieren und CSV** (2026-12-30, Befunde U29 und U30): `components/ListTools.tsx`, `utils/listSort.ts`, `utils/csv.ts`,
+  `utils/listExport.ts`. Im Browser mit Beispieldaten sortiert und gespeichert; Speichern in der App von Home Assistant noch nicht geprüft.
 
 ## Erledigt (Auszug — Details in CHANGELOG.md)
 

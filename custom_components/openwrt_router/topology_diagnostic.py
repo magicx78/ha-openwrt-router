@@ -496,6 +496,9 @@ def build_topology_snapshot(
                     "ssid": ap.get("ssid"),
                     "band": ap.get("band"),
                     "channel": ap.get("channel"),
+                    # False only when the router says so; None = not reported.
+                    "enabled": ap.get("enabled"),
+                    "mode": ap.get("mode"),
                     "rx_bytes": rx_bytes,
                     "tx_bytes": tx_bytes,
                     "warning": warning,

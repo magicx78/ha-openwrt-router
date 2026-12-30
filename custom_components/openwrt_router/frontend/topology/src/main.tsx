@@ -409,7 +409,7 @@ class OpenWrtTopologyPanel extends HTMLElement {
 
   private _renderTopology(data: TopologyData, staleError: PlainError | null) {
     if (this.start?.module) {
-      openEnterpriseTab({ tab: this.start.module, objectType: null, objectId: null, versionId: null, routerId: null });
+      openEnterpriseTab({ tab: this.start.module, objectType: null, objectId: null, versionId: null, routerId: null, fresh: true });
       this.start = { ...this.start, module: null };
     }
     const admin = this._hass?.user?.is_admin === true;

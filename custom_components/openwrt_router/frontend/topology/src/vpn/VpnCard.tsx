@@ -31,7 +31,7 @@ interface Props {
   api: VpnApi;
   initial?: VpnData | null;
   /** Wraps each of the two cards, so "Einfach" can show VPN and DynDNS as lines of their own. */
-  wrap?: React.ComponentType<{ children: React.ReactNode }>;
+  wrap?: React.ComponentType<{ topic: 'vpn' | 'ddns'; children: React.ReactNode }>;
 }
 
 export function VpnCard({ api, initial = null, wrap: Wrap = Plain }: Props) {
@@ -45,7 +45,7 @@ export function VpnCard({ api, initial = null, wrap: Wrap = Plain }: Props) {
   return (
     <>
       {tunnels.length > 0 && (
-        <Wrap>
+        <Wrap topic="vpn">
         <section className="simple-card vpn">
           <h2><TermLabel text="VPN" /></h2>
           <div className="simple-note">Der verschlüsselte Weg von unterwegs oder von einem anderen Ort in dein Netz.</div>
@@ -62,7 +62,7 @@ export function VpnCard({ api, initial = null, wrap: Wrap = Plain }: Props) {
         </Wrap>
       )}
       {ddns.length > 0 && (
-        <Wrap>
+        <Wrap topic="ddns">
         <section className="simple-card ddns">
           <h2><TermLabel text="DynDNS" /></h2>
           <div className="simple-note">Ein fester Internet-Name für deinen Anschluss, zum Beispiel für das VPN.</div>

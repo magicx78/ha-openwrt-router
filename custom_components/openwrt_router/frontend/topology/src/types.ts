@@ -141,6 +141,8 @@ export interface SsidInfo {
   ssid: string;
   band: string;    // '2.4 GHz' | '5 GHz' | '6 GHz'
   channel?: number; // WiFi channel (e.g. 6, 36, 100)
+  /** The router says this network is switched off; absent = on or not reported. */
+  off?: boolean;
 }
 
 export type PortDeviceConfidence = 'high' | 'medium' | 'low' | 'none';
