@@ -33,6 +33,10 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
   U13). Jeder Sprung im Browser mit Beispieldaten geprüft; ein Test verlangt für jede neue Zeile ein Ziel.
 - [x] Schritt 8: Fachwörter in „Einfach“ (U15, U16): Zeile „Begriffe:“ unter jeder Karte, neun neue Erklärungen, Test über die Texte
   der Karten. Geprüft im Browser mit Beispieldaten bei 320 und 1000 px.
+- [x] Schritt 11: Seite zur WLAN-Funkanalyse, TODO-Liste gebündelt (Abschnitt „TODO-Liste gebündelt“).
+- [x] Schritt 12: zwanzig Abläufe, je zehn für Laien und Fachleute, als Test im echten Browser mit Beispieldaten
+  ([docs/browser-tests.md](browser-tests.md)), neuer Lauf „browser“ in GitHub. „Router hinzufügen“ ist ein Dialog von Home
+  Assistant und wird in Python geprüft. Offen bleibt, was nur an echten Geräten geht; es steht dort in der letzten Spalte.
 
 ### Einrichtung von ap8 über „Entdeckt“ (2026-12-30, docs/plans/2026-12-30-ap8-einrichtung-befunde.md)
 

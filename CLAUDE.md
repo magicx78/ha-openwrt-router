@@ -129,12 +129,13 @@ ha-openwrt-router/
 │   ├── test_wifi_switch_ids_v1492.py   # rpcd-getreues Router-Modell + Aufrufliste 1.47.1
 │   ├── test_unique_ids_snapshot_v1494.py  # 132 unique_ids eines Gateways (Grenzen im Docstring)
 │   ├── full_router_kit.py      # Gateway-Modell: volle ubus-Poll-Daten + rpcd-getreues WLAN
+│   ├── browser/                # zwanzig Abläufe im echten Browser, Node + Playwright (docs/browser-tests.md); neue Karten dort ergänzen
 │   └── …                       # über 14 000 Tests
 ├── scripts/                    # mock_router.py, dev_start.py, ha_versions.py + check_ha_api.py (ha-compat), ux_audit.cjs (misst das Panel in fünf Größen, docs/panel-look.md „Messen“), …
 ├── .github/workflows/
 │   ├── hassfest.yaml           # HA manifest validation
 │   ├── hacs.yaml               # HACS validation
-│   ├── tests.yaml              # ruff check + ruff format + pytest (3.13, 3.14)
+│   ├── tests.yaml              # ruff check + ruff format + pytest (3.13, 3.14), Panel-Tests, Browser-Abläufe
 │   ├── openwrt-vm.yaml         # rpcd-Plugin, Firmware-Update, Fernzugriff, WLAN-Passwort, DHCP, Firewall und Router ersetzen auf OpenWrt in QEMU, nur bei Änderungen daran
 │   ├── ha-compat.yaml          # neueste stabile HA-Version + Beta (docs/ha-update-check.md)
 │   └── release.yaml            # Auto release on main push (gated: tests + hassfest)
@@ -211,6 +212,7 @@ scripts/test.sh                        # ruff check + ruff format --check + voll
 scripts/test.sh tests/test_api.py -k x # gezielt, Argumente gehen an pytest
 scripts/test.sh lint                   # nur ruff (wie CI)
 scripts/test.sh frontend               # tsc --noEmit + npm test, node_modules geteilt (Symlink)
+scripts/test.sh browser                # zwanzig Abläufe des Panels im echten Browser (docs/browser-tests.md)
 scripts/test.sh info                   # Pfade, Versionen, Alter der Umgebung
 HA_OPENWRT_TEST_PY=3.14 scripts/test.sh  # gegen Python 3.14 (CI prüft 3.13 und 3.14)
 HA_OPENWRT_TEST_WORKERS=8 scripts/test.sh  # weniger xdist-Worker, wenn mehrere Sitzungen testen
