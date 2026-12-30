@@ -12,6 +12,9 @@ import { countLabel } from '../utils/format';
 import { StatusDot } from './StatusDot';
 import { IconRouter, IconAP, IconSmartphone, IconLaptop, IconIoT, IconGuest, IconOther } from './Icons';
 import { pressable } from '../utils/pressable';
+import { CsvButton } from './ListTools';
+import { alertTable, shownName } from '../utils/listExport';
+import { saveCsv } from '../utils/csv';
 
 interface Props {
   data: TopologyData;
@@ -34,7 +37,8 @@ function ClientIcon({ category }: { category: Client['category'] }) {
 }
 
 export function AlertsView({ data, onSelectGateway, onSelectAP, onSelectClient, children }: Props) {
-  const { critical, warning, statusGateway, statusAPs, statusClients, hints, hintClients, total } = useProblems(data);
+  const problems = useProblems(data);
+  const { critical, warning, statusGateway, statusAPs, statusClients, hints, hintClients, total } = problems;
   const hintCount = hints.length + hintClients.length;
 
   // Build AP name lookup
@@ -77,6 +81,7 @@ export function AlertsView({ data, onSelectGateway, onSelectAP, onSelectClient, 
           {hintCount > 0 && ` · ${countLabel(hintCount, 'Hinweis', 'Hinweise')}`}
         </span>
       </div>
+      <div className="list-tools"><CsvButton onClick={() => saveCsv('alarme', alertTable(problems, data))} /></div>
 
       {/* ── Anomaly alerts: critical ── */}
       {critical.length > 0 && (
@@ -216,7 +221,7 @@ function AlertClientRow({ client, apName, onClick }: {
         <ClientIcon category={client.category} />
       </div>
       <div className="alert-row__info">
-        <div className="alert-row__name">{client.name !== client.mac ? client.name : client.hostname || client.mac}</div>
+        <div className="alert-row__name">{shownName(client)}</div>
         {/* a client gets "warning" only for its signal (api.ts signalStatus) */}
         <div className="alert-row__sub">
           {client.status === 'warning' && client.signal ? `Signal ${signalQualityText(client.signal)}: ${client.signal} dBm · ` : ''}

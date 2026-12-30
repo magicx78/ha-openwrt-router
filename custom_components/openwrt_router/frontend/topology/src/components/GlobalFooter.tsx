@@ -1,4 +1,4 @@
-import React, { useMemo } from 'react';
+import React, { useId, useMemo, useState } from 'react';
 import { TopologyData, Client } from '../types';
 import { useProblems } from '../useAlerts';
 import { countLabel, formatBitRate, formatBytes } from '../utils/format';
@@ -103,7 +103,20 @@ function DonutChart({ wired, wifi5, wifi24, wifiOther }: DonutProps) {
   );
 }
 
+const FOOTER_KEY = 'openwrt-topology-footer';
+
+function loadOpen(): boolean {
+  try { return localStorage.getItem(FOOTER_KEY) === 'open'; } catch { return false; }
+}
+
 export function GlobalFooter({ data, onHighlightClient }: Props) {
+  // Only a phone folds the footer (CSS); there it starts as one line.
+  const [open, setOpen] = useState(loadOpen);
+  const gridId = useId();
+  const toggle = () => {
+    setOpen(!open);
+    try { localStorage.setItem(FOOTER_KEY, open ? 'closed' : 'open'); } catch { /* not remembered */ }
+  };
   const { criticalCount: critCount, warningCount: warnCount } = useProblems(data);
 
   const hasIssues = critCount > 0 || warnCount > 0;
@@ -151,8 +164,17 @@ export function GlobalFooter({ data, onHighlightClient }: Props) {
     : '—';
 
   return (
-    <div className="global-footer">
-      <div className="global-footer__grid">
+    <div className={`global-footer${open ? ' open' : ''}`}>
+      <button type="button" className="global-footer__toggle" aria-expanded={open} aria-controls={gridId} onClick={toggle}>
+        <span className={`footer-status__dot footer-status__dot--${statusDot}`} />
+        <span className={`footer-status__text ${hasIssues ? 'footer-status__text--warn' : ''}`}>{statusText}</span>
+        <span className="global-footer__rates">
+          <span className="footer-traffic__down">↓ {formatBitRate(downBps)}</span>
+          <span className="footer-traffic__up">↑ {formatBitRate(upBps)}</span>
+        </span>
+        <span aria-hidden="true">{open ? '▾' : '▴'}</span>
+      </button>
+      <div className="global-footer__grid" id={gridId}>
         {/* Sektion 1: Netzwerk Status */}
         <div className="footer-section footer-section--status">
           <div className="footer-section__title">NETZWERK STATUS</div>

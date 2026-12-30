@@ -6,6 +6,10 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Added
 
+- **Ansicht „Experte“: Listen sortieren.** „Clients“ und „Geräte“ lassen sich nach Name, Signal, Status und mehr ordnen, der Pfeil
+  daneben dreht die Reihenfolge um. In „Stabilität“ genügt ein Klick auf die Spalte ([docs/panel-views.md](docs/panel-views.md)).
+- **Clients, Geräte und Alarme als CSV speichern**, so wie sie gerade gefiltert und sortiert sind. Die Datei entsteht im Browser,
+  ohne Abfrage der Router. Besitzer und Notizen stehen nicht darin.
 - **„Einfach“ beantwortet zwei Fragen mehr** ([docs/panel-views.md](docs/panel-views.md)): „Geht mein WLAN?“ hat eine eigene
   Kachel, und unter dem Zustand steht „Du musst nichts tun.“ oder „Bitte sieh dir unten 2 Dinge an.“
 - **„Was möchtest du tun?“ in „Einfach“:** sieben Aufgaben in Alltagssprache, zum Beispiel „Mein WLAN ist langsam“ oder „Besuch
@@ -31,9 +35,16 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Eingabe oder Leertaste. Escape schließt das Seitenfenster, danach geht es in derselben Zeile weiter (von „Traffic“ aus in der Topologie). Bildschirmleser nennen
   jede Zeile als Knopf und sagen „Online“, „Warnung“ oder „Offline“ dazu, das war bisher nur eine Farbe
   ([docs/panel-look.md](docs/panel-look.md)).
+- **Panel am Handy, Ansicht „Experte“: mehr Platz für den Inhalt.** Die Fußleiste ist dort eine Zeile mit Zustand und Durchsatz,
+  Antippen zeigt den Rest, und das Panel merkt sich die Wahl. Die Filter der Topologie und der Clients stecken bis 760 px Breite
+  hinter „Filter“, mit der Zahl der aktiven Filter. Die Suche bleibt sichtbar.
+- **Kleinste Schrift im Panel ist jetzt 11 px** (bisher zum Teil 8 bis 10), in den Listen am Handy 12. Ausgenommen sind Zeichnungen und die Linien der Karte. Fachbegriffe, die Einträge von
+  „Top Talker“ und Ankreuzfelder sind leichter zu treffen.
 
 ### Fixed
 
+- **Router-Updates am schmalen Handy:** Der Name des Routers bricht nicht mehr mitten im Wort, der Knopf steht jetzt darunter.
+- **Handy quer:** „Top Talker“ in der Fußleiste ragt nicht mehr rechts aus dem Bild.
 - **Einrichtung: Hinweis, wenn der Anmeldedienst des Routers nicht antwortet** ([docs/setup-guide.md](docs/setup-guide.md)). Er
   nannte nur einen Befehl, den es ab OpenWrt 25.12 nicht mehr gibt. Jetzt steht zuerst da, was los ist und dass meist ein
   Neustart reicht. Die Befehle folgen darunter, für neue und für ältere Versionen getrennt.

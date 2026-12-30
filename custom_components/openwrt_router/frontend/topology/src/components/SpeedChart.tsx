@@ -187,7 +187,7 @@ export function SpeedChart({ history, width = 320, height = 120 }: Props) {
       />
       <div style={{ display: 'flex', gap: 12, justifyContent: 'center' }}>
         {legend.map(l => (
-          <span key={l.label} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 10, color: 'var(--text-secondary)' }}>
+          <span key={l.label} style={{ display: 'flex', alignItems: 'center', gap: 4, fontSize: 11, color: 'var(--text-secondary)' }}>
             <span style={{ width: 12, height: 2, background: l.color, display: 'inline-block', borderRadius: 1 }} />
             {l.label}
           </span>

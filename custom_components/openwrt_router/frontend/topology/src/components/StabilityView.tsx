@@ -42,6 +42,8 @@ import {
 import { ClientStabilityDetail, Score } from './ClientStabilityDetail';
 import { TermList } from '../glossary/Glossary';
 import { TroubleSection } from '../trouble/TroubleCard';
+import { FilterFold } from './FilterFold';
+import { nextHeadSort } from '../utils/listSort';
 
 type Section = 'clients' | 'aps' | 'settings';
 
@@ -52,13 +54,30 @@ const SORTS: Array<{ id: string; label: string }> = [
   { id: '-availability', label: 'Verfügbarkeit 24 h (beste zuerst)' },
   { id: 'availability_7d', label: 'Verfügbarkeit 7 Tage (schlechteste zuerst)' },
   { id: 'trend', label: 'Trend (stärkster Abfall zuerst)' },
-  { id: '-reconnects', label: 'Reconnects' },
-  { id: '-last_problem', label: 'Letztes Problem' },
-  { id: '-last_disconnect', label: 'Letzter Abbruch' },
-  { id: 'coverage', label: 'Messabdeckung' },
+  { id: '-trend', label: 'Trend (stärkste Verbesserung zuerst)' },
+  { id: '-reconnects', label: 'Reconnects (meiste zuerst)' },
+  { id: 'reconnects', label: 'Reconnects (wenigste zuerst)' },
+  { id: '-last_problem', label: 'Letztes Problem (neuestes zuerst)' },
+  { id: 'last_problem', label: 'Letztes Problem (ältestes zuerst)' },
+  { id: '-last_disconnect', label: 'Letzter Abbruch (neuester zuerst)' },
+  { id: 'coverage', label: 'Messabdeckung (geringste zuerst)' },
+  { id: '-coverage', label: 'Messabdeckung (höchste zuerst)' },
   { id: 'router', label: 'Access Point (A–Z)' },
   { id: '-router', label: 'Access Point (Z–A)' },
-  { id: 'name', label: 'Name' },
+  { id: 'name', label: 'Name (A–Z)' },
+  { id: '-name', label: 'Name (Z–A)' },
+];
+/** Column titles with the direction of the first tap; every value is also in SORTS. */
+const HEADS: Array<{ title: string; first?: string }> = [
+  { title: 'Name', first: 'name' },
+  { title: 'Access Point', first: 'router' },
+  { title: 'Zustand' },
+  { title: 'Score', first: 'score' },
+  { title: 'Verfügbarkeit 24 h / 7 T', first: 'availability' },
+  { title: 'Reconn. 24 h', first: '-reconnects' },
+  { title: 'Letztes Problem', first: '-last_problem' },
+  { title: 'Daten 24 h', first: 'coverage' },
+  { title: 'Trend', first: 'trend' },
 ];
 const PAGE = 100;
 const MIN_RELOAD_MS = 60_000;
@@ -91,19 +110,22 @@ function useDebounced(value: string, ms: number): string {
   return out;
 }
 
-/** Column titles of the client rows (desktop only; phones show cards). */
-function HeadRow() {
+/** Column titles of the client rows, a tap sorts (desktop only; phones show cards and use "Sortierung"). */
+function HeadRow({ sort, onSort }: { sort: string; onSort: (sort: string) => void }) {
   return (
-    <div className="stab-row stab-row--head" aria-hidden="true">
-      <span>Name</span>
-      <span>Access Point</span>
-      <span>Zustand</span>
-      <span>Score</span>
-      <span>Verfügbarkeit 24 h / 7 T</span>
-      <span>Reconn. 24 h</span>
-      <span>Letztes Problem</span>
-      <span>Daten 24 h</span>
-      <span>Trend</span>
+    <div className="stab-row stab-row--head" role="group" aria-label="Nach Spalte sortieren">
+      {HEADS.map(({ title, first }) => {
+        if (!first) return <span key={title}>{title}</span>;
+        const active = sort.replace(/^-/, '') === first.replace(/^-/, '');
+        const now = active ? SORTS.find(s => s.id === sort)?.label : undefined;
+        return (
+          <button type="button" key={title} className="stab-head-sort" aria-pressed={active} title={now ?? 'Danach sortieren'}
+            onClick={() => onSort(nextHeadSort(sort, first))}>
+            {title}{active && <span aria-hidden="true"> {sort.startsWith('-') ? '↓' : '↑'}</span>}
+            {now && <span className="stab-sr">, sortiert: {now}</span>}
+          </button>
+        );
+      })}
     </div>
   );
 }
@@ -164,7 +186,6 @@ function ClientTable({
   onOpen: (mac: string) => void;
 }) {
   const [filters, setFilters] = useState<Record<string, string>>({ sort: 'score' });
-  const [filtersOpen, setFiltersOpen] = useState(false);
   const active = activeFilterCount(filters);
   const [search, setSearch] = useState('');
   const q = useDebounced(search.trim(), 400);
@@ -173,8 +194,11 @@ function ClientTable({
   const [error, setError] = useState<string | null>(null);
   const query: IntelQuery = { ...filters, q: q || undefined, limit: PAGE };
 
+  const asked = useRef(0);
+
   useEffect(() => {
     let alive = true;
+    asked.current += 1;
     api.clients(query).then(
       t => { if (alive) { setTable(t); setRows(t.clients); setError(null); } },
       e => { if (alive) setError(errorMessage(e)); },
@@ -185,8 +209,10 @@ function ClientTable({
 
   const more = async () => {
     if (!table?.next_cursor) return;
+    const now = asked.current;
     try {
       const page = await api.clients({ ...query, cursor: table.next_cursor });
+      if (now !== asked.current) return; // sorted or filtered anew meanwhile
       setTable(page);
       setRows(prev => [...prev, ...page.clients]);
     } catch (e) {
@@ -204,12 +230,7 @@ function ClientTable({
           Suche
           <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Name, MAC, IP" spellCheck={false} maxLength={64} />
         </label>
-        {/* Phone width: the six selects fold behind this toggle (CSS). */}
-        <button type="button" className="diag-btn stab-filter-toggle" aria-expanded={filtersOpen}
-          aria-controls="stab-filter-more" onClick={() => setFiltersOpen(o => !o)}>
-          Filter{active > 0 ? ` · ${active} aktiv` : ''} {filtersOpen ? '▴' : '▾'}
-        </button>
-        <div id="stab-filter-more" className={`stab-filter-more${filtersOpen ? ' open' : ''}`}>
+        <FilterFold active={active}>
         <label>
           Access Point
           <select value={filters.router ?? ''} onChange={set('router')}>
@@ -251,7 +272,7 @@ function ClientTable({
             {SORTS.map(s => <option key={s.id} value={s.id}>{s.label}</option>)}
           </select>
         </label>
-        </div>
+        </FilterFold>
       </div>
       {error && <div className="diag-error">{error}</div>}
       {table && !table.enabled && (
@@ -266,7 +287,7 @@ function ClientTable({
       <TermList label="Begriffe:" ids={['score', 'availability', 'reconnect', 'coverage', 'roaming']} />
 
       <div className="stab-rows">
-        {rows.length > 0 && <HeadRow />}
+        {rows.length > 0 && <HeadRow sort={filters.sort} onSort={sort => setFilters(prev => ({ ...prev, sort }))} />}
         {rows.map(r => <Row key={r.mac} row={r} onOpen={() => onOpen(r.mac)} />)}
       </div>
       {table?.next_cursor && (
