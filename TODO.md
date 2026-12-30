@@ -11,7 +11,7 @@ abgehakte Punkte im [Archiv](docs/TODO-ARCHIV.md), Wünsche ohne Termin und beka
 | :--- | :--- |
 | [Braucht den Nutzer](#braucht-den-nutzer) | Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe braucht |
 | [Braucht die echte Anlage](#braucht-die-echte-anlage) | Ansehen und Messen an echten Routern oder über mehrere Tage |
-| [Machbar ohne echte Hardware](#machbar-ohne-echte-hardware) | Zurzeit nichts |
+| [Machbar ohne echte Hardware](#machbar-ohne-echte-hardware) | Bedienung für Laien und Fachleute, geplant in 14 kleinen Schritten |
 | [In einem eigenen Thread oder Pull-Request](#in-einem-eigenen-thread-oder-pull-request) | Dort in Arbeit oder eingeplant |
 
 **Fertig gebaut, aber noch gesperrt.** Jeder Riegel öffnet erst nach einer Prüfung am echten Router und mit einem Ja des
@@ -299,7 +299,10 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 
 ## Machbar ohne echte Hardware
 
-Zurzeit nichts offen.
+- [ ] **Bedienung für Laien und Fachleute, Schritte 0 bis 13** (Plan: `docs/plans/enterprise-product-audit.md`, Abschnitt 9;
+  Befunde: `docs/plans/dual-mode-ux-audit.md`). Wartet auf das Ja des Nutzers zum Start. Zuerst: Mess-Skript ins Repo,
+  verständliche Fehlertexte beim Laden, veralteter Befehl in der Einrichtung, Listen in „Experte“ mit Tastatur, Antwort
+  „Geht mein WLAN?“ auf der Startseite. (Bedienung für Laien und Fachleute)
 
 ## In einem eigenen Thread oder Pull-Request
 
