@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import type { PortStat, PortDevice } from '../types';
 import { macTail } from '../utils/clientName';
 import { vlanColor } from '../utils/vlanColor';
+import { hintOnFocus, pressable } from '../utils/pressable';
 
 interface Props {
   ports: PortStat[];
@@ -135,11 +136,8 @@ function PortChip({
       style={vlanStyle}
       onMouseEnter={() => setShowTooltip(true)}
       onMouseLeave={() => setShowTooltip(false)}
-      onClick={(e) => {
-        if (!onSelectPort) return;
-        e.stopPropagation();
-        onSelectPort(p);
-      }}
+      {...(onSelectPort ? pressable(() => onSelectPort(p), { stop: true }) : {})}
+      {...hintOnFocus(setShowTooltip)}
     >
       <div className="port-strip__led" />
       <span className="port-strip__name">{shortName(p.name)}</span>

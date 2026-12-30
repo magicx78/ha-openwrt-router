@@ -15,6 +15,11 @@ All notable changes to the OpenWrt Router integration will be documented in this
   steht da, was los ist und was zu tun ist; die technische Angabe lässt sich darunter aufklappen. Der Hinweis „nicht aktuell“
   lässt sich schließen. „Diagnose“, „Stabilität“, „Adressen im Netz“, „WLAN-Passwort“ und „Router ersetzen“ nennen bei einem
   Fehler denselben Satz statt eines Codes ([docs/panel-look.md](docs/panel-look.md), „Fehlertexte“).
+- **Panel, Ansicht „Experte“: alles geht jetzt auch ohne Maus.** Die Zeilen in „Geräte“, „Clients“, „Verkabelung“, „Alarme“,
+  „Traffic“ und „Konfiguration“ sowie die Geräte-Punkte in der Topologie erreichst du mit der Tabulatortaste und öffnest sie mit
+  Eingabe oder Leertaste. Escape schließt das Seitenfenster, danach geht es in derselben Zeile weiter (von „Traffic“ aus in der Topologie). Bildschirmleser nennen
+  jede Zeile als Knopf und sagen „Online“, „Warnung“ oder „Offline“ dazu, das war bisher nur eine Farbe
+  ([docs/panel-look.md](docs/panel-look.md)).
 
 ### Fixed
 

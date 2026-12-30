@@ -7,7 +7,7 @@
 
 import { openMoreInfo, trackerOf } from '../utils/haLink';
 import { serverText } from '../utils/serverText';
-import React from 'react';
+import React, { useEffect, useRef } from 'react';
 import { Gateway, AccessPoint, Client, NodeStatus, DdnsService, SsidInfo, PortStat, PortDevice, VlanInfo, RouterEvent, CpuHistoryPoint, LldpUplink, UplinkType, ConnectionType } from '../types';
 import { IconX } from './Icons';
 import { StatusDot, statusLabel } from './StatusDot';
@@ -50,8 +50,54 @@ interface Props {
 }
 
 export function DetailPanel({ entity, onClose, actions, accessPoints = [] }: Props) {
+  const panel = useRef<HTMLDivElement>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  const opener = useRef<HTMLElement | null>(null);
+  const shown = entity ? `${entity.type}:${entity.type === 'port' ? `${entity.routerName}/${entity.data.name}` : entity.data.id}` : null;
+  // Opened from the keyboard, the panel takes the focus and gives it back on
+  // closing. A click or tap leaves the focus alone. The last input decides, not
+  // the focused element: a row that also changes the tab is gone by then.
+  const byKey = useRef(false);
+  const tookFocus = useRef(false);
+  useEffect(() => {
+    const root = panel.current?.getRootNode();
+    if (!root) return;
+    const onKey = (e: Event) => { byKey.current = [' ', 'Enter'].includes((e as KeyboardEvent).key); };
+    const onPointer = () => { byKey.current = false; };
+    root.addEventListener('keydown', onKey, true);
+    root.addEventListener('pointerdown', onPointer, true);
+    return () => {
+      root.removeEventListener('keydown', onKey, true);
+      root.removeEventListener('pointerdown', onPointer, true);
+    };
+  }, []);
+  useEffect(() => {
+    const root = panel.current?.getRootNode() as ShadowRoot | Document | undefined;
+    const active = (root?.activeElement ?? null) as HTMLElement | null;
+    if (panel.current?.contains(active) && shown !== null) return;
+    if (shown !== null) {
+      tookFocus.current = byKey.current && !active?.matches('input, select, textarea');
+      opener.current = tookFocus.current ? active : null;
+      // preventScroll: the panel is still outside on the right, the page would jump there
+      if (tookFocus.current) close.current?.focus({ preventScroll: true });
+      return;
+    }
+    if (!tookFocus.current || (active && !panel.current?.contains(active))) return;
+    tookFocus.current = false;
+    const back = opener.current?.isConnected ? opener.current : root?.querySelector<HTMLElement>('.sidebar-item.active');
+    opener.current = null;
+    back?.focus();
+  }, [shown]);
+
   return (
-    <div className={`detail-panel ${entity ? 'open' : ''}`}>
+    <div
+      ref={panel}
+      className={`detail-panel ${entity ? 'open' : ''}`}
+      onKeyDown={e => {
+        // Escape in a form belongs to the form: a typed note must not get lost
+        if (e.key === 'Escape' && !(e.target as HTMLElement).closest('input, select, textarea, .record-form')) { e.stopPropagation(); onClose(); }
+      }}
+    >
       <div className="detail-panel__handle" aria-hidden="true" />
       <div className="detail-panel__header">
         <span className="detail-panel__title">
@@ -61,7 +107,7 @@ export function DetailPanel({ entity, onClose, actions, accessPoints = [] }: Pro
           {entity?.type === 'port'    && `Port ${shortName(entity.data.name)}`}
           {!entity && 'Details'}
         </span>
-        <button className="detail-panel__close" onClick={onClose}>
+        <button ref={close} className="detail-panel__close" aria-label="Schließen" onClick={onClose}>
           <IconX size={13} />
         </button>
       </div>

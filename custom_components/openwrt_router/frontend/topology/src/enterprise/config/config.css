@@ -85,11 +85,9 @@
   border: none; border-radius: var(--radius-xs); background: rgba(var(--rgb-ink), 0.03);
   color: inherit; font: inherit; font-size: 12.5px; text-align: left; width: 100%;
 }
-.cfg-rrow--open { cursor: pointer; }
 .cfg-rrow--open:hover { background: var(--surface-hover); }
 button.cfg-rrow__name { border: none; background: none; padding: 0; font: inherit; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
-button.cfg-rrow__name:focus-visible { outline: 2px solid var(--border-focus); outline-offset: 2px; }
-.cfg-rrow__actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; cursor: default; }
+.cfg-rrow__actions { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .cfg-rrow > span { min-width: 0; overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 2px; align-items: flex-start; }
 .cfg-rrow--head { background: none; color: var(--text-muted); font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.04em; padding-top: 0; padding-bottom: 0; }
 .cfg-rrow--disabled { opacity: 0.65; }

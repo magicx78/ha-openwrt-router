@@ -1156,6 +1156,11 @@ Risiko; 1 und 2 sind mit 1.61.0 gebaut, 3 ist begonnen. Aufwand: klein = ein PR,
 
 ---
 
+## Bedienung für Laien und Fachleute (Plan vom 2026-12-30)
+
+- [x] **Schritt 3, Listen in „Experte“ mit der Tastatur** (2026-12-30): Zeilen, Geräte-Punkte und Seitenfenster; Regel in
+  `utils/pressable.test.mjs`, im Browser mit Beispieldaten bei 390 und 1280 px durchgespielt. Mit einem Bildschirmleser noch nicht geprüft.
+
 ## Erledigt (Auszug — Details in CHANGELOG.md)
 
 - [x] v1.49.4 — Traffic-Router-Sensoren am Gateway (WAN-Gerät aus netifd), sysfs-Ausweg
