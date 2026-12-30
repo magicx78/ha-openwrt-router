@@ -19,6 +19,7 @@ Eine neue Karte benutzt diese Bausteine und schreibt keine eigenen Regeln dafür
 | Schalter | `BigSwitch`: schräg, mit „An“, „Aus“ oder „Teils“ als Wort (nie nur Farbe) |
 | Kurzer Zustand | `StatePill` mit `on`, `off` oder `warn` |
 | Liste | jeder Eintrag ist eine eigene Fläche (`simple-list` und verwandte), keine Haarlinien |
+| Zeile, die etwas öffnet | ohne eigene Knöpfe darin: `{...pressable(…)}` (`utils/pressable.ts`). Tabellenzeile oder Zeile mit eigenen Knöpfen: Klasse `row-open`, darin ein Knopf `row-open__btn` um den Namen. Nie nur `onClick` auf `div`, `span` oder SVG |
 | Mehrere Knöpfe | in eine der Gruppen aus `controls.css` (sonst `btn-row`): Auf dem Handy teilen sie sich die Breite |
 
 - **Breite:** Ein Knopf, der allein steht, ist überall so breit wie sein Text, auch auf dem Handy. Zwei und mehr Knöpfe in einer
@@ -37,3 +38,6 @@ Eine neue Karte benutzt diese Bausteine und schreibt keine eigenen Regeln dafür
 
 `brand.test.mjs` prüft: `controls.css` kommt zuletzt, kein anderes Stylesheet ändert `btn-go`, `btn-danger`, `big-switch` oder
 `state-pill`, jeder Schalter ist ein `BigSwitch`, und jeder Text hat genug Kontrast.
+
+`utils/pressable.test.mjs` prüft: Kein Element reagiert nur auf die Maus. Die wenigen Ausnahmen stehen dort mit dem Weg, der mit der
+Tastatur dasselbe tut.

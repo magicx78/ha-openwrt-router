@@ -9,6 +9,14 @@ All notable changes to the OpenWrt Router integration will be documented in this
 - **Eigene Seite zur WLAN-Funkanalyse:** wann sie sich lohnt, was die Werte bedeuten und was sie den Router kostet
   ([docs/wifi-rf.md](docs/wifi-rf.md)).
 
+### Changed
+
+- **Panel, Ansicht „Experte“: alles geht jetzt auch ohne Maus.** Die Zeilen in „Geräte“, „Clients“, „Verkabelung“, „Alarme“,
+  „Traffic“ und „Konfiguration“ sowie die Geräte-Punkte in der Topologie erreichst du mit der Tabulatortaste und öffnest sie mit
+  Eingabe oder Leertaste. Escape schließt das Seitenfenster, danach geht es in derselben Zeile weiter (von „Traffic“ aus in der Topologie). Bildschirmleser nennen
+  jede Zeile als Knopf und sagen „Online“, „Warnung“ oder „Offline“ dazu, das war bisher nur eine Farbe
+  ([docs/panel-look.md](docs/panel-look.md)).
+
 ### Fixed
 
 - **Einrichtung: Hinweis, wenn der Anmeldedienst des Routers nicht antwortet** ([docs/setup-guide.md](docs/setup-guide.md)). Er
