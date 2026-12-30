@@ -463,7 +463,7 @@
       "invalid_host": "Diese Adresse geht nicht. Gib eine IP-Adresse wie 192.168.1.1 oder einen Namen wie openwrt.lan ein.",
       "timeout": "Zeitüberschreitung bei der Verbindung. Der Router ist möglicherweise nicht erreichbar oder überlastet.",
       "unknown": "Ein unerwarteter Fehler ist aufgetreten. Details stehen im Home-Assistant-Log.",
-      "rpcd_setup_required": "Der Router antwortet, aber sein Anmeldedienst (rpcd) arbeitet noch nicht richtig. Warte nach einem Neustart zwei Minuten und versuche es noch einmal. Hilft das nicht, installiere die Pakete wie unten beschrieben.",
+      "rpcd_setup_required": "Der Router antwortet, aber sein Anmeldedienst (rpcd) arbeitet noch nicht richtig. Warte nach einem Neustart zwei Minuten und versuche es noch einmal. Hilft das nicht, installiere die Pakete wie oben beschrieben.",
       "snmp_no_answer": "Der Switch hat nicht geantwortet. SNMP v2c kann die drei möglichen Ursachen nicht unterscheiden: Der Switch ist unter dieser Adresse und diesem Port nicht erreichbar, SNMP ist auf dem Switch ausgeschaltet, oder die Community ist falsch (ein Switch ignoriert eine falsche Community stillschweigend). Bitte alle drei prüfen.",
       "snmp_bad_community": "Die Community muss 1 bis 255 Zeichen lang sein.",
       "snmp_other_device": "Unter dieser Adresse antwortet ein anderes Gerät (System-Objekt-ID oder Bridge-MAC weichen vom gespeicherten Switch ab, oder es meldet sie nicht mehr). Füge es stattdessen als neuen Switch hinzu.",

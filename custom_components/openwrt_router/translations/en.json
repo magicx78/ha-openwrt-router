@@ -463,7 +463,7 @@
       "invalid_host": "This address does not work. Enter an IP address such as 192.168.1.1 or a name such as openwrt.lan.",
       "timeout": "Connection timed out. The router may be unreachable or overloaded.",
       "unknown": "An unexpected error occurred. Check the Home Assistant logs for details.",
-      "rpcd_setup_required": "The router answers, but its login service (rpcd) is not working properly yet. After a restart, wait two minutes and try again. If that does not help, install the packages as described below.",
+      "rpcd_setup_required": "The router answers, but its login service (rpcd) is not working properly yet. After a restart, wait two minutes and try again. If that does not help, install the packages as described above.",
       "snmp_no_answer": "The switch did not answer. SNMP v2c cannot tell the three possible causes apart: the switch is not reachable at this address and port, SNMP is switched off on the switch, or the community is wrong (a switch silently ignores a wrong community). Check all three.",
       "snmp_bad_community": "The community must have 1 to 255 characters.",
       "snmp_other_device": "Another device answers at this address (its system object ID or bridge MAC differs from the stored switch, or it no longer reports them). Add it as a new switch instead.",
