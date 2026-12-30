@@ -32,6 +32,9 @@ Eine neue Karte benutzt diese Bausteine und schreibt keine eigenen Regeln dafür
   auf dem iPad fand der Nutzer „überproportional groß“ (1.80.0). Für den Finger ist die Tippfläche oben und unten je 4 px größer
   als der Knopf. Schalter (`--switch-w`, `--switch-h`) wachsen mit.
 - **Textfelder** haben bei Bedienung mit dem Finger 16 px Schrift, sonst vergrößern iPhone und iPad beim Tippen die Seite.
+- **Schrift** nie unter 11 px, Zusätze in Listen am Handy 12 px. Nur Zeichnungen (Buchsen, Linien der Karte) haben ihr eigenes Maß.
+- **Am Handy zuerst der Inhalt:** Filter stecken in `FilterFold` (bis 760 px hinter einem Knopf, der die aktiven zählt), die Fußleiste
+  ist eine Zeile (bis 480 px Breite oder Höhe). `utils/phone.test.mjs` prüft beides und die Schriftgröße.
 - **Leuchten:** Die schräge Fläche liegt in `::before` und nimmt ihre Farbe aus `--fill`. Ein `clip-path` würde das Leuchten
   abschneiden. Die Kontrast-Prüfung (`textContrast.mjs`) rechnet mit `--fill`.
 - **Farben** bleiben in `owl-theme.css`.
