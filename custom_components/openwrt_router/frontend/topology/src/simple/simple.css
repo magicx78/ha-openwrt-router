@@ -293,6 +293,7 @@
 .simple-fold__body > .ilog { border: 0; padding: 12px 0 0; background: none; }
 .simple-fold__body > .simple-card > h2,
 .simple-fold__body > .ilog > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.simple-fold__expert { margin-top: 12px; padding-top: 4px; border-top: 1px solid var(--border); }
 @media (max-width: 600px) {
   .simple-fold__head { padding: 10px 12px; }
   .simple-fold__body { padding: 4px 12px 14px; }

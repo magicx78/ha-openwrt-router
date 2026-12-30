@@ -12,6 +12,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
   ins WLAN lassen“. Ein Tipp öffnet die passende Stelle auf der Seite.
 - **„Alle Router jetzt sichern“ in „Einfach“** ([docs/configuration-manager.md](docs/configuration-manager.md)): Bisher ging das
   nur in „Experte“, je Router einzeln.
+- **Von „Einfach“ direkt zur passenden Stelle in „Experte“** ([docs/panel-views.md](docs/panel-views.md)): In jeder geöffneten Zeile
+  steht „In „Experte“ öffnen“, wenn es dort mehr gibt. Heißt der Tab dort anders, nennt er oben den Namen aus „Einfach“.
 
 ### Fixed
 

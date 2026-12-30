@@ -23,6 +23,8 @@ import { GuestWifiCard } from './GuestWifiCard';
 import { Fold, FoldContext, type FoldState } from './Fold';
 import { TaskList } from './TaskList';
 import type { Topic } from './tasks';
+import { EXPERT_TARGETS, type ExpertTarget } from './expertTargets';
+import { isEnterpriseTabAvailable } from '../enterprise/registry';
 import type { GuestApi } from './guestApi';
 import { PauseCard } from '../pause/PauseCard';
 import type { PauseApi } from '../pause/pauseApi';
@@ -133,8 +135,8 @@ interface Props {
   /** Holiday mode; the card hides itself from users while it is off. */
   vacation?: VacationApi;
   onViewChange: (view: ViewMode) => void;
-  /** Opens the expert view on its "Alarme" tab. */
-  onOpenAlerts: () => void;
+  /** Opens the expert view at a place; the chosen view stays the one the panel starts with. */
+  onOpenExpert: (target: ExpertTarget) => void;
 }
 
 /** Time for the cards to load before the page says that nothing has to be done. */
@@ -226,7 +228,7 @@ const HELP: ReadonlyArray<readonly [string, string]> = [
   ['Ich kenne ein Gerät nicht', 'Viele Geräte melden sich nur mit einem technischen Namen. Tippe es an: Hersteller und Router helfen beim Erkennen. Der Hersteller ist oft der des Funkchips und nicht die Marke auf dem Gerät. „Privat-MAC“ heißt: Das Gerät versteckt seine echte Adresse, das machen viele Handys. Dann ist kein Hersteller erkennbar. Weißt du, was es ist, gib ihm einen Namen (nur Administratoren). Unter „Neue Geräte“ kann dich dein Handy künftig fragen. Bleibt es fremd, frage den Administrator.'],
 ];
 
-export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, firewall, security, wifiPass, dhcp, replace, firmware, usage, heal, tune, backups, links, choice, trouble, placement, help, night, sheet, newDevices, newFocus, whatIf, changes, vacation, onViewChange, onOpenAlerts }: Props) {
+export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openings, firewall, security, wifiPass, dhcp, replace, firmware, usage, heal, tune, backups, links, choice, trouble, placement, help, night, sheet, newDevices, newFocus, whatIf, changes, vacation, onViewChange, onOpenExpert }: Props) {
   const [query, setQuery] = useState('');
   // The page was reloaded in the middle of a walk: go on there.
   const [walkRuns] = useState(() => loadWalk() !== null);
@@ -250,7 +252,12 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
   const openTopic = useCallback((topic: Topic) => setWanted(prev => ({ topic, n: (prev?.n ?? 0) + 1 })), []);
   // A task opens its line once; a line that comes back later stays closed.
   useEffect(() => { if (data.noRouters) setWanted(null); }, [data.noRouters]);
-  const page = useMemo(() => ({ report, wanted }), [report, wanted]);
+  const expert = useCallback((topic: Topic) => {
+    const target = EXPERT_TARGETS[topic];
+    if (!target || (target.module && !isEnterpriseTabAvailable(target.module))) return null;
+    return () => onOpenExpert(target);
+  }, [onOpenExpert]);
+  const page = useMemo(() => ({ report, wanted, expert }), [report, wanted, expert]);
   const lines = useMemo(() => new Map([...folds.values()].flatMap(f => (f.topic ? [[f.topic, f.title] as const] : []))), [folds]);
   const warnings = [...folds.values()].filter(f => f.attention).length;
   // The cards load on their own; a warning among them must not come after an all-clear.
@@ -312,7 +319,7 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
             <ul className="simple-list">
               {plain.map(p => <ProblemCard key={p.key} problem={p} />)}
             </ul>
-            <button type="button" className="simple-link" onClick={onOpenAlerts}>Alle Einzelheiten in der Expertenansicht</button>
+            <button type="button" className="simple-link" onClick={() => onOpenExpert({ tab: 'alerts' })}>Alle Einzelheiten in der Expertenansicht</button>
           </section>
         )}
 

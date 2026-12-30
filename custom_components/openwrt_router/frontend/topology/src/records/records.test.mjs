@@ -142,7 +142,7 @@ test('saving sends every field and reloads; a refusal does not', async () => {
 
 test('"Einfach" shows kind, owner and note of a device', () => {
   const data = { ...M.MOCK_DATA, clients: [{ ...M.MOCK_DATA.clients[0], name: 'PC Büro', record }] };
-  const html = renderToStaticMarkup(h(M.SimpleView, { data, onViewChange() {}, onOpenAlerts() {} }));
+  const html = renderToStaticMarkup(h(M.SimpleView, { data, onViewChange() {}, onOpenExpert() {} }));
   assert.match(html, /<dt>Besitzer<\/dt><dd>Test<\/dd>/);
   assert.match(html, /unter dem Tisch/);
 });

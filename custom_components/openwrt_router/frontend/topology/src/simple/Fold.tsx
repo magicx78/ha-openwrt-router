@@ -26,6 +26,8 @@ export interface FoldPage {
   report: (id: string, state: FoldState | null) => void;
   /** The line a task wants open; `n` grows with every tap, so the same line opens again. */
   wanted: { topic: Topic; n: number } | null;
+  /** The way to the same thing in "Experte"; null when this user has none there. */
+  expert?: (topic: Topic) => (() => void) | null;
 }
 
 export const FoldContext = createContext<FoldPage | null>(null);
@@ -98,6 +100,7 @@ export function Fold({ children, topic, title, tone, status, hint, quiet = false
     return () => report(id, null);
   }, [report, id, topic, name, attention]);
 
+  const toExpert = topic !== undefined ? page?.expert?.(topic) ?? null : null;
   const wanted = topic !== undefined && page?.wanted?.topic === topic ? page.wanted.n : 0;
   const head = useRef<HTMLButtonElement>(null);
   const toHead = useRef(false);
@@ -133,7 +136,14 @@ export function Fold({ children, topic, title, tone, status, hint, quiet = false
         </span>
         <span className="simple-fold__more">{open ? 'Schließen' : 'Öffnen'}</span>
       </button>
-      <div id={id} className="simple-fold__body" hidden={!open} ref={body}>{children}</div>
+      <div id={id} className="simple-fold__body" hidden={!open} ref={body}>
+        {children}
+        {open && toExpert && (
+          <div className="simple-fold__expert">
+            <button type="button" className="simple-link" onClick={toExpert}>In „Experte“ öffnen</button>
+          </div>
+        )}
+      </div>
     </section>
   );
 }

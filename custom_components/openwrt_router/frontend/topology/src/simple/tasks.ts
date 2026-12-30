@@ -9,7 +9,7 @@
 export type Topic =
   | 'newdevices' | 'changes' | 'guest' | 'wifipass' | 'dhcp' | 'night' | 'vacation' | 'usage' | 'pause' | 'routers'
   | 'replace' | 'placement' | 'links' | 'trouble' | 'choice' | 'sheet' | 'internetlog' | 'weekly' | 'security'
-  | 'firewall' | 'openings' | 'vpn' | 'firmware' | 'backups' | 'heal' | 'tune';
+  | 'firewall' | 'openings' | 'vpn' | 'ddns' | 'firmware' | 'backups' | 'heal' | 'tune';
 
 export interface Task {
   id: string;

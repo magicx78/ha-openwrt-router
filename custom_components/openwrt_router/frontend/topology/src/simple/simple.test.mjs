@@ -1,7 +1,7 @@
 // View "Einfach" and the switch to "Experte" (node:test, rendered on the server).
 import { test, before } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, readFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { build } from 'esbuild';
@@ -22,6 +22,9 @@ before(async () => {
         "export * from './foldModel';",
         "export { SimpleView } from './SimpleView';",
         "export * from './tasks';",
+        "export * from './expertTargets';",
+        "export { registerEnterpriseTab, openEnterpriseTab, entrySection } from '../enterprise/registry';",
+        "export { EnterpriseView } from '../components/EnterpriseView';",
         "export { TaskList } from './TaskList';",
         "export { PanelRoot } from './PanelRoot';",
         "export * from './GuestWifiCard';",
@@ -63,7 +66,7 @@ const store = (init = {}) => {
 };
 const plain = data => M.plainProblems(M.collectProblems(data));
 const head = data => M.headline(data, plain(data));
-const simple = data => renderToStaticMarkup(React.createElement(M.SimpleView, { data, onViewChange: noop, onOpenAlerts: noop }));
+const simple = data => renderToStaticMarkup(React.createElement(M.SimpleView, { data, onViewChange: noop, onOpenExpert: noop }));
 const root = isAdmin => renderToStaticMarkup(React.createElement(M.PanelRoot, { data: net(), isAdmin }));
 
 test('admins start with "Experte", everybody else with "Einfach"; a saved choice wins', () => {
@@ -216,8 +219,29 @@ test('"Was möchtest du tun?": every task opens a line of the page that exists',
   const topics = [...view.matchAll(/topic="([a-z]+)"/g)].map(m => m[1]);
   assert.equal(new Set(topics).size, topics.length, 'a topic names one line');
   assert.equal((view.match(/<Fold[\s>]/g) ?? []).length, topics.length, 'every line has its topic');
+  topics.push(...[...readFileSync(join(here, '../vpn/VpnCard.tsx'), 'utf8').matchAll(/<Wrap topic="([a-z]+)"/g)].map(m => m[1]));
+  assert.deepEqual(Object.keys(M.EXPERT_TARGETS).sort(), [...topics].sort(), 'every line has a target in "Experte", or null');
   assert.equal(M.TASKS.length, 7, 'with "Mein Internet geht nicht" above them: eight');
   for (const task of M.TASKS) for (const topic of task.topics) assert.ok(topics.includes(topic), `${task.id}: ${topic}`);
+});
+
+test('jump to "Experte": the tab exists, and it says what the line is called in "Einfach"', () => {
+  const src = join(here, '..');
+  const files = readdirSync(src, { recursive: true }).map(String).filter(f => /\.tsx?$/.test(f)).map(f => readFileSync(join(src, f), 'utf8'));
+  const cards = files.join('\n');
+  for (const [topic, target] of Object.entries(M.EXPERT_TARGETS)) {
+    if (!target) continue;
+    if (target.module) assert.match(cards, new RegExp(`(registerEnterpriseTab\\(\\{\\s*id: |TAB_ID = )'${target.module}'`), topic);
+    if (target.name) assert.ok(new RegExp(`<h2[^>]*>${target.name.replace(/[()]/g, '\\$&')}</h2>`).test(cards), `${topic}: no card is called "${target.name}"`);
+  }
+  M.registerEnterpriseTab({ id: 'security', title: 'Security Center', order: 1, component: () => 'inhalt' });
+  assert.match(renderToStaticMarkup(React.createElement(M.EnterpriseView)), /In „Einfach“ heißt das „Sicherheit“\.[^]*inhalt/);
+  const entry = { tab: 'security', objectType: null, objectId: null, versionId: null, routerId: null };
+  M.openEnterpriseTab({ ...entry, fresh: true });
+  assert.equal(M.entrySection('security', 'history', 'overview'), 'overview', 'a jump to the topic starts at the beginning');
+  M.openEnterpriseTab(entry);
+  assert.equal(M.entrySection('security', 'history', 'overview'), 'history', 'the Time Machine goes to the event');
+  assert.equal(M.simpleName('weekly'), null, 'same name in both views: nothing to say');
 });
 
 test('a task without a line on the page is not offered; others learn who can do the rest', () => {

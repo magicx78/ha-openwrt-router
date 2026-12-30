@@ -56,7 +56,7 @@ jeder braucht; alles andere ist eine Zeile.
    schon kann, und springt dorthin. Der achte Fall, „Mein Internet geht nicht“, hat seinen Knopf unter den Kacheln.
 5. **Geräte** mit Suche.
 6. **Mehr über dein Netzwerk:** je Thema eine Zeile mit Zeichen, Name und einem Satz. Antippen öffnet die
-   Karte, wie sie vorher war. Router und Wochenbericht bleiben auch mit Warnung hier, weil ihr Inhalt
+   Karte, wie sie vorher war. Unten in der Karte führt „In „Experte“ öffnen“ zum passenden Tab, wenn es dort mehr gibt. Router und Wochenbericht bleiben auch mit Warnung hier, weil ihr Inhalt
    schon unter „Was ist los?“ steht oder ein Rückblick ist.
 7. **Hilfe.**
 
@@ -68,7 +68,8 @@ das erste Element mit `simple-tone--ok|warn|bad|unknown` als Zustand (eine Liste
 `simple-problem`), darin das Element mit `__title` in der Klasse als Satz. Ohne Zustand steht der
 `hint` da. Zeigt die Karte nichts, gibt es keine Zeile. `warn` und `bad` nur setzen, wenn jemand etwas
 tun soll. `quiet` hält eine Zeile an ihrem Platz (Wochenbericht, WLAN-Abstimmung). `topic` ist der feste Name der Zeile
-(`Topic` in `simple/tasks.ts`), jeder nur einmal.
+(`Topic` in `simple/tasks.ts`), jeder nur einmal. Dazu gehört ein Eintrag in `simple/expertTargets.ts`: wohin „In „Experte“ öffnen“
+führt, oder `null`, wenn es dort nichts dazu gibt (Gäste-WLAN, Notfallblatt). Der Knopf fehlt, wenn dieser Benutzer den Tab nicht hat.
 
 **Neue Aufgabe:** Eintrag in `TASKS` (`simple/tasks.ts`) mit den Namen der Zeilen. Eine Aufgabe bringt nie einen eigenen Ablauf
 mit. Fehlt ihre Zeile auf der Seite, etwa weil sie nur Administratoren sehen, fehlt auch die Aufgabe.
@@ -77,13 +78,17 @@ mit. Fehlt ihre Zeile auf der Seite, etwa weil sie nur Administratoren sehen, fe
 Netzwerk sehen?“ mit „Einfach“ und „Experte“ (`FirstChoice.tsx`). Wer die Integration einrichtet, ist
 Administrator und landete vorher ungefragt in „Experte“.
 
+**Namen in beiden Ansichten:** Heißt ein Tab in „Experte“ anders als die Zeile in „Einfach“, steht oben im Tab „In „Einfach“ heißt das
+„Sicherheit“.“. Der Name kommt aus `name` in `expertTargets.ts`; ein Test vergleicht ihn mit der Überschrift der Karte.
+
 ## Regeln
 
 - **Nur Anzeige, keine Rechte.** Der Schalter gibt nichts frei und sperrt nichts. Wer was lesen oder
   ändern darf, prüft das Backend bei jedem Aufruf. Reine Admin-Tabs bleiben auch in „Experte“ für
   andere Benutzer verborgen.
 - **Vorgabe:** Administratoren werden beim ersten Öffnen einmal gefragt, alle anderen starten mit
-  „Einfach“. Eine Dashboard-Karte, die das Panel öffnet, fragt nicht. Eine gewählte Ansicht geht vor. Sie liegt nur im Browser (`localStorage`, `openwrt-topology-view`), gilt also je
+  „Einfach“. Eine Dashboard-Karte, die das Panel öffnet, fragt nicht. Eine gewählte Ansicht geht vor. Der Sprung aus einer Zeile
+  nach „Experte“ ist keine Wahl: Beim nächsten Öffnen startet das Panel wieder wie gewählt. Sie liegt nur im Browser (`localStorage`, `openwrt-topology-view`), gilt also je
   Gerät und nicht je Benutzerkonto.
 - **Gleiche Problemzahl.** Beide Ansichten nutzen `collectProblems`. „Einfach“ fasst zusammen, die
   Summe bleibt gleich (Test in `simple.test.mjs`). Eine neue Regel in `useAlerts.ts` braucht dort
