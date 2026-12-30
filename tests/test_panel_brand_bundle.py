@@ -219,7 +219,7 @@ BUNDLE_VERSIONS = {
     # one vocabulary for running actions, reads give up after 90 s
     "be856fa03f7d6a891a320a64282b766d592053c2dc16a56fcb0659f124352535": "20261230-action-1",
     # Protokoll: Meldungen, Zeitreise, Was ist passiert?
-    "03896bcef89c52d8e9368c073cf80e2bc5574877ed3590644a4a23451146304d": "20261230-log-1",
+    "169a6a6a9461b8bd104e94bb9758115c5a540337afab2eb99d967ad876de89cb": "20261230-log-1",
 }
 
 CDN_HOSTS = (

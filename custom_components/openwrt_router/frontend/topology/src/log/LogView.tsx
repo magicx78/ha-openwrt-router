@@ -14,7 +14,7 @@ import { countLabel } from '../utils/format';
 import type { LogApi } from './logApi';
 import {
   clock, dayGroups, DEFAULT_QUERY, entryFacts, entryNote, entryTable, entryTitle, groupCounts, groupOf, LOG_GROUPS, missingText, PERIODS,
-  Q_MAX, repeatText, routerOf, SEVERITY_LABEL, type Entry, type LogQuery,
+  firstHits, Q_MAX, repeatText, routerOf, SEVERITY_LABEL, type Entry, type LogQuery,
 } from './logModel';
 import { LogSettingsPanel } from './LogSettingsPanel';
 import { useLogPage, useSettled } from './useLogPage';
@@ -53,8 +53,9 @@ export function LogView({ api }: { api: LogApi }) {
   const words = useSettled(typed.trim());
   // The switches are below: a new recording or a deletion shows up here at once.
   const [stamp, setStamp] = useState(0);
+  const seeking = useMemo<LogApi>(() => ({ ...api, page: (q, at, limit, from = null) => firstHits(c => api.page(q, at, limit, c), from) }), [api]);
   const question = useMemo(() => ({ ...query, words }), [query, words]);
-  const { page, entries, loading, more, error, reload, loadMore } = useLogPage(api, question, PAGE, stamp);
+  const { page, entries, loading, more, error, reload, loadMore } = useLogPage(seeking, question, PAGE, stamp);
   const now = Date.now();
   const set = (change: Partial<LogQuery>) => setQuery(q => ({ ...q, ...change }));
   const active = [query.group, query.router, query.severity !== 'info', query.days !== DEFAULT_QUERY.days].filter(Boolean).length;
@@ -103,6 +104,7 @@ export function LogView({ api }: { api: LogApi }) {
       )}
       <p className="log-hint" role="status">
         {!page ? (loading ? 'Wird geladen …' : '')
+          : entries.length === 0 && page.nextCursor ? 'Bis hierher nichts gefunden, es ist noch nicht alles durchsucht.'
           : entries.length === 0 ? (words || active ? 'Nichts gefunden. Nimm einen längeren Zeitraum oder weniger Filter.' : 'In dieser Zeit gab es keine Meldung.')
             : `${countLabel(entries.length, 'Eintrag', 'Einträge')}${page.nextCursor ? ', es gibt noch ältere' : ''}`}
       </p>
@@ -114,7 +116,7 @@ export function LogView({ api }: { api: LogApi }) {
         </section>
       ))}
       {page?.nextCursor && (
-        <button type="button" className="diag-btn log-more" disabled={more || loading} onClick={loadMore}>{more ? 'Wird geladen …' : 'Ältere laden'}</button>
+        <button type="button" className="diag-btn log-more" disabled={more || loading} onClick={loadMore}>{more ? 'Wird geladen …' : entries.length === 0 ? 'Weiter suchen' : 'Ältere laden'}</button>
       )}
       <LogSettingsPanel api={api} onChanged={() => setStamp(n => n + 1)} />
     </div>

@@ -166,6 +166,24 @@ LOGIN_PROGRAMS: Final = frozenset(
         "freeradius",
     }
 )
+# The same under a path or for a helper of it (sshd-auth).
+_LOGIN_PREFIX: Final = ("dropbear", "sshd", "smbd", "ksmbd", "login")
+# Name servers and proxies besides dnsmasq: their lines name the pages somebody
+# opened. Counted, never kept.
+_RESOLVERS: Final = (
+    *("adguardhome", "clash", "coredns", "ctrld", "dnscrypt", "dnsdist", "dnsproxy"),
+    *("haproxy", "https-dns-proxy", "https_dns_proxy", "kresd", "mihomo", "mosdns"),
+    *("named", "nextdns", "nginx", "pdnsd", "privoxy", "sing-box", "smartdns"),
+    *("squid", "stubby", "tinyproxy", "tor", "unbound", "v2ray", "xray", "zapret"),
+)
+# Programs OpenWrt itself brings, for a reader that must not get free text: a
+# program name comes with the line, too.
+KNOWN_PROGRAMS: Final = LOGIN_PROGRAMS | {
+    *("crond", "ddns-scripts", "dnsmasq", "dnsmasq-dhcp", "firewall", "fw4"),
+    *("hostapd", "kernel", "logd", "mwan3", "netifd", "ntpd", "odhcp6c", "odhcpd"),
+    *("pppd", "procd", "sysntpd", "ubusd", "udhcpc", "uhttpd", "usteer", "umdns"),
+    *("wpa_supplicant", "wpad", "dawn", "collectd", "miniupnpd", "banip", "urngd"),
+}
 # Programs that talk about devices: an unknown line with a MAC address in it
 # says who is there.
 DEVICE_PROGRAMS: Final = frozenset(
@@ -207,9 +225,18 @@ _USER_RE = re.compile(
     r"(?!\[)[^\s,;)]+",
     re.IGNORECASE,
 )
+# "Failed password for hunter2 from …" of a program nobody listed
+_LOGIN_RE = re.compile(
+    r"\b((?:password|publickey|user|login|attempt|auth\w{0,12}) "
+    r"(?:for|by|from) (?:(?:invalid )?user )?)(?!\[)[^\s,;)]+",
+    re.IGNORECASE,
+)
 _MAIL_RE = re.compile(r"[\w.+-]{1,64}@[\w-]{1,63}(?:\.[\w-]{1,63})+")
-_IPV4_RE = re.compile(r"(?<![\w.])\d{1,3}(?:\.\d{1,3}){3}(?![\w])")
-_IPV6_RE = re.compile(r"(?<![\w:])[0-9A-Fa-f:]{0,40}:[0-9A-Fa-f:]{0,40}(?![\w:])")
+_IPV4_RE = re.compile(r"(?<![\d.])\d{1,3}(?:\.\d{1,3}){3}(?!\.?\d)")
+# Whatever stands around it ("src:fe80::1", "fe80::1:"); _mask_v6 decides.
+_IPV6_RE = re.compile(
+    r"(?:(?<![0-9A-Za-z_])[0-9A-Fa-f]{1,4})?(?::[0-9A-Fa-f]{0,4}){2,}(?P<after>\w?)"
+)
 _VARIES_RE = re.compile(r"0x[0-9A-Fa-f]+|\b[0-9a-f]{8,}\b|\d+")
 _KTIME_RE = re.compile(r"^\[\s*\d+\.\d+\]\s*")
 _PROGRAM_RE = re.compile(r"[\w.-]{1,32}")
@@ -304,14 +331,22 @@ def _mask_v4(match: re.Match[str]) -> str:
 
 def _mask_v6(match: re.Match[str]) -> str:
     # Every IPv6 address: a public one names a device of the own network, too.
-    text = match.group(0)
-    if text.count(":") < 2:
-        return text
-    try:
-        ipaddress.IPv6Address(text)
-    except ValueError:
-        return text
-    return MASK_LOCAL
+    # In doubt it is one; a time (12:34:56) and std::cafe are none.
+    whole, after = match.group(0), match.group("after")
+    text = whole[: len(whole) - len(after)]
+    groups = sum(1 for part in text.split(":") if part)
+    if "::" in text:
+        glued = after or (
+            text[0] == ":"
+            and match.start()
+            and match.string[match.start() - 1].isalnum()
+        )
+        if not groups or (groups < 2 and glued):
+            return whole
+    elif groups < 6:
+        return whole
+    end = ":" if text.endswith(":") and not text.endswith("::") else ""
+    return f"{MASK_LOCAL}{end}{after}"
 
 
 def _mask_user(match: re.Match[str]) -> str:
@@ -331,6 +366,7 @@ def clean_line(text: str, ctx: Context, *, program: str = "", own: bool = False)
     out = redact_text(safe_text(text, RAW_MAX))
     if not own and program not in _PLAIN_QUOTES:
         out = _QUOTED_RE.sub(MASK_NAME, out)
+        out = _LOGIN_RE.sub(rf"\1{MASK_NAME}", out)
         out = _USER_RE.sub(_mask_user, out)
     out = _MAIL_RE.sub(MASK_NAME, out)
     out = _IPV6_RE.sub(_mask_v6, _IPV4_RE.sub(_mask_v4, out))
@@ -411,7 +447,8 @@ def classify(entry: Any, ctx: Context) -> Line | str | None:
         program, kind, fields = "user", None, {}
     if kind in ("dns.query", "dns.reply"):
         return COUNT_DNS
-    known = _PROGRAM_RE.fullmatch(program or "")
+    program = (program or "").rpartition("/")[2]
+    known = _PROGRAM_RE.fullmatch(program)
     program = program[:PROGRAM_MAX] if known else ""
     if kind is not None:
         line = _known(kind, fields, program, ctx)
@@ -453,8 +490,12 @@ def _unknown(
     if program.startswith(_ddns):
         # its messages can hold the token of the provider
         return coded("ddns.problem" if severity >= WARNING else "ddns.message")
-    if program in LOGIN_PROGRAMS or (
-        program == "uhttpd" and ("login" in msg.lower() or "luci" in msg.lower())
+    if program.lower().startswith(_RESOLVERS):
+        return COUNT_DNS
+    if (
+        program in LOGIN_PROGRAMS
+        or program.startswith(_LOGIN_PREFIX)
+        or (program == "uhttpd" and ("login" in msg.lower() or "luci" in msg.lower()))
     ):
         return coded(CODE_LOGIN_OTHER)
     if program == "kernel":

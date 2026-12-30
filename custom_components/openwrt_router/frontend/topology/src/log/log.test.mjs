@@ -106,9 +106,19 @@ test('equal sentences of a day are one row in "Einfach", outages never', () => {
 test('the two lists of "Einfach" end where the first of them was cut', async () => {
   const at = (ts, id) => ({ ...entry('changes', 'wifi'), ts, id });
   const page = (entries, nextCursor) => ({ entries, nextCursor, sources: [], routers: [], truncated: false, recording: true });
-  const api = { page: async q => (q.sources[0] === 'router_log' ? page([at(90, 'r1'), at(50, 'r2')], 'c') : page([at(80, 'a'), at(40, 'b')], null)) };
+  const api = { page: async q => (q.sources[0] === 'router_log' ? page([at(90, 'r1'), at(50, 'r2')], '50000:tmm_1') : page([at(80, 'a'), at(40, 'b')], null)) };
   const both = await M.plainApi(api).page(question({}), NOW, 50);
-  assert.deepEqual([both.entries.map(e => e.id), both.nextCursor], [['r1', 'a', 'r2'], 'c']);
+  assert.deepEqual([both.entries.map(e => e.id), both.nextCursor], [['r1', 'a', 'r2'], '50000:tmm_1']);
+});
+
+test('an empty page with a cursor is not the end of the search', async () => {
+  const page = (entries, nextCursor) => ({ entries, nextCursor, sources: [], routers: [], truncated: false, recording: true });
+  const pages = { start: page([], '3'), 3: page([], '2'), 2: page([entry('changes', 'wifi')], '1') };
+  const found = await M.firstHits(async c => pages[c ?? 'start']);
+  assert.deepEqual([found.entries.length, found.nextCursor], [1, '1']);
+  let asked = 0;
+  await M.firstHits(async () => { asked += 1; return page([], '9'); }, null, 5);
+  assert.equal(asked, 5, 'it gives up and says so');
 });
 
 test('the file has the shown sentence and one column per kind of information', () => {

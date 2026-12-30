@@ -8,7 +8,7 @@ import React, { useMemo, useState } from 'react';
 import { ErrorNote } from '../brand/Controls';
 import { plainError } from '../brand/plainError';
 import type { LogApi } from './logApi';
-import { clock, dayGroups, entryNote, foldPlain, plainTitle, PLAIN_SOURCES, Q_MAX, routerOf, type Entry, type LogPage } from './logModel';
+import { clock, cursorTime, dayGroups, entryNote, firstHits, foldPlain, plainTitle, PLAIN_SOURCES, Q_MAX, routerOf, type Entry } from './logModel';
 import { useLogPage, useSettled } from './useLogPage';
 
 const FIRST = 8;
@@ -22,11 +22,11 @@ export function plainApi(api: LogApi): LogApi {
     ...api,
     page: async (q, now, limit) => {
       const [calm, routers] = await Promise.all([
-        api.page({ ...q, sources: PLAIN_SOURCES }, now, limit),
-        api.page({ ...q, sources: ['router_log'], severity: 'warning' }, now, limit),
+        firstHits(c => api.page({ ...q, sources: PLAIN_SOURCES }, now, limit, c)),
+        firstHits(c => api.page({ ...q, sources: ['router_log'], severity: 'warning' }, now, limit, c)),
       ]);
       // Behind the older end of a cut list something could be missing: leave that part out of the other one, too.
-      const cut = Math.max(...[calm, routers].map((p: LogPage) => (p.nextCursor ? p.entries[p.entries.length - 1]?.ts ?? 0 : 0)));
+      const cut = Math.max(cursorTime(calm.nextCursor), cursorTime(routers.nextCursor));
       return {
         ...calm,
         entries: [...calm.entries, ...routers.entries].filter(e => e.ts >= cut).sort((a, b) => b.ts - a.ts),
@@ -96,10 +96,10 @@ export function HappenedCard({ api }: { api: LogApi }) {
       {error !== null && <ErrorNote error={plainError(error)} onRetry={reload} />}
       {!page && error === null && <p className="simple-note" role="status">Wird geladen …</p>}
       {page && entries.length === 0 && (
-        <p className="simple-note" role="status">{words ? 'Nichts gefunden.' : problems ? 'Keine Probleme in dieser Zeit.' : 'In dieser Zeit ist nichts Besonderes passiert.'}</p>
+        <p className="simple-note" role="status">{page.nextCursor ? 'Es ist noch nicht alles durchsucht. Wähle eine kürzere Zeit.' : words ? 'Nichts gefunden.' : problems ? 'Keine Probleme in dieser Zeit.' : 'In dieser Zeit ist nichts Besonderes passiert.'}</p>
       )}
       {page && <HappenedBody key={`${days}-${problems}-${words}`} entries={entries} now={now} />}
-      {page?.nextCursor && <p className="simple-note">Es gab noch mehr. Wähle eine kürzere Zeit oder suche nach einem Wort.</p>}
+      {page?.nextCursor && entries.length > 0 && <p className="simple-note">Es gab noch mehr. Wähle eine kürzere Zeit oder suche nach einem Wort.</p>}
       <details className="simple-help">
         <summary>Gut zu wissen</summary>
         <p>Hier stehen Änderungen am Netz, Ausfälle, Hinweise zur Sicherheit und Probleme, die deine Router gemeldet haben. Alles andere findest du in „Experte“ unter „Protokoll“.</p>

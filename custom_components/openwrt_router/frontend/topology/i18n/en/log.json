@@ -17,7 +17,12 @@
   "KI darf mitlesen": "AI may read along",
   "Ein Sprachmodell, das du über den KI-Zugang verbunden hast, darf im Protokoll suchen. Es sieht keine Gerätenamen und nie, wer kam und ging.": "A language model you connected through the AI access may search the log. It sees no device names and never who came and went.",
   "Aufzeichnung": "Recording",
-  "Belegt: {0} von höchstens 50 MB{1}.": { "text": "In use: {0} of at most 50 MB{1}.", "in": { ", das Älteste ist vom {0}": ", the oldest is from {0}" } },
+  "Belegt: {0} von höchstens 50 MB{1}.": {
+    "text": "In use: {0} of at most 50 MB{1}.",
+    "in": {
+      ", das Älteste ist vom {0}": ", the oldest is from {0}"
+    }
+  },
   "Noch nichts gespeichert. Neue Meldungen werden alle zehn Minuten gesichert.": "Nothing stored yet. New messages are saved every ten minutes.",
   "Die letzten Meldungen ließen sich nicht speichern. Prüfe, ob auf dem Speicher von Home Assistant noch Platz ist.": "The latest messages could not be saved. Check that Home Assistant still has free storage.",
   "Ein Router schickt sein Protokoll zusätzlich über das Netz an Home Assistant (UDP, Port 5514). Damit werden Lücken gefüllt.": "A router also sends its log to Home Assistant over the network (UDP, port 5514). This fills gaps.",
@@ -116,5 +121,8 @@
   "Verfahren": "Method",
   "Firewall-Zone": "Firewall zone",
   "Adresse im Internet": "Address on the internet",
-  "Änderungen, Ausfälle und Probleme der letzten Tage": "Changes, outages and problems of the last days"
+  "Änderungen, Ausfälle und Probleme der letzten Tage": "Changes, outages and problems of the last days",
+  "Es ist noch nicht alles durchsucht. Wähle eine kürzere Zeit.": "Not everything was searched yet. Choose a shorter period.",
+  "Bis hierher nichts gefunden, es ist noch nicht alles durchsucht.": "Nothing found so far, not everything was searched yet.",
+  "Weiter suchen": "Keep searching"
 }

@@ -256,7 +256,9 @@ def _spans(query: Mapping[str, str]) -> bool:
     return raw == "1"
 
 
-def parse_query(query: Mapping[str, str], now: float) -> Query:
+def parse_query(
+    query: Mapping[str, str], now: float, *, max_window: float = MAX_WINDOW_S
+) -> Query:
     """Check every key and value; QueryError (field, fixed reason) else.
 
     ``query`` holds each key once (the route refuses repeats and unknown
@@ -277,7 +279,7 @@ def parse_query(query: Mapping[str, str], now: float) -> Query:
     since, until = ms_ceil(since), ms_ceil(until)
     if since >= until:
         raise QueryError("window", "empty")
-    if until - since > MAX_WINDOW_S:
+    if until - since > max_window:
         raise QueryError("window", "too_large")
     sources = ALL_SOURCE_IDS
     raw = query.get("source")

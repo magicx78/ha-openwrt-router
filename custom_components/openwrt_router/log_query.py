@@ -70,6 +70,8 @@ QUERY_KEYS: Final = frozenset(
     | {"q", "match"}
 )
 Q_MAX: Final = 64
+# Longer than the Time Machine's: as long as a warning is kept.
+MAX_WINDOW_S: Final = 90 * 86_400.0
 MATCH_MAX: Final = 300
 MATCH_CHARS: Final = 12_000
 ROWS_MAX: Final = 1000
@@ -103,7 +105,9 @@ def parse_log_query(raw: Mapping[str, str], now: float) -> LogQuery:
         if key not in QUERY_KEYS:
             raise QueryError("query", "unknown_key")
     base = parse_query(
-        {k: v for k, v in raw.items() if k not in ("source", "q", "match")}, now
+        {k: v for k, v in raw.items() if k not in ("source", "q", "match")},
+        now,
+        max_window=MAX_WINDOW_S,
     )
     sources = DEFAULT_SOURCES
     if (picked := raw.get("source")) is not None:

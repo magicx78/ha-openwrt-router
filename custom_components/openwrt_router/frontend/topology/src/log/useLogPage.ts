@@ -24,6 +24,8 @@ export function useLogPage(api: LogApi, question: LogQuery & { sources?: readonl
   const [error, setError] = useState<unknown>(null);
   const run = useRef(0);
   const older = useRef(false);
+  /** Older entries are on their way: the refresh of every minute must not throw them away. */
+  const busy = useRef(false);
   /** The window of the first page: older ones belong to it. */
   const asked = useRef(0);
   const key = JSON.stringify(question);
@@ -32,6 +34,7 @@ export function useLogPage(api: LogApi, question: LogQuery & { sources?: readonl
   const reload = useCallback(() => {
     const mine = ++run.current;
     const now = Date.now();
+    busy.current = false;
     setLoading(true);
     setMore(false);
     api.page(JSON.parse(key) as typeof question, now, limit).then(
@@ -49,10 +52,12 @@ export function useLogPage(api: LogApi, question: LogQuery & { sources?: readonl
     if (!page?.nextCursor) return;
     const mine = ++run.current;
     setMore(true);
+    busy.current = true;
     api.page(JSON.parse(key) as typeof question, asked.current, limit, page.nextCursor).then(
       next => {
         if (mine !== run.current) return;
         older.current = true;
+        busy.current = false;
         setPage({ ...page, nextCursor: next.nextCursor, truncated: next.truncated });
         setEntries(prev => {
           const known = new Set(prev.map(e => e.id));
@@ -60,14 +65,14 @@ export function useLogPage(api: LogApi, question: LogQuery & { sources?: readonl
         });
         setError(null); setMore(false);
       },
-      err => { if (mine === run.current) { setError(err); setMore(false); } },
+      err => { if (mine === run.current) { busy.current = false; setError(err); setMore(false); } },
     );
   }, [api, key, words, limit, page]);
 
   useEffect(() => {
     reload();
     const timer = window.setInterval(() => {
-      if (!older.current && document.visibilityState === 'visible') reload();
+      if (!older.current && !busy.current && document.visibilityState === 'visible') reload();
     }, EVERY_MS);
     return () => { run.current += 1; window.clearInterval(timer); };
   }, [reload, stamp]);

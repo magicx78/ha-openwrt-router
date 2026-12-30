@@ -32,7 +32,7 @@ Fehlt eine Art, steht der Grund über der Liste („Fehlt in der Liste: Sicherhe
 
 Sie stehen unten auf der Seite „Meldungen“, gelten für alle Router und sind ab Werk **aus**.
 
-- **Router-Meldungen aufheben:** Ab dann hebt Home Assistant auf, was die Router melden.
+- **Router-Meldungen aufheben:** Ab dann hebt Home Assistant auf, was die Router melden. Älteres wird nicht nachgeholt.
 - **Auch Kommen und Gehen der Geräte:** wann welches Gerät ins WLAN kam und ging und eine Adresse bekam. Daraus lässt sich
   ablesen, wer wann zu Hause war. Ohne den Schalter werden diese Zeilen nur gezählt.
 - **KI darf mitlesen:** siehe unten.
@@ -58,7 +58,7 @@ zehn Minuten werden ein Eintrag mit Anzahl.
 
 - Passwörter, Schlüssel und Tokens; der Text des DynDNS-Dienstes, weil darin Tokens stehen können
 - der Name bei einer falschen Anmeldung: nur „root“ oder „anderer Name“, denn dort steht oft ein vertipptes Passwort
-- welche Internet-Seiten aufgerufen wurden (DNS-Abfragen)
+- welche Internet-Seiten aufgerufen wurden: DNS-Abfragen und alle Zeilen bekannter Namensdienste und Proxys werden nur gezählt
 - MAC-Adressen, interne IP-Adressen und bekannte Gerätenamen. Ein Gerät steht als Kennung in der Datei, sein Name kommt erst
   beim Anzeigen dazu.
 
@@ -71,7 +71,8 @@ Ein sehr gesprächiger Router überschreibt Meldungen, bevor Home Assistant sie 
 in der Liste. Gegen Lücken hilft, wenn der Router sein Log zusätzlich an Home Assistant schickt (UDP, Port 5514; Anleitung:
 [security-center.md](security-center.md), Abschnitt 6). Bei eingeschalteter Aufzeichnung hört Home Assistant dort zu, auch ohne
 Security Center. Angenommen wird nur, was von der Adresse eines eingerichteten Routers kommt. Diese Zeilen füllen nur Lücken und
-sind als „empfangen“ markiert, weil sich ein Absender im Heimnetz fälschen lässt. Ohne den UDP-Weg fehlt nach einem Absturz des
+sind als „empfangen“ markiert, weil sich ein Absender im Heimnetz fälschen lässt; es werden nie mehr, als wirklich fehlen (nach
+einem Neustart höchstens 500). Ohne den UDP-Weg fehlt nach einem Absturz des
 Routers bis zu eine Minute.
 
 Meldungen werden alle zehn Minuten und beim Stoppen von Home Assistant geschrieben. Stürzt Home Assistant ab, liest es nach dem
@@ -85,7 +86,8 @@ Mit **„KI darf mitlesen“** und dem [LLM-Konnektor](llm-connector.md) kann ei
 - `log_search`: Einträge nach Zeit, Router, Art, Stufe und Wort
 
 Die KI sieht nie, wer kam und ging, und keine Gerätenamen. Den bereinigten Wortlaut unbekannter Zeilen bekommt sie nur an der
-Adresse, die ausschließlich lesen kann, und dort unter `untrusted`. An der Adresse mit Aktionen gibt es nur Codes: Text im Log
+Adresse, die ausschließlich lesen kann, und dort unter `untrusted`. An der Adresse mit Aktionen gibt es nur Codes und
+die Namen bekannter Programme: Text im Log
 kann von Fremden stammen und soll nichts auslösen können.
 
 ## Was es nicht ist

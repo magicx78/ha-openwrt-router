@@ -72,7 +72,7 @@ export function LogSettingsPanel({ api, onChanged, initial = null }: { api: LogA
             <button type="button" className="diag-btn" disabled={busy || !/^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(mac.trim())}
               onClick={() => void run(() => api.forget(mac.trim()), s => deletedText(s.deleted ?? 0))}>Gerät löschen</button>
           </div>
-          {!ask && <button type="button" className="diag-btn btn-danger" disabled={busy || state.bytes === 0} onClick={() => setAsk(true)}>Alles löschen</button>}
+          {!ask && <button type="button" className="diag-btn btn-danger" disabled={busy} onClick={() => setAsk(true)}>Alles löschen</button>}
           {ask && (
             <div className="change-ask" role="group" aria-label="Wirklich alles löschen?">
               <p>Alle gespeicherten Meldungen der Router und der Integration werden gelöscht. Das lässt sich nicht zurückholen. Änderungen und Internet-Protokoll bleiben.</p>

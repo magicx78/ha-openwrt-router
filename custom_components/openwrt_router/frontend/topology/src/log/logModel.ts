@@ -281,6 +281,16 @@ export function fits(e: Entry, words: string): boolean {
 
 export const Q_MAX = 64;
 
+/** Where the next page starts (seconds): everything newer was searched. */
+export const cursorTime = (cursor: string | null): number => (cursor ? (Number(cursor.split(':')[0]) || 0) / 1000 : 0);
+
+/** The server stops after a moment, even without a hit: go on until there is one or nothing is left. */
+export async function firstHits(load: (cursor: string | null) => Promise<LogPage>, cursor: string | null = null, most = 20): Promise<LogPage> {
+  let page = await load(cursor);
+  for (let i = 1; i < most && page.entries.length === 0 && page.nextCursor; i++) page = await load(page.nextCursor);
+  return page;
+}
+
 export function queryString(q: LogQuery & { sources?: readonly string[] }, nowMs: number, limit: number, cursor: string | null = null): string {
   const until = Math.floor(nowMs / 1000) + 1;
   const p = new URLSearchParams({ from: String(until - q.days * 86_400), until: String(until), limit: String(limit) });

@@ -57,6 +57,12 @@ SECRET_LINES = [
         f"dnsmasq[5]: 7 192.168.1.50/4444 forwarded {SECRET}.example.org to 192.0.2.1",
         False,
     ),
+    (f"unbound[1]: [1:0] info: 192.168.1.50 {SECRET}.example. A IN", False),
+    (f"https-dns-proxy[7]: 192.168.1.50 {SECRET}.example.org", False),
+    (f"AdGuardHome[7]: {SECRET}.example.org blocked", False),
+    (f"/usr/sbin/sshd[1]: Failed password for {SECRET} from 192.168.1.50", False),
+    (f"sshd-auth[1]: Failed password for {SECRET} from 192.168.1.50", False),
+    (f"otherd[1]: Failed password for invalid user {SECRET} from 192.168.1.50", False),
     (f"dnsmasq[5]: possible DNS-rebind attack detected: {SECRET}.example.org", False),
     (f"dnsmasq-dhcp[5]: DHCPACK(br-lan) 192.168.1.50 {MAC} {SECRET}", False),
     (
@@ -104,6 +110,34 @@ def test_names_and_addresses_of_the_own_network_are_replaced() -> None:
     )
     # a popular word and a two-letter name are no names
     assert line("foo: router ab 9.9.9.9 v1.2.3").text == "router ab 9.9.9.9 v1.2.3"
+
+
+@pytest.mark.parametrize(
+    "said,kept",
+    [
+        (
+            "peer fe80::a8bb:ccff:fedd:eeff: timed out",
+            "peer [interne Adresse]: timed out",
+        ),
+        ("fe80::1%br-lan up", "[interne Adresse]%br-lan up"),
+        ("to [2001:db8:1:2:3:4:5:6]:443", "to [[interne Adresse]]:443"),
+        ("10.0.0.5_x ip192.168.1.4", "[interne Adresse]_x ip[interne Adresse]"),
+        # none of these is an address
+        (
+            "at 12:34:56 std::bad_alloc a::method",
+            "at 12:34:56 std::bad_alloc a::method",
+        ),
+        ("pci 0000:01:00.0 1.2.3.4.5", "pci 0000:01:00.0 1.2.3.4.5"),
+    ],
+)
+def test_addresses_glued_to_other_text(said, kept) -> None:
+    assert line(f"foo: {said}").text == kept
+
+
+def test_an_ipv6_address_never_stays_whatever_stands_around_it() -> None:
+    for around in ("src:{} port", "a={};", "<{}>", "{}/64", "x{}y", "({}):", "{}::"):
+        text = line("foo: " + around.format("fe80::a8bb:ccff:fedd:eeff")).text
+        assert "a8bb" not in text and "eeff" not in text, text
 
 
 def test_failed_login_keeps_root_only_and_where_it_came_from() -> None:

@@ -622,7 +622,7 @@ export const JUMP_TAB_TEXT: Record<string, string> = {
   'diagnostics': 'Netzwerkdiagnose',
   'wifi': 'WiFi Intelligence',
   'traffic': 'Traffic Analytics',
-  'timemachine': 'Zeitreise',
+  'timemachine': 'Protokoll',
 };
 
 /**

@@ -225,6 +225,8 @@ class SyslogReceiver:
         self._on_backlog = on_backlog
         # The log page listens along (router_log_engine); never raises here.
         self.tap: Callable[[SecLogRecord], None] | None = None
+        # Nobody drains: the tap is the only reader.
+        self.tap_only = False
         self._transport: asyncio.DatagramTransport | None = None
         self._started = False
         self._closed = False
@@ -454,9 +456,11 @@ class SyslogReceiver:
             counts["ts_future"] += 1
         if result.record is None:
             return
-        self._buffer.append(result.record)
         if self.tap is not None:
             self.tap(result.record)
+        if self.tap_only:
+            return
+        self._buffer.append(result.record)
         if len(self._buffer) >= self.limits.drain_at:
             self._wake()
 

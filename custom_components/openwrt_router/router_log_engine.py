@@ -29,7 +29,12 @@ from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
 from homeassistant.helpers.event import async_track_time_interval
 from homeassistant.helpers.storage import STORAGE_DIR, Store
 
-from .const import CONF_HOST, DOMAIN, SEC_DEFAULT_SYSLOG_PORT
+from .const import (
+    CONF_HOST,
+    DOMAIN,
+    SEC_DEFAULT_SYSLOG_PORT,
+    SEC_SYSLOG_BIND_HOST,
+)
 from .router_log_model import (
     CLASS_NOTE,
     CLASS_WARN,
@@ -88,6 +93,7 @@ DAY_ROWS_MAX: Final = 10_000  # ordinary rows of one router per day
 OWN_PER_MINUTE: Final = 60
 RECEIVED_S: Final = 600.0
 RECEIVED_MAX: Final = 3000
+RESTART_FILL_MAX: Final = 500  # lines before a crash; nobody knows how many
 COUNT_DAYS: Final = 90
 SETTINGS: Final = ("enabled", "presence", "assistant")
 
@@ -255,9 +261,9 @@ class RouterLog:
                 self.settings[name] = value
         if self.settings["enabled"] and not before["enabled"]:
             self.since = time.time()
-            # What happened while it was off is no gap.
+            # The cursors moved on while it was off: the log starts here, and
+            # nothing of before is read again.
             for router in self._routers.values():
-                router.cursor = Cursor()
                 router.received.clear()
         self._sync_handler()
         await self.async_flush(force=True)
@@ -284,6 +290,7 @@ class RouterLog:
     def attach(self, entry_id: str, coordinator: OpenWrtCoordinator) -> None:
         """One router feeds the log from now on."""
         self._coordinators[entry_id] = coordinator
+        self._context = None  # its names count from the first line on
         coordinator.attach_log_observer(partial(self.observe, entry_id))
 
     @callback
@@ -310,7 +317,8 @@ class RouterLog:
         first = batch.lines[0][1]
         filled = 0
         if batch.missed or batch.restarted:
-            filled = self._fill(router, ctx, before, first, batch.lines)
+            most = batch.missed + (RESTART_FILL_MAX if batch.restarted else 0)
+            filled = self._fill(router, ctx, before, first, batch.lines, most)
         lost = max(0, batch.missed - filled)
         self._count(entry_id, first, COUNT_LINES, len(batch.lines) + batch.missed)
         if lost:
@@ -451,8 +459,13 @@ class RouterLog:
         before: int | None,
         first: int,
         lines: list[tuple[Mapping[str, Any], int, bool]],
+        most: int,
     ) -> int:
-        """Rows for lines the router had already dropped; how many there were."""
+        """Rows for lines the router had already dropped; how many there were.
+
+        Never more than ``most``: a sender can be forged, and invented lines
+        must not hide how many are really lost.
+        """
         if before is None or not router.received:
             return 0
         # Lines read from the router count once, however they arrived.
@@ -467,6 +480,8 @@ class RouterLog:
                 continue
             if not left <= at <= right:
                 continue
+            if filled >= most:
+                break
             filled += 1
             kernel = text.startswith("kernel: ")
             entry = {"msg": text, "priority": pri, "source": 0 if kernel else 1}
@@ -500,9 +515,11 @@ class RouterLog:
         if receiver is None:
             settings = getattr(center, "settings", None) or {}
             receiver = SyslogReceiver(
-                port=settings.get("syslog_port", SEC_DEFAULT_SYSLOG_PORT)
+                port=settings.get("syslog_port", SEC_DEFAULT_SYSLOG_PORT),
+                host=settings.get("syslog_host") or SEC_SYSLOG_BIND_HOST,
             )
             receiver.tap = self.receive
+            receiver.tap_only = True
             self._own_receiver = receiver
             receiver.set_senders(senders)
             await receiver.async_start(quiet=True)
@@ -512,7 +529,6 @@ class RouterLog:
                     self._own_receiver = None
             return
         receiver.set_senders(senders)
-        receiver.drain(RECEIVED_MAX * 2)
 
     async def _async_senders(self) -> dict[str, str]:
         """Address -> router id, for the routers that are loaded."""

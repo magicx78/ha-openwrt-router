@@ -13,6 +13,7 @@ fields. At the read-only address (``TEXT_TOOLS``) the cleaned wording is under
 from __future__ import annotations
 
 import ipaddress
+import re
 from collections import Counter
 from collections.abc import Mapping
 from dataclasses import replace
@@ -38,6 +39,7 @@ from .router_log_model import (
     CODE_GAP,
     COUNT_LOST,
     COUNT_PRESENCE,
+    KNOWN_PROGRAMS,
     PRESENCE_CODES,
     SEVERITY_NAMES,
 )
@@ -84,7 +86,7 @@ def _open(hass: HomeAssistant) -> RouterLog:
 
 
 async def log_summary(
-    hass: HomeAssistant, args: dict[str, Any], ctx: ToolContext
+    hass: HomeAssistant, args: dict[str, Any], ctx: ToolContext, *, wording: bool
 ) -> dict[str, Any]:
     """Number of messages per router, severity and code."""
     log = _open(hass)
@@ -117,7 +119,7 @@ async def log_summary(
             if code in (CODE_GAP, CODE_CAPPED):
                 continue
             severity[SEVERITY_NAMES[level]] += number
-            codes[code] += number
+            codes[_summary_code(code, own=name == OWN, wording=wording)] += number
         numbers = counted.get(name, {})
         if lost := numbers.get(COUNT_LOST):
             answer.gaps.add(f"lines_lost:{rid}")
@@ -140,6 +142,13 @@ async def log_summary(
             }
         )
     return base._finish(items, answer, (), ctx, {"hours": args["hours"]})
+
+
+def _summary_code(code: str, *, own: bool, wording: bool) -> str:
+    kind, sep, program = code.partition("program:")
+    if not sep or kind:
+        return code
+    return f"program:{_program(program, own=own, wording=wording) or 'other'}"
 
 
 async def log_search(
@@ -219,12 +228,28 @@ def _may_leave(
     if not words:
         return True
     # A search must not tell what may not be shown (a name, an address).
-    parts = [mark["title_key"], (mark.get("log") or {}).get("program", "")]
+    own = mark["source"] == SOURCE_OWN_LOG
+    name = (mark.get("log") or {}).get("program", "")
+    parts = [mark["title_key"], _program(name, own=own, wording=wording) or ""]
     if wording:
         parts.append(_wording(mark) or "")
         parts.append(mark.get("router_name") or "")
     hay = " ".join(parts).casefold()
     return all(word in hay for word in words)
+
+
+# One plain word with numbers (phy1-ap0, br-lan.10): no room for a sentence.
+_PLAIN_FIELD_RE: Final = re.compile(
+    r"(?:br-)?[a-z]{1,8}\d{0,3}(?:[-.](?:ap|sta|mesh)?\d{1,4}){0,2}|[a-z]+_[a-z]+|\d{1,5}"
+)
+
+
+def _program(name: Any, *, own: bool, wording: bool) -> str | None:
+    """A program name comes with the line: without wording only known ones."""
+    code = base._code(name)
+    if code is None or own or wording or code in KNOWN_PROGRAMS:
+        return code
+    return "other"
 
 
 def _wording(mark: Mapping[str, Any]) -> str | None:
@@ -249,7 +274,8 @@ def _item(
         item["last"] = out.iso_time(more.get("last"), ctx.tz)
     if mark["end"]:
         item["end"] = out.iso_time(mark["end"], ctx.tz)
-    if program := base._code(more.get("program")):
+    own = mark["source"] == SOURCE_OWN_LOG
+    if program := _program(more.get("program"), own=own, wording=wording):
         item["program"] = program
     if more.get("received"):
         item["sender_not_proven"] = True
@@ -257,6 +283,7 @@ def _item(
         name: value
         for name in (*_FIELDS, *_FIELDS_FIXED)
         if (value := _detail(fields.get(name, more.get(name)))) is not None
+        and (wording or not isinstance(value, str) or _PLAIN_FIELD_RE.fullmatch(value))
     }
     if (address := fields.get("ip")) and _foreign(address):
         # the same stranger again, without saying who
@@ -301,17 +328,22 @@ _HOURS = Param(
     default=24,
     maximum=MAX_HOURS,
 )
-_SUMMARY = ToolSpec(
-    "log_summary",
-    "Log summary",
-    "Read-only counts of the messages the routers and the integration logged: "
-    "per router the number by severity, the most frequent codes (or "
-    "program:<name> for messages without a known code), and how many lines were "
-    "lost before they could be read. Start here, then use log_search. Answers "
-    "'switched_off' until an administrator allows it on the log page.",
-    (_HOURS, Param("router", "text", base._ROUTER_TEXT)),
-    log_summary,
-)
+
+
+def _summary(wording: bool) -> ToolSpec:
+    return ToolSpec(
+        "log_summary",
+        "Log summary",
+        "Read-only counts of the messages the routers and the integration logged: "
+        "per router the number by severity, the most frequent codes (or "
+        "program:<name> for messages without a known code), and how many lines were "
+        "lost before they could be read. Start here, then use log_search. Answers "
+        "'switched_off' until an administrator allows it on the log page.",
+        (_HOURS, Param("router", "text", base._ROUTER_TEXT)),
+        partial(log_summary, wording=wording),
+    )
+
+
 _SEARCH_PARAMS: Final = (
     _HOURS,
     Param("router", "text", base._ROUTER_TEXT),
@@ -361,10 +393,10 @@ def _search(wording: bool) -> ToolSpec:
 
 
 TEXT_TOOLS: Final[dict[str, ToolSpec]] = {
-    spec.name: spec for spec in (_SUMMARY, _search(True))
+    spec.name: spec for spec in (_summary(True), _search(True))
 }
 CODE_TOOLS: Final[dict[str, ToolSpec]] = {
-    spec.name: spec for spec in (_SUMMARY, _search(False))
+    spec.name: spec for spec in (_summary(False), _search(False))
 }
 
 __all__ = [
