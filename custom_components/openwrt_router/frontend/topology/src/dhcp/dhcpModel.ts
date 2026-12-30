@@ -1,6 +1,7 @@
 /** dhcpModel.ts — wording and small rules of the DHCP pages (no React, no DOM). */
 
 import { TopologyFetchError } from '../api';
+import { plainErrorText } from '../brand/plainError';
 import { countLabel } from '../utils/format';
 import type { Tone as SimpleTone } from '../simple/simpleModel';
 import type { DhcpChange, DhcpDevice, DhcpNet, DhcpNetwork, DhcpRun, DhcpState, Finding, Line, RunPhase, Warning } from './dhcpApi';
@@ -175,10 +176,8 @@ const TRY_LATER = 'Das hat nicht geklappt. Versuche es in einer Minute noch einm
 export const reasonText = (code: string): string => REASONS[code] ?? TRY_LATER;
 
 export function errorText(err: unknown): string {
-  const { status, code } = err instanceof TopologyFetchError ? err : { status: null, code: undefined };
-  if (status === 403) return 'Das dürfen nur Administratoren.';
-  if (status === 400) return 'Diese Eingabe geht nicht. Prüfe die Felder.';
-  return code ? reasonText(code) : TRY_LATER;
+  const code = err instanceof TopologyFetchError ? err.code : undefined;
+  return code && REASONS[code] ? REASONS[code] : plainErrorText(err);
 }
 
 // ── Problems ─────────────────────────────────────────────────────────────────────

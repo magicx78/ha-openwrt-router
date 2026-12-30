@@ -80,3 +80,33 @@ jobs:
 
       - name: Run tests
         run: npm test
+
+  # The panel flows for lay people and experts in a real browser, with
+  # invented data (docs/browser-tests.md). No router, no Home Assistant.
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      PLAYWRIGHT_VERSION: "1.63.0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Node 24
+        uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+          cache: npm
+          cache-dependency-path: custom_components/openwrt_router/frontend/topology/package-lock.json
+
+      - name: Install dependencies
+        run: npm ci
+        working-directory: custom_components/openwrt_router/frontend/topology
+
+      - name: Install the browser
+        run: |
+          npm install --no-save --prefix "$RUNNER_TEMP/pw" "playwright@$PLAYWRIGHT_VERSION"
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium
+          echo "NODE_PATH=$RUNNER_TEMP/pw/node_modules" >> "$GITHUB_ENV"
+
+      - name: Run the flows
+        run: node tests/browser/run.mjs

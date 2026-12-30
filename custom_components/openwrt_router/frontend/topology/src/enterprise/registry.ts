@@ -119,6 +119,8 @@ export interface EnterpriseEntry {
   objectId: string | null;
   versionId: string | null;
   routerId: string | null;
+  /** Opens the tab as its button does, on its first section: a jump to the topic, not to an event. */
+  fresh?: true;
 }
 
 let pending: EnterpriseEntry | null = null;
@@ -144,7 +146,8 @@ export function peekEnterpriseEntry(tab: string): EnterpriseEntry | null {
 
 /** The section a tab starts with: `target` when another tab sent the user here, else `usual`. */
 export function entrySection<S>(tab: string, target: S, usual: S): S {
-  return peekEnterpriseEntry(tab) ? target : usual;
+  const entry = peekEnterpriseEntry(tab);
+  return entry && !entry.fresh ? target : usual;
 }
 
 /** The tab an entry waits for; EnterpriseView starts there when it was not on screen yet. */

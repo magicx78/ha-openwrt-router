@@ -1,0 +1,172 @@
+// Shared helpers of the browser tests (docs/browser-tests.md).
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
+import { dirname, join } from 'node:path';
+import { after, before, test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+
+let chromium;
+try {
+  ({ chromium } = createRequire(import.meta.url)('playwright'));
+} catch {
+  console.error('Playwright is missing: npm i -g playwright && npx playwright install chromium, with NODE_PATH set to $(npm root -g)');
+  process.exit(2);
+}
+export const SRC = join(dirname(fileURLToPath(import.meta.url)), '..', '..', 'custom_components', 'openwrt_router', 'frontend', 'topology', 'src');
+export const fixture = path => JSON.parse(readFileSync(join(SRC, path), 'utf8'));
+export const launch = () => chromium.launch();
+
+const PHONE = { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true };
+const DESKTOP = { viewport: { width: 1280, height: 900 } };
+
+let browser;
+before(async () => { browser = await launch(); });
+after(async () => { await browser?.close(); });
+
+/** Vite's own connection for live reloading; no part of the panel. */
+const DEV_SERVER = /^\[vite\]|WebSocket connection to 'ws:\/\/127\.0\.0\.1/;
+
+const ownApi = url => url.host === new URL(process.env.BASE).host && url.pathname.startsWith('/api/');
+/** Pages opened with openInHa: only there the answers of /api/ are made up. */
+const inHa = new WeakSet();
+
+/**
+ * One flow: a fresh browser window per test. It fails when the page throws,
+ * logs an error, asks for anything outside this computer, or (on a phone)
+ * can be pushed sideways at the end.
+ */
+export function flow(name, { phone = false, view = phone ? 'simple' : 'expert' } = {}, steps) {
+  test(name, { timeout: 90_000 }, async () => {
+    const context = await browser.newContext({
+      ...(phone ? PHONE : DESKTOP), locale: 'de-DE', timezoneId: 'Europe/Berlin', reducedMotion: 'reduce', acceptDownloads: true,
+    });
+    context.setDefaultTimeout(15_000);
+    const wrong = [];
+    try {
+      await context.addInitScript(v => {
+        if (v) localStorage.setItem('openwrt-topology-view', v);
+      }, view);
+      const page = await context.newPage();
+      const base = new URL(process.env.BASE);
+      // on the window, not the page: a route of the page never takes its place
+      await context.route(url => url.protocol.startsWith('http') && url.host !== base.host, route => {
+        wrong.push(`request to ${new URL(route.request().url()).host}`);
+        return route.abort();
+      });
+      page.on('pageerror', e => wrong.push(`page error: ${e.message}`));
+      page.on('console', m => {
+        if (m.type() !== 'error' || DEV_SERVER.test(m.text())) return;
+        // the browser itself reports each refused answer; what the person sees of it is checked in the flow
+        if (inHa.has(page) && m.text().startsWith('Failed to load resource') && ownApi(new URL(m.location().url))) return;
+        wrong.push(`console: ${m.text().slice(0, 300)}`);
+      });
+      await steps(page);
+      if (phone) await noSideScroll(page);
+      assert.deepEqual(wrong, []);
+    } finally {
+      await context.close();
+    }
+  });
+}
+
+/** Opens the panel with its example data; `query` picks the examples (src/main.tsx). */
+export async function open(page, query = '') {
+  await page.goto(process.env.BASE + (query ? `?${query}` : ''));
+}
+
+// ── Ansicht „Einfach“ ────────────────────────────────────────────────────
+
+/** Opens one line of „Einfach“ and returns it. */
+export async function fold(page, title) {
+  const line = page.locator('.simple-fold').filter({ has: page.locator('.simple-fold__title', { hasText: title }) });
+  await line.locator('.simple-fold__head').click();
+  await line.locator('.simple-fold__body').waitFor();
+  return line;
+}
+
+// ── Ansicht „Experte“ ────────────────────────────────────────────────────
+
+/** Chooses an entry of the main navigation. */
+export async function nav(page, name) {
+  await page.getByRole('button', { name, exact: true }).first().click();
+}
+
+/** Opens a tab under „Enterprise“, whatever group it is in, and returns its content. */
+export async function tab(page, title) {
+  await nav(page, 'Enterprise');
+  const wanted = page.locator('.ent-tabs').getByRole('tab', { name: title, exact: true });
+  for (const group of await page.locator('.ent-groups button').all()) {
+    if (await wanted.count()) break;
+    await group.click();
+  }
+  await wanted.click();
+  return page.getByRole('tabpanel').filter({ hasNot: page.locator('.ent-groups') }).first();
+}
+
+/** Presses Tab until `target` has the focus, as somebody without a mouse would. */
+export async function tabTo(page, target, most = 150) {
+  for (let i = 0; i < most; i++) {
+    await page.keyboard.press('Tab');
+    if (await target.evaluate(el => el.getRootNode().activeElement === el)) return;
+  }
+  assert.fail(`not reached with ${most} times Tab: ${target}`);
+}
+
+// ── Prüfungen ────────────────────────────────────────────────────────────
+
+export async function sees(where, ...texts) {
+  for (const text of texts) await where.getByText(text).filter({ visible: true }).first().waitFor();
+}
+
+/** The page itself and the area that scrolls inside it (the panel scrolls there, never the page). */
+export async function noSideScroll(page) {
+  const areas = [page.locator('html'), ...await page.locator('.simple-main, .topo-view').filter({ visible: true }).all()];
+  for (const area of areas) {
+    const [name, wide, room] = await area.evaluate(el => [el.className || 'html', el.scrollWidth, el.clientWidth]);
+    assert.ok(wide <= room, `${name} is ${wide} px wide in a room of ${room} px`);
+  }
+}
+
+/** Waits for the download a click starts and returns name and text. */
+export async function download(page, click) {
+  const [file] = await Promise.all([page.waitForEvent('download'), click()]);
+  return { name: file.suggestedFilename(), text: readFileSync(await file.path(), 'utf8') };
+}
+
+// ── Das echte Panel-Element mit nachgestelltem Home Assistant ────────────
+
+/**
+ * Opens the real element the way Home Assistant does: with a login token and
+ * the HTTP routes of the integration. `answers` maps a route below /api/ to a
+ * body, to `{ status, body }`, or to a function of the URL. A route that is
+ * not listed answers 404, like a module that is not there.
+ */
+export async function openInHa(page, answers, { admin = true } = {}) {
+  inHa.add(page);
+  await page.route('**/ha-example', route => route.fulfill({
+    contentType: 'text/html',
+    body: `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+      <body style="margin:0;height:100vh"><script type="module">
+      import R from '/@react-refresh'; R.injectIntoGlobalHook(window);
+      window.$RefreshReg$ = () => {}; window.$RefreshSig$ = () => t => t; window.__vite_plugin_react_preamble_installed__ = true;
+      await import('/src/main.tsx');
+      const panel = document.createElement('openwrt-topology-panel-de');
+      panel.hass = { language: 'de', user: { is_admin: ${admin} }, auth: { data: { access_token: 'example' }, refreshAccessToken: async () => {} },
+        callApi: () => Promise.reject({ status_code: 404 }) };
+      document.body.append(panel);
+      </script></body></html>`,
+  }));
+  await page.route(ownApi, route => {
+    const url = new URL(route.request().url());
+    const path = url.pathname.slice('/api/'.length);
+    let answer = answers[path];
+    if (typeof answer === 'function') answer = answer(url);
+    if (answer === undefined) return route.fulfill({ status: 404, json: { message: 'not found' } });
+    const own = answer !== null && typeof answer === 'object' && typeof answer.status === 'number';
+    return route.fulfill({ status: own ? answer.status : 200, json: own ? answer.body : answer });
+  });
+  await page.goto(`${process.env.BASE}ha-example`);
+}
+
+export const SNAPSHOT = fixture('utils/gatewaySnapshot.json');

@@ -65,7 +65,7 @@
 .simple-main > * { flex-shrink: 0; }
 /* What is shown where: state and problems, lines that warn, devices, the rest. */
 .simple-fold--attention { order: 1; }
-.simple-devices { order: 2; }
+.simple-tasks, .simple-devices { order: 2; }
 .simple-more { order: 3; }
 .simple-fold { order: 4; }
 .simple-fold.simple-fold--attention { order: 1; }
@@ -106,8 +106,10 @@
 .simple-hero__title { font-size: 24px; font-weight: 600; line-height: 1.25; color: var(--text-strong); }
 .simple-hero__sub { margin-top: 4px; font-size: 16px; line-height: 1.4; color: var(--text-primary); }
 
+.simple-hero__todo { margin-top: 8px; font-size: 16px; font-weight: 600; line-height: 1.4; color: var(--text-strong); }
+
 /* ── Tiles ───────────────────────────────────────────────────────────────── */
-.simple-tiles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.simple-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 12px; }
 .simple-tile {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr);
@@ -137,6 +139,14 @@
 .simple-problem__title { font-size: 16px; font-weight: 600; color: var(--text-strong); }
 .simple-problem__names { margin-top: 2px; font-size: 14px; color: var(--text-secondary); overflow-wrap: anywhere; }
 .simple-problem__advice { margin-top: 6px; font-size: 15px; line-height: 1.45; color: var(--text-primary); }
+
+/* ── "Was möchtest du tun?" ─────────────────────────────────────────────── */
+.simple-tasks__row { display: flex; flex-wrap: wrap; gap: 10px; }
+.simple-tasks__row .simple-link { margin-top: 0; }
+.simple-tasks__row .simple-link[aria-expanded="true"] { border-color: var(--accent); }
+/* Right under the task that was tapped, on every screen: the keyboard goes the same way. */
+.simple-tasks__choice { flex: 1 1 100%; padding: 2px 0 14px 12px; border-left: 2px solid var(--accent); }
+.simple-tasks__choice p { margin-bottom: 12px; font-size: 15px; line-height: 1.45; color: var(--text-primary); }
 
 /* ── Devices ─────────────────────────────────────────────────────────────── */
 .simple-search {
@@ -239,9 +249,11 @@
   .simple-head { padding: 8px 14px; }
   .simple-main { padding: 14px 14px 24px; }
   .simple-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .simple-tile:first-child { grid-column: 1 / -1; } /* five answers: the first fills a row */
   .simple-hero { padding: 16px; gap: 14px; }
   .simple-hero__title { font-size: 20px; }
   .simple-card { padding: 14px; }
+  .simple-tasks__row .simple-link { flex: 1 1 100%; }
   .simple-facts { padding-left: 4px; }
 }
 .simple-help .term-list { padding: 4px 4px 16px; }
@@ -281,6 +293,8 @@
 .simple-fold__body > .ilog { border: 0; padding: 12px 0 0; background: none; }
 .simple-fold__body > .simple-card > h2,
 .simple-fold__body > .ilog > h2 { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.simple-fold__foot { margin-top: 12px; padding-top: 4px; border-top: 1px solid var(--border); }
+.simple-fold__foot .term-list { margin: 8px 0 0; }
 @media (max-width: 600px) {
   .simple-fold__head { padding: 10px 12px; }
   .simple-fold__body { padding: 4px 12px 14px; }

@@ -1,6 +1,7 @@
 /** replaceModel.ts — wording and rules of replacing a router (no React). */
 
 import { TopologyFetchError } from '../api';
+import { plainErrorText } from '../brand/plainError';
 import type { PlanItem, PortRow, ReplacePhase, ReplaceRouter, ReplaceRun, ReplaceState } from './replaceApi';
 
 export type Tone = 'ok' | 'warn' | 'bad' | 'unknown';
@@ -156,7 +157,7 @@ export const reasonText = (code: string | null): string => (code === null ? '' :
 
 export function errorText(err: unknown): string {
   const known = err instanceof TopologyFetchError && err.code ? REASON[err.code] : undefined;
-  return known ?? 'Das hat nicht geklappt. Versuche es in einer Minute noch einmal.';
+  return known ?? plainErrorText(err);
 }
 
 /** Routers that could be the new one: another one that answers. */

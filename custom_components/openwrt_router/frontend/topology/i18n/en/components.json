@@ -692,5 +692,6 @@
   "Betriebszeit": "Uptime",
   "OpenWrt-Version": "OpenWrt version",
   "Stufe": "Level",
-  "Meldung": "Message"
+  "Meldung": "Message",
+  "Diesen Eintrag gibt es nicht mehr. Lade die Ansicht neu.": "This entry no longer exists. Reload the view."
 }

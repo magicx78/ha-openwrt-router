@@ -19,8 +19,24 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
 
 ### Bedienung für Laien und Fachleute (ab 2026-12-30, docs/plans/enterprise-product-audit.md, Abschnitt 9)
 
+- [x] Plan: Bestandsaufnahme aller Funktionen und Durchsicht beider Ansichten, 33 Befunde, 14 Schritte.
+- [x] Schritt 0: Mess-Skript `scripts/ux_audit.cjs` (191 Messungen in fünf Größen).
+- [x] Schritt 1: ein gemeinsamer Baustein für Fehlertexte (`brand/plainError.ts`), kein Code mehr im Satz beim Laden des Panels
+  und in „Diagnose“ und „Stabilität“.
 - [x] Schritt 2: Hinweis „Anmeldedienst antwortet nicht“ in Alltagssprache, Befehle für `apk` und `opkg` getrennt, aus derselben
   Quelle wie im Startassistenten (`setup_guide.install_commands`). Geprüft mit Tests, nicht an einem echten Router.
+- [x] Schritt 4: Kachel „WLAN“ und der Satz „Du musst nichts tun“ in „Einfach“, aus der letzten Abfrage. Geprüft mit Tests und im
+  Browser mit Beispieldaten, nicht am echten Panel.
+- [x] Schritt 5: „Was möchtest du tun?“ mit sieben Aufgaben, die vorhandene Zeilen öffnen, und „Alle Router jetzt sichern“ (U11).
+  Geprüft mit Tests und im Browser mit Beispieldaten, keine echte Sicherung ausgelöst.
+- [x] Schritt 7: Sprung „In „Experte“ öffnen“ in jeder Zeile, die dort ein Gegenstück hat, und der Name aus „Einfach“ im Tab (U12,
+  U13). Jeder Sprung im Browser mit Beispieldaten geprüft; ein Test verlangt für jede neue Zeile ein Ziel.
+- [x] Schritt 8: Fachwörter in „Einfach“ (U15, U16): Zeile „Begriffe:“ unter jeder Karte, neun neue Erklärungen, Test über die Texte
+  der Karten. Geprüft im Browser mit Beispieldaten bei 320 und 1000 px.
+- [x] Schritt 11: Seite zur WLAN-Funkanalyse, TODO-Liste gebündelt (Abschnitt „TODO-Liste gebündelt“).
+- [x] Schritt 12: zwanzig Abläufe, je zehn für Laien und Fachleute, als Test im echten Browser mit Beispieldaten
+  ([docs/browser-tests.md](browser-tests.md)), neuer Lauf „browser“ in GitHub. „Router hinzufügen“ ist ein Dialog von Home
+  Assistant und wird in Python geprüft. Offen bleibt, was nur an echten Geräten geht; es steht dort in der letzten Spalte.
 
 ### Einrichtung von ap8 über „Entdeckt“ (2026-12-30, docs/plans/2026-12-30-ap8-einrichtung-befunde.md)
 
