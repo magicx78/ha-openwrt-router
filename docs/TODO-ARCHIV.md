@@ -40,6 +40,7 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
 - [x] Schritt 6, erster Teil: gemeinsame Worte für den Zustand einer Aktion (`brand/actionState.ts`, `useActionState`,
   `ActionNote`), Zeitgrenze von 90 Sekunden für lesende Anfragen über `apiRequest` (`api.withReadLimit`). Angeschlossen: „Aufwecken“ und das
   Notfallblatt. Geprüft mit Tests, nicht im Browser an einer echten Anlage.
+- [x] Schritt 13: Abschlussbericht mit Nachmessung ([plans/enterprise-product-audit-abschluss.md](plans/enterprise-product-audit-abschluss.md)).
 
 ### Einrichtung von ap8 über „Entdeckt“ (2026-12-30, docs/plans/2026-12-30-ap8-einrichtung-befunde.md)
 
