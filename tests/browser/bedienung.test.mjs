@@ -1,9 +1,9 @@
 // What the panel does when an answer comes late, never, or a button is tapped
-// twice (docs/browser-tests.md, C1 to C5; docs/panel-look.md, "Zustand einer Aktion").
+// twice (docs/browser-tests.md, C1 to C6; docs/panel-look.md, "Zustand einer Aktion").
 // The real panel element with invented answers of Home Assistant, the clock in
 // the test's hand.
 import assert from 'node:assert/strict';
-import { SNAPSHOT, flow, fold, held, openInHa, sees, until } from './kit.mjs';
+import { SNAPSHOT, flow, fold, held, open, openInHa, sees, until } from './kit.mjs';
 
 const phone = { phone: true };
 const NEVER = () => new Promise(() => {});
@@ -160,4 +160,25 @@ flow('C5 „Raum löschen“ zweimal getippt: ein Auftrag, der nächste Tipp ist
   assert.deepEqual(sent[1], { id: 'f' });
   late.send(HOME(rooms.filter(r => r.id !== 'f')));
   await card.getByRole('button', { name: 'Flur löschen' }).waitFor({ state: 'detached' });
+});
+
+flow('C6 Neues Gerät, „erlauben“ doppelt geklickt: die Frage nach dem Namen bleibt, nichts ist entschieden', { view: 'simple' }, async page => {
+  await open(page, 'newmock');
+  const card = await fold(page, 'Neue Geräte');
+  await sees(card, '3 neue Geräte: Kennst du sie?');
+  const allow = card.getByRole('button', { name: 'Anderes Gerät, erlauben' });
+  await allow.scrollIntoViewIfNeeded();
+  const box = await allow.boundingBox();
+  // a double click as a hand does it: the row gives way to the form, and the second click lands on what is there now
+  await page.mouse.dblclick(box.x + box.width / 2, box.y + box.height / 2);
+  const name = card.getByRole('textbox');
+  await name.waitFor();
+  await page.waitForTimeout(500);
+  assert.equal(await name.count(), 1);
+  assert.match(await name.getAttribute('placeholder'), /Annas-Handy/);
+  // one click on the form still allows
+  await card.locator('form').getByRole('button', { name: 'Erlauben' }).click();
+  await name.waitFor({ state: 'detached' });
+  await allow.waitFor({ state: 'detached' });
+  await card.getByText(/Schon entschieden \(4\)/).waitFor();
 });

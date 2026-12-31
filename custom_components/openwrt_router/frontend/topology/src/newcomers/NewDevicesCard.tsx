@@ -117,8 +117,11 @@ interface RowProps {
 
 export function OpenRow({ d, data, busy, guest, step, askMine, onStep, decide }: RowProps) {
   const cancel = () => onStep(null);
+  // The row gives way to the step under the pointer: the second click of a
+  // double click must not answer a question nobody has read yet.
+  const once = (e: React.MouseEvent) => { if (e.detail > 1) { e.preventDefault(); e.stopPropagation(); } };
   return (
-    <li className="new-row" data-device={d.id}>
+    <li className="new-row" data-device={d.id} onClickCapture={once}>
       <div className="new-row__name">{deviceName(d)}</div>
       <div className="simple-device__sub">{placeText(d)} · seit {whenText(d.first)}{!d.here && ' · gerade nicht verbunden'}</div>
       {d.own && <div className="new-hint">Das ist das Gerät, das du gerade benutzt.</div>}
