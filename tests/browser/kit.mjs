@@ -139,8 +139,9 @@ export async function download(page, click) {
 /**
  * Opens the real element the way Home Assistant does: with a login token and
  * the HTTP routes of the integration. `answers` maps a route below /api/ to a
- * body, to `{ status, body }`, or to a function of the URL. A route that is
- * not listed answers 404, like a module that is not there.
+ * body, to `{ status, body }`, or to a function of the URL and the request,
+ * which may return a promise. A route that is not listed answers 404, like a
+ * module that is not there.
  */
 export async function openInHa(page, answers, { admin = true } = {}) {
   inHa.add(page);
@@ -157,11 +158,12 @@ export async function openInHa(page, answers, { admin = true } = {}) {
       document.body.append(panel);
       </script></body></html>`,
   }));
-  await page.route(ownApi, route => {
+  await page.route(ownApi, async route => {
     const url = new URL(route.request().url());
     const path = url.pathname.slice('/api/'.length);
     let answer = answers[path];
-    if (typeof answer === 'function') answer = answer(url);
+    // a function may take its time (a promise): that is an answer that comes late, or never
+    if (typeof answer === 'function') answer = await answer(url, route.request());
     if (answer === undefined) return route.fulfill({ status: 404, json: { message: 'not found' } });
     const own = answer !== null && typeof answer === 'object' && typeof answer.status === 'number';
     return route.fulfill({ status: own ? answer.status : 200, json: own ? answer.body : answer });
@@ -170,3 +172,19 @@ export async function openInHa(page, answers, { admin = true } = {}) {
 }
 
 export const SNAPSHOT = fixture('utils/gatewaySnapshot.json');
+
+/** Waits (in real time) until `check` holds: a request reaches the test a moment after the page sent it. */
+export async function until(check, what) {
+  for (let i = 0; i < 100; i++) {
+    if (check()) return;
+    await new Promise(resolve => setTimeout(resolve, 50));
+  }
+  assert.fail(`never happened: ${what}`);
+}
+
+/** An answer that waits until the test lets it go: `late.answer` goes into `answers`, `late.send(body)` sends it. */
+export function held() {
+  let send;
+  const body = new Promise(resolve => { send = resolve; });
+  return { answer: () => body, send };
+}
