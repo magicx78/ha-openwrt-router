@@ -49,6 +49,7 @@ export function useWalk(api: PlacementApi, initial: Overview | null, tempoSince:
   const until = useRef(before?.until ?? 0);
   const restart = useRef(true);
   const alive = useRef(true);
+  const writing = useRef(false);
 
   const change = useCallback(async (work: () => Promise<Overview>, reason?: 'keep') => {
     try {
@@ -65,6 +66,17 @@ export function useWalk(api: PlacementApi, initial: Overview | null, tempoSince:
       return false;
     }
   }, []);
+
+  /** A change of the list: a second tap while the first is on its way does nothing. */
+  const write = useCallback(async (work: () => Promise<Overview>) => {
+    if (writing.current) return false;
+    writing.current = true;
+    try {
+      return await change(work);
+    } finally {
+      writing.current = false;
+    }
+  }, [change]);
 
   useEffect(() => {
     alive.current = true;
@@ -225,7 +237,7 @@ export function useWalk(api: PlacementApi, initial: Overview | null, tempoSince:
     },
     stop: () => { setWalking(false); finish(null); },
     measure: (room: string) => { until.current = Date.now() + MAX_WALK_MS; restart.current = true; finish(room); },
-    near: (id: string, near: string | null) => change(() => api.near(id, near)),
-    remove: (id: string | null) => change(() => api.remove(id)),
+    near: (id: string, near: string | null) => write(() => api.near(id, near)),
+    remove: (id: string | null) => write(() => api.remove(id)),
   };
 }

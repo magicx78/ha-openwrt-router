@@ -1,9 +1,9 @@
 // What the panel does when an answer comes late, never, or a button is tapped
-// twice (docs/browser-tests.md, C1 to C4; docs/panel-look.md, "Zustand einer Aktion").
+// twice (docs/browser-tests.md, C1 to C5; docs/panel-look.md, "Zustand einer Aktion").
 // The real panel element with invented answers of Home Assistant, the clock in
 // the test's hand.
 import assert from 'node:assert/strict';
-import { SNAPSHOT, flow, held, openInHa, sees, until } from './kit.mjs';
+import { SNAPSHOT, flow, fold, held, openInHa, sees, until } from './kit.mjs';
 
 const phone = { phone: true };
 const NEVER = () => new Promise(() => {});
@@ -125,4 +125,39 @@ flow('C4 Antwort kommt, nachdem die Karte zu ist: kein Fehler, die nächste Akti
   await page.getByRole('button', { name: 'Aufwecken' }).tap();
   await sees(page, /kommt aber wahrscheinlich nicht an/);
   assert.equal(sent.length, 2);
+});
+
+const ROOM = (id, name, signal) => ({
+  id, name, signal, quality: signal >= -65 ? 'good' : 'poor', router: 'Beispiel-Gateway', band: '5g', at: 1_800_000_000,
+  confirmed: true, better: null, near: null,
+});
+const HOME = rooms => ({ device: null, devices: [], areas: [], routers: 2, rooms, advice: [] });
+
+flow('C5 „Raum löschen“ zweimal getippt: ein Auftrag, der nächste Tipp ist ein neuer', phone, async page => {
+  const sent = [];
+  let rooms = [ROOM('w', 'Wohnzimmer', -52), ROOM('b', 'Bad', -80), ROOM('f', 'Flur', -60)];
+  let late = held();
+  await openInHa(page, {
+    'openwrt_topology/snapshot': SNAPSHOT,
+    'openwrt_router/placement': () => HOME(rooms),
+    'openwrt_router/placement/remove': (_url, request) => { sent.push(request.postDataJSON()); return late.answer(); },
+  });
+  const card = await fold(page, 'Router richtig aufstellen');
+  const remove = card.getByRole('button', { name: 'Bad löschen' });
+  await remove.waitFor();
+  // two taps in the same moment, before the page could draw anything in between
+  await remove.evaluate(el => { el.click(); el.click(); });
+  await until(() => sent.length >= 1, 'the order to forget the room');
+  await page.waitForTimeout(300);
+  assert.deepEqual(sent, [{ id: 'b' }]);
+  rooms = rooms.filter(r => r.id !== 'b');
+  late.send(HOME(rooms));
+  await remove.waitFor({ state: 'detached' });
+  // done: the next tap is a new order
+  late = held();
+  await card.getByRole('button', { name: 'Flur löschen' }).tap();
+  await until(() => sent.length === 2, 'the second order');
+  assert.deepEqual(sent[1], { id: 'f' });
+  late.send(HOME(rooms.filter(r => r.id !== 'f')));
+  await card.getByRole('button', { name: 'Flur löschen' }).waitFor({ state: 'detached' });
 });
