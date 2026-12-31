@@ -262,6 +262,10 @@ Echtes Home Assistant mit einem erfundenen Router, 1200 und 390 px, Benutzer ohn
 - [x] Nachmessung nach 24 Stunden (2026-12-29, nur gelesen): Das Handy meldete sich nachts gar nicht und am Morgen nur
   vereinzelt neu an (am Vortag 46-mal in 13 Minuten vor und 28-mal nach den Anpassungen). usteer auf ap4 nennt
   auch nach einem Router-Neustart die richtigen Netze. Die Schwelle −78 dBm bleibt deshalb, wie sie ist.
+- [x] Smart Display im IoT-Netz (5 GHz), das ständig zwischen ap3 und Gateway wechselte: Mit Ja des Nutzers stehen an ap3
+  in diesem Netz seit 2026-12-29 DTIM auf 1 und U-APSD auf aus, wie am Gateway. Bis 2026-12-31 kein Wechsel mehr und
+  34 Stunden ohne Abbruch, vorher 57 bis 129 Wechsel zwischen 10:37 und 20:09 Uhr. Wahrscheinliche Ursache, kein
+  Beweis: Am 2026-12-28 waren es nach Neustarts schon 28. Die Einstellungen bleiben.
 
 ### Sorgenkinder (2026-12-28, docs/trouble-devices.md)
 

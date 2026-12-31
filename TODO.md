@@ -161,10 +161,6 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   Wechsel mit 802.11r. Mit einem Handy von einem Router zum nächsten gehen und das Log dabei mitlesen. (Roaming-Prüfung)
 - [ ] **Geräte am besten Router: nach dem Einspielen ansehen.** Erscheinen die am 2026-12-28 gemessenen Fälle (ein
   Smart Display zwischen ap3 und Gateway, ein Handy an ap5)? (Geräte am besten Router)
-- [ ] **Smart Display im IoT-Netz (5 GHz), Versuch an ap3 am 2026-12-31 auswerten:** Seit DTIM 1 und U-APSD aus (2026-12-29)
-  wechselte es an einem Nachmittag gar nicht mehr zwischen den Routern, vorher 57- bis 129-mal am Tag im selben
-  Zeitfenster (am 2026-12-28 28-mal, nach Neustarts). An ap3 verlor es noch 20-mal in neun Stunden kurz die Verbindung.
-  Bleibt es ruhig, bleiben die Einstellungen; sonst nur mit Ja des Nutzers zurückstellen. (Geräte am besten Router)
 - [ ] **Geräte am besten Router, automatischer Teil:** Hängt ein Gerät lange am schlechteren Router, könnte die Integration
   es selbst zum Wechsel auffordern (802.11v), ab Werk aus, mit Grenze je Tag. Vorher an einem Testgerät prüfen;
   Geräte ohne 802.11v müssten getrennt werden und landen dann nicht sicher am besseren Router. (Geräte am besten Router)
