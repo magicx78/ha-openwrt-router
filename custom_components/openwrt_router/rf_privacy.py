@@ -100,11 +100,15 @@ _MAX_DEPTH: Final = 32
 class ModuleKeySource(Protocol):
     """What RF needs from the Core configuration API (contract §11.5)."""
 
-    def async_get_module_key(self, module: str, purpose: str = "") -> Awaitable[bytes]:
+    def async_get_module_key(
+        self, module: str, purpose: str = "", *, registration: object = None
+    ) -> Awaitable[bytes]:
         """Return the module key (``ConfigurationApiProtocol``)."""
 
 
-def rf_key_request(api: ModuleKeySource) -> Awaitable[bytes]:
+def rf_key_request(
+    api: ModuleKeySource, registration: object = None
+) -> Awaitable[bytes]:
     """Return the Core call that yields RF's pseudonym key (not awaited).
 
     ``await rf_key_request(api)`` is ``api.async_get_module_key("wifi_rf",
@@ -112,12 +116,15 @@ def rf_key_request(api: ModuleKeySource) -> Awaitable[bytes]:
     (contract §11.5). It is the ``key`` of
     :func:`.rf_scan_policy.sanitize_neighbors` and :func:`mask_rf_output`.
     The Core gives it only after ``register_event_prefix("wifi_rf.",
-    module="wifi_rf")`` in the same run; a lost installation key raises
+    module="wifi_rf")`` in the same run and only against the remover that
+    call returned (``registration``); a lost installation key raises
     ``InstallationKeyLostError`` and RF substitutes nothing. RF never makes
     or stores a key itself; after an installation key reset all RF
     pseudonyms change.
     """
-    return api.async_get_module_key(RF_MODULE, RF_PSEUDONYM_PURPOSE)
+    return api.async_get_module_key(
+        RF_MODULE, RF_PSEUDONYM_PURPOSE, registration=registration
+    )
 
 
 def client_ref(mac: str, key: bytes) -> str:

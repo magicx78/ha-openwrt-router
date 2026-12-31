@@ -388,6 +388,8 @@ class _Binding:
     api: Any = None
     removers: list[Callable[[], None]] = field(default_factory=list)
     events_ok: bool = False
+    # remover of the event prefix: the proof the core asks for a module key
+    registration: Callable[[], None] | None = None
     detector_ok: bool = False
 
 
@@ -1022,9 +1024,10 @@ class TrafficEngine:
         self._binding = binding
         self._rid_cache.clear()
         try:
-            binding.removers.append(
-                api.register_event_prefix(EVENT_PREFIX, module=MODULE_NAME)
+            binding.registration = api.register_event_prefix(
+                EVENT_PREFIX, module=MODULE_NAME
             )
+            binding.removers.append(binding.registration)
             binding.events_ok = True
             self.anomalies.publisher.emit = api.emit
             self.indicators.emit = api.emit
@@ -1071,7 +1074,9 @@ class TrafficEngine:
                 self._key_missing(f"key state {getattr(state, 'value', state)}")
                 return
             key = await binding.api.async_get_module_key(
-                MODULE_NAME, purpose=IDENTITY_KEY_PURPOSE
+                MODULE_NAME,
+                purpose=IDENTITY_KEY_PURPOSE,
+                registration=binding.registration,
             )
             if not isinstance(key, bytes) or len(key) < 16:
                 raise TypeError("module key must be bytes")

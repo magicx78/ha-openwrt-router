@@ -4814,8 +4814,13 @@ class ConfigurationApiProtocol(Protocol):
     async def async_get_installation_key(self) -> bytes:
         """32-byte installation key; InstallationKeyLostError while LOST."""
 
-    async def async_get_module_key(self, module: str, purpose: str = "") -> bytes:
-        """HKDF-SHA256 key of a registered module (§11.5); never logged."""
+    async def async_get_module_key(
+        self, module: str, purpose: str = "", *, registration: object = None
+    ) -> bytes:
+        """HKDF-SHA256 key of a registered module (§11.5); never logged.
+
+        ``registration``: the remover ``register_event_prefix`` returned for
+        ``module`` in this run; refused without it (``module_not_owner``)."""
 
     @property
     def installation_key_state(self) -> InstallationKeyState:

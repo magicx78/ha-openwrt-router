@@ -157,8 +157,9 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist. Was als Näc
       Konfigurationsänderungen nur als Anzahl und Referenz; mehr Marken mit demselben
       Zeitstempel als `limit` werden abgeschnitten; Konfigurationsversionen höchstens 500
       und ohne `until` (ältere dann `cut: unreachable`); das Zeitbudget unterbricht die
-      synchronen Lesefunktionen der Module nicht; Modulschlüssel des Core nur nach Namen
-      vergeben (Plan: `docs/plans/2026-12-30-modulschluessel-bindung.md`). (Network Time Machine)
+      synchronen Lesefunktionen der Module nicht; Modulschlüssel gibt der Core nur noch gegen den
+      Nachweis der Anmeldung heraus, der Installations-Schlüssel selbst (`async_get_installation_key`)
+      steht aber weiter jedem Modul offen, die Bindung schützt also nur gegen Verwechslungen. (Network Time Machine)
 - **Bekannte Grenzen beim Hauptrouter:** Mit zwei Hauptroutern, deren Leitungen nacheinander ausfallen, bleibt nur der zuletzt
       verbundene bekannt. Startet Home Assistant mitten in einem Ausfall und kennt das Internet-Protokoll mehrere Hauptrouter,
       kann ein anderer Router als Hauptrouter gelten, bis eine Leitung wieder steht. (Code-Audit)

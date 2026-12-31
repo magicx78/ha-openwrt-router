@@ -120,7 +120,9 @@ class LlmAudit:
         if self._key is not None:
             return self._key
         try:
-            key = await self._api.async_get_module_key(MODULE, KEY_PURPOSE)
+            key = await self._api.async_get_module_key(
+                MODULE, KEY_PURPOSE, registration=self._unsub_prefix
+            )
         except Exception as err:  # noqa: BLE001 - the device tools refuse then
             _LOGGER.warning("LLM connector: no device key (%s)", type(err).__name__)
             return None

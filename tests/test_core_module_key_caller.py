@@ -1,23 +1,18 @@
-"""Module keys and the caller (follow-up to B1): today by name only.
+"""Module keys go only to the module's own registration (follow-up to B1).
 
-``api.async_get_module_key(module, purpose)`` checks that ``module`` has
-registered its event prefix in this core run, not WHO asks: the one shared
-``ConfigurationApi`` object carries no caller identity, and
-``register_event_prefix`` hands back only a remover. So any module (or any
-code holding the api object) gets the key of another registered module by
-naming it, and can recompute that module's client pseudonyms.
-
-A clean check needs a registration handle that the module passes when it
-asks for its key; that changes the callers in the module files
-(security_center, net_diagnostics, wifi_rf, traffic_analytics,
-config_manager). Until then the first test documents today's state and the
-second, a strict xfail, pins the expected behaviour.
+``api.async_get_module_key(module, purpose, registration=...)`` checks WHO
+asks: ``registration`` is the remover ``register_event_prefix`` returned to
+the module in this core run. The shared ``ConfigurationApi`` object carries
+no caller identity, so before 1.86 any code holding it got the key of
+another registered module by naming it and could recompute that module's
+client pseudonyms. Plan: docs/plans/2026-12-30-modulschluessel-bindung.md.
 """
 
 from __future__ import annotations
 
 import pytest
 from core_test_provider import (
+    restart,
     short_tmp_path,  # noqa: F401 - short tmp_path (Windows path limit)
     start_env,
     stop_env,
@@ -37,41 +32,126 @@ def disks():
         yield fake
 
 
-async def test_today_any_caller_gets_a_registered_modules_key(disks, tmp_path) -> None:
+async def _refused(env, module: str, registration: object) -> None:
+    stats = core_of(env.hass).manager.stats
+    refused, issued = stats["module_keys_refused"], stats["module_keys_issued"]
+    with pytest.raises(ConfigApiError) as err:
+        await env.api.async_get_module_key(
+            module, "pseudonyms", registration=registration
+        )
+    assert err.value.details["reason"] == "module_not_owner"
+    assert stats["module_keys_refused"] == refused + 1
+    assert stats["module_keys_issued"] == issued
+
+
+async def test_a_module_gets_its_key_with_its_own_registration(disks, tmp_path) -> None:
     env = await start_env(disks, tmp_path)
     try:
-        env.api.register_event_prefix(f"{OWNER}.", module=OWNER)
+        mine = env.api.register_event_prefix(f"{OWNER}.", module=OWNER)
         env.api.register_event_prefix(f"{OTHER}.", module=OTHER)
         installation = await env.api.async_get_installation_key()
-        # the call names the module; nothing says which module is asking
-        key = await env.api.async_get_module_key(OWNER, "pseudonyms")
+        key = await env.api.async_get_module_key(OWNER, "pseudonyms", registration=mine)
+        # the key itself is the one every earlier version derived
         assert key == derive_module_key(installation, OWNER, "pseudonyms")
         assert core_of(env.hass).manager.stats["module_keys_refused"] == 0
     finally:
         await stop_env(env)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Core 1.49.4: async_get_module_key checks only that the named module "
-        "registered its event prefix, not who asks; there is no caller "
-        "identity on the shared api object. Expected: a key only against the "
-        "module's own registration handle, refused (module_keys_refused, "
-        "reason module_not_owner) otherwise. Needs the module callers changed. "
-        "Strict: turns red once the core is fixed."
-    ),
-)
 async def test_other_module_does_not_get_the_key(disks, tmp_path) -> None:
     env = await start_env(disks, tmp_path)
     try:
         env.api.register_event_prefix(f"{OWNER}.", module=OWNER)
         # net_diagnostics holds only its own registration ...
-        env.api.register_event_prefix(f"{OTHER}.", module=OTHER)
-        # ... and asks for the key of security_center
+        theirs = env.api.register_event_prefix(f"{OTHER}.", module=OTHER)
+        # ... and asks for the key of security_center: by name alone,
         with pytest.raises(ConfigApiError) as err:
             await env.api.async_get_module_key(OWNER, "pseudonyms")
         assert err.value.details["reason"] == "module_not_owner"
         assert core_of(env.hass).manager.stats["module_keys_refused"] == 1
+        # with its own registration,
+        await _refused(env, OWNER, theirs)
+        # and with things that are no registration at all
+        for fake in (object(), lambda: None, "security_center", True, [], {}):
+            await _refused(env, OWNER, fake)
+    finally:
+        await stop_env(env)
+
+
+async def test_a_removed_registration_gets_no_key(disks, tmp_path) -> None:
+    env = await start_env(disks, tmp_path)
+    try:
+        first = env.api.register_event_prefix(f"{OWNER}.", module=OWNER)
+        first()
+        # registered again (a module that was switched off and on): only
+        # the new registration counts
+        second = env.api.register_event_prefix(f"{OWNER}.", module=OWNER)
+        await _refused(env, OWNER, first)
+        key = await env.api.async_get_module_key(
+            OWNER, "pseudonyms", registration=second
+        )
+        assert len(key) == 32
+        second()
+        with pytest.raises(ConfigApiError) as err:
+            await env.api.async_get_module_key(
+                OWNER, "pseudonyms", registration=second
+            )
+        assert err.value.details["reason"] == "module_not_registered"
+    finally:
+        await stop_env(env)
+
+
+async def test_registering_twice_keeps_both_until_removed(disks, tmp_path) -> None:
+    """A second registration of the same prefix (an entry reload that binds
+    again before the old binding is released) must not lock the first out."""
+    env = await start_env(disks, tmp_path)
+    try:
+        first = env.api.register_event_prefix(f"{OWNER}.", module=OWNER)
+        second = env.api.register_event_prefix(f"{OWNER}.", module=OWNER)
+        a = await env.api.async_get_module_key(OWNER, "pseudonyms", registration=first)
+        b = await env.api.async_get_module_key(OWNER, "pseudonyms", registration=second)
+        assert a == b
+        first()  # the older remover: the prefix stays (registered again since)
+        assert OWNER in core_of(env.hass).audit.registered_modules()
+        await _refused(env, OWNER, first)
+        assert (
+            await env.api.async_get_module_key(
+                OWNER, "pseudonyms", registration=second
+            )
+            == a
+        )
+    finally:
+        await stop_env(env)
+
+
+async def test_a_registration_of_an_earlier_core_run_gets_no_key(
+    disks, tmp_path
+) -> None:
+    env = await start_env(disks, tmp_path)
+    old = env.api.register_event_prefix(f"{OWNER}.", module=OWNER)
+    before = await env.api.async_get_module_key(OWNER, "pseudonyms", registration=old)
+    env = await restart(env)
+    try:
+        new = env.api.register_event_prefix(f"{OWNER}.", module=OWNER)
+        await _refused(env, OWNER, old)
+        after = await env.api.async_get_module_key(
+            OWNER, "pseudonyms", registration=new
+        )
+        assert after == before  # same installation key: same pseudonyms
+    finally:
+        await stop_env(env)
+
+
+async def test_two_routers_share_the_one_registration(disks, tmp_path) -> None:
+    env = await start_env(disks, tmp_path, routers=2)
+    try:
+        mine = env.api.register_event_prefix(f"{OWNER}.", module=OWNER)
+        theirs = env.api.register_event_prefix(f"{OTHER}.", module=OTHER)
+        installation = await env.api.async_get_installation_key()
+        assert len(env.entries) == 2  # one core, one registration for both
+        key = await env.api.async_get_module_key(OWNER, "pseudonyms", registration=mine)
+        assert key == derive_module_key(installation, OWNER, "pseudonyms")
+        await _refused(env, OWNER, theirs)
+        await _refused(env, OTHER, mine)
     finally:
         await stop_env(env)

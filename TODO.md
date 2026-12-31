@@ -315,10 +315,6 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 
 Dort in Arbeit oder eingeplant.
 
-- [ ] **Modulschlüssel an die Registrierung binden** (P1 aus dem Code-Audit). Ein Modul kann heute den Schlüssel eines anderen
-  holen, nur innerhalb von Home Assistant. Sieben Module müssen gemeinsam umgestellt werden, die Pseudonyme bleiben gleich.
-  Plan: `docs/plans/2026-12-30-modulschluessel-bindung.md`. (Enterprise Core)
-
 - [ ] **3. Internet-Pause je Gerät** (groß, vor allem Laien, etwa Familien). Ein Schalter je
   ausgewähltem Gerät am Gateway, Zeitpläne über HA-Automationen. Schreibt am Router, deshalb erst Plan
   und Prüfung mit simuliertem Router. Vorher klären: Rechte so eng wie möglich, laufende Verbindungen

@@ -895,6 +895,8 @@ class _Binding:
     api: Any = None
     removers: list[Callable[[], None]] = field(default_factory=list)
     events_ok: bool = False
+    # remover of the event prefix: the proof the core asks for a module key
+    registration: Callable[[], None] | None = None
     actions_ok: bool = False
 
 
@@ -1715,9 +1717,10 @@ class SecurityCenter:
         self._binding = binding
         self._rid_cache.clear()
         try:
-            binding.removers.append(
-                api.register_event_prefix(EVENT_PREFIX, module=MODULE_SOURCE)
+            binding.registration = api.register_event_prefix(
+                EVENT_PREFIX, module=MODULE_SOURCE
             )
+            binding.removers.append(binding.registration)
             binding.removers.append(
                 api.register_audit_mandatory_types(
                     sorted(AUDIT_MANDATORY_TYPES), module=MODULE_SOURCE
@@ -1843,7 +1846,9 @@ class SecurityCenter:
                 self._key_missing(f"key state {getattr(state, 'value', state)}")
                 return
             key = await binding.api.async_get_module_key(
-                MODULE_SOURCE, purpose=IDENTITY_KEY_PURPOSE
+                MODULE_SOURCE,
+                purpose=IDENTITY_KEY_PURPOSE,
+                registration=binding.registration,
             )
             self._module_key = check_module_key(key)
         except Exception as err:  # noqa: BLE001 - pseudonyms then become MASK
