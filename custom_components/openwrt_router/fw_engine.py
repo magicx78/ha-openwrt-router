@@ -54,6 +54,7 @@ from .change_log import (
 )
 from .const import CONF_HOST, DOMAIN, is_switch_entry
 from .heal_guard import ManualAction, async_manual_action
+from .store_guard import async_save_quietly
 from .topology_mesh import gateway_keys
 
 _LOGGER = logging.getLogger(__name__)
@@ -241,13 +242,15 @@ class Firewall:
             await self._async_finish(self.run, MIXED if unsure else INTERRUPTED)
 
     async def _async_save(self) -> None:
-        await self._store.async_save(
+        await async_save_quietly(
+            self._store,
             {
                 "enabled": self.enabled,
                 "roles": self.roles,
                 "kept": self._kept,
                 "run": asdict(self.run) if self.run else None,
-            }
+            },
+            "Firewall change",
         )
 
     async def async_settings(

@@ -70,6 +70,7 @@ from .firmware_model import (
 from .heal_guard import TARGET_SYSTEM, ManualAction, async_manual_action
 from .release_check import RouterFacts
 from .release_monitor import async_get_release_monitor
+from .store_guard import async_save_quietly
 from .topology_diagnostic import router_node_id
 from .topology_mesh import build_mesh_snapshot
 
@@ -552,7 +553,7 @@ class FirmwareUpdater:
         """Forget the result of the last run once it was read."""
         if self.run is not None and self.run.state != "running":
             self.run = None
-            await self._store.async_save(None)
+            await async_save_quietly(self._store, None, "Router update")
 
     async def _async_run(self, run: Run, actor: Actor) -> None:
         await self._async_save()
@@ -595,7 +596,7 @@ class FirmwareUpdater:
 
     async def _async_save(self) -> None:
         if self.run is not None:
-            await self._store.async_save(asdict(self.run))
+            await async_save_quietly(self._store, asdict(self.run), "Router update")
 
     async def _async_step(self, item: RunItem, step: Step) -> None:
         item.step, item.since = step, time.time()

@@ -66,6 +66,7 @@ from .const import (
     is_switch_entry,
 )
 from .heal_guard import TARGET_WIFI, ManualAction, async_manual_action
+from .store_guard import async_save_quietly
 from .wifi_pass_model import Key, keys_of, plan_change
 
 _LOGGER = logging.getLogger(__name__)
@@ -241,7 +242,9 @@ class WifiPassword:
         self._follow()
 
     async def _async_save(self) -> None:
-        await self._store.async_save(asdict(self.run) if self.run else None)
+        await async_save_quietly(
+            self._store, asdict(self.run) if self.run else None, "Wi-Fi password change"
+        )
 
     def view(self) -> dict[str, Any]:
         """Everything the panel shows (administrators only)."""
