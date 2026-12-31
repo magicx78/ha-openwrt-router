@@ -68,6 +68,7 @@ from .router_log_store import (
     day_of,
 )
 from .security_syslog import SyslogReceiver, async_resolve_host, sender_address
+from .store_guard import async_save_or_later, async_save_quietly
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -609,7 +610,10 @@ class RouterLog:
             if failed:
                 return  # the old cursors stay, so nothing is skipped
         if work or force or self.settings["enabled"]:
-            await self._store.async_save(state)
+            if not await async_save_quietly(self._store, state, "The log's position"):
+                self.problem = "write_failed"
+            elif not work and self.problem == "write_failed":
+                self.problem = None
         mono = time.monotonic()
         if self._tidied is None or mono - self._tidied >= TIDY_S:
             self._tidied = mono
@@ -788,7 +792,8 @@ class RouterLog:
             for rows in self.counts.values():
                 rows.pop(entry_id, None)
             await self.hass.async_add_executor_job(self.files.forget_router, entry_id)
-            await self._store.async_save(self._dump())
+            # What was deleted stays deleted; the numbers on disk follow.
+            await async_save_or_later(self._store, self._dump(), "The log's position")
 
     async def async_clear(self) -> None:
         """Delete all rows and numbers; the switches stay."""
@@ -800,7 +805,8 @@ class RouterLog:
             self.counts = {}
             self.since = time.time() if self.settings["enabled"] else None
             await self.hass.async_add_executor_job(self.files.clear)
-            await self._store.async_save(self._dump())
+            # What was deleted stays deleted; the numbers on disk follow.
+            await async_save_or_later(self._store, self._dump(), "The log's position")
 
 
 def _said(entry: Mapping[str, Any]) -> str:

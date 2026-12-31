@@ -84,6 +84,7 @@ from .remote_shell import (
     RC_UNSAVED_CHANGES,
 )
 from .remote_timer import MAX_TIME, async_timers
+from .store_guard import NotStoredError, async_save_or_later, async_save_surely
 from .topology_panel import KEY_HASS, _IntelView
 from .vpn_devices import _hosts
 
@@ -133,6 +134,7 @@ _ERRORS: Final = {
     "no_internet_zone": 409,
     "unreachable": 502,
     "not_confirmed": 502,
+    "not_stored": 507,
 }
 
 
@@ -182,12 +184,20 @@ class RemovedPorts:
                 self._items = raw if isinstance(raw, dict) else {}
         return self._items.setdefault(entry_id, [])
 
-    async def async_save(self) -> None:
-        """Write now; routers that are gone are left out."""
+    async def async_save(self, *, before_change: bool = False) -> None:
+        """Write now; routers that are gone are left out.
+
+        ``before_change``: the router is not touched yet and this is the way
+        back, so a disk that refuses raises NotStoredError. Otherwise the
+        router's answer stays the answer and the write is tried again later.
+        """
         known = {e.entry_id for e in self.hass.config_entries.async_entries(DOMAIN)}
-        await self._store.async_save(
-            {k: v for k, v in (self._items or {}).items() if v and k in known}
-        )
+        data = {k: v for k, v in (self._items or {}).items() if v and k in known}
+        what = "The list of removed port forwards"
+        if before_change:
+            await async_save_surely(self._store, data, what)
+        else:
+            await async_save_or_later(self._store, data, what)
 
 
 def removed_ports(hass: HomeAssistant) -> RemovedPorts:
@@ -645,7 +655,11 @@ async def _async_remove(
         gone = {names[r["section"]]: _settings(r["kind"], r["values"]) for r in rows}
         # The copy first: what is gone from the router must be here.
         items.insert(0, item)
-        await removed.async_save()
+        try:
+            await removed.async_save(before_change=True)
+        except NotStoredError:
+            items.remove(item)
+            raise
         rc = await _write(
             hass,
             entry,
@@ -887,6 +901,8 @@ class OpenWrtPortEditView(_IntelView):
             )
         except PortEditError as err:
             return self._refused(err.code)
+        except NotStoredError:
+            return self._refused("not_stored")
         except HomeAssistantError:
             return self._refused("repair_running")
         except Exception as err:  # noqa: BLE001 - the type only, no router text

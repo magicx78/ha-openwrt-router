@@ -7,6 +7,7 @@
  */
 
 import { TopologyFetchError } from '../api';
+import { NOT_STORED_TEXT } from '../brand/plainError';
 import type { Ddns, DdnsEntry, VpnData, VpnPeer, VpnRouter, VpnStatus, VpnTunnel } from './vpnApi';
 import { countLabel } from '../utils/format';
 
@@ -198,6 +199,7 @@ const DEVICE_ERROR: Record<string, string> = {
   unsaved_changes: 'Auf dem Router liegen Netzwerk-Änderungen, die noch nicht gespeichert sind. Speichere oder verwirf sie zuerst in LuCI.',
   repair_running: 'Gerade läuft eine Reparatur. Versuche es in ein paar Minuten noch einmal.',
   not_confirmed: 'Der Router hat das nicht bestätigt. Home Assistant braucht dafür SSH mit denselben Zugangsdaten.',
+  not_stored: NOT_STORED_TEXT,
 };
 
 export function deviceErrorText(err: unknown): string {

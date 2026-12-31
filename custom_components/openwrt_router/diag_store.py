@@ -93,6 +93,7 @@ from .diag_stats import (
     prune_history,
     window_summaries,
 )
+from .store_guard import async_save_quietly
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -798,7 +799,10 @@ class DiagStore:
 
     async def async_flush(self) -> None:
         """Write the store now."""
-        await self._store.async_save(self._data_to_save())
+        # At the end of a module nobody can act on a refused write.
+        await async_save_quietly(
+            self._store, self._data_to_save(), "Network diagnostics"
+        )
 
     @callback
     def _data_to_save(self) -> dict[str, Any]:

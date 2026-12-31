@@ -4,6 +4,7 @@
  */
 
 import { apiRequest, TopologyFetchError, type HassLike } from '../api';
+import { NOT_STORED_TEXT } from '../brand/plainError';
 
 export type ChangeStatus = 'undoable' | 'back' | 'superseded' | 'changed' | 'offline' | 'unknown' | 'final';
 
@@ -73,6 +74,7 @@ export function changeErrorText(err: unknown): string {
     case 'pause_not_allowed':
     case 'remote_not_allowed':
     case 'authorization_denied': return 'Das dürfen nur Administratoren.';
+    case 'not_stored': return NOT_STORED_TEXT;
     case 'unsaved_changes': return 'Auf dem Router warten noch ungespeicherte Änderungen. Speichere oder verwirf sie zuerst dort.';
     case 'firewall_trial': return 'Gerade wird eine Änderung an der Firewall ausprobiert. Warte, bis sie fertig ist.';
     case 'port_taken': return 'Der Port ist inzwischen für etwas anderes vergeben. Es wurde nichts geändert.';

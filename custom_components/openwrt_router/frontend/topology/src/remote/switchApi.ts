@@ -5,6 +5,7 @@
  */
 
 import type { HassLike } from '../api';
+import { NOT_STORED_TEXT } from '../brand/plainError';
 
 /** `hours`: switch on now and let Home Assistant switch off again after that time (remote_timer.py). */
 export type SetSwitch = (entity: string, on: boolean, hours?: number) => Promise<void>;
@@ -27,6 +28,7 @@ const TEXT: Record<string, string> = {
   vpn_access_gone: 'Diesen Zugang gibt es auf dem Router nicht mehr.',
   vpn_access_same_address: 'Nicht eingeschaltet: Ein anderer Zugang, der gerade zugelassen ist, hat dieselbe Adresse und würde sie verlieren. Gib diesem auf dem Router eine eigene Adresse oder schalte zuerst den anderen aus.',
   repair_running: 'Auf dem Router läuft gerade eine Reparatur. Versuche es in ein paar Minuten noch einmal.',
+  not_stored: NOT_STORED_TEXT,
 };
 
 /** The reason Home Assistant names; '' when it names none. */

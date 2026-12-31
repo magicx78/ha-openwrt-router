@@ -39,6 +39,7 @@ from .release_check import (
     parse_devices,
     parse_index,
 )
+from .store_guard import async_save_quietly
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -214,7 +215,8 @@ class ReleaseMonitor:
         }
         if await self._async_check_devices(session, self._index):
             self._next_at = now + INTERVAL_S + random.uniform(0, _JITTER_S)
-        await self._store.async_save(self._dump())
+        # Not stored is no failed check: it must not ask openwrt.org earlier.
+        await async_save_quietly(self._store, self._dump(), "The OpenWrt release check")
 
     async def _async_check_devices(self, session: Any, index: ReleaseIndex) -> bool:
         """Load the device lists that are needed; False if one is missing.
