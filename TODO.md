@@ -289,6 +289,12 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 
 ## Machbar ohne echte Hardware
 
+- [ ] **Protokoll: drei kleine Grenzen aus der Qualitätsprüfung** ([docs/log.md](docs/log.md)). Aus dem Code gelesen, noch nicht
+  nachgestellt: (1) Geht die Einstellungsdatei des Protokolls verloren, entsteht ein neuer Schlüssel, und „Ein Gerät löschen“
+  findet ältere Einträge des Geräts nicht mehr; dann hilft nur „Alles löschen“. (2) Die Grenze von 10 000 Einträgen je Router
+  und Tag beginnt nach einem Neustart von Home Assistant neu. (3) Bricht Home Assistant genau zwischen dem Schreiben der
+  Einträge und dem Merken der Lesestelle ab, stehen die letzten Zeilen doppelt. Fertig, wenn jeder Fall einen Test hat und
+  entweder behoben oder in docs/log.md als Grenze genannt ist. (Protokoll)
 - [ ] **Gemeinsame Störung in „Einfach“ als eine Meldung.** Network Intelligence fasst Vorfälle mit gemeinsamer Ursache schon
   zusammen. „Einfach“ und die Dashboard-Karten nennen bei einem ausgefallenen Router oder Switch trotzdem jedes Problem
   einzeln. Fertig, wenn dort ein Satz mit der gemeinsamen Stelle steht und die einzelnen Meldungen darunter eingeklappt

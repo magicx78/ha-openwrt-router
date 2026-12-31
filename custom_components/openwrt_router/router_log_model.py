@@ -429,10 +429,21 @@ def _origin(out: dict[str, Any], src: Any, ctx: Context) -> str | None:
     if not isinstance(src, str) or not src:
         return None
     if is_foreign(src):
-        out["ip"] = src
+        out["ip"] = _without_device(src)
         return None
     out["from"] = "local"
     return ctx.mac_of_ip.get(src)
+
+
+def _without_device(address: str) -> str:
+    """An IPv6 address as its network: the other half names one device, and
+    that can be one of the own network (or hold its MAC address)."""
+    try:
+        if ipaddress.ip_address(address).version == 4:
+            return address
+        return str(ipaddress.ip_network(f"{address}/64", strict=False))
+    except ValueError:
+        return address
 
 
 def classify(entry: Any, ctx: Context) -> Line | str | None:

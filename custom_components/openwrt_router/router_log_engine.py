@@ -626,11 +626,13 @@ class RouterLog:
         return failed
 
     def _tidy(self, today: str, now: int) -> None:
-        try:
-            self.files.pack(today)
-            self.files.expire(now)
-        except OSError as err:
-            _LOGGER.warning("Router log not tidied (%s)", type(err).__name__)
+        # Each on its own: a day that cannot be packed (disk full) must not
+        # keep what is too old or too much.
+        for step in (partial(self.files.pack, today), partial(self.files.expire, now)):
+            try:
+                step()
+            except OSError as err:
+                _LOGGER.warning("Router log not tidied (%s)", type(err).__name__)
 
     def _trim_counts(self, now: int) -> None:
         oldest = day_of(now - COUNT_DAYS * DAY_MS)
@@ -771,6 +773,9 @@ class RouterLog:
                 keep = [r for r in router.unwritten if r.get("d") != device]
                 gone += len(router.unwritten) - len(keep)
                 router.unwritten = keep
+                # Lines received over the network are still text: one about
+                # this device must not become a row later. A gap is said then.
+                router.received.clear()
             return gone + await self.hass.async_add_executor_job(
                 self.files.forget_device, device
             )

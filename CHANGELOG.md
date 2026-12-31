@@ -4,6 +4,17 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Fixed
+
+- **Protokoll: keine Adresse eines eigenen Geräts mehr in der Datei** ([docs/log.md](docs/log.md)). Wies die Firewall ein Gerät
+  mit öffentlicher IPv6-Adresse ab oder meldete es sich damit falsch am Router an, stand die ganze Adresse im Protokoll, in ihr
+  kann die MAC-Adresse stecken. Jetzt bleibt von einer IPv6-Adresse nur das Netz. Bereits gespeicherte Zeilen ändern sich nicht,
+  „Alles löschen“ entfernt sie.
+- **Protokoll: „Ein Gerät löschen“ gilt auch für Zeilen, die gerade erst über UDP ankamen.** Bisher konnte aus einer solchen Zeile
+  nach dem Löschen noch ein Eintrag zu dem Gerät werden.
+- **Protokoll: Die Fristen und die 50 MB gelten auch bei voller Festplatte.** Ließ sich ein alter Tag nicht packen, wurde bisher
+  auch nichts Altes gelöscht. Eine nach einem Absturz halb geschriebene Datei wird jetzt mitgezählt und entfernt.
+
 ## [1.86.0] - 2026-12-31
 
 ### Added
