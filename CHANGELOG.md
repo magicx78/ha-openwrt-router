@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.86.0] - 2026-12-31
+
 ### Added
 
 - **Gemeinsames Protokoll** ([docs/log.md](docs/log.md)): eine Seite für Router-Meldungen, Änderungen, Internet-Ausfälle und
