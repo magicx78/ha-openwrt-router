@@ -47,14 +47,11 @@
   "mittel": "fair",
   "schwach": "weak",
   "Hauptrouter": "Main router",
-  "Der Hauptrouter antwortet nicht oder das Internet ist weg": "The main router is not answering or the internet is down",
   "Der Router ist stark ausgelastet": "The router is very busy",
   "Der Arbeitsspeicher ist fast voll": "The memory is almost full",
   "Das Internet antwortet nicht": "The internet is not answering",
   "Das Internet reagiert langsam": "The internet is responding slowly",
-  "Sehr viel Datenverkehr": "Very high traffic",
   "Der Router antwortet nicht": "The router is not answering",
-  "Sehr viele Geräte an diesem Router": "A lot of devices on this router",
   "Schwache Funkverbindung zum nächsten Router": "Weak radio link to the next router",
   "Router offline": null,
   "Der Router meldet eine Warnung": "The router reports a warning",
@@ -185,5 +182,9 @@
   "Das Netzwerk-Panel konnte nicht geladen werden. Bitte die Seite neu laden.": "The network panel could not be loaded. Please reload the page.",
   "„tab“: {0} gibt es nicht. Möglich: {1}": "“tab”: {0} does not exist. Possible: {1}",
   "VPN & DynDNS": "VPN & DynDNS",
-  "Wann diese Geräte zuletzt da waren, ist noch nicht bekannt. Ab jetzt merkt es sich die Integration.": "When these devices were last here is not known yet. From now on the integration remembers it."
+  "Wann diese Geräte zuletzt da waren, ist noch nicht bekannt. Ab jetzt merkt es sich die Integration.": "When these devices were last here is not known yet. From now on the integration remembers it.",
+  "Home Assistant erreicht den Hauptrouter gerade nicht": "Home Assistant cannot reach the main router right now",
+  "Der Anschluss des Hauptrouters ist fast voll ausgelastet": "The main router's connection is almost fully used",
+  "Viele Geräte an diesem Router": "Many devices on this router",
+  "Der Test ins Internet bekommt keine Antwort, Daten fließen aber": "The internet test gets no answer, but data is flowing"
 }

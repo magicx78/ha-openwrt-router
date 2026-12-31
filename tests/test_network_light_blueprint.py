@@ -20,8 +20,6 @@ SENSOR = "sensor.openwrt_network_light"
 LAMP = "light.flur"
 WARM = {"brightness": 200, "color_mode": "color_temp", "color_temp_kelvin": 2700}
 COLOUR = ["color_temp", "xy"]
-NO_NIGHT = {"night_start": "00:00:00", "night_end": "00:00:00"}
-NIGHT = {"night_start": "00:00:00", "night_end": "23:59:59"}
 GREEN, YELLOW, RED = [0, 255, 0], [255, 160, 0], [255, 0, 0]
 
 
@@ -72,11 +70,23 @@ class Lamp:
         self.set("on", color_mode="xy", **data)
 
 
+def _hours(night: bool) -> dict[str, str]:
+    """Night or no night at all, for as long as a test takes.
+
+    The blueprint tells the lamp again when the night starts or ends. With fixed
+    times such as 00:00:00 a test that runs at that very second sees one more call.
+    """
+    if night:
+        return {"night_start": tb._clock(-36000), "night_end": tb._clock(36000)}
+    far = tb._clock(43200)
+    return {"night_start": far, "night_end": far}
+
+
 @asynccontextmanager
 async def ampel(
-    tmp_path: Path, modes: list[str] = COLOUR, **inputs: Any
+    tmp_path: Path, modes: list[str] = COLOUR, *, night: bool = False, **inputs: Any
 ) -> AsyncIterator[tuple[HomeAssistant, Lamp]]:
-    values = {**NO_NIGHT, "lamp": LAMP, **inputs}
+    values = {**_hours(night), "lamp": LAMP, **inputs}
     async with tb._run(tmp_path, NAME, **values) as (hass, _sent):
         assert await async_setup_component(hass, "homeassistant", {})
         assert await async_setup_component(hass, "scene", {})
@@ -189,7 +199,7 @@ async def test_without_colours(
 async def test_at_night(
     tmp_path: Path, mode: str, modes: list[str], expected: list[Any]
 ) -> None:
-    async with ampel(tmp_path, modes, night_mode=mode, **NIGHT) as (hass, lamp):
+    async with ampel(tmp_path, modes, night_mode=mode, night=True) as (hass, lamp):
         await show(hass, "green", "red")
         assert lamp.did == expected
 
@@ -254,7 +264,7 @@ async def test_started_by_hand(tmp_path: Path, modes: list[str]) -> None:
 
 @pytest.mark.parametrize(
     ("modes", "inputs", "colour"),
-    [(["onoff"], {}, "yellow"), (COLOUR, {"night_mode": "off", **NIGHT}, "red")],
+    [(["onoff"], {}, "yellow"), (COLOUR, {"night_mode": "off", "night": True}, "red")],
 )
 async def test_a_lamp_that_showed_nothing_is_left_alone(
     tmp_path: Path, modes: list[str], inputs: dict[str, Any], colour: str

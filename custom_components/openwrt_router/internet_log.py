@@ -155,6 +155,11 @@ class InternetLog:
         gateway.at = now
         return True
 
+    def gateway_silent(self, router: str, now: float) -> None:
+        """A main router the log forgot still does not answer."""
+        if router not in self.gateways:
+            self.gateways[router] = Gateway(at=now, ok=False, fails=1, fail_since=now)
+
     def forget_gateway(self, router: str) -> None:
         """Entry unloaded, or the router is no main router any more."""
         self.gateways.pop(router, None)

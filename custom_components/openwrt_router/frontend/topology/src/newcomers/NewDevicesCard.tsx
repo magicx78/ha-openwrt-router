@@ -10,7 +10,7 @@ import { GuestWifiCard } from '../simple/GuestWifiCard';
 import type { GuestApi } from '../simple/guestApi';
 import { LIMITS } from '../records/recordModel';
 import { errorCode, newErrorText, type DecideMore, type Decision, type NewApi, type NewDevice, type NewDevices, type NewSettings } from './newApi';
-import { decidedDevices, deviceName, newHead, openDevices, placeText, stateText, whenText, type NewFocus, type Step } from './newModel';
+import { blockLabel, decidedDevices, deviceName, newHead, openDevices, placeText, stateText, whenText, type NewFocus, type Step } from './newModel';
 
 const SIGN = { ok: '✓', warn: '!', bad: '✕', unknown: '?' } as const;
 
@@ -79,7 +79,7 @@ export function BlockStep({ d, busy, canBlock, askMine, decide, onCancel }: {
         </>
       ) : (
         <>
-          <p>Hier wird das Gerät als nicht erlaubt gemerkt, und du bekommst Bescheid, wenn es wiederkommt. Es bleibt aber verbunden.</p>
+          <p>Das Gerät wird nur als nicht erlaubt vermerkt, und du bekommst Bescheid, wenn es wiederkommt. Gesperrt wird nichts: Es bleibt verbunden und hat weiter Internet.</p>
           <p className="simple-note">Das Internet sperren geht hier noch nicht.</p>
         </>
       )}
@@ -96,7 +96,7 @@ export function BlockStep({ d, busy, canBlock, askMine, decide, onCancel }: {
       )}
       <div className="new-buttons">
         <button type="button" className="simple-link btn-danger" disabled={busy || (askMine && !sure)} onClick={() => decide(d.id, 'block', sure ? { not_mine: true } : {})}>
-          {canBlock ? 'Internet sperren' : 'Nicht erlauben'}
+          {canBlock ? 'Internet sperren' : 'Nur vermerken'}
         </button>
         <button type="button" className="simple-link" disabled={busy} onClick={onCancel}>Abbrechen</button>
       </div>
@@ -125,7 +125,7 @@ export function OpenRow({ d, data, busy, guest, step, askMine, onStep, decide }:
       {d.like_blocked && <div className="new-hint new-hint--warn">Es heißt wie ein Gerät, das du nicht erlaubt hast.</div>}
       {step === null && d.guess && (
         <>
-          <div className="new-hint">Das ist wahrscheinlich „{d.guess}“. Viele Handys wechseln ab und zu ihre Adresse. Deshalb kam keine Nachricht.</div>
+          <div className="new-hint">Der Name passt zu „{d.guess}“. Das ist eine Vermutung: Viele Handys wechseln ab und zu ihre Adresse, ein fremdes Gerät kann aber denselben Namen tragen. Deshalb kam keine Nachricht.</div>
           <div className="new-buttons">
             <button type="button" className="simple-link btn-go" disabled={busy} onClick={() => decide(d.id, 'allow', { same: true })}>Ja, das ist es</button>
           </div>
@@ -135,7 +135,7 @@ export function OpenRow({ d, data, busy, guest, step, askMine, onStep, decide }:
         <div className="new-buttons">
           <button type="button" className={!d.guess ? 'simple-link btn-go' : 'simple-link'} disabled={busy} onClick={() => onStep('allow')}>{d.guess ? 'Anderes Gerät, erlauben' : 'Erlauben'}</button>
           {d.link !== 'cable' && <button type="button" className="simple-link" disabled={busy} onClick={() => onStep('guest')}>Gäste-WLAN</button>}
-          {!d.own && <button type="button" className="simple-link" disabled={busy} onClick={() => onStep('block')}>{data.can_block ? 'Sperren' : 'Nicht erlauben'}</button>}
+          {!d.own && <button type="button" className="simple-link" disabled={busy} onClick={() => onStep('block')}>{blockLabel(data.can_block)}</button>}
         </div>
       )}
       {step === 'allow' && <AllowStep d={d} busy={busy} decide={decide} onCancel={cancel} />}
@@ -258,7 +258,7 @@ export function NewDevicesCard({ api, guest, refreshKey, focus = null, initial =
           </div>
         </div>
       )}
-      {!data.enabled && <div className="simple-note">Meldet sich ein unbekanntes Gerät in deinem Netz, fragt dich dein Handy: Erlauben, Gäste-WLAN oder {data.can_block ? 'Sperren' : 'Nicht erlauben'}? Ab Werk ist das aus.</div>}
+      {!data.enabled && <div className="simple-note">Meldet sich ein unbekanntes Gerät in deinem Netz, fragt dich dein Handy: Erlauben, Gäste-WLAN oder {blockLabel(data.can_block)}? Ab Werk ist das aus.</div>}
       {gone && <div className="simple-note" role="status">Das Gerät aus der Nachricht steht nicht mehr in der Liste.</div>}
       {error && <div className="guest-error" role="alert">{error}</div>}
       {note && <div className="simple-note" role="status">{note}</div>}

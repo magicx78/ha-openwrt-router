@@ -60,20 +60,30 @@ export function newHead(data: NewDevices): { tone: Tone; title: string; sub: str
   }
   if (!data.enabled) return null;
   if (open.length > 0) {
-    return { tone: 'ok', title: 'Kein fremdes Gerät', sub: 'Unten steht ein bekanntes Gerät, das wahrscheinlich nur seine Adresse gewechselt hat.' };
+    // A guess by the name: the same name is no proof that it is the same device.
+    return {
+      tone: 'unknown',
+      title: open.length === 1 ? 'Möglicherweise ein bekanntes Gerät: bitte prüfen' : `${open.length} Geräte sind möglicherweise bekannt: bitte prüfen`,
+      sub: 'Der Name passt zu einem bekannten Gerät. Das ist eine Vermutung, kein Beweis.',
+    };
   }
   return { tone: 'ok', title: 'Kein unbekanntes Gerät', sub: 'Kommt ein neues dazu, wirst du gefragt.' };
 }
+
+/** The refusing answer: without the Internet pause it only takes a note. */
+export const blockLabel = (canBlock: boolean): string => (canBlock ? 'Sperren' : 'Nur vermerken');
 
 /** What was decided, and what is true about it right now. */
 export function stateText(d: NewDevice): string {
   switch (d.state) {
     case 'allowed': return 'Erlaubt';
-    case 'guest': return d.here ? 'Soll ins Gäste-WLAN, ist aber noch im Heimnetz' : 'Soll ins Gäste-WLAN, im Heimnetz gerade nicht zu sehen';
+    // Showing the QR code moves no device: only what the routers see is said.
+    case 'guest': return d.here ? 'Soll ins Gäste-WLAN, ist aber noch im Heimnetz' : 'Soll ins Gäste-WLAN. Im Heimnetz gerade nicht zu sehen, der Wechsel ist nicht geprüft';
     case 'blocked':
-      if (d.internet_off === true) return d.here ? 'Gesperrt: kein Internet, im Heimnetz noch zu sehen' : 'Gesperrt: kein Internet';
-      if (d.internet_off === null) return 'Gesperrt, der Router hat es aber noch nicht bestätigt';
-      return d.here ? 'Nicht erlaubt, aber noch im Heimnetz' : 'Nicht erlaubt, gerade nicht zu sehen';
+      // "Gesperrt" only with the router's word; the pause cuts the Internet, not the home network.
+      if (d.internet_off === true) return d.here ? 'Internet gesperrt, vom Router bestätigt. Im Heimnetz ist es weiter erreichbar' : 'Internet gesperrt, vom Router bestätigt';
+      if (d.internet_off === null) return 'Sperre angefordert, Bestätigung des Routers fehlt';
+      return d.here ? 'Nur vermerkt, nicht gesperrt: noch im Heimnetz' : 'Nur vermerkt, nicht gesperrt: gerade nicht zu sehen';
     default: return 'Noch nicht entschieden';
   }
 }

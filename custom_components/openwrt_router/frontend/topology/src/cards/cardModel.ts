@@ -155,7 +155,7 @@ export function routerRows(data: TopologyData, entryIds: ReadonlySet<string> | n
   ]);
   const base = (r: Gateway | AccessPoint): RouterRow => ({
     id: r.id, entryId: r.entryId, name: r.name, model: r.model, ip: r.ip, main: false, status: r.status,
-    devices: data.clients.filter(c => c.apId === r.id).length,
+    devices: data.clients.filter(c => c.apId === r.id && !c.stale).length,
     uptime: r.uptime ?? '', firmware: r.firmwareVersion, cpu: r.cpuLoad, ram: r.memUsage,
     cpuHistory: (r.cpuHistoryBackend ?? []).map(p => p.cpu), ports: ports(r.portStats),
   });
@@ -386,14 +386,14 @@ export interface ProblemRow { id: string; level: 'warn' | 'bad'; name: string; t
 
 /** Everyday words for the panel's rule texts; the original stays for experts. */
 function plainProblem(id: string, message: string): string {
-  if (id === 'gw-wan-offline') return 'Der Hauptrouter antwortet nicht oder das Internet ist weg';
+  if (id === 'gw-wan-offline') return 'Home Assistant erreicht den Hauptrouter gerade nicht';
   if (id === 'gw-cpu-high') return 'Der Router ist stark ausgelastet';
   if (id === 'gw-ram-high') return 'Der Arbeitsspeicher ist fast voll';
   if (id === 'gw-ping-null') return 'Das Internet antwortet nicht';
   if (id === 'gw-ping-high') return 'Das Internet reagiert langsam';
-  if (id === 'gw-wan-traffic-high') return 'Sehr viel Datenverkehr';
+  if (id === 'gw-wan-traffic-high') return 'Der Anschluss des Hauptrouters ist fast voll ausgelastet';
   if (id.startsWith('ap-offline-')) return 'Der Router antwortet nicht';
-  if (id.startsWith('ap-overloaded-')) return 'Sehr viele Geräte an diesem Router';
+  if (id.startsWith('ap-overloaded-')) return 'Viele Geräte an diesem Router';
   if (id.startsWith('ap-backhaul-poor-')) return 'Schwache Funkverbindung zum nächsten Router';
   return message;
 }
@@ -403,7 +403,8 @@ export function problemRows(data: TopologyData): ProblemRow[] {
   const p = collectProblems(data);
   const rules = [...p.critical, ...p.warning].map((a): ProblemRow => ({
     id: a.id, level: a.severity === 'critical' ? 'bad' : 'warn', name: a.nodeName,
-    text: plainProblem(a.id, a.message), expert: a.message, nodeId: a.nodeId,
+    text: a.variant === 'traffic' ? 'Der Test ins Internet bekommt keine Antwort, Daten fließen aber' : plainProblem(a.id, a.message),
+    expert: a.message, nodeId: a.nodeId,
   }));
   const state = (n: { id: string; name: string; status: NodeStatus }, text: string, expert: string): ProblemRow => ({
     id: `status-${n.id}`, level: n.status === 'offline' ? 'bad' : 'warn', name: n.name, text, expert, nodeId: n.id,

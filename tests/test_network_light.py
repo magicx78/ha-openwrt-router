@@ -350,6 +350,25 @@ async def test_sensor_shows_restores_and_writes_only_changes(
     assert sensor.async_write_ha_state.call_count == calls
 
 
+def test_sensor_ends_a_trouble_where_the_internet_cannot_be_tested(home: Home) -> None:
+    sensor = le.NetworkLightSensor(le._Light())
+    sensor.hass = home.hass
+
+    def minutes(count: int) -> None:
+        for _ in range(count):
+            home.now += 60
+            home.log.gateway_ok("e1", home.now, wan_up=True)
+            home.log.sample(home.now, False, 100)
+            sensor._look()
+
+    home.outages = {"e2": SimpleNamespace(error_type="timeout")}
+    minutes(4)
+    assert sensor.native_value == YELLOW
+    home.outages = {}
+    minutes(2)
+    assert sensor.native_value is None
+
+
 def test_another_router_takes_the_sensor_over() -> None:
     hass = MagicMock()
     hass.data = {}

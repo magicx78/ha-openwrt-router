@@ -28,6 +28,7 @@ Es gilt der erste passende Fall.
 
 | Fall | Bedingung |
 |---|---|
+| Ein Router installiert ein Update (`update_running`) | ein Router, der nicht antwortet, schreibt gerade seine Firmware: warten, Strom dran lassen |
 | Kein Router antwortet (`all_routers_down`) | mehrere Router, keiner antwortet |
 | Der Hauptrouter antwortet nicht (`main_down`) | Hauptrouter ist bekannt und antwortet nicht |
 | Keine Verbindung zum Anbieter (`line_down`) | der Hauptrouter meldet „getrennt“ |

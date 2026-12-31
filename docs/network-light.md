@@ -48,13 +48,13 @@ und Symbol sagen auch ohne Farbe, was los ist, zum Beispiel „Rot: kein Interne
 ## Wann welche Farbe
 
 Es gilt der erste passende Fall. Alles stammt aus dem, was die Integration ohnehin abfragt; es gibt keinen
-zusätzlichen Router-Aufruf.
+zusätzlichen Router-Aufruf. Was welche Messung behaupten darf, steht in [status-claims.md](status-claims.md).
 
 | Grund (`reason`) | Farbe | Bedingung |
 |---|---|---|
 | `line_down` | rot | Hauptrouter meldet „getrennt“, und das Internet antwortet nicht |
 | `no_answer` | rot | Hauptrouter ist verbunden, das Internet antwortet nicht |
-| `main_down`, `all_routers_down` | rot | Hauptrouter oder kein Router antwortet, und das Internet antwortet nicht |
+| `main_down`, `all_routers_down` | rot | Hauptrouter oder kein Router antwortet, und das Internet antwortet nicht. Antwortet der Hauptrouter nicht, prüft Home Assistant das Internet selbst; läuft es, ist das `router_down` (gelb) |
 | `main_restart` | gelb | Hauptrouter hat gerade neu gestartet |
 | `router_down` | gelb | Ein Router antwortet nicht (nach drei Versuchen), das Internet läuft |
 | `wifi_off` | gelb | Alle WLANs sind aus, obwohl vorher eines an war; nicht während der [WLAN-Nachtruhe](wifi-night-rest.md) |

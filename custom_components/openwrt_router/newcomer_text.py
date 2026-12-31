@@ -109,7 +109,8 @@ def device_message(
         if can_block:
             block = "Sperren" if german else "Block"
         else:
-            block = "Nicht erlauben" if german else "Refuse"
+            # without the internet pause nothing is blocked: say so on the button
+            block = "Nur vermerken" if german else "Note only"
         actions.append(
             {
                 "action": "URI",

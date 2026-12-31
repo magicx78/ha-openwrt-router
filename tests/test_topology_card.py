@@ -72,6 +72,8 @@ BUNDLE_VERSIONS = {
     "e66fd542cf68b4814747db773e3b494a368443ff45f1bca92e60ecf7e4c2d1b9": "20261230-cards-limit-1",
     # tab "Protokoll" in the choice of views
     "d50b934a327140a309c2c7e7079a57800204d1fb71701642a507fdaaf12632f1": "20261230-cards-log-1",
+    # status messages say only what is measured (docs/status-claims.md)
+    "78d7f020aa3fd19f689b0bafab5aba05d4973008d1c1d7c7c1cd6748969b0400": "20261230-cards-status-4",
 }
 
 

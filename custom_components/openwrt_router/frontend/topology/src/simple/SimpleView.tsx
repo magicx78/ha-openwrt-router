@@ -13,7 +13,7 @@ import {
   IconAlerts, IconClients, IconGlobe, IconGuest, IconIoT, IconLaptop, IconOther, IconRouter, IconSearch, IconSmartphone, IconAP,
 } from '../components/Icons';
 import {
-  CONNECTION_LABEL, connectionOf, findDevices, headline, internetInfo, plainProblems, receptionOf, routerList, todoLine, wifiInfo,
+  CONNECTION_LABEL, PRESENCE_LABEL, connectionOf, devicesLabel, findDevices, headline, internetInfo, plainProblems, receptionOf, routerList, todoLine, wifiInfo,
   type PlainProblem, type Tone,
 } from './simpleModel';
 import { KnownDevices } from '../records/KnownDevices';
@@ -194,7 +194,7 @@ function DeviceRow({ client, routerName }: { client: Client; routerName: string 
   const [open, setOpen] = useState(false);
   const facts: Array<[string, string]> = [
     ...recordFacts(client.record),
-    ['Verbunden mit', routerName],
+    [client.stale ? 'Zuletzt verbunden mit' : 'Verbunden mit', routerName],
     ['Verbindung', CONNECTION_LABEL[connectionOf(client)]],
     ...(reception ? [['Empfang', reception] as [string, string]] : []),
     ['Hersteller', manufacturerText(client)],
@@ -210,7 +210,7 @@ function DeviceRow({ client, routerName }: { client: Client; routerName: string 
             <span className="simple-device__name">{client.name}</span>
             <span className="simple-device__sub">
               {CONNECTION_LABEL[connectionOf(client)]} · {routerName}
-              {client.stale && ' · alter Stand'}
+              {client.stale && ` · ${PRESENCE_LABEL.lastSeen}`}
             </span>
           </span>
           {reception && <span className={`simple-reception simple-reception--${reception}`}>Empfang {reception}</span>}
@@ -306,7 +306,7 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
             title="Router"
             value={routers.length === 0 ? '—' : `${running} von ${routers.length} laufen`}
           />
-          <Tile icon={<IconClients size={22} />} tone={data.noRouters ? 'unknown' : 'ok'} title="Geräte" value={`${data.clients.length} verbunden`} />
+          <Tile icon={<IconClients size={22} />} tone={data.noRouters ? 'unknown' : 'ok'} title="Geräte" value={devicesLabel(data)} />
           <Tile
             icon={<IconAlerts size={22} />}
             tone={problems.criticalCount > 0 ? 'bad' : problems.total > 0 ? 'warn' : 'ok'}
