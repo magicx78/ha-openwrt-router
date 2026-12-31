@@ -70,6 +70,7 @@ from functools import partial
 from typing import Any
 
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 
 from .const import (
     DATA_TRAFFIC_ANALYTICS,
@@ -754,8 +755,14 @@ class TrafficEngine:
             raise TrafficSettingsError("disabled")
         new = merge_settings(self.settings, update)
         async with self._lock:
+            old = self.settings
             self.settings = new
-            await self._async_save()
+            try:
+                await self._async_save()
+            except (HomeAssistantError, OSError):
+                # Not on disk: the settings before still count.
+                self.settings = self.store.settings = old
+                raise
         self._refresh_caps()
         self._signal()
         return settings_from_store(self.settings)

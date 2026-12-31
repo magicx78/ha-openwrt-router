@@ -42,6 +42,10 @@ Alles über SSH mit denselben Zugangsdaten; ohne SSH geht es nicht. Die Rechte-D
 Der Tunnel startet dabei nicht neu, wer verbunden ist, bleibt verbunden. Liegen fremde, nicht gespeicherte
 Netzwerk-Änderungen auf dem Router, bricht Home Assistant ab. Die Adresse ist die erste freie im Netz des Tunnels.
 
+Den Eintrag in der eigenen Liste speichert Home Assistant, bevor der Router das Gerät bekommt. Meldet Home Assistant dabei
+einen Schreibfehler (Speicher voll, ab 2027.1), wird nichts angelegt, und das Panel sagt, dass es gerade nicht speichern
+kann. Ein Schreibfehler nach dem Entfernen ändert die Meldung nicht: Das Gerät ist vom Router weg.
+
 **Rückweg:** „Entfernen“ im Panel, oder in LuCI unter „Netzwerk“ → „Schnittstellen“ → Tunnel → „Peers“.
 
 ## Grenzen

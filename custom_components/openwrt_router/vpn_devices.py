@@ -45,6 +45,7 @@ from .remote_shell import (
     RC_NOT_THERE,
     RC_UNSAVED_CHANGES,
 )
+from .store_guard import NotStoredError, async_save_or_later, async_save_surely
 from .topology_panel import KEY_HASS, _IntelView
 from .vpn_status import async_forget_vpn_status
 
@@ -75,6 +76,7 @@ _ERRORS: Final = {
     "unsaved_changes": 409,
     "repair_running": 409,
     "not_confirmed": 502,
+    "not_stored": 507,
 }
 
 
@@ -228,12 +230,21 @@ class DeviceList:
                 self._items = raw if isinstance(raw, dict) else {}
         return self._items.setdefault(entry_id, {})
 
-    async def async_save(self) -> None:
-        """Write now; routers that are gone are left out."""
+    async def async_save(self, *, before_change: bool = False) -> None:
+        """Write now; routers that are gone are left out.
+
+        ``before_change``: the router is not touched yet and the entry is the
+        way to take the device off again, so a disk that refuses raises
+        NotStoredError. Otherwise the router's answer stays the answer and
+        the write is tried again later.
+        """
         known = {e.entry_id for e in self.hass.config_entries.async_entries(DOMAIN)}
-        await self._store.async_save(
-            {k: v for k, v in (self._items or {}).items() if v and k in known}
-        )
+        data = {k: v for k, v in (self._items or {}).items() if v and k in known}
+        what = "The list of VPN devices"
+        if before_change:
+            await async_save_surely(self._store, data, what)
+        else:
+            await async_save_or_later(self._store, data, what)
 
 
 def device_list(hass: HomeAssistant) -> DeviceList:
@@ -343,7 +354,11 @@ async def async_add_device(
                 "tunnel": tunnel,
                 "created": round(time.time()),
             }
-            await devices.async_save()
+            try:
+                await devices.async_save(before_change=True)
+            except NotStoredError:
+                del items[section]
+                raise
             rc = await api.async_add_tunnel_peer(tunnel, section, public, address, name)
             if rc != 0:
                 del items[section]
@@ -468,6 +483,8 @@ class _DevicesView(_IntelView):
             )
         except VpnDeviceError as err:
             return self._refused(err.code)
+        except NotStoredError:
+            return self._refused("not_stored")
         except HomeAssistantError:
             return self._refused("repair_running")
         except Exception as err:  # noqa: BLE001 - the type only, no router text

@@ -1127,6 +1127,9 @@
     "port_forward_gone": {
       "message": "This port forward is no longer on the router as it was. Reload the integration to see the current ones."
     },
+    "not_stored": {
+      "message": "Home Assistant cannot save right now, perhaps the storage is full. Nothing was changed on the router."
+    },
     "no_time_limit": {
       "message": "{entity_id} cannot be switched on for a limited time. That works for WireGuard and port forwards only."
     },

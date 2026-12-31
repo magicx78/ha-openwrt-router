@@ -188,6 +188,7 @@ from .net_rules import (
     wifi_context,
     wifi_log_meta,
 )
+from .store_guard import async_save_quietly
 from .topology_ports import collect_own_macs
 
 _LOGGER = logging.getLogger(__name__)
@@ -726,7 +727,10 @@ class NetIntelligence:
 
     async def async_flush(self) -> None:
         """Write the store now (replaces a pending delayed write)."""
-        await self._store.async_save(self._data_to_save())
+        # At the end of a module nobody can act on a refused write.
+        await async_save_quietly(
+            self._store, self._data_to_save(), "Network intelligence"
+        )
 
     # -- ingest -------------------------------------------------------------------
 

@@ -83,6 +83,7 @@ from .rf_aggregate import (
     series_for_window,
 )
 from .rf_identity import RadioRef, require_radio_id, require_router_id
+from .store_guard import async_save_quietly
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -556,7 +557,7 @@ class RfStore:
     async def async_flush(self) -> None:
         """Write now (last unload); the payload is built in the executor."""
         payload = await self.hass.async_add_executor_job(self._data_to_save)
-        await self._store.async_save(payload)
+        await async_save_quietly(self._store, payload, "Wi-Fi measurements")
 
     # -- record ------------------------------------------------------------------
 

@@ -4,6 +4,25 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.86.2] - 2026-12-31
+
+### Fixed
+
+- **Portfreigaben, VPN-Geräte und „für eine Zeit öffnen“: Bei voller Platte stimmt die Meldung** (Home Assistant ab 2027.1,
+  [docs/port-openings.md](docs/port-openings.md), [docs/vpn-devices.md](docs/vpn-devices.md),
+  [docs/remote-access.md](docs/remote-access.md)). Konnte Home Assistant nach einer Änderung nicht speichern, meldete das
+  Panel „Auf dem Router läuft gerade etwas anderes“, obwohl der Router die Änderung schon hatte, zum Beispiel eine gelöschte
+  Portfreigabe oder ein entferntes VPN-Gerät. Auch ein Schalter meldete einen Fehler, obwohl er geschaltet hatte. Jetzt zählt
+  die Antwort des Routers, und Home Assistant schreibt eine Minute später noch einmal. Lässt sich dagegen schon vor der
+  Änderung nicht speichern, was für den Rückweg nötig ist (das Ende der Zeit, die Kopie einer gelöschten Freigabe, der Eintrag
+  eines neuen VPN-Geräts), wird der Router gar nicht angefasst, und das Panel sagt: „Home Assistant kann gerade nicht
+  speichern, vielleicht ist der Speicher voll. Am Router wurde nichts geändert.“
+- **Eine volle Platte stört auch die übrigen Speicher nicht mehr** (Home Assistant ab 2027.1). Beim Entladen und Entfernen
+  eines Routers gibt es dafür nur noch eine Warnung im Protokoll von Home Assistant. Ein Gerätename oder eine Einstellung der
+  Internet-Nutzung, die nicht gespeichert werden konnte, gilt danach auch nicht mehr bis zum Neustart. Die tägliche Frage
+  nach neuen OpenWrt-Versionen wird wegen eines Schreibfehlers nicht schon nach sechs Stunden wiederholt. Kann das Protokoll
+  seinen Stand nicht speichern, zeigt es seinen bekannten Hinweis „Schreiben fehlgeschlagen“; Gelöschtes bleibt gelöscht.
+
 ## [1.86.1] - 2026-12-31
 
 ### Fixed

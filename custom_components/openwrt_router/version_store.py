@@ -133,6 +133,7 @@ from .core_models import (
     validate_locator,
 )
 from .issues import async_clear_issue, async_raise_issue
+from .store_guard import async_save_quietly
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -825,7 +826,7 @@ class VersionStore:
         """Write the index now (also with nothing pending)."""
         if not self.loaded:
             return
-        await self._catalog.async_save(self._data())
+        await async_save_quietly(self._catalog, self._data(), "The backup index")
 
     @callback
     def close(self) -> None:

@@ -27,6 +27,7 @@ from homeassistant.util.dt import get_default_time_zone
 from .api import async_help_internet
 from .const import CONF_HOST, DOMAIN
 from .internet_log import InternetLog
+from .store_guard import async_save_quietly
 from .topology_mesh import (
     _EVIDENCE_NONE,
     _EVIDENCE_STRONG,
@@ -116,7 +117,7 @@ class InternetLogEngine:
         if self._unsub_stop is not None:
             self._unsub_stop()
             self._unsub_stop = None
-        await self._store.async_save(self.log.dump())
+        await async_save_quietly(self._store, self.log.dump(), "The internet log")
 
     def report(self, since: float, until: float) -> dict[str, Any]:
         """Outages between two moments, see :meth:`InternetLog.report`."""

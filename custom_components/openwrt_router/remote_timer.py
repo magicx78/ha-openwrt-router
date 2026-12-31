@@ -28,6 +28,7 @@ from homeassistant.helpers.service import async_register_platform_entity_service
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
+from .store_guard import NotStoredError, async_save_or_later, async_save_surely
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -78,13 +79,11 @@ class RemoteTimers:
                     self._names[uid] = str(item.get("name"))
             self._loaded = True
 
-    async def _save(self) -> None:
-        await self._store.async_save(
-            {
-                uid: {"until": until, "name": self._names.get(uid, "")}
-                for uid, until in self._until.items()
-            }
-        )
+    def _stored(self) -> dict[str, dict[str, Any]]:
+        return {
+            uid: {"until": until, "name": self._names.get(uid, "")}
+            for uid, until in self._until.items()
+        }
 
     def until(self, uid: str) -> float | None:
         """When a switch closes; None: no end."""
@@ -108,11 +107,23 @@ class RemoteTimers:
         self._stop(uid)
 
     async def async_set_end(self, uid: str, seconds: float) -> None:
-        """Set the end, stored before this returns."""
+        """Set the end, stored before this returns.
+
+        NotStoredError: the disk refused it; the end before still counts and
+        the caller must not open anything.
+        """
         await self._load()
+        before = self._until.get(uid)
         self._until[uid] = time.time() + seconds
+        try:
+            await async_save_surely(self._store, self._stored(), "The end of a time")
+        except NotStoredError:
+            if before is None:
+                del self._until[uid]
+            else:
+                self._until[uid] = before
+            raise
         self._fails.pop(uid, None)
-        await self._save()
         self._plan(uid)
 
     async def async_drop_end(self, uid: str) -> None:
@@ -122,7 +133,9 @@ class RemoteTimers:
         self._fails.pop(uid, None)
         ir.async_delete_issue(self.hass, DOMAIN, hint_id(uid))
         if self._until.pop(uid, None) is not None:
-            await self._save()
+            # Whatever was switched is switched: a disk that refuses must not
+            # make an error of it. An end left on disk would only close again.
+            await async_save_or_later(self._store, self._stored(), "The end of a time")
 
     async def async_give_up(self, prefix: str, keep: Container[str] = ()) -> None:
         """Switches that are gone for good cannot close: say so, once."""

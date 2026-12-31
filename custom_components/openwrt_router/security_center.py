@@ -201,6 +201,7 @@ from .security_syslog import (
 )
 from .security_trust import Indicator, NoticeKind, TrustBook, TrustNotice, TrustState
 from .security_zones import ZoneBook
+from .store_guard import async_save_quietly
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -1389,7 +1390,10 @@ class SecurityCenter:
 
     async def async_flush(self) -> None:
         """Write the store now."""
-        await self._store.async_save(self._data_to_save())
+        # At the end of a module nobody can act on a refused write.
+        await async_save_quietly(
+            self._store, self._data_to_save(), "The Security Center"
+        )
 
     @callback
     def _data_to_save(self) -> dict[str, Any]:
@@ -3930,7 +3934,8 @@ class SecurityCenter:
             return
         try:
             await records.async_update(mac, {"name": name})
-        except ValueError as err:
+        except (ValueError, HomeAssistantError, OSError) as err:
+            # also a disk that refuses: the name here is kept all the same
             _LOGGER.debug("Name not kept in the record: %s", type(err).__name__)
 
     def _device_view(

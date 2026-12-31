@@ -10,6 +10,9 @@
  * falls back to plainErrorText. Rules: docs/panel-look.md, "Fehlertexte".
  */
 
+/** A record had to be on disk before a change on the router and was refused (code `not_stored`). */
+export const NOT_STORED_TEXT = 'Home Assistant kann gerade nicht speichern, vielleicht ist der Speicher voll. Am Router wurde nichts geändert.';
+
 export type ErrorKind = 'session' | 'rights' | 'gone' | 'starting' | 'input' | 'busy' | 'slow' | 'offline' | 'failed';
 
 export interface PlainError {

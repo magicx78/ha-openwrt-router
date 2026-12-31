@@ -1127,6 +1127,9 @@
     "port_forward_gone": {
       "message": "Diese Portfreigabe gibt es auf dem Router so nicht mehr. Lade die Integration neu, dann siehst du die aktuellen."
     },
+    "not_stored": {
+      "message": "Home Assistant kann gerade nicht speichern, vielleicht ist der Speicher voll. Am Router wurde nichts geändert."
+    },
     "no_time_limit": {
       "message": "{entity_id} lässt sich nicht für eine begrenzte Zeit einschalten. Das geht nur bei WireGuard und Portfreigaben."
     },

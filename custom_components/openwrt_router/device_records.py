@@ -20,6 +20,7 @@ from dataclasses import dataclass, replace
 from typing import Any, Final
 
 from homeassistant.core import HomeAssistant, callback
+from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.storage import Store
 
 from .const import DATA_DEVICE_RECORDS, DEVICE_RECORDS_STORE_KEY, DOMAIN
@@ -215,9 +216,17 @@ class DeviceRecords:
             self._records.pop(key, None)
         else:
             self._records[key] = replace(new, updated=round(self._now()))
-        await self._store.async_save(
-            {"records": {m: r.to_dict() for m, r in self._records.items()}}
-        )
+        try:
+            await self._store.async_save(
+                {"records": {m: r.to_dict() for m, r in self._records.items()}}
+            )
+        except (HomeAssistantError, OSError):
+            # Not on disk: then it does not count here either (HA 2027.1 tells).
+            if old is None:
+                self._records.pop(key, None)
+            else:
+                self._records[key] = old
+            raise
 
 
 def public(record: DeviceRecord, *, admin: bool) -> dict[str, Any]:

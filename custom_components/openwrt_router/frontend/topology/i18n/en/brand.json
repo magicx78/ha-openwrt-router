@@ -13,5 +13,6 @@
   "Läuft …": "Running …",
   "Das ist gerade nicht verfügbar.": "This is not available right now.",
   "Das dauert länger als sonst. Es läuft noch, bitte warte.": "This takes longer than usual. It is still running, please wait.",
-  "Home Assistant braucht zu lange für die Antwort. Versuche es in einer Minute noch einmal.": "Home Assistant takes too long to answer. Try again in a minute."
+  "Home Assistant braucht zu lange für die Antwort. Versuche es in einer Minute noch einmal.": "Home Assistant takes too long to answer. Try again in a minute.",
+  "Home Assistant kann gerade nicht speichern, vielleicht ist der Speicher voll. Am Router wurde nichts geändert.": "Home Assistant cannot save right now, perhaps the storage is full. Nothing was changed on the router."
 }

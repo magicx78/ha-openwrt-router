@@ -5,6 +5,7 @@
  */
 
 import { panelRequest, TopologyFetchError, type HassLike } from '../api';
+import { NOT_STORED_TEXT } from '../brand/plainError';
 
 export type Protocol = 'tcp' | 'udp';
 
@@ -111,6 +112,7 @@ const TEXT: Record<string, string> = {
   no_internet_zone: 'In der Firewall des Routers ist kein Bereich für das Internet zu finden.',
   unreachable: `Der Router antwortet gerade nicht. ${LOOK_AGAIN}`,
   not_confirmed: `Der Router hat die Änderung nicht bestätigt. ${LOOK_AGAIN}`,
+  not_stored: NOT_STORED_TEXT,
 };
 
 export function editErrorText(err: unknown): string {
