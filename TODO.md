@@ -11,7 +11,7 @@ abgehakte Punkte im [Archiv](docs/TODO-ARCHIV.md), Wünsche ohne Termin und beka
 | :--- | :--- |
 | [Braucht den Nutzer](#braucht-den-nutzer) | Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe braucht |
 | [Braucht die echte Anlage](#braucht-die-echte-anlage) | Ansehen und Messen an echten Routern oder über mehrere Tage |
-| [Machbar ohne echte Hardware](#machbar-ohne-echte-hardware) | Speichern ohne Fehlerbehandlung in den übrigen Modulen (vor der Freigabe für Home Assistant 2027.1), Reste aus der Qualitätsphase, Rest von Schritt 6 der Bedienung, Offenes zu den Zustandsmeldungen |
+| [Machbar ohne echte Hardware](#machbar-ohne-echte-hardware) | Reste aus der Qualitätsphase, Rest von Schritt 6 der Bedienung, Offenes zu den Zustandsmeldungen |
 | [In einem eigenen Thread oder Pull-Request](#in-einem-eigenen-thread-oder-pull-request) | Dort in Arbeit oder eingeplant |
 
 **Fertig gebaut, aber noch gesperrt.** Jeder Riegel öffnet erst nach einer Prüfung am echten Router und mit einem Ja des
@@ -301,15 +301,6 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 
 ## Machbar ohne echte Hardware
 
-- [ ] **Speichern ohne Fehlerbehandlung in den übrigen Modulen** (Qualitätsphase Q1 und Q3): Ab Home Assistant 2027.1 wirft
-  `Store.async_save` bei einem Schreibfehler, bis 2026.12 wurde nur geloggt. Die Abläufe mit eigenem Lauf sind umgestellt
-  (`store_guard.py`), die Selbstheilung prüft selbst. Offen sind `vpn_devices.py`, `port_edit.py` und `remote_timer.py`: Vor
-  dem Router-Aufruf bricht ein Schreibfehler dort sauber ab, danach meldet das Panel einen Fehler, obwohl der Router die
-  Änderung hat. Dazu 16 Module, die keinen Router ändern (`client_engine`, `core_audit`, `device_records`, `diag_store`,
-  `emergency_sheet`, `internet_log_engine`, `net_engine`, `panel_layout`, `placement`, `release_monitor`, `rf_store`,
-  `router_log_engine`, `router_registry`, `security_center`, `traffic_store`, `version_store`). Nur durchgesehen, nicht
-  nachgestellt. Fertig, wenn jeder Aufruf entweder still speichert oder der Fehler den Nutzer verständlich erreicht, mit
-  einem Test je Modul. **Vor einer Freigabe für Home Assistant 2027.1 erledigen.** (Qualitätsphase)
 - [ ] **WLAN-Passwort: Ein WLAN, das beim Vorbereiten gerade erst startet, wird danach nicht überwacht** (Qualitätsphase Q3).
   In der virtuellen Maschine blieb so ein WLAN neben einem Mesh nach dem Rückweg stumm, weil der Router nur die WLANs
   neu anstößt, die beim Vorbereiten gesendet haben. Fertig, wenn die Prüfung vor der Änderung wartet, bis jedes

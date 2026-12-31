@@ -17,6 +17,23 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
   vier Wochen, Abnahme der Selbstheilung.
 - [x] Eigene Seite für die WLAN-Funkanalyse: [docs/wifi-rf.md](wifi-rf.md).
 
+### Speichern bei voller Platte unter Home Assistant 2027.1 (2026-12-31)
+
+Geprüft mit nachgestellten Routern und einem Speicher, der wie Home Assistant 2027.1 einen Schreibfehler meldet, je unter
+Home Assistant 2026.12.4 und 2027.1.0b0 (`tests/test_store_disk_full_router_edits.py`,
+`tests/test_store_disk_full_housekeeping.py`). Nicht an der echten Anlage.
+
+- [x] **Speichern ohne Fehlerbehandlung in den übrigen Modulen.** Vorher nachgestellt: Nach dem Löschen einer Portfreigabe,
+  dem Zurückholen und dem Entfernen eines VPN-Geräts meldete das Panel „repair_running“, obwohl der Router die Änderung
+  hatte; Schalten von Hand und das Ende einer Zeit warfen einen Fehler. Jetzt gilt in `port_edit`, `vpn_devices` und
+  `remote_timer`: Was der Rückweg ist, wird vor dem Router-Aufruf gespeichert, sonst wird nichts geändert (`not_stored`,
+  `store_guard.async_save_surely`). Nach dem Router-Aufruf zählt dessen Antwort, geschrieben wird eine Minute später noch
+  einmal (`async_save_or_later`). Die Module ohne Router-Zugriff: letzter Schreibvorgang still (`client_engine`,
+  `core_audit`, `diag_store`, `internet_log_engine`, `net_engine`, `rf_store`, `router_registry`, `security_center`,
+  `version_store`, `release_monitor`), Eingabe gilt nur gespeichert (`device_records`, `traffic_engine`),
+  `router_log_engine` zeigt „write_failed“. `emergency_sheet`, `panel_layout` und `placement` waren schon richtig (erst
+  schreiben, dann übernehmen) und haben jetzt einen Test.
+
 ### Code-Audit (2026-12-30)
 
 Geprüft mit nachgestellten Routern, nicht an der echten Anlage.

@@ -80,6 +80,10 @@ brauchen mehr. Die Menüpunkte der FRITZ!Box stammen aus Anleitungen von 2022 bi
 - **Zurückholen:** Die letzten zehn gelöschten Zugänge je Router stehen unter „Gelöschte Zugänge“, mit allen Einstellungen
   (gespeichert in Home Assistant, `.storage/openwrt_router.removed_ports`). War der Zugang auf Zeit offen, gilt dasselbe Ende
   weiter. Ist es schon vorbei, kommt der Zugang ausgeschaltet zurück.
+- **Speicher voll:** Die Kopie wird gespeichert, bevor der Router etwas löscht. Meldet Home Assistant dabei einen Schreibfehler
+  (ab 2027.1), bleibt der Router unverändert, und das Panel sagt, dass es gerade nicht speichern kann. Dasselbe gilt für das
+  Ende einer Zeit. Ein Schreibfehler nach der Änderung ändert nichts mehr an der Meldung: Es zählt, was der Router geantwortet
+  hat, und Home Assistant schreibt eine Minute später noch einmal.
 - **Rückgängig:** Anlegen, Ändern und Löschen stehen in der Liste [„Änderungen“](changes.md), mit einem Knopf „Rückgängig“ in
   der Zeile. Beide Wege benutzen denselben Speicher: Was in dem einen zurückgeholt ist, ist es auch im anderen. Es gelten
   dieselben Prüfungen wie sonst; ist der Port inzwischen vergeben, passiert nichts.

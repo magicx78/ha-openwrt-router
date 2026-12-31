@@ -110,6 +110,11 @@ actions:
 
 - Der Schalter zeigt das Ende im Attribut `open_until`, das Panel in Worten.
 - Das Ende übersteht einen Neustart von Home Assistant. War es währenddessen, wird danach sofort ausgeschaltet.
+- Das Ende wird gespeichert, bevor etwas öffnet. Meldet Home Assistant dabei einen Schreibfehler (Speicher voll, ab 2027.1),
+  wird nicht geöffnet, und ein Ende von vorher gilt weiter. Vor 2027.1 erfährt die Integration von so einem Fehler nichts.
+- Schaltest du von Hand oder ist die Zeit um, zählt der Schalter auch dann, wenn das gelöschte Ende gerade nicht gespeichert
+  werden kann. Home Assistant schreibt es eine Minute später noch einmal. Bliebe es doch stehen, würde nach einem Neustart
+  höchstens noch einmal ausgeschaltet.
 - Am Ende wird immer ausgeschaltet, **auch wenn gerade jemand über das VPN verbunden ist.**
 - Schaltest du zwischendurch von Hand, gilt das Ende nicht mehr. Eine neue Zeit ersetzt die alte.
 - Antwortet der Router nicht, versucht Home Assistant es weiter (nach 1, 2, 5, dann alle 10 Minuten). Ab dem dritten
