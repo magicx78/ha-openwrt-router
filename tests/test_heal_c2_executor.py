@@ -29,7 +29,7 @@ import time
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
-from unittest.mock import AsyncMock
+from unittest.mock import AsyncMock, Mock
 
 import full_router_kit as kit
 import pytest
@@ -1195,6 +1195,98 @@ async def test_a_store_error_in_the_durable_step_never_leaves_approved(
     assert flow.last_reason(record.action_id) == "not_durable"
     assert flow.engine.counters["consumed_unused"] == 1
     assert flow.writes() == []
+
+
+@pytest.mark.parametrize(
+    ("failure", "reason"),
+    [
+        ("raises", "write_failed"),  # HA's Store from 2027.1 on, full disk
+        ("swallowed", "not_durable"),  # HA's Store up to 2026.12, full disk
+        ("read_back", "not_durable"),  # written, the read-back fails
+    ],
+)
+async def test_a_write_that_is_not_on_disk_never_reaches_the_router(
+    disks: Any, opened: None, failure: str, reason: str
+) -> None:
+    """The step out of APPROVED fails on the disk, either way: no router
+    call, no lock left, also not after a restart; once the disk works, a
+    new approval makes exactly one call."""
+    flow = await _flow()
+    record = await flow.waiting()
+    api = flow.gw.api
+    real_restart = api.restart_service_typed
+    restarts: list[str] = []
+
+    async def counted(name: str) -> Any:
+        restarts.append(name)
+        return await real_restart(name)
+
+    api.restart_service_typed = counted
+    saves = flow.store._store.async_save
+    if failure == "raises":
+        flow.store._store.async_save = AsyncMock(side_effect=OSError("disk full"))
+    elif failure == "swallowed":
+        flow.store._store.async_save = AsyncMock(return_value=None)
+    read = hs._read_store_file
+    if failure == "read_back":
+        hs._read_store_file = Mock(side_effect=OSError("gone"))
+    try:
+        result = await flow.approve(record)
+        assert result.ok and result.code == "approved"
+        await flow.idle()
+    finally:
+        hs._read_store_file = read
+        flow.store._store.async_save = saves
+    after = flow.store.get(record.action_id)
+    assert after.state is S.CANCELLED
+    assert flow.last_reason(record.action_id) == reason
+    assert "executing" not in _states(after)
+    assert after.execution.intent_written_at is None
+    assert restarts == [] and flow.writes() == []
+    assert flow.engine.counters["router_calls"] == 0
+    assert flow.engine.counters["consumed_unused"] == 1
+    assert flow.store.counters["durable_failed"] == 1
+    assert not flow.store.loop.repair_active(flow.rid)
+    assert flow.rid not in flow.store.loop.locks
+    # the approval is spent: asking again calls nothing
+    again = await flow.approve(record)
+    await flow.idle()
+    assert not again.ok
+    assert restarts == []
+    # a restart: the file never said EXECUTING, nothing to recover or lock
+    await flow.store.async_flush()
+    reloaded = hs.SelfHealingStore(
+        flow.engine.hass, clock=flow.w.clock, monotonic=flow.w.clock.mono
+    )
+    load = await reloaded.async_load()
+    assert reloaded.get(record.action_id).state is S.CANCELLED
+    assert load.recovered == []
+    assert flow.rid not in reloaded.loop.locks
+    assert restarts == []
+    # the disk works again: a new record, a new approval, exactly one call
+    source_id = flow.proposed("inc-2")
+    request = await flow.engine.async_request_preflight(
+        source_id, ADMIN, token_type=SESSION
+    )
+    # not at once: one preflight per router and 30 s
+    assert (request.ok, request.code) == (False, he.BLOCK_PREFLIGHT_RATE_LIMITED)
+    flow.w.api.guard._guard._calls.clear()  # the 30 s passed
+    request = await flow.engine.async_request_preflight(
+        source_id, ADMIN, token_type=SESSION
+    )
+    assert request.ok, request.code
+    await flow.idle()
+    second = flow.store.get(request.action.action_id)
+    assert second.action_id != record.action_id
+    assert second.state is S.WAITING_APPROVAL, second.history[-1].reason
+    with _no_ssh():
+        assert (await flow.approve(second)).ok
+        await flow.idle()
+        await flow.approve(second)
+        await flow.idle()
+    assert flow.store.get(second.action_id).state is S.VERIFYING
+    assert restarts == ["dnsmasq"] and flow.writes() == [RESTART]
+    assert flow.engine.counters["router_calls"] == 1
 
 
 async def test_a_gate_that_fails_never_lets_the_call_through(
