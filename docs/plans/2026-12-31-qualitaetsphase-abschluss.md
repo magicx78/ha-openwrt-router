@@ -87,7 +87,7 @@ Nicht noch einmal gelaufen, weil der gemeinsame Stand dort nichts ändert, was n
 | Nr. | Was fehlt | Folge für die Freigabe |
 | :--- | :--- | :--- |
 | F1 | **GitHub-CI auf dem gemeinsamen Stand.** Beim Schreiben dieses Berichts war nichts gepusht. Der lokale Lauf ersetzt die CI nicht, der IPv6-Test lief lokal nie | Vor dem Merge nötig |
-| F2 | **Speichern ohne Fehlerbehandlung unter Home Assistant 2027.1.** `vpn_devices.py`, `port_edit.py`, `remote_timer.py` (ändern Router) und 16 Module ohne Router-Zugriff sind nur durchgesehen, nicht nachgestellt. Bei voller Platte meldet das Panel dort einen Fehler, obwohl der Router die Änderung schon hat | Sperrt die Freigabe für 2027.1, nicht für 2026.12 |
+| F2 | **Speichern ohne Fehlerbehandlung unter Home Assistant 2027.1.** `vpn_devices.py`, `port_edit.py`, `remote_timer.py` (ändern Router) und 16 Module ohne Router-Zugriff sind nur durchgesehen, nicht nachgestellt. Bei voller Platte meldet das Panel dort einen Fehler, obwohl der Router die Änderung schon hat | Behoben in Version 1.86.2 (nachgestellt und abgesichert, siehe docs/TODO-ARCHIV.md); offen bleibt F10 |
 | F3 | **Der Python-3.13-Lauf prüft Home Assistant 2026.2.3.** Neuere Versionen verlangen 3.14. Ein grüner 3.13-Lauf sagt nichts über aktuelle Versionen | Hinweis; maßgeblich ist der 3.14-Lauf |
 | F4 | **Abtippen der Ansicht „Experte“ unvollständig.** Ausgewertet sind 711 Tipps in allen 31 Bereichen, die Dialoge dahinter nicht (Lauf brach nach zwei Stunden ab) | Rest-Risiko niedrig, in TODO.md |
 | F5 | **Echte Geräte.** Kein echtes Handy, kein Safari, kein Bildschirmleser, kein Update über HACS | Teil B |

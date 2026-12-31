@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.86.2] - 2026-12-31
+
 ### Fixed
 
 - **Portfreigaben, VPN-Geräte und „für eine Zeit öffnen“: Bei voller Platte stimmt die Meldung** (Home Assistant ab 2027.1,
