@@ -249,6 +249,11 @@ HA_OPENWRT_TEST_WORKERS=8 scripts/test.sh  # weniger xdist-Worker, wenn mehrere 
   `frontend/topology/i18n/en/` (docs/panel-language.md), sonst scheitert `npm test`.
 - Frontend neu gebaut → `_PANEL_VERSION` auf einen nie ausgelieferten Wert
   setzen, sonst behalten Browser das alte Bundle.
+- Ein nachgebautes `hass` im Test muss eine Coroutine, die es über
+  `async_create_task` bekommt, ausführen oder schließen. Ein blankes `MagicMock`
+  lässt sie liegen; `tests/conftest.py` (`_no_probe_left_unstarted`) lässt den
+  verursachenden Test dann scheitern. Reste nach dem Entladen zählt
+  `tests/test_background_leftovers_q2.py`.
 
 ## Geplante Features
 
