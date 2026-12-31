@@ -714,12 +714,25 @@ def _ports(data: Any) -> list[dict[str, Any]]:
     ]
 
 
+def _sends(ap: Mapping[str, Any]) -> bool:
+    """False only when the router says the network is switched off.
+
+    The flag comes from the router's configuration (UCI); iwinfo lists
+    running interfaces only and sets none. Traffic is no evidence here: a
+    network nobody uses is still on.
+    """
+    return ap.get("enabled") is not False
+
+
 def _radios(data: Any) -> list[dict[str, Any]]:
     from .channel_plan import htmode_width
 
+    # sending networks first: one that is off never pushes one out of the limit
+    aps = sorted(_aps(data).items(), key=lambda item: not _sends(item[1]))
     return [
         {
             "interface": _code(name),
+            "enabled": _sends(ap),
             "band": _band(ap),
             "channel": _int(ap.get("channel")),
             "width_mhz": htmode_width(ap.get("htmode")),
@@ -728,7 +741,7 @@ def _radios(data: Any) -> list[dict[str, Any]]:
             "noise_dbm": _int(ap.get("noise")),
             "untrusted": out.untrusted(ssid=ap.get("ssid")),
         }
-        for name, ap in list(_aps(data).items())[:_MAX_RADIOS]
+        for name, ap in aps[:_MAX_RADIOS]
     ]
 
 
@@ -985,7 +998,9 @@ def _radio_item(radio: Any, router: _Router) -> dict[str, Any]:
     aps = [
         (name, ap)
         for name, ap in _aps(router.data).items()
-        if str(ap.get("phy") or phy_of(name)) == radio.phy and _band(ap) == radio.band
+        if str(ap.get("phy") or phy_of(name)) == radio.phy
+        and _band(ap) == radio.band
+        and _sends(ap)
     ]
     names = {name for name, _ap in aps}
     power = next(

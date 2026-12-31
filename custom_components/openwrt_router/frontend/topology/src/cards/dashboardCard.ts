@@ -5,7 +5,7 @@ import { formatBitRate, formatBytes, num } from '../utils/format';
 import { BaseCard, levelIcon, navigate, percent } from './baseCard';
 import {
   ago, deviceRows, internetState, isWeak, managedSwitches, parseDashboardConfig, problemRows,
-  rateHistory, recentDevices, SECTIONS, topDevices, weakDevices, wifiRows,
+  rateHistory, recentDevices, SECTIONS, topDevices, weakDevices, wifiRows, wifiRowText,
   type DashboardConfig, type DeviceRow, type RouterRow, type SectionKey,
 } from './cardModel';
 import { dashboardForm, stub } from './configForm';
@@ -161,7 +161,7 @@ export class DashboardCard extends BaseCard<DashboardConfig> {
     if (!rows.length) return h('p', { class: 'note' }, 'Keine WLAN-Netze gefunden.');
     return rows.map(w => h('div', { class: 'row static' }, icon('wifi'),
       h('span', { class: 'main' }, h('b', null, w.ssid),
-        h('small', null, `${w.routers === 1 ? '1 Router' : `${w.routers} Router`}${w.bands.length ? ` · ${w.bands.join(' + ')}` : ''}`)),
+        h('small', null, wifiRowText(w))),
       this.expert && w.channels.length > 0 && h('span', { class: 'value' }, `Kanal ${w.channels.join(', ')}`)));
   }
 

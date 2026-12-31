@@ -143,10 +143,10 @@ Ansicht einen Reiter. Ein Bild zeigt Geräte-Namen, IP- und MAC-Adressen im Klar
 | Werkzeug | Was es liefert |
 |---|---|
 | `network_overview` | Alle Router: Rolle, online, Laufzeit, CPU und Speicher, Zahl der Clients, WAN-Zustand, Uplink mit Beleg, offene Vorfälle, welche Module an sind |
-| `router_detail` | Ein Router: Firmware, Last, WAN ohne Adressen, Ports, WLAN-Schnittstellen, Dienste |
+| `router_detail` | Ein Router: Firmware, Last, WAN ohne Adressen, Ports, WLAN-Schnittstellen, Dienste. Je WLAN-Schnittstelle sagt `enabled`, ob sie an ist: `false` nur, wenn der Router sie selbst als ausgeschaltet meldet (dann ist `channel` der eingestellte, nicht ein benutzter Kanal). Kein Verkehr ist kein „aus“. Eingeschaltete stehen zuerst |
 | `find_device` | Ein Gerät suchen: nach einem Teil des Hostnamens, der genauen IP, dem Anfang einer IPv4-Adresse (zum Beispiel `10.0.0`) oder der **vollständigen** MAC; höchstens 5 Treffer |
 | `list_clients` | WLAN-Clients mit Band, Kanal, Signal und Verbindungsdauer, schwächstes Signal zuerst, auf Wunsch nach Router oder Band gefiltert; höchstens 50 |
-| `radio_plan` | Funkplan: je Funkmodul Band, Kanal, Breite, Sendeleistung und Clients, dazu gefundene Konflikte (gleicher Kanal, Überlappung, unübliche 2,4-GHz-Kanäle, DFS); zwei Funkmodule, die eine bewiesene Mesh-Verbindung auf einen Kanal zwingt, sind wie im Panel kein Konflikt |
+| `radio_plan` | Funkplan: je Funkmodul Band, Kanal, Breite, Sendeleistung und Clients, dazu gefundene Konflikte (gleicher Kanal, Überlappung, unübliche 2,4-GHz-Kanäle, DFS); zwei Funkmodule, die eine bewiesene Mesh-Verbindung auf einen Kanal zwingt, sind wie im Panel kein Konflikt. Namen und Sendeleistung ausgeschalteter Netze stehen nicht dabei |
 | `incidents` | Offene Vorfälle aus Netzwerk-Intelligenz, Security Center und Netzwerkdiagnose, nach Quelle und Mindestschwere filterbar; höchstens 20 |
 | `self_healing_status` | Stand von Self-Healing: Freigabe-Stand, Modus je Router, Sperren, Pause der Flotte und Zahl der Einträge (ohne Eskalation) |
 | `log_summary` | [Protokoll](log.md): Anzahl der Meldungen je Router, Stufe und Code, verlorene Zeilen; braucht den eigenen Schalter „KI darf mitlesen“ auf der Protokoll-Seite |

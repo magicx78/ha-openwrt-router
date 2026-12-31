@@ -423,22 +423,50 @@ export function problemRows(data: TopologyData): ProblemRow[] {
 
 // ── Wi-Fi networks and switches ──────────────────────────────────────────
 
-export interface WifiRow { ssid: string; bands: string[]; channels: string[]; routers: number }
+export interface WifiRow {
+  ssid: string; bands: string[];
+  /** Channels in use now: only from routers that answer and send this network. */
+  channels: string[];
+  /** Routers that answer and send this network. */
+  routers: number;
+  /** Routers that do not answer and sent it at their last poll: nobody knows whether they still do. */
+  silent: number;
+  /** Every router that reports the network says it is switched off. */
+  off: boolean;
+}
 
+/**
+ * One row per network name. A network a router reports as switched off is no
+ * sending router and its channel is no channel in use; the readings of a
+ * router that does not answer are old (docs/status-claims.md).
+ */
 export function wifiRows(data: TopologyData): WifiRow[] {
-  const map = new Map<string, { bands: Set<string>; channels: Set<string>; routers: Set<string> }>();
+  const map = new Map<string, { bands: Set<string>; channels: Set<string>; routers: Set<string>; silent: Set<string> }>();
   for (const r of [data.gateway, ...data.accessPoints]) {
+    const answers = r.status !== 'offline';
     for (const s of r.ssids ?? []) {
-      const row = map.get(s.ssid) ?? { bands: new Set(), channels: new Set(), routers: new Set() };
-      if (s.band) row.bands.add(s.band);
-      if (s.channel) row.channels.add(String(s.channel));
-      row.routers.add(r.id);
+      const row = map.get(s.ssid) ?? { bands: new Set(), channels: new Set(), routers: new Set(), silent: new Set() };
       map.set(s.ssid, row);
+      if (s.off) continue;
+      if (s.band) row.bands.add(s.band);
+      if (answers && s.channel) row.channels.add(String(s.channel));
+      (answers ? row.routers : row.silent).add(r.id);
     }
   }
   return [...map].map(([ssid, r]) => ({
-    ssid, bands: [...r.bands].sort(), channels: [...r.channels].sort((a, b) => +a - +b), routers: r.routers.size,
-  })).sort((a, b) => b.routers - a.routers || a.ssid.localeCompare(b.ssid, 'de'));
+    ssid, bands: [...r.bands].sort(), channels: [...r.channels].sort((a, b) => +a - +b),
+    routers: r.routers.size, silent: r.silent.size, off: r.routers.size + r.silent.size === 0,
+  })).sort((a, b) => b.routers - a.routers || b.silent - a.silent || a.ssid.localeCompare(b.ssid, 'de'));
+}
+
+/** The line under the network name: who sends it now, who does not answer, or that it is off. */
+export function wifiRowText(w: WifiRow): string {
+  if (w.off) return 'ausgeschaltet';
+  const sending = w.routers === 0 ? '' : w.routers === 1 ? '1 Router' : `${w.routers} Router`;
+  const silent = w.silent === 0 ? '' : sending
+    ? (w.silent === 1 ? '1 antwortet nicht' : `${w.silent} antworten nicht`)
+    : (w.silent === 1 ? 'Router antwortet nicht' : `${w.silent} Router antworten nicht`);
+  return [sending, silent, w.bands.join(' + ')].filter(Boolean).join(' · ');
 }
 
 export const managedSwitches = (data: TopologyData): SwitchNode[] => data.switchNodes.filter(s => s.managed);
