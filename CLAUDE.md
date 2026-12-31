@@ -49,6 +49,7 @@ ha-openwrt-router/
 │   ├── device_tracker.py       # WiFi Clients per MAC
 │   ├── button.py               # WiFi Reload, Update, etc.
 │   ├── retry_gate.py           # Wachsender Abstand für erneute Erkennung (WLAN-Weg, Dienste)
+│   ├── store_guard.py          # async_save_quietly: ein Schreibfehler der Platte beendet keinen Lauf, der Router ändert (ab HA 2027.1 wirft Store.async_save); genutzt von fw_, wifi_pass_, dhcp_, firmware_ und replace_engine
 │   ├── repairs.py              # Reparatur mit Knopf „… wird über SSH abgefragt“ (Rechte-Datei neu schreiben)
 │   ├── action_errors.py        # Sichtbare Fehler für Buttons und Schalter (nicht in heal_guard: das kennt die API nicht)
 │   ├── diagnostics.py           # Redacted diagnostics
