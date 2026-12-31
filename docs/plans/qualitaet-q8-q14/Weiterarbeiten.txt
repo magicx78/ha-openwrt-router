@@ -1,0 +1,5 @@
+Setze die Qualitätsphase Q8 bis Q14 für magicx78/ha-openwrt-router fort. Lies die aktuellen Projektanweisungen sowie docs/plans/qualitaet-q8-q14/Startprompt.txt, Abarbeitungsplan.md und Fortschritt.md im selben Ordner. Falls die letzte Übergabe einen anderen Ablageort nennt, verwende die dortige Fortschrittsdatei.
+
+Vergleiche Branch, Commit, Arbeitsbaum und die letzte Übergabe. Schütze meine Änderungen. Prüfe den letzten relevanten Test erneut. Wenn sich der Code verändert hat, kennzeichne betroffene alte Ergebnisse als erneut zu prüfen. Beginne beim ersten noch offenen, lokal ausführbaren Teilauftrag und arbeite an den übrigen lokalen Punkten selbstständig weiter. Bleibe bei den Grenzen des Startprompts. Keine Eingriffe an echten Geräten und keine Veröffentlichung.
+
+Aktualisiere nach jedem Schritt Fortschritt.md. Wenn nur externe Nachweise fehlen, stelle die lokale Abschlussprüfung, den Praxisplan und den Abschlussbericht fertig. Nenne mir auf Deutsch die tatsächlichen Ergebnisse, die offenen Risiken und den jeweils nächsten konkreten Schritt.

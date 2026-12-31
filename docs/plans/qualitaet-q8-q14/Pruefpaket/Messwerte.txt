@@ -1,0 +1,74 @@
+Diagnose v1.86.2 / 04c6004d / 31.12.2026
+Auszüge aus eigenen Läufen. Führende F und Punkte stammen von pytest und geben den Status des vorherigen Tests an.
+
+Stable 2026.12.4
+Timer: on / in memory / reloaded True True False
+FKI: status / problem / blocked before and after reload 200 None True False
+FKI: status / problem / blocked before and after reload 200 write_failed True False
+FZuordnung: removed / old reference present / problem 0 True None
+FTagesgrenze: before / after 5 7
+FEintrag: on disk / in page 2 2
+FHA Store: assistant 200 None enabled again: True
+FHA Store: enabled 200 None enabled again: True
+8 failed, 5 warnings in 6.10s
+
+Beta 2027.1.0b0
+Timer: on / in memory / reloaded False False False
+.KI: status / problem / blocked before and after reload 200 None True False
+FKI: status / problem / blocked before and after reload 200 write_failed True False
+FZuordnung: removed / old reference present / problem 0 True None
+FTagesgrenze: before / after 5 7
+FEintrag: on disk / in page 2 2
+FHA Store: assistant 200 write_failed enabled again: True
+FHA Store: enabled 200 write_failed enabled again: True
+7 failed, 1 passed, 6 warnings in 3.97s
+
+Panel aus dist
+de 1280 Panel, vier Karten registriert, Sprachdateien und v-Parameter geprüft { width: 1280, overflow: 0 }
+de 360 Panel, vier Karten registriert, Sprachdateien und v-Parameter geprüft { width: 360, overflow: 0 }
+Geräteliste bei noch offener erster Antwort { polls: 2, reads: 2 }
+Nach verspäteter Antwort { old: 1, fresh: 0 }
+HTTP 504 nach simuliertem Auftrag {
+  actions: 1,
+  hints: [
+    'Das Wecksignal ließ sich nicht senden. Versuche es in einer Minute noch einmal.'
+  ],
+  retry: 1
+}
+Befunde [
+  'Ältere Antwort verdrängt neuere Daten',
+  'Auftrag nach 504 als gescheitert dargestellt oder erneuter Versuch angeboten'
+]
+en 1280 Panel, vier Karten registriert, Sprachdateien und v-Parameter geprüft { width: 1280, overflow: 0 }
+en 360 Panel, vier Karten registriert, Sprachdateien und v-Parameter geprüft { width: 360, overflow: 0 }
+
+Reguläre Backend-Auswahl
+SKIPPED [1] tests/test_conftest_udp_guard.py:203: this machine cannot resolve that family
+827 passed, 1 skipped, 7 warnings in 159.38s (0:02:39)
+
+Configuration Manager mit je 20 Zyklen
+2 passed, 5 warnings in 0.66s
+
+DeviceInfo
+WARNING  homeassistant.helpers.device_registry:device_registry.py:155 Detected code that compares a `DeviceInfo` to a mapping; compare `as_dict()` instead, which is deprecated as device infos are dataclasses. This will stop working in Home Assistant 2027.12
+======================== 1 passed, 5 warnings in 1.11s =========================
+
+Frontend, lokal gemeldete Testdateien
+ℹ tests 98
+ℹ suites 0
+ℹ pass 98
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 158604.695525
+
+Reguläre Browserprüfungen
+ℹ tests 48
+ℹ suites 0
+ℹ pass 48
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 431407.219276
