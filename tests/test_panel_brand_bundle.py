@@ -226,6 +226,8 @@ BUNDLE_VERSIONS = {
     "500521363b3ea952df890c763e58a908e9ea01f7ad63040aa92eee686fbb072e": "20261231-q4-status-1",
     # Q6: a second tap sends no second order (rooms), a double click answers no unread question (new devices)
     "317497f17f499b1e1be00538c2656d3a1396287fe5be8927385d46623a415bb7": "20261231-q6-taps-1",
+    # "nicht gespeichert": plain words when the disk refuses a record (HA 2027.1)
+    "150d23c371bdc9bed6c2788e3e9d871e369ac325d0ac772be9cfbd3c04c7958c": "20261231-notstored-1",
 }
 
 CDN_HOSTS = (
