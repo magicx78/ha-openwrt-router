@@ -579,8 +579,9 @@ class WifiPassword:
             try:
                 state = await self._async_locked(run, plan, password)
             finally:
-                for outcome in outcomes:
-                    outcome.report(state == DONE)
+                # Per router: in a mixed end some have the new password.
+                for entry_id, outcome in zip(plan, outcomes, strict=True):
+                    outcome.report(run.item(entry_id).state == SAVED)
         return state
 
     async def _async_check(
