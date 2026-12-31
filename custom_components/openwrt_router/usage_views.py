@@ -33,7 +33,7 @@ from .const import (
 )
 from .oui import lookup_vendor
 from .security_views import NO_STORE, RequestError, error_response, read_body
-from .topology_mesh import _GATEWAY_MEMORY, _apply_ha_names, _resolve_router_roles
+from .topology_mesh import _apply_ha_names, gateway_keys
 from .topology_panel import _PANEL_VIEW_DISABLED_KEY, _panel_open_to_all
 from .traffic_const import HISTORY_PROFILE_STANDARD
 from .traffic_model import Scope
@@ -67,13 +67,11 @@ def _coordinator(entry: Any) -> Any:
 
 def _gateways(entries: list[Any]) -> list[str]:
     """The routers with the internet line, decided as in the topology."""
-    fleet = [
+    return gateway_keys(
         (e.entry_id, str(e.data.get(CONF_HOST, "")), c.data)
         for e in entries
         if (c := _coordinator(e)) is not None and c.data is not None
-    ]
-    roles = _resolve_router_roles(fleet, _GATEWAY_MEMORY)
-    return [rid for rid, role in roles.items() if role == "gateway"]
+    )
 
 
 def _wan_now(
@@ -223,7 +221,14 @@ def current_verdict(hass: HomeAssistant, now: datetime) -> dict[str, Any]:
     day = (
         None
         if weekly is None
-        else day_usage(day_rows(weekly.ledger.days, _gateways(entries), now.date()))
+        else day_usage(
+            day_rows(
+                weekly.ledger.days,
+                _gateways(entries),
+                now.date(),
+                dt_util.get_default_time_zone(),
+            )
+        )
     )
     engine = async_get_traffic_engine(hass)
     on = any((e.options or {}).get(OPTION_TRAFFIC_ENABLED) is True for e in entries)
@@ -248,7 +253,14 @@ def usage(hass: HomeAssistant) -> dict[str, Any]:
     day = (
         None
         if weekly is None
-        else day_usage(day_rows(weekly.ledger.days, gateways, now.date()))
+        else day_usage(
+            day_rows(
+                weekly.ledger.days,
+                gateways,
+                now.date(),
+                dt_util.get_default_time_zone(),
+            )
+        )
     )
     current = _wan_now(entries, gateways, stamp)
     engine = async_get_traffic_engine(hass)

@@ -524,6 +524,7 @@ async def test_unreadable_is_an_error_not_an_empty_list() -> None:
 def make_entry(entry_id: str, api: Any, *, gateway: bool = True) -> SimpleNamespace:
     wan = {"wan_found": gateway, "connected": gateway, "proto": "pppoe"}
     data = SimpleNamespace(
+        router_info={"hostname": f"router-{entry_id}"},
         wan_status=wan if gateway else {"wan_found": False},
         clients=[],
         dhcp_leases={

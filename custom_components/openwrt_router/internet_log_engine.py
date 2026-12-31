@@ -27,7 +27,13 @@ from homeassistant.util.dt import get_default_time_zone
 from .api import async_help_internet
 from .const import CONF_HOST, DOMAIN
 from .internet_log import InternetLog
-from .topology_mesh import _EVIDENCE_NONE, _EVIDENCE_STRONG, _gateway_evidence
+from .topology_mesh import (
+    _EVIDENCE_NONE,
+    _EVIDENCE_STRONG,
+    _gateway_evidence,
+    remember_polled_gateways,
+    restore_gateway,
+)
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -210,6 +216,10 @@ class InternetLogEngine:
             down_bps=bps,
             rate_from=rate_from,
         )
+        if evidence == _EVIDENCE_STRONG:
+            remember_polled_gateways(self.hass, entry_id, host, data)
+        elif list(self.log.gateways) == [entry_id]:
+            restore_gateway(data, host)
 
 
 @callback

@@ -27,7 +27,7 @@ from .oui import lookup_vendor
 from .port_openings import analyse
 from .remote_address import address_watch
 from .security_center import async_get_security_center
-from .topology_mesh import _GATEWAY_MEMORY, _apply_ha_names, _resolve_router_roles
+from .topology_mesh import _apply_ha_names, gateway_keys
 from .topology_panel import _IntelView
 
 _LOGGER = logging.getLogger(__name__)
@@ -58,9 +58,10 @@ def _loaded(hass: HomeAssistant) -> list[tuple[Any, Any]]:
 
 def _gateways(loaded: list[tuple[Any, Any]]) -> list[tuple[Any, Any]]:
     """The routers with the internet line, decided as in the topology."""
-    fleet = [(e.entry_id, str(e.data.get(CONF_HOST, "")), c.data) for e, c in loaded]
-    roles = _resolve_router_roles(fleet, _GATEWAY_MEMORY)
-    return [item for item in loaded if roles.get(item[0].entry_id) == "gateway"]
+    mains = gateway_keys(
+        (e.entry_id, str(e.data.get(CONF_HOST, "")), c.data) for e, c in loaded
+    )
+    return [item for item in loaded if item[0].entry_id in mains]
 
 
 @callback

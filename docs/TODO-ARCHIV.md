@@ -17,6 +17,20 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
   vier Wochen, Abnahme der Selbstheilung.
 - [x] Eigene Seite für die WLAN-Funkanalyse: [docs/wifi-rf.md](wifi-rf.md).
 
+### Code-Audit (2026-12-30)
+
+Geprüft mit nachgestellten Routern, nicht an der echten Anlage.
+
+- [x] Eine Regel für den Hauptrouter: `topology_mesh.gateway_keys` für Topologie, Internet-Nutzung, Portfreigaben, DHCP, Firewall
+  und „Mein Internet geht nicht“ (`tests/test_gateway_choice.py`). Vorher fehlte er bei einem Ausfall der Leitung, weil das
+  Gedächtnis nach MAC und nicht nach Eintrag geführt wird. Es wird jetzt mit jeder Abfrage gepflegt, nicht nur bei offenem Panel.
+- [x] „Mein Internet geht nicht“: Werte von vor einer fehlgeschlagenen Abfrage sind keine Ursache.
+- [x] Wochenbericht: Zeiträume sind halboffen, ein Vorfall am Rand zählt nur in der Woche, in der er andauerte.
+- [x] Internet-Nutzung: echte Tageslänge bei der Zeitumstellung.
+- [x] Testdoppel für `reset_ssh_fallback_flag` und Hintergrundaufgaben berichtigt, keine Warnung unterdrückt.
+- [x] Netz-Ampel: ohne gemessenes Internet keine Farbe (Entscheidung des Nutzers, `docs/plans/2026-12-30-netz-ampel-gruen.md`).
+- **Geplant:** Bindung der Modulschlüssel, steht in TODO.md.
+
 ### Zustandsmeldungen (2026-12-30, docs/status-claims.md)
 
 Alles mit nachgestellten Routern geprüft, nichts an der echten Anlage.

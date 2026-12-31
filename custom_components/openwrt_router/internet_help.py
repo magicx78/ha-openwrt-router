@@ -51,7 +51,7 @@ from .firmware_engine import updating_routers
 from .internet_log_engine import async_get_internet_log
 from .pause_engine import async_get_pause_controller
 from .pause_model import PauseState
-from .topology_mesh import _GATEWAY_MEMORY, _resolve_router_roles
+from .topology_mesh import gateway_keys
 from .topology_panel import KEY_HASS, _IntelView
 from .wifi_clients import mode_of
 
@@ -126,6 +126,10 @@ class Device:
     signal: int | None = None
     paused: bool = False
     online: bool | None = None
+    # Only an answer from before a failed poll knows this device: where it was
+    # and how it received then. Never a cause of today's trouble.
+    stale: bool = False
+    last_signal: int | None = None
 
     @property
     def weak(self) -> bool:
@@ -195,7 +199,7 @@ def _device_step(device: Device) -> dict[str, Any]:
         state = BAD
     elif device.weak or device.place == OUTSIDE:
         state = WARN
-    elif device.place != UNKNOWN or device.online:
+    elif (device.place != UNKNOWN and not device.stale) or device.online:
         state = OK
     return {
         "id": "device",
@@ -205,6 +209,8 @@ def _device_step(device: Device) -> dict[str, Any]:
         "weak": device.weak,
         "paused": device.paused,
         "online": device.online,
+        "stale": device.stale,
+        "last_signal": device.last_signal,
     }
 
 
@@ -316,6 +322,13 @@ class _Router:
     def host(self) -> str:
         return str(self.entry.data.get(CONF_HOST, ""))
 
+    @property
+    def current(self) -> bool:
+        """Is ``data`` from the last poll? A failed one keeps the old answer."""
+        return self.data is not None and (
+            getattr(self.coordinator, "last_update_success", False) is True
+        )
+
 
 def _routers(hass: HomeAssistant) -> list[_Router]:
     """Every router that is set up, also one that does not load just now."""
@@ -333,15 +346,15 @@ def _routers(hass: HomeAssistant) -> list[_Router]:
             router.coordinator = getattr(runtime, "coordinator", None)
             router.data = getattr(router.coordinator, "data", None)
         found.append(router)
-    fleet = [(r.entry.entry_id, r.host, r.data) for r in found if r.data is not None]
-    roles = _resolve_router_roles(fleet, _GATEWAY_MEMORY)
+    mains = gateway_keys(
+        (r.entry.entry_id, r.host, r.data) for r in found if r.data is not None
+    )
+    # A router without data has no node in the topology; the log knows it by entry.
     log = async_get_internet_log(hass)
-    known = set(_GATEWAY_MEMORY) | (set(log.log.gateways) if log else set())
+    known = log.log.gateways if log else {}
     for router in found:
         rid = router.entry.entry_id
-        router.main = roles.get(rid) == "gateway" or (
-            router.data is None and rid in known
-        )
+        router.main = rid in (known if router.data is None else mains)
     return found
 
 
@@ -405,11 +418,14 @@ async def _collect(hass: HomeAssistant) -> House:
     if ha_ms is not None or router_online:
         dns_ok = _any(await asyncio.gather(*(async_help_dns(r.host) for r in mains)))
     wifi = [
-        wifi_state(r.data) if r in up and r.data is not None else None for r in routers
+        wifi_state(r.data) if r.current and any(r is x for x in up) else None
+        for r in routers
     ]
     wifi_on = _any(wifi)
-    if wifi_on is False and len(up) < len(routers):
-        wifi_on = None  # the silent router may have one
+    if wifi_on is False and (
+        len(up) < len(routers) or not all(r.current for r in routers)
+    ):
+        wifi_on = None  # a router without a current answer may have one
     return House(
         routers=tuple(
             RouterFact(str(r.entry.title), r.main, any(r is x for x in up))
@@ -473,8 +489,11 @@ def find_device(hass: HomeAssistant, remote: str | None, online: bool | None) ->
     routers = _routers(hass)
     own = str(address)
     mac: str | None = None
+    current = False
     wifi: tuple[_Router, Mapping[str, Any]] | None = None
-    for router in routers:
+    # Routers with a current answer first: an address can have a new owner.
+    for router in sorted(routers, key=lambda r: not r.current):
+        known = mac is not None
         if (getattr(router.data, "wan_status", None) or {}).get("ipv4") == own:
             # Home, but through the router's public address: which device is unknown.
             return Device(online=online)
@@ -482,8 +501,10 @@ def find_device(hass: HomeAssistant, remote: str | None, online: bool | None) ->
             if client.get(CLIENT_KEY_IP) != own:
                 continue
             mac = mac or client.get(CLIENT_KEY_MAC)
-            fresh = getattr(router.coordinator, "last_update_success", False) is True
-            if client.get(CLIENT_KEY_SSID) and (fresh or wifi is None):
+            other = str(client.get(CLIENT_KEY_MAC)).upper() != str(mac).upper()
+            if known and other and not router.current:
+                continue
+            if client.get(CLIENT_KEY_SSID) and (router.current or wifi is None):
                 wifi = router, client
         for table_mac, ip in (getattr(router.data, "arp_table", None) or {}).items():
             if ip == own:
@@ -493,22 +514,27 @@ def find_device(hass: HomeAssistant, remote: str | None, online: bool | None) ->
         ).items():
             if lease.get("ip") == own:
                 mac = mac or lease_mac
+        if mac is not None and not known:
+            current = router.current
     if mac is None:
         # IPv6 addresses at home are public too, so only IPv4 tells.
         outside = address.version == 4 and address.is_global
         return Device(place=OUTSIDE if outside else UNKNOWN, online=online)
     paused = _paused(hass, routers, mac)
     if wifi is None:
-        return Device(place=HOME, paused=paused, online=online)
+        return Device(place=HOME, paused=paused, online=online, stale=not current)
     router, client = wifi
     signal = client.get(CLIENT_KEY_SIGNAL)
     measured = isinstance(signal, int) and not isinstance(signal, bool) and signal < 0
+    value = signal if measured else None
     return Device(
         place=WIFI,
         router=str(router.entry.title),
-        signal=signal if measured else None,
+        signal=value if router.current else None,
         paused=paused,
         online=online,
+        stale=not router.current,
+        last_signal=None if router.current else value,
     )
 
 

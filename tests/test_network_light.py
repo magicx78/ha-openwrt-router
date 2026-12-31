@@ -53,8 +53,9 @@ def facts(**values: Any) -> Facts:
         (facts(wifi_off=True), (YELLOW, "wifi_off")),
         (facts(refused=(FLOOR,)), (YELLOW, "router_refused")),
         (facts(slow=True), (YELLOW, "slow")),
-        # the test is blocked here, but the line is up
-        (facts(internet="no_test"), (GREEN, "ok")),
+        # the test never worked here: the line is up, the internet is not proven
+        (facts(internet="no_test"), None),
+        (facts(internet="no_test", down=(FLOOR,)), (YELLOW, "router_down")),
         (facts(internet="no_test", main=()), None),
         (facts(internet="unclear"), (GREEN, "ok")),
         (facts(internet=None), None),
@@ -138,6 +139,18 @@ def test_without_measurement_the_light_ends() -> None:
     ]
     # nobody looked for a long time
     assert play(board, (700, OK), (9000, GONE)) == [GREEN, None]
+
+
+def test_trouble_ends_without_a_colour_where_the_internet_cannot_be_tested() -> None:
+    """The router is back, so yellow must go; nothing proves green."""
+    board = Board()
+    play(board, (0, PART), (120, PART))
+    quiet = facts(internet="no_test")
+    shown = [board.step(assess(quiet), at, lm.untested(quiet)) for at in (180, 239, 240)]
+    assert shown == [PART, PART, None]
+    # without any measurement the last colour stays for a while, as before
+    nothing = facts(internet=None)
+    assert not lm.untested(nothing)
 
 
 def test_restore_keeps_only_trouble() -> None:
@@ -335,6 +348,25 @@ async def test_sensor_shows_restores_and_writes_only_changes(
         home.now += 1
         ticks[0](None)
     assert sensor.async_write_ha_state.call_count == calls
+
+
+def test_sensor_ends_a_trouble_where_the_internet_cannot_be_tested(home: Home) -> None:
+    sensor = le.NetworkLightSensor(le._Light())
+    sensor.hass = home.hass
+
+    def minutes(count: int) -> None:
+        for _ in range(count):
+            home.now += 60
+            home.log.gateway_ok("e1", home.now, wan_up=True)
+            home.log.sample(home.now, False, 100)
+            sensor._look()
+
+    home.outages = {"e2": SimpleNamespace(error_type="timeout")}
+    minutes(4)
+    assert sensor.native_value == YELLOW
+    home.outages = {}
+    minutes(2)
+    assert sensor.native_value is None
 
 
 def test_another_router_takes_the_sensor_over() -> None:

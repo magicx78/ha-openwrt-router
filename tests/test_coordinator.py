@@ -44,6 +44,7 @@ def _make_coordinator(api=None):
 
     if api is None:
         api = AsyncMock()
+        api.reset_ssh_fallback_flag = MagicMock()  # synchronous in the real API
         # Default API responses
         api.detect_features = AsyncMock(return_value={
             FEATURE_HAS_IWINFO: True,

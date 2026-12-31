@@ -8,10 +8,11 @@ administered, names are invented.
 from __future__ import annotations
 
 import json
-from datetime import UTC, date, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta, tzinfo
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
+from zoneinfo import ZoneInfo
 
 import pytest
 from aiohttp import web
@@ -67,7 +68,7 @@ def ledger(
 
 
 def judged(days: dict[str, Any], gateways: tuple[str, ...] = ("gw",)) -> dict[str, Any]:
-    return um.day_usage(um.day_rows(days, gateways, TODAY))
+    return um.day_usage(um.day_rows(days, gateways, TODAY, UTC))
 
 
 # --- is it usual? ---------------------------------------------------------------
@@ -116,6 +117,64 @@ def test_incomplete_days_do_not_count_and_missing_ones_are_not_zero() -> None:
     assert day["days"][-1]["down"] is None
     assert um.verdict(day, [])["state"] == "unmeasured"
     assert um.verdict(None, [])["state"] == "unmeasured"
+
+
+BERLIN = ZoneInfo("Europe/Berlin")
+
+
+@pytest.mark.parametrize(
+    ("day", "zone", "seconds", "complete"),
+    [
+        (date(2026, 3, 29), BERLIN, 19 * 3600, True),  # 23 hours
+        (date(2026, 10, 25), BERLIN, 19.5 * 3600, False),  # 25 hours
+        (date(2026, 10, 25), BERLIN, 20 * 3600, True),  # exactly 80 %
+        (date(2026, 10, 25), BERLIN, 20 * 3600 - 1, False),
+        (date(2026, 12, 20), BERLIN, 0.8 * um.DAY, True),
+        (date(2026, 12, 20), BERLIN, 0.8 * um.DAY - 1, False),
+        (date(2026, 3, 29), UTC, 19 * 3600, False),  # no clock change there
+        (date(2026, 10, 25), UTC, 19.5 * 3600, True),
+    ],
+)
+def test_a_day_is_as_long_as_it_is_at_home(
+    day: date, zone: tzinfo, seconds: float, complete: bool
+) -> None:
+    days = {day.isoformat(): {"routers": {"gw": {"wan": seconds, "rx": 3, "tx": 1}}}}
+    rows = um.day_rows(days, ["gw"], day + timedelta(days=1), zone)
+    assert rows[-2]["complete"] is complete
+    assert um.day_usage(rows)["down"]["days"] == int(complete)
+    # the running day is never complete, one router short is not either
+    assert um.day_rows(days, ["gw"], day, zone)[-1]["complete"] is False
+    days[day.isoformat()]["routers"]["gw2"] = {"wan": 3600, "rx": 1, "tx": 1}
+    rows = um.day_rows(days, ["gw", "gw2"], day + timedelta(days=1), zone)
+    assert rows[-2]["complete"] is False
+
+
+@pytest.mark.parametrize(("zone", "days"), [("Europe/Berlin", 1), ("UTC", 0)])
+async def test_the_days_of_home_assistants_time_zone_count(
+    disks: FakeDisks, monkeypatch: pytest.MonkeyPatch, zone: str, days: int
+) -> None:
+    """Both answers, the route's and the event's, ask for the same day length."""
+    monkeypatch.setattr(
+        uv.dt_util, "get_default_time_zone", lambda: ZoneInfo(zone)
+    )
+    now = datetime(2026, 3, 30, 12, tzinfo=ZoneInfo(zone))
+    monkeypatch.setattr(uv.dt_util, "now", lambda: now)
+    hass = core_make_hass()
+    _engine, coord = await start(hass)
+    with_entry(hass, coord)
+    gateway(coord, 1, [station(MAC1, 1, 1)], 100.0)
+    record = {"routers": {"e1": {"wan": 19 * 3600, "rx": 3, "tx": 1}}}
+    report = we.WeeklyReport(hass, store=MagicMock())
+    report.loaded = True
+    report.ledger.days = {"2026-03-29": record}
+    hass.data[DATA_WEEKLY_REPORT] = report
+    assert uv.usage(hass)["day"]["down"]["days"] == days
+    asked = []
+    monkeypatch.setattr(
+        uv, "day_rows", lambda *args: asked.append(args) or um.day_rows(*args)
+    )
+    uv.current_verdict(hass, now)
+    assert asked[0][3] == ZoneInfo(zone)
 
 
 def test_only_the_gateway_counts() -> None:

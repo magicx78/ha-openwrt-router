@@ -520,7 +520,10 @@ async def test_setup_runs_the_cleanup_before_the_platforms():
             "custom_components.openwrt_router.async_get_clientsession",
             return_value=MagicMock(),
         ),
-        patch("custom_components.openwrt_router.OpenWrtAPI", return_value=AsyncMock()),
+        patch(
+            "custom_components.openwrt_router.OpenWrtAPI",
+            return_value=AsyncMock(reset_acl_blocked=MagicMock()),
+        ),
         patch(
             "custom_components.openwrt_router.OpenWrtCoordinator",
             return_value=coordinator,

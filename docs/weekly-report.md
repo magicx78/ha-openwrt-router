@@ -21,6 +21,11 @@ ab, und nichts verlässt Home Assistant.**
 | Datenmenge | Byte-Zähler der WAN-Schnittstelle |
 | Geräte gleichzeitig | verschiedene WLAN-Geräte über alle Router |
 
+## Vorfälle über Mitternacht
+
+Ein Vorfall steht in jeder Woche, in der er andauerte. Endet er genau am Montag um 00:00, gehört er nur zur alten Woche.
+Beginnt er genau dann, nur zur neuen.
+
 ## Lücken
 
 Fehlende Daten sind nie „alles gut“:

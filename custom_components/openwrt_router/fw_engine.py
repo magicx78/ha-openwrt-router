@@ -54,7 +54,7 @@ from .change_log import (
 )
 from .const import CONF_HOST, DOMAIN, is_switch_entry
 from .heal_guard import ManualAction, async_manual_action
-from .topology_mesh import _GATEWAY_MEMORY, _resolve_router_roles
+from .topology_mesh import gateway_keys
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -298,8 +298,7 @@ class Firewall:
             )
             if data is not None:
                 fleet.append((entry.entry_id, str(entry.data.get(CONF_HOST, "")), data))
-        roles = _resolve_router_roles(fleet, _GATEWAY_MEMORY)
-        return {entry_id for entry_id, role in roles.items() if role == "gateway"}
+        return set(gateway_keys(fleet))
 
     def _service_on(self, entry: Any) -> bool | None:
         """Does the firewall start with the router? None = not known."""

@@ -76,6 +76,18 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Fixed
 
+- **Netz-Ampel: Grün nur noch mit Messung** ([docs/network-light.md](docs/network-light.md)). Ist der Internet-Test an einem
+  Anschluss gesperrt und hat dort noch nie geklappt, war die Ampel grün, obwohl nur die Leitung belegt war. Jetzt ist der Sensor
+  dann „unbekannt“ und die Lampe aus. Gelb und Rot kommen wie bisher. Eigene Automationen, die dort auf Grün warten, bitte anpassen.
+- **Fällt am Hauptrouter die Internet-Leitung aus, bleibt er der Hauptrouter.** „Internet-Nutzung“, „Portfreigaben“, „Adressen im
+  Netz“, „Firewall“ und „Mein Internet geht nicht“ verloren ihn bisher in genau diesem Fall, weil sie ihn unter der falschen
+  Kennung suchten. Sie benutzen jetzt dieselbe Regel wie die Topologie. Startet Home Assistant mitten in einem Ausfall, ist er
+  weiterhin bekannt, wenn es nur einen Hauptrouter gibt.
+- **„Mein Internet geht nicht“ gibt alten Werten keine Schuld mehr** ([docs/internet-help.md](docs/internet-help.md)). Schlug die
+  letzte Abfrage eines Routers fehl, konnte ein früherer schlechter Empfang als Ursache erscheinen oder „WLAN aus“ dastehen.
+- **Wochenbericht:** Ein Problem, das genau am Montag um 00:00 endete, stand auch noch in der neuen Woche.
+- **Internet-Nutzung:** Am Tag mit 25 Stunden galt ein unvollständig gemessener Tag als vollständig, am Tag mit 23 Stunden
+  umgekehrt. Gerechnet wird jetzt mit der echten Länge des Tages in der Zeitzone von Home Assistant.
 - **Router-Updates am schmalen Handy:** Der Name des Routers bricht nicht mehr mitten im Wort, der Knopf steht jetzt darunter.
 - **Handy quer:** „Top Talker“ in der Fußleiste ragt nicht mehr rechts aus dem Bild.
 - **Einrichtung: Hinweis, wenn der Anmeldedienst des Routers nicht antwortet** ([docs/setup-guide.md](docs/setup-guide.md)). Er

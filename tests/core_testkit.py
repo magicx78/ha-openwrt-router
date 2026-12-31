@@ -195,7 +195,13 @@ def make_hass(entries: list[Any] | None = None) -> MagicMock:
         tasks.append(task)
         return task
 
+    def leave_out(coro: Any, *args: Any, **kwargs: Any) -> MagicMock:
+        """Background jobs do not run here; a test that needs them sets its own."""
+        coro.close()
+        return MagicMock()
+
     hass.async_create_task = MagicMock(side_effect=create_task)
+    hass.async_create_background_task = MagicMock(side_effect=leave_out)
     hass.tasks = tasks
     hass.devices = {}
     hass.data[dr.DATA_REGISTRY] = fake_device_registry(hass.devices)

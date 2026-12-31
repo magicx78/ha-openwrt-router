@@ -533,8 +533,14 @@ async def test_hint_goes_with_the_router(how: str) -> None:
 async def test_poll_never_raises() -> None:
     fleet = Fleet()
     fleet.add("a", info())
-    fleet.hass.async_create_background_task = MagicMock(side_effect=RuntimeError)
+
+    def refuse(coro: Any, _name: str) -> None:
+        coro.close()
+        raise RuntimeError
+
+    fleet.hass.async_create_background_task = MagicMock(side_effect=refuse)
     fleet.monitor.async_poll()
+    fleet.hass.async_create_background_task.assert_called_once()
 
 
 # --- entity -------------------------------------------------------------------

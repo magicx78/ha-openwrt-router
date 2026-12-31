@@ -276,6 +276,31 @@ async def test_m3_deep_sleep_client_is_no_reconnect_storm(
 
 
 @pytest.mark.asyncio
+async def test_m3_several_esp32_signing_on_again_within_seconds_are_no_fault(
+    engine: NetIntelligence,
+) -> None:
+    """Three ESP32 sign on again within five seconds, once: no incident.
+
+    Neither a storm of one device nor a radio that lost everybody.
+    """
+    log = Log()
+    online = [client(mac, "phy0-ap0") for mac in MACS[:12]]
+    engine.ingest("r1", data(log.lines(), online), T0)
+    again = [
+        item
+        for k, mac in enumerate(MACS[:3])
+        for item in ((60 + k, disc(mac, "phy0-ap0")), (62 + k, conn(mac, "phy0-ap0")))
+    ]
+    again.sort(key=lambda item: item[0])
+    engine.ingest("r1", data(log.lines(*again), online), T0 + 70)
+    for n in range(2, 12):
+        engine.ingest("r1", data(log.lines(), online), T0 + n * 60 + 10)
+    assert events_of(engine, "wifi.reconnect"), "the lines were read"
+    for type_ in ("wifi_reconnect_storm", "wifi_mass_disconnect"):
+        assert open_incidents(engine, type_) == [], type_
+
+
+@pytest.mark.asyncio
 async def test_e3_excluded_mac_feeds_no_wifi_detector(engine: NetIntelligence) -> None:
     engine.settings = merge_settings({"exclusions": {"macs": [MAC1.lower()]}})
     engine.machine.set_settings(engine.settings)

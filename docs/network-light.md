@@ -71,6 +71,10 @@ Attribute: `message` (der Satz, deutsch oder englisch nach der Sprache von Home 
 
 ## Grenzen
 
+- **Internet-Test gesperrt:** Hat der Test von Home Assistant an diesem Anschluss noch nie eine Antwort bekommen, gibt es kein
+  Grün, auch wenn die Leitung verbunden ist. Der Sensor ist dann „unbekannt“ und die Lampe aus. Gelb und Rot, etwa bei einem
+  fehlenden Router oder einer getrennten Leitung, kommen trotzdem. Hintergrund:
+  [Entscheidung](plans/2026-12-30-netz-ampel-gruen.md).
 - Ohne Messung gibt es keine Farbe. Nach einem Neustart von Home Assistant ist der Sensor kurz „unbekannt“; ein
   Problem von vorher bleibt stehen, bis neu gemessen ist. Bleibt er zehn Minuten ohne Aussage, geht die Lampe aus.
 - Antwortet beim Start von Home Assistant gar kein Router, gibt es den Sensor erst, wenn einer antwortet.

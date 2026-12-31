@@ -41,6 +41,7 @@ from .lamp_model import (
     assess,
     is_slow,
     message,
+    untested,
 )
 from .night_engine import async_get_night_rest
 
@@ -177,7 +178,8 @@ class NetworkLightSensor(RestoreEntity, SensorEntity):
     @callback
     def _look(self) -> None:
         now = dt_util.utcnow().timestamp()
-        self._light.board.step(assess(collect(self.hass, self._light, now)), now)
+        facts = collect(self.hass, self._light, now)
+        self._light.board.step(assess(facts), now, untested(facts))
 
     @callback
     def _tick(self, _now: datetime) -> None:

@@ -93,10 +93,14 @@ def assess(facts: Facts) -> Finding | None:
         return Finding(YELLOW, "router_refused", facts.refused)
     if facts.slow:
         return Finding(YELLOW, "slow")
-    # A test that never worked here proves nothing; then the line counts.
-    if facts.internet in _WORKS or (facts.internet == "no_test" and facts.main):
+    if facts.internet in _WORKS:
         return Finding(GREEN, "ok")
     return None
+
+
+def untested(facts: Facts) -> bool:
+    """The line is up, but the internet test never worked here: no proof."""
+    return facts.internet == "no_test"
 
 
 def is_slow(ms: float | None, usual_ms: float | None) -> bool:
@@ -130,10 +134,23 @@ class Board:
         self.shown = finding
         self._waiting = None
 
-    def step(self, finding: Finding | None, now: float) -> Finding | None:
-        """Take the judgement of ``now``; returns what is shown."""
+    def step(
+        self, finding: Finding | None, now: float, calm: bool = False
+    ) -> Finding | None:
+        """Take the judgement of ``now``; returns what is shown.
+
+        ``calm``: there is no finding because nothing is wrong, and nothing
+        proves that all is well. A trouble then ends without a colour.
+        """
         if self._known_at is None or now < self._known_at:
             self._known_at = now
+        if finding is None and calm and self.shown is not None:
+            self._known_at = now
+            if self._waiting is None or self._waiting[0] != -1:
+                self._waiting = (-1, now)
+            if now - self._waiting[1] >= BETTER_S:
+                self._show(None, None)
+            return self.shown
         if finding is None:
             self._waiting = None
             if now - self._known_at >= KEEP_S:
