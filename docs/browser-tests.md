@@ -1,6 +1,7 @@
 # Abläufe im Browser prüfen
 
-23 Abläufe, elf für Laien (A1 bis A11) und zwölf für Fachleute (B1 bis B12), laufen bei jeder Änderung in einem echten
+29 Abläufe, elf für Laien (A1 bis A11), zwölf für Fachleute (B1 bis B12) und sechs zum Verhalten bei später oder fehlender
+Antwort und bei doppeltem Tippen (C1 bis C6), laufen bei jeder Änderung in einem echten
 Browser durch. Der Test bedient das Panel wie ein Mensch: antippen, lesen, bestätigen. Er nutzt nur erfundene Beispieldaten und
 spricht nie mit einem Router oder mit Home Assistant.
 
@@ -54,10 +55,19 @@ Laien: Ansicht „Einfach“, Handy (390 × 844), Fingertipp. Fachleute: Ansicht
 | B10 | Diagnose exportieren | Internet-Protokoll, Clients, Geräte und Alarme als Tabelle, so gefiltert und sortiert wie in der Liste; Zeitreise als Datei | Download in der App, Öffnen in Excel |
 | B11 | „Experte“ am Handy | Filter auf- und zuklappen, der Filter wirkt weiter; Fußleiste aufklappen | mit dem Daumen |
 | B12 | Protokoll durchsuchen | Suche über Sätze und Router, Filter, Einzelheiten, CSV; Aufzeichnung ab Werk aus; ohne Administrator nur die Zeitreise | Menge und Lücken über mehrere Tage |
+| C1 | Beim Laden kommt keine Antwort | 90 Sekunden „wird geladen“, dann der Satz „braucht zu lange“; in der Zeit nur eine Anfrage; die nächste Abfrage kommt von selbst | Home Assistant unter Last |
+| C2 | Eine Karte bekommt keine Antwort | Liste der Kabelgeräte: nach 90 Sekunden ein Satz statt endlosem Warten, der Rest des Panels läuft weiter | – |
+| C3 | Ein Knopf wird zweimal getippt | „Aufwecken“: zwei Tipps im selben Augenblick ergeben einen Auftrag; nach 8 Sekunden „dauert länger“; kein Abbruch nach drei Minuten; nach der Antwort geht der nächste Tipp, ein Fehler bietet „Erneut versuchen“ | – |
+| C4 | Die Antwort kommt, wenn die Karte schon zu ist | kein Fehler, die nächste Aktion läuft normal | – |
+| C5 | „Raum löschen“ wird zweimal getippt | „Router richtig aufstellen“: zwei Tipps im selben Augenblick ergeben einen Auftrag, der nächste Tipp ist ein neuer | – |
+| C6 | Doppelklick auf „erlauben“ bei einem neuen Gerät | die Frage nach dem Namen bleibt stehen, entschieden ist nichts; ein Klick auf „Erlauben“ im Formular erlaubt dann | Doppeltipp am Handy (Safari meldet ihn anders) |
 
 ## Einen Ablauf ergänzen
 
-- Dateien: `tests/browser/laien.test.mjs`, `fachleute.test.mjs`, Helfer in `kit.mjs`, Start in `run.mjs`.
+- Dateien: `tests/browser/laien.test.mjs`, `fachleute.test.mjs`, `bedienung.test.mjs` (C1 bis C6), Helfer in `kit.mjs`, Start in `run.mjs`.
+- Späte Antworten: Eine Antwort in `openInHa` darf eine Funktion sein, die ein Promise liefert; `held()` hält sie fest, bis der Test
+  sie losschickt. Die Uhr stellt der Test selbst (`page.clock`), so dauern 90 Sekunden keine 90 Sekunden. Auf eine Anfrage wartet
+  `until()`.
 - Beispieldaten wählt die Adresse (`?wifipassmock`, alle Namen in `src/main.tsx`). Für Module ohne Beispieldaten öffnet
   `openInHa` das echte Panel-Element mit nachgestellten Antworten von Home Assistant.
 - Knöpfe über ihren Namen suchen, nicht über CSS-Klassen. Ändert sich ein Text im Panel, ändert er sich hier mit.

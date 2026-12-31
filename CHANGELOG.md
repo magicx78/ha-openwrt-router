@@ -4,6 +4,65 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.86.1] - 2026-12-31
+
+### Fixed
+
+- **Protokoll: keine Adresse eines eigenen Geräts mehr in der Datei** ([docs/log.md](docs/log.md)). Wies die Firewall ein Gerät
+  mit öffentlicher IPv6-Adresse ab oder meldete es sich damit falsch am Router an, stand die ganze Adresse im Protokoll, in ihr
+  kann die MAC-Adresse stecken. Jetzt bleibt von einer IPv6-Adresse nur das Netz. Bereits gespeicherte Zeilen ändern sich nicht,
+  „Alles löschen“ entfernt sie.
+- **Protokoll: „Ein Gerät löschen“ gilt auch für Zeilen, die gerade erst über UDP ankamen.** Bisher konnte aus einer solchen Zeile
+  nach dem Löschen noch ein Eintrag zu dem Gerät werden.
+- **Protokoll: Die Fristen und die 50 MB gelten auch bei voller Festplatte.** Ließ sich ein alter Tag nicht packen, wurde bisher
+  auch nichts Altes gelöscht. Eine nach einem Absturz halb geschriebene Datei wird jetzt mitgezählt und entfernt.
+- **Firewall: Ein Router, bei dem unklar ist, ob die Probe läuft, gilt nicht mehr als unverändert**
+  ([docs/firewall.md](docs/firewall.md)). Gingen die Antwort auf die Probe und die Nachfrage danach beide verloren, stand der
+  Router auf „Fehler“ und der Lauf auf „nichts geändert“, obwohl die neuen Regeln dort bis zu drei Minuten gelten konnten.
+  Jetzt wird er mit den anderen zurückgenommen und steht am Ende auf „alte Regeln“ oder „unklar“.
+- **WLAN-Passwort: Bei einem gemischten Ende stimmt die Liste „Änderungen“ je Router**
+  ([docs/wifi-password.md](docs/wifi-password.md)). Hatte ein Router das neue Passwort gespeichert und ein anderer nicht,
+  stand die Änderung bei beiden als misslungen.
+- **Eine volle Platte in Home Assistant bringt keine Änderung am Router mehr durcheinander.** Ab Home Assistant 2027.1
+  meldet das Speichern einen Schreibfehler, statt ihn nur zu protokollieren. Firewall, WLAN-Passwort, feste Adressen,
+  Router-Updates und „Router ersetzen“ brachen dadurch mitten im Lauf ab: Eine Firewall-Änderung endete mit „Selbstheilung
+  läuft“, ein Router-Update blieb zwischen zwei Schritten stehen. Jetzt läuft die Änderung mit Bestätigung oder Rückweg zu
+  Ende, und im Protokoll von Home Assistant steht eine Warnung.
+- **Selbstheilung mit Home Assistant 2027.1 geprüft** ([docs/self-healing.md](docs/self-healing.md)): Home Assistant meldet
+  einen Schreibfehler beim Speichern ab 2027.1 selbst, vorher stand er nur im Log. Die Selbstheilung fasst den Router in
+  beiden Fällen nicht an. Die Tests decken jetzt beide Wege ab (Issue 361).
+- **Ausgeschaltete WLANs stehen nicht mehr wie laufende da** ([docs/status-claims.md](docs/status-claims.md), Abschnitt
+  „WLAN-Netze: aus, still oder unbekannt“). Die Dashboard-Karte zählte ein ausgeschaltetes Netz als „4 Router“ und nannte
+  seinen eingestellten Kanal; auch ein Router, der nicht antwortet, zählte als sendend. Jetzt steht dort zum Beispiel
+  „3 Router · 1 antwortet nicht · 5 GHz“ oder „ausgeschaltet“. In der Topologie steht bei einem ausgeschalteten Netz „aus“
+  statt des Kanals, und die WLAN-Lampen im Router-Bild leuchten nur für eingeschaltete Netze. Ein Netz ohne Verkehr gilt
+  weiter als an.
+- **Getrennte Leitung ist überall gleich schlimm.** Meldet der Hauptrouter „getrennt“ und der Internet-Test bekommt keine
+  Antwort, sagte „Einfach“ schon „Kein Internet“, die Liste „Alarme“ und die Dashboard-Karte führten es aber nur als
+  Warnung. Die Regel `gw-ping-null` ist in diesem Fall jetzt kritisch, mit dem Text „Kein Internet: Der Hauptrouter meldet
+  keine Verbindung zum Anbieter (WAN getrennt)“. Die Kennung bleibt gleich.
+- **KI-Zugang:** `router_detail` nennt je WLAN-Schnittstelle `enabled` und stellt eingeschaltete nach vorn, damit ein
+  ausgeschaltetes Netz kein laufendes aus der Liste drängt. `radio_plan` nennt Namen und Sendeleistung ausgeschalteter
+  Netze nicht mehr als die des Funkmoduls ([docs/llm-connector.md](docs/llm-connector.md)).
+- **„Router richtig aufstellen“: Zwei schnelle Tipps auf „Löschen“ senden nur noch einen Auftrag.** Bisher gingen zwei
+  gleiche Aufträge an Home Assistant, auch bei „Alle Räume löschen“. Verloren ging dabei nichts,
+  der zweite Auftrag war nur überflüssig.
+- **„Neue Geräte“: Ein Doppelklick auf „Anderes Gerät, erlauben“ erlaubt das Gerät nicht mehr sofort.** Die Zeile machte
+  dem Formular Platz, und der zweite Klick traf dort „Erlauben“, bevor die Frage nach dem Namen zu lesen war. Jetzt bleibt
+  die Frage stehen, bis du sie mit einem eigenen Klick beantwortest. Dasselbe gilt für „Gäste-WLAN“ und „Internet sperren“
+  in dieser Zeile.
+
+### Changed (nur für Entwickler)
+
+- Browser-Abläufe: 29 statt 23 ([docs/browser-tests.md](docs/browser-tests.md)). Neu sind C1 bis C6: keine Antwort beim
+  Laden, keine Antwort für eine Karte, zweiter Tipp, späte Antwort, „Raum löschen“ doppelt, Doppelklick auf „erlauben“.
+  `tests/browser/kit.mjs` kann Antworten festhalten (`held()`), bis der Test sie freigibt.
+- Die Warnung „coroutine 'ConfigurationManager._async_probe_loop' was never awaited“ in den Testläufen ist weg. Sie kam aus
+  zwei Tests mit einem nachgebauten Home Assistant, nicht aus der Integration. Ein Wächter nennt künftig den verursachenden
+  Test, und `tests/test_background_leftovers_q2.py` zählt, was nach dem Entladen übrig bleibt: nichts.
+- Abschluss der Qualitätsphase mit Freigabeempfehlung und Praxisplan:
+  [docs/plans/2026-12-31-qualitaetsphase-abschluss.md](docs/plans/2026-12-31-qualitaetsphase-abschluss.md).
+
 ## [1.86.0] - 2026-12-31
 
 ### Added

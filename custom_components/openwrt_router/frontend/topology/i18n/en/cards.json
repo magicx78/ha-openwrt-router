@@ -186,5 +186,8 @@
   "Home Assistant erreicht den Hauptrouter gerade nicht": "Home Assistant cannot reach the main router right now",
   "Der Anschluss des Hauptrouters ist fast voll ausgelastet": "The main router's connection is almost fully used",
   "Viele Geräte an diesem Router": "Many devices on this router",
-  "Der Test ins Internet bekommt keine Antwort, Daten fließen aber": "The internet test gets no answer, but data is flowing"
+  "Der Test ins Internet bekommt keine Antwort, Daten fließen aber": "The internet test gets no answer, but data is flowing",
+  "1 antwortet nicht": "1 does not answer",
+  "{0} antworten nicht": "{0} do not answer",
+  "Router antwortet nicht": "router does not answer"
 }

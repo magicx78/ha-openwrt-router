@@ -680,8 +680,10 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
     const known = list.find((s) => s.ssid === ssid && s.band === formattedBand);
     if (!known) {
       list.push({ ssid, band: formattedBand, channel, ...(off ? { off } : {}) });
-    } else if (!off) {
+    } else if (!off && known.off) {
+      // the network that is on wins, with its own channel: the other one sends nothing
       delete known.off;
+      known.channel = channel;
     }
     ssidsByRouter.set(edge.from, list);
   }

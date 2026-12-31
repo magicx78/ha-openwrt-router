@@ -1132,3 +1132,106 @@ async def test_no_routes_without_the_integration(world: World, client_of: Any) -
     admin = await client_of(ADMIN_ID)
     with patch.dict(world.hass.data, {_PANEL_VIEW_DISABLED_KEY: True}):
         assert (await admin.get(wv.URL)).status == 410
+
+
+# --- Q3: rights, double taps, time limits, a save that fails half way -------------------
+
+
+@pytest.mark.parametrize("answer", ["not_root", "no_tools", "unsaved_changes"])
+async def test_a_router_that_may_not_ends_it_before_anything_changes(
+    world: World, answer: str
+) -> None:
+    world.routers["e2"].refuse["probe"] = answer
+    run = await world.change()
+    assert (run.state, run.reason) == ("failed", "router_check")
+    assert world.states()["e2"] == ("error", answer)
+    assert {kind for _, kind in world.log} == {"probe"}
+    assert world.keys() == UNTOUCHED
+
+
+async def test_a_double_tap_changes_once(world: World) -> None:
+    world.engine.start(NET, NEW_KEY, (), ADMIN_ID)
+    with pytest.raises(we.WifiPasswordError, match="busy"):
+        world.engine.start(NET, NEW_KEY, (), ADMIN_ID)
+    with pytest.raises(we.WifiPasswordError, match="busy"):
+        world.engine.start(NET, "another-Secret-1", (), ADMIN_ID)
+    await world.idle()
+    assert world.engine.run.state == "done"
+    assert world.keys() == {(NEW_KEY, NEW_KEY)}
+    for name in ("e1", "e2"):
+        kinds = world.kinds(name)
+        assert [kinds.count(k) for k in ("arm", "apply", "confirm")] == [1, 1, 1]
+
+
+def test_the_router_waits_four_minutes_and_home_assistant_less() -> None:
+    timing = we.Timing()
+    assert (ws.WINDOW_S, timing.window) == (240, 240)
+    # Home Assistant decides first, so saving never races the router
+    assert timing.verify < timing.window - timing.save_margin < timing.window
+    assert 'while [ "$n" -lt 240 ]' in ws.apply_command()
+    assert ws.apply_command() == ws.apply_command(timing.window)
+
+
+async def test_without_a_confirmation_it_is_taken_back_and_never_saved(
+    world: World,
+) -> None:
+    world.routers["e2"].radio = "gone no"  # never sends with the new password
+    world.hurry(verify=0.05)
+    run = await world.change()
+    assert (run.state, run.reason) == ("reverted", "not_confirmed")
+    for name in ("e1", "e2"):
+        kinds = world.kinds(name)
+        assert "confirm" not in kinds and kinds.count("apply") == 1
+        assert kinds.index("cancel") > kinds.index("apply")
+    assert world.keys() == UNTOUCHED
+    assert "old one is active" in world.note.call_args.args[1]
+
+
+async def test_an_apply_nobody_heard_of_is_taken_back_and_looked_up(
+    world: World,
+) -> None:
+    """Every answer to "apply" and to the question after it is lost."""
+    router = world.routers["e2"]
+
+    def lost() -> None:
+        router._apply(None)
+        router.down = True
+
+    router.on["apply"] = lost
+    world.routers["e1"].on["cancel"] = lambda: (
+        router.on.clear(),
+        setattr(router, "down", False),
+    )
+    world.hurry(retry=0.001)
+    run = await world.change()
+    assert run.state == "reverted", world.states()
+    assert world.states()["e2"][0] == "old" and world.keys() == UNTOUCHED
+    kinds = world.kinds("e2")
+    assert "confirm" not in kinds and "cancel" in kinds
+
+
+async def test_a_mixed_end_is_told_per_router(world: World) -> None:
+    router = world.routers["e2"]
+    router.on["confirm"] = router.go_back  # its window ended
+    kept: list[tuple[str, bool]] = []
+
+    def record(_hass: Any, entry_id: str, *_a: Any, ok: bool = True, **_k: Any) -> None:
+        kept.append((entry_id, ok))
+
+    with patch(
+        "custom_components.openwrt_router.change_log.async_record_change", record
+    ):
+        run = await world.change()
+    assert (run.state, run.reason) == ("mixed", "not_saved")
+    assert world.states() == {
+        "e1": ("saved", None),
+        "e2": ("old", None),
+        "e3": ("without", None),
+    }
+    # the list of changes: the router with the new password has it, the other not
+    assert sorted(kept) == [("e1", True), ("e2", False)]
+    # nothing is done again by itself, and the message does not say "done"
+    kinds = [kind for _, kind in world.log]
+    assert (kinds.count("arm"), kinds.count("apply")) == (2, 2)
+    assert "repeat" in world.note.call_args.args[1]
+    assert world.store.data["state"] == "mixed"

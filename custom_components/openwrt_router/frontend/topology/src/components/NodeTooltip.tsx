@@ -2,7 +2,7 @@ import React from 'react';
 import { meanSignal } from '../layout';
 import { TopologyData } from '../types';
 import { STALE_HINT, parallelLinkLabel } from '../utils/hints';
-import { apClientsText } from '../utils/format';
+import { apClientsText, ssidNote } from '../utils/format';
 
 interface Props {
   nodeId: string;
@@ -66,7 +66,7 @@ export function NodeTooltip({ nodeId, data, anchorRect }: Props) {
               <Row
                 key={i}
                 label={s.band}
-                value={s.ssid + (s.channel != null ? ` ch${s.channel}` : '')}
+                value={[s.ssid, ssidNote(s)].filter(Boolean).join(' ')}
               />
             ))}
           </>
@@ -138,7 +138,7 @@ export function NodeTooltip({ nodeId, data, anchorRect }: Props) {
               <Row
                 key={i}
                 label={s.band}
-                value={s.ssid + (s.channel != null ? ` ch${s.channel}` : '')}
+                value={[s.ssid, ssidNote(s)].filter(Boolean).join(' ')}
               />
             ))}
           </>

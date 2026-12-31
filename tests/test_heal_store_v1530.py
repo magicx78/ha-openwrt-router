@@ -13,8 +13,9 @@ deduplication, also across a restart). Further:
   (or without the damaged part), keeps a backup and pauses Auto-Heal;
 * limits and eviction never drop a non-terminal action;
 * nothing in the file looks like a credential (``core_masking``);
-* one test on Home Assistant's real ``Store`` on a temporary disk, where a
-  failing disk write is swallowed by HA and caught by the read-back.
+* Home Assistant's real ``Store`` on a temporary disk that fails: a write
+  error (swallowed by HA up to 2026.12, raised from 2027.1 on) and a write
+  that is silently lost; the action stays where it was either way.
 
 ``FakeDisks`` of the Time Machine tests stands in for HA's storage.
 No router, no network.
@@ -27,6 +28,7 @@ import copy
 import dataclasses
 import json
 import random
+import shutil
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
@@ -681,9 +683,10 @@ async def test_a_failed_durable_write_leaves_the_action_where_it_was(
     action_id = store.add(new_action()).action.action_id
     to_approved(store, action_id)
     if failure == "raises":
+        # also HA's Store from 2027.1 on with a WriteError
         store._store.async_save = AsyncMock(side_effect=OSError("disk full"))
         expected = "write_failed"
-    elif failure == "swallowed":  # what HA's Store does with a WriteError
+    elif failure == "swallowed":  # HA's Store up to 2026.12 with a WriteError
         store._store.async_save = AsyncMock(return_value=None)
         expected = "not_durable"
     else:
@@ -756,29 +759,91 @@ async def test_a_durable_write_in_flight_blocks_the_action_and_the_router(
     assert result.ok and store.loop.repair_active(R1)
 
 
-async def test_the_real_store_catches_a_write_home_assistant_swallows(
-    tmp_path: Any,
+@pytest.mark.parametrize("disk", ["write_error", "silent_loss"])
+async def test_the_real_store_reports_a_write_that_is_not_on_disk(
+    tmp_path: Any, disk: str
 ) -> None:
-    """HA's own Store logs a WriteError and returns; the read-back sees it."""
+    """Home Assistant's real ``Store`` on a disk that fails, both ways.
+
+    ``write_error``: the disk raises. Home Assistant up to 2026.12 logs the
+    ``WriteError`` inside ``Store.async_save`` and returns, so only the
+    read-back sees it (``not_durable``). From 2027.1 on ``async_save`` raises
+    it to the caller (``write_failed``). The spy records which of the two
+    this Home Assistant did, and the version says which one it has to be.
+
+    ``silent_loss``: the write returns without an error and nothing is on
+    disk. No version can report that; the read-back catches it
+    (``not_durable``).
+
+    Either way the action stays APPROVED, no router lock is left, a restart
+    finds nothing to recover, and the next step goes through once.
+    """
+    from homeassistant.const import MAJOR_VERSION, MINOR_VERSION
     from homeassistant.core import HomeAssistant
     from homeassistant.util.file import WriteError
 
     def broken_disk(*args: Any, **kwargs: Any) -> None:
-        raise WriteError("disk full")
+        if disk == "write_error":
+            raise WriteError("disk full")
 
     hass = HomeAssistant(str(tmp_path))
     try:
-        store = hs.SelfHealingStore(hass, clock=Clock())
+        clock = Clock()
+        store = hs.SelfHealingStore(hass, clock=clock)
         await store.async_load()
         action_id = store.add(new_action()).action.action_id
         to_approved(store, action_id)
+        real_save = store._store.async_save
+        raised: list[type[BaseException]] = []
+
+        async def spy_save(data: Any) -> None:
+            try:
+                await real_save(data)
+            except BaseException as err:
+                raised.append(type(err))
+                raise
+
+        store._store.async_save = spy_save
         with patch("homeassistant.helpers.storage.write_utf8_file_atomic", broken_disk):
             result = await execute(store, action_id)
-        assert (result.ok, result.reason) == (False, "not_durable")
+        del store._store.async_save
+        if disk == "write_error":
+            passes_on = (MAJOR_VERSION, MINOR_VERSION) >= (2027, 1)
+            assert raised == ([WriteError] if passes_on else [])
+        else:
+            assert raised == []
+        expected = "write_failed" if raised else "not_durable"
+        assert (result.ok, result.reason) == (False, expected)
         assert store.get(action_id).state is S.APPROVED
+        assert not store.loop.repair_active(R1)
+        assert R1 not in store.loop.locks
+        assert store.counters["durable_failed"] == 1
+        assert store.counters["durable_writes"] == 0
+        # a restart now (on a copy of the disk): the file says APPROVED, the
+        # restart rule ends the action, nothing is left to execute or locked
+        await store.async_flush()
+        path = tmp_path / ".storage" / KEY
+        on_file = json.loads(path.read_text())["data"]["actions"]
+        assert [r["state"] for r in on_file if r["action_id"] == action_id] == [
+            "approved"
+        ]
+        copy_dir = tmp_path / "restart"
+        shutil.copytree(tmp_path / ".storage", copy_dir / ".storage")
+        other = HomeAssistant(str(copy_dir))
+        try:
+            again = hs.SelfHealingStore(other, clock=clock)
+            load = await again.async_load()
+            assert load.recovered == [(action_id, S.APPROVED, S.CANCELLED)]
+            assert not again.loop.repair_active(R1)
+            assert R1 not in again.loop.locks
+        finally:
+            await other.async_stop(force=True)
+        # the disk works again: one step, and no second one
         result = await execute(store, action_id, ts=T0 + 20)
         assert result.ok
-        path = tmp_path / ".storage" / KEY
+        assert store.counters["durable_writes"] == 1
+        with pytest.raises(hm.IllegalTransitionError):
+            await execute(store, action_id, ts=T0 + 21)
         data = json.loads(path.read_text())["data"]
         record = next(r for r in data["actions"] if r["action_id"] == action_id)
         assert record["state"] == "executing"

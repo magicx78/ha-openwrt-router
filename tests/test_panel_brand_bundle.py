@@ -222,6 +222,10 @@ BUNDLE_VERSIONS = {
     "169a6a6a9461b8bd104e94bb9758115c5a540337afab2eb99d967ad876de89cb": "20261230-log-1",
     # status messages say only what is measured (docs/status-claims.md)
     "9fb4082e0d38e0062e0f11cecc10559c2c3058498059ea7c3e82f17020491feb": "20261230-status-5",
+    # Q4: a network that is off shows "aus"; a line reported as down is critical
+    "500521363b3ea952df890c763e58a908e9ea01f7ad63040aa92eee686fbb072e": "20261231-q4-status-1",
+    # Q6: a second tap sends no second order (rooms), a double click answers no unread question (new devices)
+    "317497f17f499b1e1be00538c2656d3a1396287fe5be8927385d46623a415bb7": "20261231-q6-taps-1",
 }
 
 CDN_HOSTS = (

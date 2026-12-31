@@ -44,7 +44,11 @@ weiter; verbinde dich mit dem neuen Passwort und öffne das Panel wieder.
 - **Die WLAN-Nachtruhe wartet,** bis die Änderung vorbei ist. Ein WLAN, das gerade ausgeschaltet ist, bekommt das neue
   Passwort trotzdem und hat es nach dem Einschalten.
 - **Verschwindet ein Router genau beim Speichern,** kann er das alte Passwort behalten, während die anderen das
-  neue haben. Das Panel sagt es. Ändere es dann noch einmal, mit demselben neuen Passwort.
+  neue haben. Das Panel sagt es je Router, und in [„Änderungen“](changes.md) steht die Änderung nur bei den Routern als
+  gelungen, die das neue Passwort haben. Ändere es dann noch einmal, mit demselben neuen Passwort. Von selbst wiederholt
+  Home Assistant nichts.
+- **Kann Home Assistant den Stand nicht auf seine Platte schreiben** (Speicher voll), läuft die Änderung trotzdem zu Ende,
+  mit Bestätigung oder Rückweg. Es steht eine Warnung im Protokoll von Home Assistant.
 
 ## Das jetzige Passwort
 

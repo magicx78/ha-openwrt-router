@@ -737,12 +737,27 @@ Fall des Reviews nach (Schließen, während das Rücklesen zurückkommt), einer 
 echtem Store und Executor.
 
 **DECIDED: Rücklesen statt nur `await async_save`.** Der Entwurf verlangte ein abgewartetes
-`async_save`. Das reicht nicht: HAs `Store.async_save` fängt einen Schreibfehler
-(`WriteError`) selbst ab, schreibt ihn ins Log und kehrt normal zurück; während HA
-herunterfährt, schreibt es gar nicht, sondern merkt sich die Daten für das letzte Schreiben.
-Ein Test mit HAs echtem Store auf einer temporären Platte lässt das Schreiben scheitern und
-zeigt, dass erst das Rücklesen den Fehler findet
-(`test_the_real_store_catches_a_write_home_assistant_swallows`). Gelesen am Code von HA 2026.2.
+`async_save`. Das reicht nicht: Bis Home Assistant 2026.12 fängt `Store.async_save` einen
+Schreibfehler (`WriteError`) selbst ab, schreibt ihn ins Log und kehrt normal zurück. Ab 2027.1
+reicht es den Fehler an den Aufrufer weiter. Während HA herunterfährt, schreibt keine Version,
+sondern merkt sich die Daten für das letzte Schreiben. Beide Wege enden gleich, nur der Grund
+unterscheidet sich:
+
+| Was passiert | Home Assistant | Grund | Woran erkannt |
+|---|---|---|---|
+| Schreiben scheitert, HA meldet es | ab 2027.1 | `write_failed` | Ausnahme aus `async_save` |
+| Schreiben scheitert, HA loggt nur | bis 2026.12 | `not_durable` | Rücklesen findet den Datensatz nicht |
+| Schreiben kehrt ohne Fehler zurück, die Datei fehlt oder ist alt | jede | `not_durable` | Rücklesen |
+| Rücklesen selbst scheitert | jede | `not_durable` | Rücklesen |
+
+In jedem Fall bleibt der Datensatz in APPROVED, die Router-Sperre wird freigegeben, und der
+Router wird nicht aufgerufen. Die Engine beendet den Datensatz danach mit diesem Grund
+(CANCELLED), die verbrauchte Freigabe verfällt. Ein neuer Versuch braucht einen neuen Datensatz
+und eine neue Freigabe. Tests: mit HAs echtem Store auf einer temporären Platte
+(`test_the_real_store_reports_a_write_that_is_not_on_disk`, prüft auch, welchen Weg die
+installierte HA-Version geht) und mit der Engine samt gezählten Router-Aufrufen
+(`test_a_write_that_is_not_on_disk_never_reaches_the_router`). Geprüft am 2026-12-31 mit
+HA 2026.12.4 und 2027.1.0b0 unter Python 3.14.
 
 Während ein solches Schreiben läuft, ist der Datensatz gesperrt (`BusyError` für andere
 Änderungen), und die Router-Sperre ist schon vergeben, damit sich niemand dazwischen drängt.

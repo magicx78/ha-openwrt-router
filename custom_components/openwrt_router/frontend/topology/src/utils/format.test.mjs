@@ -123,3 +123,10 @@ test('css: heatmap legend hangs below the status bar, not at a fixed window offs
   assert.match(legend, /position: absolute;/);
   assert.doesNotMatch(legend, /position: fixed/);
 });
+
+test('Q4: a network that is off shows "aus", never its configured channel', () => {
+  assert.equal(M.ssidNote({ ssid: 'a', band: '5 GHz', channel: 36 }), 'ch36');
+  assert.equal(M.ssidNote({ ssid: 'a', band: '5 GHz', channel: 36, off: true }), 'aus');
+  assert.equal(M.ssidNote({ ssid: 'a', band: '5 GHz', off: true }), 'aus');
+  assert.equal(M.ssidNote({ ssid: 'a', band: '5 GHz' }), '');
+});

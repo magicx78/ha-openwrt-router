@@ -1096,3 +1096,349 @@ async def test_settings_route(env: Env) -> None:
     assert (env.fw.enabled, env.fw.roles) == (False, {"guest": "iot"})
     for bad in ({"enabled": 1}, {"roles": {"guest": "king"}}, {"roles": []}):
         assert (await view.post(request(env, bad))).status == 400
+
+
+# --- Q3: rights, double taps, time limits, a save that fails half way -------------------
+
+
+def _posts() -> list[Any]:
+    return [
+        fv.FirewallSettingsView().post,
+        fv.FirewallPreviewView().post,
+        fv.FirewallApplyView().post,
+        fv.FirewallDecideView().post,
+        fv.FirewallUndoView().post,
+        fv.FirewallDismissView().post,
+    ]
+
+
+async def test_no_route_does_anything_for_somebody_without_rights(env: Env) -> None:
+    await env.go(OPEN)  # there is something to undo and to dismiss
+    logs = {n: list(r.log) for n, r in env.routers.items()}
+    stored = copy.deepcopy(env.store.data)
+    run = env.fw.run
+    assert run is not None
+    body = {
+        "enabled": False,
+        "routers": ["r0"],
+        "ops": [OPEN],
+        "token": "x",
+        "run": run.id,
+        "keep": True,
+    }
+    for view in (fv.FirewallStateView().get, *_posts()):
+        assert (await view(request(env, body, admin=False))).status == 403
+    assert {n: r.log for n, r in env.routers.items()} == logs
+    assert (env.fw.enabled, env.fw.run, env.store.data) == (True, run, stored)
+
+
+@pytest.mark.parametrize("answer", ["not_root", "login_refused", "old_openwrt"])
+async def test_a_router_without_the_rights_ends_it_in_the_preview(
+    env: Env, answer: str
+) -> None:
+    def refused(_command: str, _data: bytes | None) -> str:
+        env.routers["r1"].log.append("asked")
+        if answer == "login_refused":
+            raise fe.OpenWrtAuthError("x")
+        return f"HA_FW error {answer}\n"
+
+    env.routers["r1"].run = refused  # type: ignore[method-assign]
+    found = await env.preview(OPEN)
+    assert found["token"] is None
+    assert [r["error"] for r in found["routers"]] == [None, answer]
+    assert env.routers["r0"].log == ["read"] and env.fw.run is None
+
+
+async def test_rights_lost_after_the_preview_take_it_back_everywhere(env: Env) -> None:
+    found = await env.preview(OPEN)
+    router, sent = env.routers["r1"], []
+
+    def refused(command: str, _data: bytes | None) -> str:
+        sent.append(command)
+        raise fe.OpenWrtAuthError("x")
+
+    router.run = refused  # type: ignore[method-assign]
+    env.fw.start(found["token"], Context())
+    run = await env.until()
+    assert (run.state, run.reason) == ("reverted", "router")
+    assert {r.entry_id: (r.state, r.reason) for r in run.routers} == {
+        "r0": ("old", None),
+        "r1": ("error", "login_refused"),
+    }
+    # asked once, and not again after the refusal
+    assert len(sent) == 1 and "confirm" not in env.routers["r0"].log
+
+
+async def test_a_preview_counts_once_and_not_after_another_change(env: Env) -> None:
+    first = (await env.preview(OPEN))["token"]
+    second = (await env.preview(OPEN))["token"]
+    env.fw.start(second, Context())
+    await env.until("waiting")
+    run = env.fw.run
+    assert run is not None
+    env.fw.decide(run.id, False)
+    await env.until()
+    for token in (first, second):  # the same tap again, or an older page
+        with pytest.raises(fe.FirewallError, match="preview_expired"):
+            env.fw.start(token, Context())
+    assert [r.log.count("apply") for r in env.routers.values()] == [1, 1]
+
+
+async def test_a_preview_is_too_old_after_ten_minutes(
+    env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    token = (await env.preview(OPEN))["token"]
+    later = fe.time.monotonic() + fe.PREVIEW_S + 1
+    monkeypatch.setattr(fe.time, "monotonic", lambda: later)
+    with pytest.raises(fe.FirewallError, match="preview_expired"):
+        env.fw.start(token, Context())
+    assert not any("apply" in r.log for r in env.routers.values())
+
+
+async def test_a_double_tap_tries_and_saves_once(env: Env) -> None:
+    token = (await env.preview(OPEN))["token"]
+    env.fw.start(token, Context())
+    with pytest.raises(fe.FirewallError, match="busy"):
+        env.fw.start(token, Context())
+    run = await env.until("waiting")
+    env.fw.decide(run.id, True)
+    env.fw.decide(run.id, True)
+    env.fw.decide(run.id, False)  # the first answer stands
+    run = await env.until()
+    assert run.state == "done"
+    for router in env.routers.values():
+        assert router.log == ["read", "apply", "status", "confirm"]
+    with pytest.raises(fe.FirewallError, match="not_running"):
+        env.fw.decide(run.id, True)
+
+
+async def test_back_stays_back_when_keep_comes_right_after(env: Env) -> None:
+    token = (await env.preview(OPEN))["token"]
+    env.fw.start(token, Context())
+    run = await env.until("waiting")
+    env.fw.decide(run.id, False)
+    env.fw.decide(run.id, True)
+    run = await env.until()
+    assert (run.state, run.reason) == ("reverted", "taken_back")
+    assert not any("confirm" in r.log for r in env.routers.values())
+
+
+async def test_two_undos_at_once_are_one(env: Env) -> None:
+    await env.go(OPEN)
+    found = await asyncio.gather(
+        env.fw.async_undo(Context()), env.fw.async_undo(Context()), return_exceptions=True
+    )
+    refused = [e for e in found if isinstance(e, fe.FirewallError)]
+    assert [e.reason for e in refused] == ["busy"] and None in found
+    run = await env.until("waiting")
+    env.fw.decide(run.id, True)
+    assert (await env.until()).state == "done"
+    assert [r.log.count("apply") for r in env.routers.values()] == [2, 2]
+
+
+def test_the_router_waits_three_minutes_and_home_assistant_less() -> None:
+    timing = fe.Timing()
+    assert (fs.WINDOW_S, timing.window) == (180, 180)
+    # Home Assistant gives up first, so "keep" never races the router
+    assert 0 < timing.window - timing.save_margin < timing.window
+    assert timing.check < timing.window - timing.save_margin
+    command = fs.apply_command("0" * 32)
+    assert 'while [ "$n" -lt 180 ]' in command
+    assert command == fs.apply_command("0" * 32, window_s=timing.window)
+
+
+async def test_no_answer_from_the_person_takes_it_back_and_too_late_is_refused(
+    env: Env,
+) -> None:
+    before = {n: r.saved for n, r in env.routers.items()}
+    token = (await env.preview(OPEN))["token"]
+    began = fe.time.monotonic()
+    env.fw.start(token, Context())
+    run = await env.until()
+    waited = fe.time.monotonic() - began
+    assert (run.state, run.reason) == ("reverted", "not_confirmed")
+    assert FAST.window - FAST.save_margin <= waited < FAST.window + FAST.settle
+    for name, router in env.routers.items():
+        assert router.log == ["read", "apply", "status", "cancel", "status"]
+        assert (router.saved, router.live) == (before[name], before[name])
+    assert {r.state for r in run.routers} == {"old"}
+    with pytest.raises(fe.FirewallError, match="not_running"):
+        env.fw.decide(run.id, True)
+
+
+async def test_keep_in_the_last_moment_is_not_sent_to_a_router(env: Env) -> None:
+    token = (await env.preview(OPEN))["token"]
+    env.fw.start(token, Context())
+    run = await env.until("going_back")
+    if run.state == "running":
+        with pytest.raises(fe.FirewallError, match="not_ready"):
+            env.fw.decide(run.id, True)
+    run = await env.until()
+    assert run.state == "reverted"
+    assert not any("confirm" in r.log for r in env.routers.values())
+
+
+async def test_a_command_that_runs_into_its_time_limit_is_looked_up_not_repeated(
+    env: Env,
+) -> None:
+    router = env.routers["r1"]
+    original = router.run
+
+    def slow(command: str, data: bytes | None) -> str:
+        out = original(command, data)
+        if router.log[-1] == "apply":
+            router.run = original  # type: ignore[method-assign]
+            raise OpenWrtConnectionError("no answer over SSH (rc=-1)")
+        return out
+
+    router.run = slow  # type: ignore[method-assign]
+    run = await env.go(OPEN)
+    assert run.state == "done"
+    assert router.log == ["read", "apply", "status", "status", "confirm"]
+
+
+async def test_a_lost_command_that_did_not_arrive_is_not_sent_again(env: Env) -> None:
+    router = env.routers["r1"]
+    original = router.run
+
+    def lost(command: str, data: bytes | None) -> str:
+        if command not in (fs.read_command(), fs.status_command(), fs.cancel_command()):
+            router.log.append("apply lost")
+            raise OpenWrtConnectionError("x")
+        return original(command, data)
+
+    token = (await env.preview(OPEN))["token"]
+    router.run = lost  # type: ignore[method-assign]
+    env.fw.start(token, Context())
+    run = await env.until()
+    assert (run.state, run.reason) == ("reverted", "router")
+    assert router.log.count("apply lost") == 1 and router.state == "none"
+    assert run.item("r1").reason == "no_answer"
+    assert run.item("r0").state == "old"
+
+
+async def test_a_router_that_may_have_it_on_trial_is_never_called_unchanged(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The answer to the change and to the question after it are both lost."""
+    env = Env(monkeypatch, config(*SAFE))
+    router = env.routers["r0"]
+    original = router.run
+    silent = False
+
+    def flaky(command: str, data: bytes | None) -> str:
+        nonlocal silent
+        if silent:
+            raise OpenWrtConnectionError("x")
+        out = original(command, data)
+        if router.log[-1] == "apply":
+            silent = True  # it runs on the router, the answer is lost
+            raise OpenWrtConnectionError("x")
+        return out
+
+    token = (await env.preview(OPEN))["token"]
+    router.run = flaky  # type: ignore[method-assign]
+    env.fw.start(token, Context())
+    run = await env.until()
+    assert router.state == "applied"  # the router's own watch takes it back
+    assert router.log.count("apply") == 1
+    assert (run.state, run.item("r0").state) == ("mixed", "unclear")
+    assert run.item("r0").reason == "no_answer"
+
+
+async def test_a_router_that_was_silent_for_a_moment_is_taken_back_too(
+    env: Env,
+) -> None:
+    router = env.routers["r1"]
+    original = router.run
+    silent = 0
+
+    def flaky(command: str, data: bytes | None) -> str:
+        nonlocal silent
+        if silent:
+            silent -= 1
+            raise OpenWrtConnectionError("x")
+        out = original(command, data)
+        if router.log[-1] == "apply" and router.log.count("apply") == 1 and not silent:
+            if "back" not in router.log:
+                router.log.append("back")
+                silent = 1  # the answer and the next question are lost
+                raise OpenWrtConnectionError("x")
+        return out
+
+    token = (await env.preview(OPEN))["token"]
+    router.run = flaky  # type: ignore[method-assign]
+    env.fw.start(token, Context())
+    run = await env.until()
+    assert run.state == "reverted"
+    assert {r.entry_id: r.state for r in run.routers} == {"r0": "old", "r1": "old"}
+    assert "cancel" in router.log and router.state == "reverted"
+    assert router.log.count("apply") == 1
+
+
+async def test_one_router_misses_the_save(env: Env) -> None:
+    log = await listed(env)
+    router = env.routers["r1"]
+    original = router.run
+
+    def window_over(command: str, data: bytes | None) -> str:
+        if command == fs.confirm_command():
+            router.back()  # its three minutes ended just before
+        return original(command, data)
+
+    router.run = window_over  # type: ignore[method-assign]
+    run = await env.go(OPEN)
+    assert (run.state, run.reason) == ("mixed", "not_saved")
+    assert {r.entry_id: r.state for r in run.routers} == {"r0": "saved", "r1": "old"}
+    assert fm.decide(env.routers["r0"].saved, "lan", "guest")[0] is True
+    assert fm.decide(router.saved, "lan", "guest")[0] is not True
+    # the list of changes names the router that has it, and only that one
+    (row,) = await log.async_rows()
+    assert row["routers"] == ["Router r0"]
+    # nothing is tried again by itself; the person may take it back on r0
+    assert [r.log.count("apply") for r in env.routers.values()] == [1, 1]
+    assert env.fw.status()["can_undo"] is True
+    assert env.store.data["run"]["state"] == "mixed"
+
+
+async def test_a_router_that_is_gone_while_saving_is_unclear(env: Env) -> None:
+    router = env.routers["r1"]
+    original = router.run
+
+    def gone(command: str, data: bytes | None) -> str:
+        if command == fs.confirm_command():
+            router.dead = True
+        return original(command, data)
+
+    router.run = gone  # type: ignore[method-assign]
+    run = await env.go(OPEN)
+    assert (run.state, run.reason) == ("mixed", "not_saved")
+    assert {r.entry_id: (r.state, r.reason) for r in run.routers} == {
+        "r0": ("saved", None),
+        "r1": ("unclear", "no_answer"),
+    }
+    assert router.log.count("apply") == 1
+    # a restart reads the result and sends nothing
+    logs = {n: list(r.log) for n, r in env.routers.items()}
+    again = fe.Firewall(env.hass, store=env.store)
+    await again.async_load()
+    assert again.run is not None and again.run.state == "mixed"
+    assert {n: r.log for n, r in env.routers.items()} == logs
+
+
+async def test_a_restart_while_saving_says_unclear_and_sends_nothing(env: Env) -> None:
+    await env.go(OPEN)
+    saved = env.store.data
+    saved["run"].update(state="running", phase="saving")
+    saved["run"]["routers"][0]["state"] = "saved"
+    saved["run"]["routers"][1]["state"] = "tried"
+    logs = {n: list(r.log) for n, r in env.routers.items()}
+    again = fe.Firewall(env.hass, store=env.store)
+    await again.async_load()
+    assert again.run is not None
+    assert (again.run.state, [r.state for r in again.run.routers]) == (
+        "mixed",
+        ["saved", "unclear"],
+    )
+    assert {n: r.log for n, r in env.routers.items()} == logs
+    assert env.store.data["run"]["state"] == "mixed"

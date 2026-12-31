@@ -54,3 +54,12 @@ export const NO_VALUE = '—';
 export function valueOrDash<T>(value: T | null | undefined): T | typeof NO_VALUE {
   return value == null || value === '' ? NO_VALUE : value;
 }
+
+/**
+ * The note behind a network name: "aus" when the router reports it as switched
+ * off (its configured channel is no channel in use), else the channel.
+ */
+export function ssidNote(s: { channel?: number; off?: boolean }): string {
+  if (s.off) return 'aus';
+  return s.channel ? `ch${s.channel}` : '';
+}

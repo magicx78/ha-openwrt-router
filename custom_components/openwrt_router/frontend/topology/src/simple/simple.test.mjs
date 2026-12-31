@@ -193,6 +193,24 @@ test('the adapter marks networks that are off; the link of a repeater is no netw
   assert.deepEqual(data.gateway.ssids.map(s => [s.ssid, !!s.off]), [['An', false], ['Aus', true], ['Alt', false], ['Uplink', true], ['Doppelt', false]]);
 });
 
+test('the adapter takes the channel of the network that is on, whichever comes first (Q4)', () => {
+  const iface = (id, attributes) => ({ id, type: 'interface', label: id, attributes: { band: '5g', ssid: 'Haus', mode: 'ap', ...attributes } });
+  const adapt = ifaces => M.adaptSnapshot({
+    generated_at: '2026-12-31T10:00:00Z', interfaces: [], meta: {}, clients: [],
+    nodes: [{ id: 'gw', label: 'gw', type: 'router', role: 'gateway', attributes: {} }, ...ifaces],
+    edges: ifaces.map(i => ({ id: i.id, from: 'gw', to: i.id, relationship: 'has_interface' })),
+  }).gateway.ssids;
+  const sending = iface('a', { enabled: true, channel: 36 });
+  const silent = iface('b', { enabled: false, channel: 100 });
+  for (const order of [[sending, silent], [silent, sending]]) {
+    assert.deepEqual(adapt(order), [{ ssid: 'Haus', band: '5 GHz', channel: 36 }]);
+  }
+  assert.deepEqual(adapt([silent]), [{ ssid: 'Haus', band: '5 GHz', channel: 100, off: true }]);
+  // no traffic is not "off": only the router's own word switches a network off
+  const quiet = { id: 'q', type: 'interface', label: 'q', status: 'inactive', attributes: { band: '5g', ssid: 'Haus', mode: 'ap', channel: 44, warning: 'inactive', rx_bytes: 0, tx_bytes: 0 } };
+  assert.deepEqual(adapt([quiet]), [{ ssid: 'Haus', band: '5 GHz', channel: 44 }]);
+});
+
 test('"Muss ich etwas tun?": one sentence, never an all-clear without a reading', () => {
   const todo = (data, lines = 0, settled = true) => {
     data.gateway.ssids ??= [{ ssid: 'Zuhause', band: '5 GHz' }];

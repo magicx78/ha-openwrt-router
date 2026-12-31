@@ -54,6 +54,7 @@ from .change_log import (
 )
 from .const import CONF_HOST, DOMAIN, is_switch_entry
 from .heal_guard import ManualAction, async_manual_action
+from .store_guard import async_save_quietly
 from .topology_mesh import gateway_keys
 
 _LOGGER = logging.getLogger(__name__)
@@ -241,13 +242,15 @@ class Firewall:
             await self._async_finish(self.run, MIXED if unsure else INTERRUPTED)
 
     async def _async_save(self) -> None:
-        await self._store.async_save(
+        await async_save_quietly(
+            self._store,
             {
                 "enabled": self.enabled,
                 "roles": self.roles,
                 "kept": self._kept,
                 "run": asdict(self.run) if self.run else None,
-            }
+            },
+            "Firewall change",
         )
 
     async def async_settings(
@@ -806,6 +809,8 @@ class Firewall:
         began = time.monotonic()
         run.until = self._clock() + self.timing.window
 
+        unsure: set[str] = set()  # sent, and nobody knows whether it arrived
+
         async def apply(plan: _Plan) -> None:
             command = shell.apply_command(
                 plan.md5, restore=plan.restore, window_s=self.timing.window
@@ -816,7 +821,9 @@ class Firewall:
                 # A lost answer is looked up: it may run already.
                 if err.code != "no_answer":
                     raise
+                unsure.add(plan.entry_id)
                 reply = await self._async_ask(plan.entry_id, shell.status_command())
+                unsure.discard(plan.entry_id)
                 if reply.state != shell.STATE_APPLIED:
                     raise
             run.item(plan.entry_id).state = "tried"
@@ -824,8 +831,13 @@ class Firewall:
         errors = await self._async_each(plans, apply)
         if any(errors.values()):
             for entry_id, code in errors.items():
-                if code is not None:
-                    run.item(entry_id).state, run.item(entry_id).reason = "error", code
+                item = run.item(entry_id)
+                if entry_id in unsure:
+                    # It may be on trial there: taken back and looked up like
+                    # the others, never called unchanged without an answer.
+                    item.state, item.reason = "tried", code
+                elif code is not None:
+                    item.state, item.reason = "error", code
             run.reason = "router"
             return await self._async_back(run, plans, began)
 

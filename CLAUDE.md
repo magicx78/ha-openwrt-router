@@ -6,7 +6,7 @@ Home Assistant custom integration für OpenWrt Router via ubus/rpcd JSON-RPC.
 GitHub: https://github.com/magicx78/ha-openwrt-router
 Domain: `openwrt_router`
 HACS: Custom Repository (Ziel: Default Store)
-Stand: Version 1.86.0 (2026-12-31)
+Stand: Version 1.86.1 (2026-12-31)
 
 ## Doku-Pflege (gilt für jede Änderung, ohne Aufforderung)
 
@@ -49,6 +49,7 @@ ha-openwrt-router/
 │   ├── device_tracker.py       # WiFi Clients per MAC
 │   ├── button.py               # WiFi Reload, Update, etc.
 │   ├── retry_gate.py           # Wachsender Abstand für erneute Erkennung (WLAN-Weg, Dienste)
+│   ├── store_guard.py          # async_save_quietly: ein Schreibfehler der Platte beendet keinen Lauf, der Router ändert (ab HA 2027.1 wirft Store.async_save); genutzt von fw_, wifi_pass_, dhcp_, firmware_ und replace_engine
 │   ├── repairs.py              # Reparatur mit Knopf „… wird über SSH abgefragt“ (Rechte-Datei neu schreiben)
 │   ├── action_errors.py        # Sichtbare Fehler für Buttons und Schalter (nicht in heal_guard: das kennt die API nicht)
 │   ├── diagnostics.py           # Redacted diagnostics
@@ -130,7 +131,7 @@ ha-openwrt-router/
 │   ├── test_wifi_switch_ids_v1492.py   # rpcd-getreues Router-Modell + Aufrufliste 1.47.1
 │   ├── test_unique_ids_snapshot_v1494.py  # 132 unique_ids eines Gateways (Grenzen im Docstring)
 │   ├── full_router_kit.py      # Gateway-Modell: volle ubus-Poll-Daten + rpcd-getreues WLAN
-│   ├── browser/                # 23 Abläufe im echten Browser, Node + Playwright (docs/browser-tests.md); neue Karten dort ergänzen
+│   ├── browser/                # 29 Abläufe im echten Browser, Node + Playwright (docs/browser-tests.md); neue Karten dort ergänzen
 │   └── …                       # über 14 000 Tests
 ├── scripts/                    # mock_router.py, dev_start.py, ha_versions.py + check_ha_api.py (ha-compat), ux_audit.cjs (misst das Panel in fünf Größen, docs/panel-look.md „Messen“), …
 ├── .github/workflows/
@@ -213,7 +214,7 @@ scripts/test.sh                        # ruff check + ruff format --check + voll
 scripts/test.sh tests/test_api.py -k x # gezielt, Argumente gehen an pytest
 scripts/test.sh lint                   # nur ruff (wie CI)
 scripts/test.sh frontend               # tsc --noEmit + npm test, node_modules geteilt (Symlink)
-scripts/test.sh browser                # 23 Abläufe des Panels im echten Browser (docs/browser-tests.md)
+scripts/test.sh browser                # 29 Abläufe des Panels im echten Browser (docs/browser-tests.md)
 scripts/test.sh info                   # Pfade, Versionen, Alter der Umgebung
 HA_OPENWRT_TEST_PY=3.14 scripts/test.sh  # gegen Python 3.14 (CI prüft 3.13 und 3.14)
 HA_OPENWRT_TEST_WORKERS=8 scripts/test.sh  # weniger xdist-Worker, wenn mehrere Sitzungen testen
@@ -249,6 +250,11 @@ HA_OPENWRT_TEST_WORKERS=8 scripts/test.sh  # weniger xdist-Worker, wenn mehrere 
   `frontend/topology/i18n/en/` (docs/panel-language.md), sonst scheitert `npm test`.
 - Frontend neu gebaut → `_PANEL_VERSION` auf einen nie ausgelieferten Wert
   setzen, sonst behalten Browser das alte Bundle.
+- Ein nachgebautes `hass` im Test muss eine Coroutine, die es über
+  `async_create_task` bekommt, ausführen oder schließen. Ein blankes `MagicMock`
+  lässt sie liegen; `tests/conftest.py` (`_no_probe_left_unstarted`) lässt den
+  verursachenden Test dann scheitern. Reste nach dem Entladen zählt
+  `tests/test_background_leftovers_q2.py`.
 
 ## Geplante Features
 

@@ -51,6 +51,11 @@ Alles mit nachgestellten Routern geprüft, nichts an der echten Anlage.
   (`tests/test_internet_help.py`).
 - [x] Rechte jeder Route als normaler Benutzer festgehalten: 98 schreibende Aufrufe, 4 begründete Ausnahmen, 86 lesende
   (`tests/test_view_rights_contract.py`).
+- [x] **Ausgeschaltete WLANs im Panel kennzeichnen** (2026-12-31, Q4 der Qualitätsphase). Details, Kurzinfo, Dashboard-Karte,
+  WLAN-Leuchten und der KI-Zugang (`router_detail`, `radio_plan`) unterscheiden „aus“, „an ohne Verkehr“ und „Router
+  antwortet nicht“; ein ausgeschalteter Eintrag verdeckt keinen laufenden, in beiden Reihenfolgen. Belegt durch
+  `cards/cards.test.mjs`, `simple/simple.test.mjs`, `devices/devices.test.mjs`, `utils/format.test.mjs`,
+  `tests/test_llm_tools.py` und `tests/test_status_four_routers.py`. Die Router-Karte selbst zeigt keine WLAN-Namen.
 
 ### Bedienung für Laien und Fachleute (ab 2026-12-30, docs/plans/enterprise-product-audit.md, Abschnitt 9)
 
@@ -76,6 +81,10 @@ Alles mit nachgestellten Routern geprüft, nichts an der echten Anlage.
   `ActionNote`), Zeitgrenze von 90 Sekunden für lesende Anfragen über `apiRequest` (`api.withReadLimit`). Angeschlossen: „Aufwecken“ und das
   Notfallblatt. Geprüft mit Tests, nicht im Browser an einer echten Anlage.
 - [x] Schritt 13: Abschlussbericht mit Nachmessung ([plans/enterprise-product-audit-abschluss.md](plans/enterprise-product-audit-abschluss.md)).
+- [x] **Test für den gemeinsamen Zustand einer Aktion im Browser** (2026-12-31, Q6 der Qualitätsphase). Abläufe C3 und C4
+  in `tests/browser/bedienung.test.mjs`: zweiter Tipp ohne zweiten Auftrag, „dauert länger“ nach 8 Sekunden, kein Abbruch
+  nach drei Minuten, Antwort nach dem Schließen der Karte. C1 und C2 prüfen die Zeitgrenze von 90 Sekunden beim Lesen.
+  Gegenprobe: Ohne den Schutz in `useActionState.ts` und mit höherer Zeitgrenze in `api.ts` werden C1, C2 und C3 rot.
 
 ### Gemeinsames Protokoll (2026-12-30, docs/log.md, docs/plans/2026-12-30-protokoll.md)
 

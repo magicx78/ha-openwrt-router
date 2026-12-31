@@ -431,6 +431,7 @@
   "Internet erreichbar, erhöhte Latenz": "Internet reachable, increased latency",
   "Internet erreichbar, hohe Latenz": "Internet reachable, high latency",
   "Internet nicht erreichbar (kein Ping)": "Internet cannot be reached (no ping)",
+  "Kein Internet: Der Hauptrouter meldet keine Verbindung zum Anbieter (WAN getrennt)": "No internet: the main router reports no connection to the provider (WAN disconnected)",
   "{0} ms": null,
   "Ping": null,
   "Backhaul": null,
