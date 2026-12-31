@@ -1,6 +1,6 @@
 # Qualitätsphase Q1 bis Q7: Abschluss, Freigabeempfehlung und Praxisplan
 
-Stand: 2026-12-31 · Ausgangspunkt `main`, v1.86.0, `c4ce652` · Paket Q7 · alles lokal, nichts gepusht, kein Merge, kein Release.
+Stand: 2026-12-31 · Ausgangspunkt `main`, v1.86.0, `c4ce652` · Paket Q7 · geprüft wurde lokal; der Stand ist danach mit dem Ja des Nutzers als Pull-Request eingereicht (Version 1.86.1).
 
 Dieses Dokument hat zwei Teile. Teil A sagt, was nach den Paketen Q1 bis Q6 belegt ist und was nicht, und empfiehlt eine
 Freigabe nur für den belegten Umfang. Teil B ist der Plan für die Prüfung an der echten Anlage. Aus Teil B ist nichts
@@ -86,7 +86,7 @@ Nicht noch einmal gelaufen, weil der gemeinsame Stand dort nichts ändert, was n
 
 | Nr. | Was fehlt | Folge für die Freigabe |
 | :--- | :--- | :--- |
-| F1 | **GitHub-CI auf dem gemeinsamen Stand.** Es ist nichts gepusht. Der lokale Lauf ersetzt die CI nicht, der IPv6-Test lief lokal nie | Vor dem Merge nötig |
+| F1 | **GitHub-CI auf dem gemeinsamen Stand.** Beim Schreiben dieses Berichts war nichts gepusht. Der lokale Lauf ersetzt die CI nicht, der IPv6-Test lief lokal nie | Vor dem Merge nötig |
 | F2 | **Speichern ohne Fehlerbehandlung unter Home Assistant 2027.1.** `vpn_devices.py`, `port_edit.py`, `remote_timer.py` (ändern Router) und 16 Module ohne Router-Zugriff sind nur durchgesehen, nicht nachgestellt. Bei voller Platte meldet das Panel dort einen Fehler, obwohl der Router die Änderung schon hat | Sperrt die Freigabe für 2027.1, nicht für 2026.12 |
 | F3 | **Der Python-3.13-Lauf prüft Home Assistant 2026.2.3.** Neuere Versionen verlangen 3.14. Ein grüner 3.13-Lauf sagt nichts über aktuelle Versionen | Hinweis; maßgeblich ist der 3.14-Lauf |
 | F4 | **Abtippen der Ansicht „Experte“ unvollständig.** Ausgewertet sind 711 Tipps in allen 31 Bereichen, die Dialoge dahinter nicht (Lauf brach nach zwei Stunden ab) | Rest-Risiko niedrig, in TODO.md |

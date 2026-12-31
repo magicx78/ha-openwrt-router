@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.86.1] - 2026-12-31
+
 ### Fixed
 
 - **Protokoll: keine Adresse eines eigenen Geräts mehr in der Datei** ([docs/log.md](docs/log.md)). Wies die Firewall ein Gerät
