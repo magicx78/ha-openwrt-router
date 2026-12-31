@@ -98,11 +98,17 @@ export function collectAlerts(data: TopologyData): Alert[] {
     gw.wanTraffic?.upstream_bps ?? 0,
   );
   if (gw.pingMs === null) {
-    const flows = wanBps >= WAN_FLOW_MIN_BPS;
+    // The router itself reports the line as down and nothing answers: that is
+    // "Kein Internet" in "Einfach" and on the cards, so it is critical here
+    // too. Counters on a line that is down are no sign of life.
+    const lineDown = gw.wanConnected === false;
+    const flows = !lineDown && wanBps >= WAN_FLOW_MIN_BPS;
     alerts.push({
       id: 'gw-ping-null',
-      severity: 'warning',
-      message: flows
+      severity: lineDown ? 'critical' : 'warning',
+      message: lineDown
+        ? 'Kein Internet: Der Hauptrouter meldet keine Verbindung zum Anbieter (WAN getrennt)'
+        : flows
         ? 'Internet-Test ohne Antwort, aber Daten fließen (Messpunkt: Home Assistant, Ziel 8.8.8.8)'
         : 'Internet nicht erreichbar (kein Ping)',
       ...(flows ? { variant: 'traffic' as const } : {}),

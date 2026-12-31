@@ -414,3 +414,50 @@ test('panel card: every Enterprise module of the panel can be chosen', () => {
   assert.ok(count > 5);
   assert.equal(Object.keys(M.PANEL_TABS).filter(t => t.startsWith('enterprise/')).length, count);
 });
+
+// ── Q4: Wi-Fi rows say only what the routers report now ──────────────────
+
+const wifiNet = (gwSsids, aps) => ({
+  timestamp: '2026-12-31T10:00:00Z', clients: [], switchNodes: [],
+  gateway: { id: 'gw', name: 'gw', model: '', ip: '', wanIp: '', uptime: '', status: 'online', ssids: gwSsids },
+  accessPoints: aps.map(([id, ssids, status = 'online']) => ({
+    id, name: id, model: '', ip: '', uplinkType: 'wired', uplinkTo: 'gw', clientCount: 0, backhaulSignal: -50, status, ssids,
+  })),
+});
+const on = (ssid, channel = 36) => ({ ssid, band: '5 GHz', channel });
+const off = (ssid, channel = 100) => ({ ssid, band: '5 GHz', channel, off: true });
+const wifiRow = (data, ssid) => M.wifiRows(data).find(w => w.ssid === ssid);
+
+test('wifi rows: a network that is switched off is no sending router, in either order', () => {
+  for (const order of [[on('Haus'), off('Haus')], [off('Haus'), on('Haus')]]) {
+    const data = wifiNet([order[0]], [['ap1', [order[1]]], ['ap2', [on('Haus', 44)]], ['ap3', [off('Haus', 149)]]]);
+    const row = wifiRow(data, 'Haus');
+    assert.equal(row.routers, 2, 'two of four routers send it');
+    assert.deepEqual(row.channels, ['36', '44'], 'the channel of a network that is off is no channel in use');
+    assert.equal(row.off, false);
+  }
+});
+
+test('wifi rows: off on every router is "off", not "4 routers"', () => {
+  const data = wifiNet([off('Gast'), on('Haus')], [['ap1', [off('Gast')]], ['ap2', [off('Gast')]], ['ap3', [off('Gast')]]]);
+  const row = wifiRow(data, 'Gast');
+  assert.deepEqual([row.routers, row.silent, row.off], [0, 0, true]);
+  assert.deepEqual([row.bands, row.channels], [[], []]);
+  assert.equal(M.wifiRowText(row), 'ausgeschaltet');
+  assert.deepEqual(M.wifiRows(data).map(w => w.ssid), ['Haus', 'Gast'], 'sending networks first');
+});
+
+test('wifi rows: a router that does not answer is not counted as sending', () => {
+  const data = wifiNet([on('Haus')], [['ap1', [on('Haus', 44)]], ['ap2', [on('Haus', 149)], 'offline'], ['ap3', [on('Haus', 52), on('Werkstatt', 52)], 'offline']]);
+  const row = wifiRow(data, 'Haus');
+  assert.deepEqual([row.routers, row.silent, row.off], [2, 2, false]);
+  assert.deepEqual(row.channels, ['36', '44'], 'old channels are no current ones');
+  assert.equal(M.wifiRowText(row), '2 Router · 2 antworten nicht · 5 GHz');
+  const lost = wifiRow(data, 'Werkstatt');
+  assert.deepEqual([lost.routers, lost.silent, lost.off, lost.channels], [0, 1, false, []]);
+  assert.equal(M.wifiRowText(lost), 'Router antwortet nicht · 5 GHz');
+  // back again: everything counts as before
+  data.accessPoints.forEach(a => { a.status = 'online'; });
+  assert.equal(M.wifiRowText(wifiRow(data, 'Haus')), '4 Router · 5 GHz');
+  assert.equal(M.wifiRowText(wifiRow(data, 'Werkstatt')), '1 Router · 5 GHz');
+});

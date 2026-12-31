@@ -594,6 +594,41 @@ def _reset_gateway_memory(monkeypatch):
     monkeypatch.setattr(topology_mesh, "_GATEWAY_MEMORY", {})
 
 
+@pytest.fixture(autouse=True)
+def _no_probe_left_unstarted(monkeypatch):
+    """Fail the test that leaves a config probe that never got a step.
+
+    A ``hass`` double whose ``async_create_task`` neither runs nor closes the
+    coroutine leaves it lying around. Python reports that only when the
+    garbage collector finds it ("coroutine '..._async_probe_loop' was never
+    awaited"), in whatever test happens to run then. This names the test
+    that caused it. Real Home Assistant starts the task at once.
+    """
+    import inspect
+
+    from custom_components.openwrt_router import config_api
+
+    handed: list[Any] = []
+    real = config_api.ConfigurationManager._async_probe_loop
+
+    def recording(self, router_id: str, reason: str) -> Any:
+        coro = real(self, router_id, reason)
+        handed.append(coro)
+        return coro
+
+    monkeypatch.setattr(
+        config_api.ConfigurationManager, "_async_probe_loop", recording
+    )
+    yield
+    left = [c for c in handed if inspect.getcoroutinestate(c) == inspect.CORO_CREATED]
+    for coro in left:
+        coro.close()  # reported here, not by the garbage collector later
+    assert not left, (
+        f"{len(left)} config probe(s) were handed to hass.async_create_task and "
+        "never started: the hass double must run or close the coroutine"
+    )
+
+
 # ---------------------------------------------------------------------------
 # No real network in the test suite
 #

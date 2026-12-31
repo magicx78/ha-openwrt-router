@@ -19,7 +19,7 @@ import { formatConnectedSince, formatLeaseExpiry, safeHttpUrl } from '../api';
 import { shortName, deviceLabel, CONFIDENCE_LABEL, isWanPort } from './PortStrip';
 import { manufacturerText } from '../utils/clientName';
 import { securityBadgeText } from './SecurityBadge';
-import { formatBitRate, formatBytes, valueOrDash } from '../utils/format';
+import { formatBitRate, formatBytes, ssidNote, valueOrDash } from '../utils/format';
 import { vlanColor } from '../utils/vlanColor';
 import { STALE_HINT, parallelLinkLabel } from '../utils/hints';
 import { routerTrafficRows, uplinkTrafficRows, type RouterTraffic, type UplinkTraffic } from '../enterprise/traffic/trafficTopology';
@@ -696,9 +696,9 @@ function SsidList({ ssids }: { ssids: SsidInfo[] }) {
                 {s.band}
               </span>
             )}
-            {s.channel && (
+            {ssidNote(s) && (
               <span style={{ fontSize: 11, padding: '1px 5px', borderRadius: 4, background: 'rgba(var(--rgb-ink), 0.07)', color: 'var(--text-secondary)' }}>
-                ch{s.channel}
+                {ssidNote(s)}
               </span>
             )}
           </span>

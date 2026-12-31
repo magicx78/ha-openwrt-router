@@ -76,6 +76,7 @@ from .replace_model import (
     start_script,
 )
 from .ssl_util import ssl_context_for_protocol
+from .store_guard import async_save_quietly
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -274,7 +275,9 @@ class ReplaceRouter:
             await self._async_finish(self.run, state)
 
     async def _async_save(self) -> None:
-        await self._store.async_save(asdict(self.run) if self.run else None)
+        await async_save_quietly(
+            self._store, asdict(self.run) if self.run else None, "Router replacement"
+        )
 
     @property
     def running(self) -> bool:

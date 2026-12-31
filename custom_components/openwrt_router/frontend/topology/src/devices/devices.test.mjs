@@ -59,6 +59,12 @@ test('Cudy LEDs: status, WAN, both bands, LAN from the gateway data', () => {
   assert.equal(noWan.wan, 'off');
   assert.equal(noWan.wifi5, 'off');
   assert.equal(M.cudyLeds(gw({ wanConnected: undefined })).wan, 'off', 'unknown WAN is not lit');
+  // Q4: a network the router reports as switched off sends nothing, in either order
+  const mixed = [{ ssid: 'a', band: '2.4 GHz', off: true }, { ssid: 'a', band: '5 GHz' }, { ssid: 'b', band: '5 GHz', off: true }];
+  for (const ssids of [mixed, [...mixed].reverse()]) {
+    const leds = M.cudyLeds(gw({ ssids }));
+    assert.deepEqual([leds.wifi2, leds.wifi5], ['off', 'act']);
+  }
   const off = M.cudyLeds(gw({ status: 'offline' }));
   assert.ok(Object.values(off).every(v => v === 'off'), 'an offline router lights nothing');
 });

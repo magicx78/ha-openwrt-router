@@ -82,7 +82,7 @@ export function cudyLeds(gw: Gateway): Record<CudyLedKey, SwitchLed> {
   const wanUp = online && gw.wanConnected === true;
   const wt = gw.wanTraffic;
   const wanBusy = Math.max(wt?.downstream_bps ?? 0, wt?.upstream_bps ?? 0) > WAN_ACT_BPS;
-  const bands = (gw.ssids ?? []).map(s => s.band);
+  const bands = (gw.ssids ?? []).filter(s => !s.off).map(s => s.band);
   const has = (re: RegExp) => online && bands.some(b => re.test(b));
   const lanPorts = (gw.portStats ?? []).filter(p => !/^wan/i.test(p.name));
   const lanUp = online && (lanPorts.length > 0 ? lanPorts.some(p => p.up) : true);

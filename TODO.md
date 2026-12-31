@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-31 · Version: v1.86.0
+Stand: 2026-12-31 · Version: v1.86.1
 
 Hier steht nur, was noch offen ist. Was fertig ist, steht im [Änderungsprotokoll](CHANGELOG.md), Hintergrund und
 abgehakte Punkte im [Archiv](docs/TODO-ARCHIV.md), Wünsche ohne Termin und bekannte Grenzen in [Ideen](docs/IDEEN.md).
@@ -11,7 +11,7 @@ abgehakte Punkte im [Archiv](docs/TODO-ARCHIV.md), Wünsche ohne Termin und beka
 | :--- | :--- |
 | [Braucht den Nutzer](#braucht-den-nutzer) | Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe braucht |
 | [Braucht die echte Anlage](#braucht-die-echte-anlage) | Ansehen und Messen an echten Routern oder über mehrere Tage |
-| [Machbar ohne echte Hardware](#machbar-ohne-echte-hardware) | Rest von Schritt 6 der Bedienung, ausgeschaltete WLANs im Panel kennzeichnen, Offenes zu den Zustandsmeldungen |
+| [Machbar ohne echte Hardware](#machbar-ohne-echte-hardware) | Speichern ohne Fehlerbehandlung in den übrigen Modulen (vor der Freigabe für Home Assistant 2027.1), Reste aus der Qualitätsphase, Rest von Schritt 6 der Bedienung, Offenes zu den Zustandsmeldungen |
 | [In einem eigenen Thread oder Pull-Request](#in-einem-eigenen-thread-oder-pull-request) | Dort in Arbeit oder eingeplant |
 
 **Fertig gebaut, aber noch gesperrt.** Jeder Riegel öffnet erst nach einer Prüfung am echten Router und mit einem Ja des
@@ -104,6 +104,8 @@ Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe 
      ein Ausfall im Internet-Protokoll.
   3. Nur wenn der Nutzer es will: `uhttpd` am Hauptrouter für drei Minuten stoppen. Erwartet: „Internet läuft“ mit Hinweis
      auf den Router, kein Ausfall im Protokoll.
+  4. Ein WLAN an einem Router ausschalten (Test-Router) und ansehen: Dashboard-Karte, Details, Kurzinfo und Kachel „WLAN“
+     nennen es als aus, die anderen Router zählen weiter. (Q4)
   Gilt als bestanden, wenn in keinem Fall ein Wert als aktuell dasteht, der es nicht ist. (Zustandsmeldungen)
 
 Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur lesend.
@@ -192,8 +194,18 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   (Hersteller bei Geräten ohne Namen)
 - [ ] **Abfrage nur einmal am Tag** an der echten Instanz beobachten (`checked_at` nach einem Tag).
   (Hinweis auf neue OpenWrt-Versionen)
-- [ ] **Ersten Lauf mit der Beta 2027.1 ansehen** (erwartet um den 2026-12-30).
+- [ ] **Beta 2027.1: Lauf auf GitHub mit der Korrektur ansehen, dann Issue 361 schließen.** Der erste Lauf vom 2026-12-31 war rot
+  (ein Test der Selbstheilung, Ursache war eine überholte Testannahme, lokal mit 2027.1.0b0 behoben).
   (Prüfung vor Home-Assistant-Updates)
+- [ ] **Doppeltipp am iPhone bei „Neue Geräte“ ansehen.** Der Schutz gegen den zweiten Klick stützt sich auf die Zählung
+  des Browsers; Safari am iPhone zählt Tipps anders. Am echten Handy zweimal schnell auf „Anderes Gerät, erlauben“ tippen:
+  Die Frage nach dem Namen muss stehen bleiben. (Qualitätsphase Q6)
+- [ ] **Praxisplan der Qualitätsphase** ([docs/plans/2026-12-31-qualitaetsphase-abschluss.md](docs/plans/2026-12-31-qualitaetsphase-abschluss.md),
+  Teil B): 24 Stunden Speicher von rpcd, Protokoll nach einem und nach sieben Tagen, Bedienung am Handy, Rücknahme von
+  Firewall und WLAN-Passwort an einem Access Point. Jeder Schritt mit Erwartung, Abbruch und Rückweg; nur mit Ja des
+  Nutzers. (Qualitätsphase)
+- [ ] **Nach dem Neuladen eines Routers nachsehen, dass nichts übrig bleibt:** im Diagnose-Download
+  `configuration_api.probes_running` gleich 0, im Log kein „Task was destroyed but it is pending“. (Qualitätsphase Q2)
 - [ ] **Selbstheilung: Abnahme je Router.** Freigeben nur einzeln und mit Ja des Nutzers, zuletzt beide Riegel
   (`WRITE_PATH_RELEASED`, `AUTO_HEAL_RELEASED`) in einem eigenen Pull-Request. Auf ap6 und ap7 ist dnsmasq bewusst aus. ap5 hat
   am 2026-12-22 im Kern bestanden (Archiv, „Offen aus der Self-Healing-Abnahme vom 2026-12-22“). (Self-Healing-Automatik)
@@ -285,6 +297,43 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 
 ## Machbar ohne echte Hardware
 
+- [ ] **Speichern ohne Fehlerbehandlung in den übrigen Modulen** (Qualitätsphase Q1 und Q3): Ab Home Assistant 2027.1 wirft
+  `Store.async_save` bei einem Schreibfehler, bis 2026.12 wurde nur geloggt. Die Abläufe mit eigenem Lauf sind umgestellt
+  (`store_guard.py`), die Selbstheilung prüft selbst. Offen sind `vpn_devices.py`, `port_edit.py` und `remote_timer.py`: Vor
+  dem Router-Aufruf bricht ein Schreibfehler dort sauber ab, danach meldet das Panel einen Fehler, obwohl der Router die
+  Änderung hat. Dazu 16 Module, die keinen Router ändern (`client_engine`, `core_audit`, `device_records`, `diag_store`,
+  `emergency_sheet`, `internet_log_engine`, `net_engine`, `panel_layout`, `placement`, `release_monitor`, `rf_store`,
+  `router_log_engine`, `router_registry`, `security_center`, `traffic_store`, `version_store`). Nur durchgesehen, nicht
+  nachgestellt. Fertig, wenn jeder Aufruf entweder still speichert oder der Fehler den Nutzer verständlich erreicht, mit
+  einem Test je Modul. **Vor einer Freigabe für Home Assistant 2027.1 erledigen.** (Qualitätsphase)
+- [ ] **WLAN-Passwort: Ein WLAN, das beim Vorbereiten gerade erst startet, wird danach nicht überwacht** (Qualitätsphase Q3).
+  In der virtuellen Maschine blieb so ein WLAN neben einem Mesh nach dem Rückweg stumm, weil der Router nur die WLANs
+  neu anstößt, die beim Vorbereiten gesendet haben. Fertig, wenn die Prüfung vor der Änderung wartet, bis jedes
+  eingeschaltete WLAN sendet, oder ablehnt; geprüft mit `scripts/openwrt_vm_wifi_password_test.py`. (WLAN-Passwort)
+- [ ] **Python-3.13-Lauf prüft ein altes Home Assistant.** Unter Python 3.13 löst pip Home Assistant 2026.2.3 auf, neuere
+  Versionen verlangen Python 3.14. Klären, ob der 3.13-Lauf in tests.yaml noch etwas aussagt. Der Release-Lauf prüft mit
+  Python 3.14, wartet aber nicht auf die Browser-Abläufe und nicht auf die Prüfung gegen die Beta. (Qualitätsphase)
+- [ ] **Probe eines einzeln entladenen Routers abbrechen** (Configuration Manager, Qualitätsphase Q2): wird einer von
+  mehreren Routern entladen, während seine Probe läuft, endet dieser eine lesende Aufruf erst von selbst oder nach
+  60 Sekunden. Kein zweiter Aufruf folgt. Festgehalten in `tests/test_background_leftovers_q2.py`.
+- [ ] **Reste nach dem Entladen auch bei den anderen Modulen zählen** (Selbstheilung, Protokoll, WLAN-Automatik,
+  Nachtruhe und weitere mit eigenen Hintergrundaufgaben), nach dem Muster von `tests/test_background_leftovers_q2.py`.
+  (Qualitätsphase Q2)
+- [ ] **Liste „Kabelgeräte und ausgeschaltete Geräte“ ohne Antwort.** Solange Home Assistant nicht antwortet, startet
+  die Liste bei jeder neuen Abfrage des Panels einen weiteren Abruf, und nach der Zeitgrenze fehlt ein Knopf „Erneut
+  versuchen“. Fertig, wenn höchstens ein Abruf offen ist und die Meldung einen Knopf hat. (Qualitätsphase Q6)
+- [ ] **Rat nach einer Zeitüberschreitung beim Schreiben.** Antwortet Home Assistant auf einen Auftrag mit 504, rät das
+  Panel „versuche es noch einmal“, obwohl der Auftrag vielleicht schon ausgeführt ist. Fertig, wenn der Satz für
+  Aufträge sagt, dass man erst den Stand ansehen soll. (Qualitätsphase Q6)
+- [ ] **Abtippen der Ansicht „Experte“ zu Ende führen.** Der Lauf mit einem und zwei Tipps je Knopf brach nach zwei
+  Stunden ab; ausgewertet sind 711 Tipps in allen 31 Bereichen, die Dialoge dahinter nicht. Fertig, wenn das Skript
+  Zwischenstände schreibt und einmal ganz durchläuft. (Qualitätsphase Q6)
+- [ ] **Protokoll: drei kleine Grenzen aus der Qualitätsprüfung** ([docs/log.md](docs/log.md)). Aus dem Code gelesen, noch nicht
+  nachgestellt: (1) Geht die Einstellungsdatei des Protokolls verloren, entsteht ein neuer Schlüssel, und „Ein Gerät löschen“
+  findet ältere Einträge des Geräts nicht mehr; dann hilft nur „Alles löschen“. (2) Die Grenze von 10 000 Einträgen je Router
+  und Tag beginnt nach einem Neustart von Home Assistant neu. (3) Bricht Home Assistant genau zwischen dem Schreiben der
+  Einträge und dem Merken der Lesestelle ab, stehen die letzten Zeilen doppelt. Fertig, wenn jeder Fall einen Test hat und
+  entweder behoben oder in docs/log.md als Grenze genannt ist. (Protokoll)
 - [ ] **Gemeinsame Störung in „Einfach“ als eine Meldung.** Network Intelligence fasst Vorfälle mit gemeinsamer Ursache schon
   zusammen. „Einfach“ und die Dashboard-Karten nennen bei einem ausgefallenen Router oder Switch trotzdem jedes Problem
   einzeln. Fertig, wenn dort ein Satz mit der gemeinsamen Stelle steht und die einzelnen Meldungen darunter eingeklappt
@@ -298,14 +347,9 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   die Warnung dann damit rechnet; ohne Eintrag bleibt es wie jetzt. (Zustandsmeldungen)
 - [ ] **Bedienung für Laien und Fachleute, Rest von Schritt 6:** Die übrigen Karten an den gemeinsamen Zustand für Aktionen
   anschließen (`brand/useActionState.ts`, bisher nur „Aufwecken“ und Notfallblatt), am besten, wenn eine Karte ohnehin
-  angefasst wird. Zeitgrenze beim Lesen auch für die sieben Enterprise-Module mit eigenem Abruf. Ein Test für den Hook im
-  Browser (zweiter Tipp, Zeitgeber). Stand: [docs/panel-look.md](docs/panel-look.md), „Zustand einer Aktion“.
+  angefasst wird. Zeitgrenze beim Lesen auch für die Enterprise-Module mit eigenem Abruf (Config, WiFi, Zeitreise, Traffic,
+  Diagnose, Security, dazu das Internet-Protokoll). Stand: [docs/panel-look.md](docs/panel-look.md), „Zustand einer Aktion“.
   (Bedienung für Laien und Fachleute)
-- [ ] **Ausgeschaltete WLANs im Panel kennzeichnen.** Sie stehen dort wie laufende: Router-Karte, Details, Kurzinfo,
-  Dashboard-Karte und die WLAN-Leuchten im Router-Bild. Der Server liefert je Schnittstelle jetzt `status: inactive` und
-  `warning: disabled`, `frontend/topology/src/api.ts` wertet es noch nicht aus. Dort werden Einträge nach Name und Band
-  zusammengefasst; ein ausgeschalteter darf keinen laufenden verdecken. Dasselbe fehlt in der Antwort des LLM-Konnektors
-  (`llm_tools.py`, `_radios`). (Startassistent für neue Router)
 
 ## In einem eigenen Thread oder Pull-Request
 

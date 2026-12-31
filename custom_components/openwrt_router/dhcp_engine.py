@@ -41,6 +41,7 @@ from .config_snapshot import parse_uci_show
 from .const import CONF_HOST, DOMAIN, is_switch_entry
 from .heal_guard import ManualAction, async_manual_action
 from .oui import lookup_vendor
+from .store_guard import async_save_quietly
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -197,8 +198,10 @@ class Dhcp:
             await self._async_finish(self.run, state)
 
     async def _async_save(self) -> None:
-        await self._store.async_save(
-            {"enabled": self.enabled, "run": asdict(self.run) if self.run else None}
+        await async_save_quietly(
+            self._store,
+            {"enabled": self.enabled, "run": asdict(self.run) if self.run else None},
+            "DHCP change",
         )
 
     def _released(self) -> bool:

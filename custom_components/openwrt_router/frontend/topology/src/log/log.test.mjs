@@ -17,7 +17,7 @@ before(async () => {
   mkdirSync(dirname(outFile), { recursive: true });
   await build({
     stdin: {
-      contents: ['./logModel', './logMock', './HappenedCard', './LogView', './LogSettingsPanel', './LogTab'].map(f => `export * from '${f}';`).join('\n'),
+      contents: ['./logModel', './logMock', './HappenedCard', './LogView', './LogSettingsPanel', './LogTab', '../utils/csv'].map(f => `export * from '${f}';`).join('\n'),
       resolveDir: here, loader: 'ts',
     },
     bundle: true, format: 'esm', platform: 'node', jsx: 'automatic', outfile: outFile, logLevel: 'silent',
@@ -143,4 +143,16 @@ test('the invented log answers like the server', async () => {
   assert.ok(first.entries.length === 12 && first.nextCursor);
   const found = await api.page(question({ days: 90, words: 'falsches passwort' }), NOW, 50);
   assert.deepEqual(found.entries.map(M.entryTitle), ['Falsches WLAN-Passwort', 'Wiederholt falsches Passwort am Router']);
+});
+
+test('the saved file runs nothing a stranger wrote into a log line', () => {
+  const hostile = ['=HYPERLINK("http://x.example";"a")', '+1+cmd|\' /C calc\'!A0', '-2+3', '@SUM(A1)', '\t=1', ' =1'];
+  const entries = hostile.map(text => entry('router_log', 'message', { text, router_name: text, log: { program: '-x', count: 2, fields: { iface: text } } }));
+  const lines = M.csvText(M.entryTable(entries, NOW)).replace(/^\uFEFF/, '').split('\r\n').slice(1, -1);
+  assert.equal(lines.length, hostile.length);
+  for (const line of lines) {
+    // split at the semicolons outside of quotes
+    const cells = line.match(/("(?:[^"]|"")*"|[^;]*)(;|$)/g).map(c => c.replace(/;$/, '').replace(/^"/, ''));
+    for (const cell of cells) assert.doesNotMatch(cell, /^\s*[=+\-@]|^[\t\r]/, cell);
+  }
 });

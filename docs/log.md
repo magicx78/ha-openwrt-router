@@ -39,7 +39,8 @@ Sie stehen unten auf der Seite „Meldungen“, gelten für alle Router und sind
 - **KI darf mitlesen:** siehe unten.
 
 „Ein Gerät aus dem Protokoll löschen“ entfernt alle Einträge zu einer MAC-Adresse, „Alles löschen“ alle gespeicherten
-Meldungen. Beides lässt sich nicht zurückholen. Ausschalten löscht nichts, das Alte läuft nach seiner Zeit ab. Wird ein Router
+Meldungen. Beides lässt sich nicht zurückholen. Beim Löschen eines Geräts verwirft Home Assistant auch die über UDP empfangenen
+Zeilen, die noch keine Lücke gefüllt haben; fehlt danach etwas, steht es als „Lücke“ in der Liste. Ausschalten löscht nichts, das Alte läuft nach seiner Zeit ab. Wird ein Router
 aus Home Assistant entfernt, verschwinden seine Meldungen mit.
 
 ## Wie lange etwas bleibt
@@ -51,7 +52,9 @@ aus Home Assistant entfernt, verschwinden seine Meldungen mit.
 | WLAN- und Adress-Probleme eines Geräts | 14 |
 | Kommen und Gehen, nur wenn eingeschaltet | 7 |
 
-Zusammen höchstens 50 MB. Wird es mehr, fällt das Älteste zuerst weg, Warnungen zuletzt. Je Router und Tag werden höchstens
+Zusammen höchstens 50 MB. Wird es mehr, fällt das Älteste zuerst weg, Warnungen zuletzt. Aufgeräumt wird einmal in der Stunde,
+auch wenn die Aufzeichnung aus ist; dazwischen kann es kurz mehr sein. Die Tage laufen in Weltzeit (UTC), ein Eintrag bleibt
+deshalb bis zu einen Tag länger als in der Tabelle. Je Router und Tag werden höchstens
 10 000 gewöhnliche Einträge gespeichert, der Rest wird gezählt und als eigener Eintrag gemeldet. Gleiche Zeilen innerhalb von
 zehn Minuten werden ein Eintrag mit Anzahl.
 
@@ -65,7 +68,9 @@ zehn Minuten werden ein Eintrag mit Anzahl.
 
 **Grenze:** Einen Gerätenamen, den Home Assistant nicht kennt, erkennt in einer unbekannten Zeile keine Regel sicher.
 Das gilt auch in den ersten Sekunden nach einem Neustart, solange der Router mit der Geräteliste noch nicht verbunden ist.
-Adressen aus dem Internet, die eine Anmeldung versucht haben, sind für Administratoren zu sehen.
+Adressen aus dem Internet, die eine Anmeldung versucht haben oder von der Firewall abgewiesen wurden, sind für Administratoren
+zu sehen. Von einer IPv6-Adresse bleibt nur das Netz (`2a01:db8:1:2::/64`): Die zweite Hälfte nennt ein einzelnes Gerät, und das
+kann eines von deinen sein, dessen MAC-Adresse darin steckt.
 
 ## Lücken
 
@@ -118,5 +123,7 @@ nichts auslösen können.
 - Die Sätze der Seite kennt nur das Panel. Es schickt deshalb zu jedem Suchwort die passenden Codes mit (`match`).
 
 Geprüft: Tests, Browser-Abläufe A11 und B12, Test-Home-Assistant mit zwei nachgestellten Routern (Aufzeichnen, Suche, Neustart,
-Löschen, beide KI-Adressen; am 2026-12-30). Nicht geprüft: echte Router über mehrere Tage.
+Löschen, beide KI-Adressen; am 2026-12-30). Am 2026-12-31 mit gestellter Uhr und erfundenen Daten nachgeprüft: Rechte, Inhalt
+der Dateien, Löschen über einen Neustart, Fristen, die echten 50 MB, CSV (`tests/test_log_privacy_q5.py`). Nicht geprüft: echte
+Router über mehrere Tage.
 Plan: [plans/2026-12-30-protokoll.md](plans/2026-12-30-protokoll.md).

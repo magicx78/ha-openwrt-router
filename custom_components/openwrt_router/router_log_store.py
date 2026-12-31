@@ -159,6 +159,10 @@ class LogFiles:
             sizes: dict[str, int] = {}
             left: list[tuple[int, str, str, int, Path]] = []
             for router in self.routers():
+                # Left half written by a crash: nobody reads it, so nothing
+                # else would count or delete it.
+                for temp in self._folder(router).glob("*.tmp"):
+                    temp.unlink(missing_ok=True)
                 for day, cls, path in list(self._files(router)):
                     if day_start(day) < now - (RETENTION_DAYS[cls] + 1) * DAY_MS:
                         path.unlink(missing_ok=True)
@@ -229,6 +233,8 @@ class LogFiles:
                 for day, _cls, path in self._files(router):
                     size += path.stat().st_size
                     oldest = day if oldest is None else min(oldest, day)
+                for temp in self._folder(router).glob("*.tmp"):
+                    size += temp.stat().st_size
         return size, oldest
 
     def _days(

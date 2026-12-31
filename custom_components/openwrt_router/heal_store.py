@@ -46,9 +46,10 @@ its router (the safe side).
 **Write before act.** :meth:`SelfHealingStore.async_apply_durable` writes
 the new state and reads the file back before it reports success; only then
 does the record change in memory. Home Assistant's ``Store.async_save``
-does not raise when the disk write fails (it logs ``WriteError`` and
-returns) and does not write at all while HA stops, so the read-back is the
-only proof. Transitions the table marks ``durable`` (into EXECUTING and
+of Home Assistant up to 2026.12 does not raise when the disk write fails (it
+logs ``WriteError`` and returns; from 2027.1 on it raises it, reported here
+as ``write_failed``) and no version writes at all while HA stops, so the
+read-back is the only proof (``not_durable``). Transitions the table marks ``durable`` (into EXECUTING and
 ROLLING_BACK) are refused on the normal path (:meth:`apply`). One durable
 step runs at a time; flush and close wait for it, and every payload
 written while it is in flight (a delayed write, HA's final write) carries

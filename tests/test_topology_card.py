@@ -74,6 +74,8 @@ BUNDLE_VERSIONS = {
     "d50b934a327140a309c2c7e7079a57800204d1fb71701642a507fdaaf12632f1": "20261230-cards-log-1",
     # status messages say only what is measured (docs/status-claims.md)
     "78d7f020aa3fd19f689b0bafab5aba05d4973008d1c1d7c7c1cd6748969b0400": "20261230-cards-status-4",
+    # Q4: Wi-Fi rows count only routers that answer and send the network
+    "41eb9d50380d73ef9d85194680e2fda2ca0583336d302e9da3e2e62a452014ad": "20261231-cards-q4-1",
 }
 
 

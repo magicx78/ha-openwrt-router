@@ -22,7 +22,7 @@ before(async () => {
         "export { SimpleView } from './SimpleView';",
         "export { collectProblems, collectAlerts } from '../useAlerts';",
         "export { adaptSnapshot } from '../api';",
-        "export { internetState, problemRows, routerRows, deviceRows } from '../cards/cardModel';",
+        "export { internetState, problemRows, routerRows, deviceRows, wifiRows, wifiRowText } from '../cards/cardModel';",
         "export { AlertsView } from '../components/AlertsView';",
       ].join('\n'),
       resolveDir: here, loader: 'ts',
@@ -142,6 +142,29 @@ test('A: no answer while data flows names the measuring point, not the line', ()
   assert.equal(info.label, 'Test ohne Antwort');
 });
 
+test('A (Q4): a line the router reports as down is as bad in the alarm list and the cards as in "Einfach"', () => {
+  const aps = ['1', '2', '3'].map(id => ap(id));
+  const down = net({ gateway: { wanConnected: false, pingMs: null }, accessPoints: aps });
+  assert.equal(M.internetInfo(down).tone, 'bad');
+  const a = alert(down, 'gw-ping-null');
+  assert.ok(a, 'the id stays');
+  assert.equal(a.severity, 'critical');
+  assert.match(a.message, /keine Verbindung zum Anbieter/);
+  assert.equal(plain(down)[0].tone, 'bad');
+  assert.deepEqual(M.problemRows(down).map(r => [r.id, r.level]), [['gw-ping-null', 'bad']]);
+  // counters on a dead line are no sign of life: "Einfach" says "Kein Internet", so does the rule
+  const counted = net({ gateway: { wanConnected: false, pingMs: null, wanTraffic: { downstream_bps: 4_000_000 } }, accessPoints: aps });
+  assert.equal(M.internetInfo(counted).label, 'Kein Internet');
+  assert.equal(alert(counted, 'gw-ping-null').variant, undefined);
+  assert.equal(plain(counted)[0].key, 'noAnswer');
+  // a line that is up, or unknown, keeps the warning
+  for (const wanConnected of [true, undefined]) {
+    assert.equal(alert(net({ gateway: { wanConnected, pingMs: null } }), 'gw-ping-null').severity, 'warning');
+  }
+  // an answer beats the flag: no alarm at all
+  assert.equal(M.collectAlerts(net({ gateway: { wanConnected: false, pingMs: 12 } })).length, 0);
+});
+
 test('A: an answer beats the WAN flag; nothing known stays unknown', () => {
   assert.equal(M.internetInfo(net({ gateway: { wanConnected: false, pingMs: 12 } })).label, 'Internet läuft');
   assert.equal(M.internetInfo(net({ gateway: { wanConnected: false, pingMs: null } })).label, 'Kein Internet');
@@ -238,4 +261,46 @@ test('C: the WAN limit follows the speed of the socket, not a fixed 900 Mbit/s',
   assert.equal(alert(wan(1000, 950_000_000), 'gw-wan-traffic-high').severity, 'warning');
   // socket speed unknown: nothing to compare with, no warning
   assert.equal(alert(wan(null, 950_000_000), 'gw-wan-traffic-high'), undefined);
+});
+
+// ── Q4: four routers, every view tells the same story ────────────────────
+
+test('Q4: four routers: "Einfach", the cards and the alarm list agree in every outage, and after it', () => {
+  const home = [{ ssid: 'Haus', band: '5 GHz', channel: 36 }, { ssid: 'Gast', band: '5 GHz', channel: 36, off: true }];
+  const fleet = ({ gateway = {}, down = [] } = {}) => net({
+    gateway: { ssids: home, ...gateway },
+    accessPoints: ['1', '2', '3'].map(id => ap(id, {
+      ssids: home.map(s => ({ ...s })),
+      ...(down.includes(id) ? { status: 'offline', stale: true, cpuLoad: undefined, clientCount: 0 } : {}),
+    })),
+    clients: ['1', '2', '3'].map(id => client(id, -55, { apId: id, ...(down.includes(id) ? { stale: true } : {}) })),
+  });
+  const story = data => {
+    const rows = M.problemRows(data);
+    const worst = rows.some(r => r.level === 'bad') ? 'bad' : rows.length ? 'warn' : 'ok';
+    const haus = M.wifiRows(data).find(w => w.ssid === 'Haus');
+    const gast = M.wifiRows(data).find(w => w.ssid === 'Gast');
+    return {
+      simple: M.internetInfo(data).tone, card: M.internetState(data).level, alarms: worst, head: head(data).tone,
+      wifi: M.wifiInfo(data).label, haus: M.wifiRowText(haus), gast: M.wifiRowText(gast),
+    };
+  };
+  const normal = { simple: 'ok', card: 'ok', alarms: 'ok', head: 'ok', wifi: 'WLAN läuft', haus: '4 Router · 5 GHz', gast: 'ausgeschaltet' };
+  assert.deepEqual(story(fleet()), normal);
+  // one access point does not answer: the Internet is fine, its Wi-Fi is unknown
+  assert.deepEqual(story(fleet({ down: ['2'] })), {
+    ...normal, alarms: 'bad', head: 'bad', wifi: 'An 3 von 4 Routern', haus: '3 Router · 1 antwortet nicht · 5 GHz',
+  });
+  // the main router does not answer, Home Assistant still gets an answer
+  const silent = { status: 'offline', stale: true, wanConnected: undefined };
+  assert.deepEqual(story(fleet({ gateway: { ...silent, pingMs: 15 } })), {
+    ...normal, alarms: 'bad', head: 'bad', wifi: 'An 3 von 4 Routern', haus: '3 Router · 1 antwortet nicht · 5 GHz',
+  });
+  // ... and no current test: nobody claims the Internet works or is gone
+  const unchecked = story(fleet({ gateway: { ...silent, pingMs: undefined } }));
+  assert.deepEqual([unchecked.simple, unchecked.card, unchecked.alarms], ['unknown', 'unknown', 'bad']);
+  // the router reports the line as down: bad everywhere, the Wi-Fi is untouched
+  assert.deepEqual(story(fleet({ gateway: { wanConnected: false, pingMs: null } })), { ...normal, simple: 'bad', card: 'bad', alarms: 'bad', head: 'bad' });
+  // everything is back: exactly the first story again
+  assert.deepEqual(story(fleet()), normal);
 });

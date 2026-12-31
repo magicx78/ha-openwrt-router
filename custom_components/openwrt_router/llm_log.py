@@ -329,8 +329,9 @@ def _detail(value: Any) -> Any:
 
 
 def _foreign(value: Any) -> bool:
+    # an IPv6 address is stored as its network (router_log_model._origin)
     try:
-        return ipaddress.ip_address(str(value)).is_global
+        return ipaddress.ip_network(str(value), strict=False).is_global
     except ValueError:
         return False
 
@@ -340,7 +341,10 @@ def _stranger(address: str, ctx: ToolContext) -> str | None:
 
     if ctx.key is None:
         return None
-    return pseudonymise_identifier("ip", address, ctx.key)
+    try:
+        return pseudonymise_identifier("ip", address.partition("/")[0], ctx.key)
+    except ValueError:
+        return None
 
 
 _HOURS = Param(

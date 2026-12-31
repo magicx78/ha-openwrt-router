@@ -143,7 +143,9 @@ def make_hass() -> MagicMock:
     hass = MagicMock()
     hass.data = {}
     hass.async_add_executor_job = AsyncMock(side_effect=_run_in_executor)
-    # Background jobs of the core do not run in these tests.
+    # Background jobs of the core do not run in these tests. They are closed:
+    # a bare MagicMock would take the coroutine and never run it, which Python
+    # reports later, in some other test, as "was never awaited".
     hass.async_create_task = MagicMock(
         side_effect=lambda coro, *args, **kwargs: coro.close() or MagicMock()
     )
@@ -680,6 +682,7 @@ async def test_setup_registers_the_engine_listener_before_the_channel_plan(
 
     hass = _make_hass()
     hass.data = {}
+    hass.async_create_task = make_hass().async_create_task
     entry = _make_entry()
     mock_api = AsyncMock()
     mock_api.reset_acl_blocked = MagicMock()
@@ -1526,6 +1529,7 @@ async def _setup_entry_with_engine() -> tuple[Any, Any, NetIntelligence]:
     hass = _make_hass()
     hass.data = {}
     hass.async_add_executor_job = AsyncMock(side_effect=_run_in_executor)
+    hass.async_create_task = make_hass().async_create_task
     entry = _make_entry()
     mock_api = AsyncMock()
     mock_api.reset_acl_blocked = MagicMock()

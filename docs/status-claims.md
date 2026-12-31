@@ -2,7 +2,7 @@
 
 Eine Zustandsmeldung darf nur sagen, was gemessen ist. Diese Seite hält fest, welche Stelle was behauptet, woher der Wert
 kommt und wie alt er sein darf. Wer einen Text im Panel, in einer Karte oder in der Ampel ändert, prüft ihn gegen diese
-Tabellen. Stand: 2026-12-30.
+Tabellen. Stand: 2026-12-31.
 
 Code: `frontend/topology/src/useAlerts.ts` (Regeln), `simple/simpleModel.ts` (Sätze in „Einfach“), `cards/cardModel.ts`
 (Dashboard-Karten), `api.ts` (was aus der Antwort übernommen wird), `topology_mesh.py` (Antwort), `internet_log.py` und
@@ -24,7 +24,8 @@ Keine dieser Antworten ersetzt eine andere. Deshalb gilt:
 | Hauptrouter antwortet nicht, kein anderer Router | Home Assistant prüft selbst, einmal je fehlgeschlagener Abfrage; das Ergebnis gilt 330 s | Ping mit Quelle „Home Assistant“ |
 | Hauptrouter antwortet nicht, keine aktuelle Prüfung | „Ungeprüft“ und der Satz „Home Assistant erreicht den Hauptrouter gerade nicht. Der Internetzugang ist ungeprüft.“ | „Ping zuletzt, vor dem Ausfall“ als alter Wert |
 | Hauptrouter antwortet nicht, die eigene Prüfung bleibt ohne Antwort | „Antwortet nicht“ | Regel `gw-wan-offline`: „… Der Internet-Test von Home Assistant aus bekommt keine Antwort.“ Im Protokoll zählt das als „Router nicht erreichbar“, nicht als Ausfall |
-| Router meldet „getrennt“ | „Kein Internet“ | Regel `gw-wan-offline` |
+| Router meldet „getrennt“, Prüfung ohne Antwort | „Kein Internet“ | Regel `gw-ping-null` als **kritisch**: „Kein Internet: Der Hauptrouter meldet keine Verbindung zum Anbieter (WAN getrennt)“. Zähler auf der getrennten Leitung gelten nicht als Lebenszeichen |
+| Router meldet „getrennt“, Prüfung bekommt Antwort | „Internet läuft“ (die Antwort schlägt die Meldung des Routers) | keine Regel |
 | Router meldet „verbunden“, Prüfung ohne Antwort, Daten fließen (ab 100 kbit/s) | „Test ohne Antwort“, abwarten statt eingreifen | Regel `gw-ping-null`: „Internet-Test ohne Antwort, aber Daten fließen“ mit Messpunkt und Ziel |
 | Router meldet „verbunden“, Prüfung ohne Antwort, keine Daten | „Antwortet nicht“ | Regel `gw-ping-null`: „Internet nicht erreichbar (kein Ping)“ |
 | Prüfung steht noch aus | „Wird geprüft“ | „–“ |
@@ -44,6 +45,25 @@ Antwortet ein Router nicht, liefert `topology_mesh` seine letzten Geräte und Ve
   `last_signal` im Schritt „device“; ohne die Felder bleibt der Satz wie bisher).
 - Sieht ein anderer Router dasselbe Gerät frisch, gewinnt die frische Beobachtung (Wechsel des Routers). Das Gerät steht
   dann nur dort.
+
+## WLAN-Netze: aus, still oder unbekannt
+
+Ein WLAN-Netz hat drei Zustände, die nie vermischt werden:
+
+| Zustand | Woran erkannt | Was die Anzeige sagt |
+|---|---|---|
+| ausgeschaltet | der Router meldet es selbst (`enabled: false` aus seiner Konfiguration) | „aus“ oder „ausgeschaltet“; sein eingestellter Kanal gilt nicht als benutzter Kanal |
+| an, ohne Verkehr | der Router meldet es als an, die Zähler stehen | wie jedes eingeschaltete Netz. Kein Verkehr ist kein „aus“ |
+| unbekannt | der Router antwortet nicht | „antwortet nicht“; seine letzten Angaben zählen nicht als „sendet“ |
+
+- Dashboard-Karte, Abschnitt „WLAN“ (`cards/cardModel.ts`, `wifiRows`): „3 Router · 1 antwortet nicht · 5 GHz“. Gezählt
+  werden nur Router, die antworten und das Netz senden. Ist es überall aus, steht „ausgeschaltet“.
+- Kachel „WLAN“ in „Einfach“ (`wifiInfo`): „An 3 von 4 Routern“, „Ausgeschaltet“ nur, wenn jeder antwortende Router das sagt.
+- Router-Karte und Tooltip in der Topologie: „aus“ statt des Kanals. Die WLAN-Lampen des gezeichneten Routers leuchten nur
+  für eingeschaltete Netze.
+- KI-Zugang: `router_detail` nennt je Netz `enabled`; `radio_plan` lässt Namen und Sendeleistung ausgeschalteter Netze weg.
+- Meldet ein Router dasselbe Netz zweimal im selben Band (eines an, eines aus), gilt das eingeschaltete mit seinem Kanal.
+  Die Reihenfolge der Meldungen ändert nichts.
 
 ## Last und Auslastung
 
@@ -95,6 +115,8 @@ Die Kennungen der Regeln sind unverändert, damit Automationen und gespeicherte 
 | Was | Test |
 |---|---|
 | Router, WAN und Internet getrennt; alte Daten; Last | `frontend/topology/src/simple/status.test.mjs`, `tests/test_status_truth.py` |
+| Vier Router: Ausfall eines Zugangspunkts, Hauptrouter ohne Antwort, Leitung getrennt, Wiederkehr; alle Ansichten sagen dasselbe | `tests/test_status_four_routers.py`, `frontend/topology/src/simple/status.test.mjs` („Q4“) |
+| WLAN aus, still oder unbekannt, in beiden Reihenfolgen | `frontend/topology/src/cards/cards.test.mjs`, `simple/simple.test.mjs`, `devices/devices.test.mjs`, `tests/test_llm_tools.py` |
 | Eigene Prüfung von Home Assistant, kein zusätzlicher Router-Aufruf bei vier Routern | `tests/test_internet_log_engine.py`, `tests/test_status_truth.py` |
 | Neue Geräte | `frontend/topology/src/newcomers/newcomers.test.mjs`, `tests/test_new_devices.py` |
 | Kein Stromziehen während eines Updates | `tests/test_internet_help.py`, `frontend/topology/src/helpcheck/help.test.mjs` |

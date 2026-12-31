@@ -35,6 +35,23 @@ speichert den alten Stand, wenn alle Router damit antworten, sonst bleibt der je
 
 Verbindungen, die schon liefen, können weitergehen, bis sie neu aufgebaut werden.
 
+**Wenn etwas dazwischenkommt,** steht am Ende je Router, wo er steht:
+
+| Anzeige | Bedeutung |
+|---|---|
+| gespeichert | Der Router hat die neuen Regeln behalten. |
+| alte Regeln | Der Router hat geantwortet: Es gelten wieder die alten. |
+| unklar | Der Router hat bis 45 Sekunden nach den drei Minuten nicht geantwortet. Sein Wächter hat die Probe dann zurückgenommen, gesehen hat es aber niemand. |
+| Fehler | Der Router hat die Änderung abgelehnt, bei ihm wurde nichts geladen. |
+
+- Geht die Antwort auf die Probe verloren, fragt Home Assistant nach, statt die Änderung noch einmal zu schicken. Bleibt
+  auch die Nachfrage ohne Antwort, gilt der Router nicht als unverändert: Er wird mit den anderen zurückgenommen und steht
+  am Ende auf „alte Regeln“ oder „unklar“.
+- Home Assistant wiederholt nach einem unklaren Ende nichts von selbst, auch nicht nach einem Neustart.
+- Haben nur einige Router gespeichert, steht nur bei diesen ein Eintrag in „Änderungen“.
+- Kann Home Assistant den Stand des Laufs nicht auf seine Platte schreiben (Speicher voll), läuft die Änderung trotzdem zu
+  Ende. Es steht eine Warnung im Protokoll von Home Assistant; nach einem Neustart wüsste es von diesem Lauf nichts.
+
 **Abgelehnt wird immer:**
 
 - was Home Assistant vom Router aussperrt,

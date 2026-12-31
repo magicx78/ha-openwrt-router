@@ -292,6 +292,78 @@ async def test_router_detail_by_id_and_by_title(world) -> None:
     assert by_title["items"][0]["router_id"] == R2
 
 
+def _ap(name: str, ssid: str, channel: int, **more: Any) -> dict[str, Any]:
+    return {
+        "ifname": name,
+        "ssid": ssid,
+        "band": "5g",
+        "mode": "Master",
+        "channel": channel,
+        "txpower": 20,
+        "htmode": "HE80",
+        "phy": "phy1",
+        **more,
+    }
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+async def test_router_detail_tells_a_network_that_is_off_from_one_that_sends(
+    world, reverse: bool
+) -> None:
+    """Q4: ``enabled`` False only when the router says so, in either order.
+
+    A network without traffic is still on: the tool has no traffic reading
+    and never guesses "off" from silence.
+    """
+    aps = [
+        _ap("phy1-ap0", "Home", 36),  # iwinfo: running, no flag
+        _ap("phy1-ap1", "Guest", 36, enabled=False),
+        _ap("phy1-ap2", "Quiet", 36, enabled=True, rx_bytes=0, tx_bytes=0),
+    ]
+    world.ap().ap_interfaces = aps[::-1] if reverse else aps
+    data, error = await call(world, "router_detail", {"router": R2})
+    assert error is False
+    radios = {r["untrusted"]["ssid"]: r for r in data["items"][0]["radios"]}
+    assert {name: r["enabled"] for name, r in radios.items()} == {
+        "Home": True,
+        "Guest": False,
+        "Quiet": True,
+    }
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+async def test_router_detail_keeps_sending_networks_inside_the_limit(
+    world, reverse: bool
+) -> None:
+    """Q4: networks that are off never push a sending one out of the list."""
+    off = [_ap(f"phy1-ap{i}", f"Off{i}", 36, enabled=False) for i in range(16)]
+    on = [_ap(f"phy1-ap{20 + i}", f"On{i}", 36) for i in range(4)]
+    world.ap().ap_interfaces = [*on, *off] if reverse else [*off, *on]
+    data, _ = await call(world, "router_detail", {"router": R2})
+    radios = data["items"][0]["radios"]
+    assert len(radios) == 16
+    sending = [r["untrusted"]["ssid"] for r in radios if r["enabled"]]
+    assert sending == ["On0", "On1", "On2", "On3"]
+    assert [r["enabled"] for r in radios] == [True] * 4 + [False] * 12
+
+
+@pytest.mark.parametrize("reverse", [False, True])
+async def test_radio_plan_leaves_out_what_a_switched_off_network_reports(
+    world, reverse: bool
+) -> None:
+    """Q4: name and power of a network that is off are not the radio's."""
+    aps = [
+        _ap("phy1-ap1", "Guest", 36, enabled=False, txpower=27),
+        _ap("phy1-ap0", "Home", 36, txpower=20),
+    ]
+    world.ap().ap_interfaces = aps[::-1] if reverse else aps
+    data, error = await call(world, "radio_plan", {"band": "5g"})
+    assert error is False
+    radio = next(i for i in data["items"] if i["router_id"] == R2)
+    assert radio["untrusted"] == {"ssids": ["Home"]}
+    assert radio["txpower_dbm"] == 20
+
+
 async def test_router_detail_errors(world) -> None:
     assert await call(world, "router_detail", {"router": "nope"}) == (
         {"error": "unknown_router"},
