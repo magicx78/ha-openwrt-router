@@ -467,7 +467,7 @@ class AutoChannel:
         self, trigger: str, context: Context | None = None
     ) -> dict[str, Any]:
         """One run under all rules of the module; returns its record."""
-        from .fleet import fleet_complete, wifi_tuning_steps
+        from .fleet import fleet_complete, fleet_loaded, wifi_tuning_steps
         from .night_engine import night_rest_dark
         from .replace_engine import replace_running
         from .vacation_engine import vacation_active
@@ -491,7 +491,10 @@ class AutoChannel:
         self.running = True
         try:
             if not fleet_complete(self.hass):
-                return self._record(trigger, RESULT_INCOMPLETE)
+                # no router loaded at all: nothing to tell, night after night
+                return self._record(
+                    trigger, RESULT_INCOMPLETE, keep=fleet_loaded(self.hass)
+                )
             if night_rest_dark(self.hass):
                 # a silent radio is missing in the plan: its channel looks free
                 return self._record(trigger, RESULT_NIGHT_REST)

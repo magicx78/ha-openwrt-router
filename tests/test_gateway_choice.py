@@ -179,6 +179,7 @@ def observe(hass: Any, engine: Any, entry: Any) -> None:
     coordinator = SimpleNamespace(update_interval=None)
     data = entry.runtime_data.coordinator.data
     data.ping_checked = False
+    engine.entries.add(entry.entry_id)  # as async_setup_internet_log does
     engine.observe(entry.entry_id, entry.data["host"], coordinator, data)
 
 

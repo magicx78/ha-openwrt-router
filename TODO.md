@@ -312,18 +312,6 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   `vm` und `beta` je einmal gelaufen und einmal übersprungen waren. (docs/release-ablauf.md)
 - [ ] **Home Assistant 2027.1.0 prüfen, sobald es erschienen ist** (Qualitätsphase Q13). Am 31.12.2026 gab es nur
   2027.1.0b0; die Beta besteht. Fertig, wenn `ha-compat.yaml` oder der Lauf `test (3.14)` mit 2027.1.0 grün ist.
-- [ ] **Reste nach dem Entladen bei den übrigen Modulen zählen** (Urlaubsmodus, Neue Geräte, Wochenbericht,
-  Internet-Protokoll, Master-Router), nach dem Muster von `tests/test_unload_counts_engines_q12.py`. (Qualitätsphase Q12)
-- [ ] **Router-Protokoll: UDP-Empfänger nach dem letzten Router.** Ist das Protokoll eingeschaltet und der letzte Router
-  entladen, bleiben Timer, Log-Handler und der UDP-Empfänger bis zum Ende von Home Assistant. Der Empfänger nimmt dann von
-  keinem Router mehr etwas an, aber erst nach dem nächsten Timerlauf (bis zu 10 Minuten). Entscheiden, ob der Port mit
-  dem letzten Router freigegeben werden soll. Festgehalten in `tests/test_unload_counts_engines_q12.py`. (Qualitätsphase Q12)
-- [ ] **Kanalwahl: Nacht ohne geladenen Router.** Ist die automatische Kanalwahl eingeschaltet und kein Router geladen,
-  schreibt jede Nacht einen Eintrag „unvollständig“ und speichert. Die Liste ist bei 20 gedeckelt, kein Router wird
-  gefragt. Fertig, wenn eine Nacht ohne Router nichts speichert. (Qualitätsphase Q12)
-- [ ] **Nachtruhe: Schreibbefehl beim Entladen.** Ein Schaltbefehl, der beim Entladen schon am Router ist, läuft zu Ende
-  (höchstens 45 Sekunden), danach folgt eine Poll-Anfrage an den alten Coordinator. Kein zweiter Befehl. Prüfen, ob die
-  Poll-Anfrage entfallen kann. (Qualitätsphase Q12)
 - [ ] **Fokus nach dem Schließen in „Einst.“.** Der Abtipp-Lauf meldete 59-mal, dass der Fokus in „Einst.“ nach dem
   Schließen nicht wieder auf dem Knopf liegt, der geöffnet hat. Escape und Fokus in der WLAN-Abstimmung und in der
   Konfiguration sind erledigt. Fertig, wenn der Lauf für „Einst.“ dazu keinen Hinweis mehr meldet

@@ -120,7 +120,7 @@ nach dem Neustart doppelt dastehen.
 Ein sehr gesprächiger Router überschreibt Meldungen, bevor Home Assistant sie liest. Das steht dann als „Lücke“ mit der Anzahl
 in der Liste. Gegen Lücken hilft, wenn der Router sein Log zusätzlich an Home Assistant schickt (UDP, Port 5514; Anleitung:
 [security-center.md](security-center.md), Abschnitt 6). Bei eingeschalteter Aufzeichnung hört Home Assistant dort zu, auch ohne
-Security Center. Angenommen wird nur, was von der Adresse eines eingerichteten Routers kommt. Diese Zeilen füllen nur Lücken und
+Security Center, solange mindestens ein Router geladen ist. Angenommen wird nur, was von der Adresse eines eingerichteten Routers kommt. Diese Zeilen füllen nur Lücken und
 sind als „empfangen“ markiert, weil sich ein Absender im Heimnetz fälschen lässt; es werden nie mehr, als wirklich fehlen (nach
 einem Neustart höchstens 500). Gefälschte Zeilen können aber den Platz verlorener einnehmen. Ohne den UDP-Weg fehlt nach einem Absturz des
 Routers bis zu eine Minute.

@@ -513,6 +513,10 @@ class RouterLog:
     def detach(self, entry_id: str) -> None:
         """The router was unloaded; its rows stay."""
         self._coordinators.pop(entry_id, None)
+        if not self._coordinators:
+            # Nobody is left to listen to: the port is free until a router
+            # is back (the Security Center's own receiver is not touched).
+            self._close_receiver()
 
     @callback
     def observe(self, entry_id: str, entries: list[dict[str, Any]]) -> None:
@@ -727,6 +731,9 @@ class RouterLog:
         if isinstance(shared, SyslogReceiver):
             self._close_receiver()
             shared.tap = self.receive
+            return
+        if not self._coordinators:
+            self._close_receiver()  # no router is loaded: nothing to listen to
             return
         receiver = self._own_receiver
         if receiver is None:
