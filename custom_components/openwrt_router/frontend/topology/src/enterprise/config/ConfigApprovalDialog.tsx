@@ -243,21 +243,41 @@ export function ConfigApprovalDialog(props: {
   );
 }
 
-export function ConfigModal({ title, onClose, children, sticky = false }: {
+/** The element with the keyboard focus, also inside the panel's shadow root. */
+function focusedElement(): HTMLElement | null {
+  if (typeof document === 'undefined') return null; // rendered to a string
+  let at: Element | null = document.activeElement;
+  while (at?.shadowRoot?.activeElement) at = at.shadowRoot.activeElement;
+  return at instanceof HTMLElement ? at : null;
+}
+
+export function ConfigModal({ title, onClose, children, sticky = false, escape = !sticky }: {
   title: string;
   onClose: () => void;
   /** Only the button closes it: a stray click must not lose what is typed or shown. */
   sticky?: boolean;
+  /** Escape closes it. A sticky dialog says so itself, as long as nothing typed or shown would get lost. */
+  escape?: boolean;
   children: React.ReactNode;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  // The button that opened it, taken while rendering: a field inside may take the focus before any effect runs.
+  const opener = useRef<HTMLElement | null | undefined>(undefined);
+  if (opener.current === undefined) opener.current = focusedElement();
+  const leaving = useRef<ReturnType<typeof setTimeout>>();
   useEffect(() => {
+    clearTimeout(leaving.current); // mounted again at once (React's strict mode): it did not close
     ref.current?.focus();
+    // when it closes, the focus goes back to that button (a moment later: the page behind may render once more)
+    return () => {
+      const back = opener.current;
+      leaving.current = setTimeout(() => { if (back?.isConnected) back.focus(); }, 0);
+    };
   }, []);
   return (
     <div className="cfg-modal" role="presentation" onMouseDown={e => { if (!sticky && e.target === e.currentTarget) onClose(); }}>
       <div className="cfg-modal__box" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}
-        onKeyDown={e => { if (!sticky && e.key === 'Escape') onClose(); }}>
+        onKeyDown={e => { if (escape && e.key === 'Escape') onClose(); }}>
         <div className="cfg-modal__head">
           <span className="view-title">{title}</span>
           <button type="button" className="diag-btn cfg-btn" onClick={onClose} aria-label="Schließen">Schließen</button>

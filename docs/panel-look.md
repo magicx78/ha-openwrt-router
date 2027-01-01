@@ -96,6 +96,8 @@ Ein Knopf, der etwas tut, sagt in denselben Worten, wie weit er ist. Die Worte s
   `unclearText` („Prüfe zuerst, ob das Gerät schon aufgewacht ist.“).
 - **Fehlgeschlagen oder unklar** entscheidet `writeFailed()` in `brand/actionState.ts`. Wer `useActionState()` nutzt, bekommt
   es von selbst. Eine Vorschau oder Prüfung (`phase: 'checking'`) ändert nichts und bleibt bei „fehlgeschlagen“.
+  Karten mit eigenem `busy` fragen `isUnconfirmed()` aus `brand/plainError.ts` und zeigen dann `UNCONFIRMED_TEXT`, nur beim
+  Schreiben, nie bei einem Abruf oder einer Vorschau (`brand/unconfirmedCards.test.mjs`).
 - **Dauert es länger als 8 Sekunden,** steht darunter „Das dauert länger als sonst. Es läuft noch, bitte warte.“ Die Aktion
   wird nicht abgebrochen: Eine Änderung am Router darf dauern, und ein Abbruch im Browser hielte sie nicht an.
 - **Lesen hat eine Zeitgrenze.** Kommt auf eine lesende Anfrage 90 Sekunden lang keine Antwort, gibt das Panel sie auf
@@ -111,7 +113,7 @@ Ein Knopf, der etwas tut, sagt in denselben Worten, wie weit er ist. Die Worte s
   zweiten Abruf neben einem offenen, sonst erscheint der Satz für „braucht zu lange“ nie (`usePolled`, Zeitreise).
 
 Angeschlossen: „Aufwecken“, das Notfallblatt und die Aufzeichnung im [Protokoll](log.md). Der Hook hat einen Test im Browser (zweiter Tipp, „dauert länger“, kein Abbruch, späte Antwort): Abläufe C3 und C4 in
-[browser-tests.md](browser-tests.md); C1 und C2 prüfen die Zeitgrenze beim Lesen, C7 bis C9 die Liste der bekannten Geräte, C10 bis C13 „unklar“, L1 bis L3 die Zeitgrenze der sieben Lesewege. Alle anderen Karten haben noch ihr eigenes `busy` und kommen Karte für Karte
+[browser-tests.md](browser-tests.md); C1 und C2 prüfen die Zeitgrenze beim Lesen, C7 bis C9 die Liste der bekannten Geräte, C10 bis C13 „unklar“, C14 fünf weitere Listen ohne doppelten Abruf, L1 bis L3 die Zeitgrenze der sieben Lesewege. Alle anderen Karten haben noch ihr eigenes `busy` und kommen Karte für Karte
 dazu, am besten dann, wenn eine Karte ohnehin angefasst wird.
 
 ## Messen

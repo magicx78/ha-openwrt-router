@@ -131,7 +131,7 @@ ha-openwrt-router/
 │   ├── test_wifi_switch_ids_v1492.py   # rpcd-getreues Router-Modell + Aufrufliste 1.47.1
 │   ├── test_unique_ids_snapshot_v1494.py  # 132 unique_ids eines Gateways (Grenzen im Docstring)
 │   ├── full_router_kit.py      # Gateway-Modell: volle ubus-Poll-Daten + rpcd-getreues WLAN
-│   ├── browser/                # 39 Abläufe im echten Browser, Node + Playwright (docs/browser-tests.md); neue Karten dort ergänzen; abtippen.mjs tippt jeden Knopf der Ansicht „Experte“ und setzt nach einer Unterbrechung fort (läuft nicht bei jeder Änderung)
+│   ├── browser/                # 40 Abläufe im echten Browser, Node + Playwright (docs/browser-tests.md); neue Karten dort ergänzen; abtippen.mjs tippt jeden Knopf der Ansicht „Experte“ und setzt nach einer Unterbrechung fort (läuft nicht bei jeder Änderung)
 │   └── …                       # über 17 000 Tests
 ├── scripts/                    # mock_router.py, dev_start.py, ha_versions.py + check_ha_api.py (ha-compat, tests.yaml), release_gate.py (Entscheidungen des Release-Ablaufs, docs/release-ablauf.md, geprüft in tests/test_release_gate_q13.py), ux_audit.cjs (misst das Panel in fünf Größen, docs/panel-look.md „Messen“), …
 ├── .github/actions/ha-tests/   # gemeinsame Schritte: genau eine HA-Version installieren, belegen, testen, Namen prüfen
@@ -215,7 +215,7 @@ scripts/test.sh                        # ruff check + ruff format --check + voll
 scripts/test.sh tests/test_api.py -k x # gezielt, Argumente gehen an pytest
 scripts/test.sh lint                   # nur ruff (wie CI)
 scripts/test.sh frontend               # tsc --noEmit + npm test, node_modules geteilt (Symlink)
-scripts/test.sh browser                # 39 Abläufe des Panels im echten Browser (docs/browser-tests.md)
+scripts/test.sh browser                # 40 Abläufe des Panels im echten Browser (docs/browser-tests.md)
 scripts/test.sh info                   # Pfade, Versionen, Alter der Umgebung
 HA_OPENWRT_TEST_PY=3.14 scripts/test.sh  # gegen Python 3.14 (CI prüft 3.13 und 3.14)
 HA_OPENWRT_TEST_WORKERS=8 scripts/test.sh  # weniger xdist-Worker, wenn mehrere Sitzungen testen

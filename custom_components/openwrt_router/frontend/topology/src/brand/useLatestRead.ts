@@ -29,3 +29,42 @@ export function useLatestRead<T>(read: Read<T> | undefined, refreshKey: string =
   const reload = useCallback(() => reader.current?.of.restart(), []);
   return { ...state, reload };
 }
+
+/**
+ * For a card that keeps its own state (it also writes): loads with every
+ * `refreshKey`, one request at a time, and hands only the newest answer to
+ * `take`. An answer that a later request has overtaken never arrives, and a
+ * request without an answer does not pile up more of them. `fail` is told
+ * when a request ends with an error.
+ */
+export function useFreshLoad<T>(
+  load: (() => Promise<T>) | undefined,
+  refreshKey: string,
+  take: (data: T) => void,
+  fail?: (error: unknown) => void,
+): void {
+  const to = useRef({ take, fail });
+  to.current = { take, fail };
+  const reader = useRef<{ load: () => Promise<T>; of: LatestRead<{ value: T }> } | null>(null);
+  const key = useRef(refreshKey);
+  key.current = refreshKey;
+
+  useEffect(() => {
+    if (!load) return undefined;
+    if (reader.current?.load !== load) {
+      const of = new LatestRead<{ value: T }>(
+        () => load().then(value => ({ value })),
+        state => {
+          if (state.loading) return;
+          if (state.error !== null) to.current.fail?.(state.error);
+          else if (state.data) to.current.take(state.data.value);
+        },
+      );
+      reader.current = { load, of };
+    }
+    const { of } = reader.current;
+    of.show(key.current);
+    return () => of.close();
+  }, [load]);
+  useEffect(() => { reader.current?.of.ask(refreshKey); }, [refreshKey]);
+}

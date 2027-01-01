@@ -324,19 +324,10 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 - [ ] **Nachtruhe: Schreibbefehl beim Entladen.** Ein Schaltbefehl, der beim Entladen schon am Router ist, läuft zu Ende
   (höchstens 45 Sekunden), danach folgt eine Poll-Anfrage an den alten Coordinator. Kein zweiter Befehl. Prüfen, ob die
   Poll-Anfrage entfallen kann. (Qualitätsphase Q12)
-- [ ] **Weitere Listen an den gemeinsamen Abruf anschließen.** Internet-Pause, Änderungen, WLAN-Nachtruhe, Urlaubsmodus und
-  Neue Geräte laden bei jeder Aktualisierung des Panels neu und prüfen nicht, ob eine ältere Antwort eine neuere überholt.
-  Fertig, wenn sie `useLatestRead()` aus `brand/useLatestRead.ts` nutzen und je ein Ablauf wie C7 grün ist.
-  (Qualitätsphase Q11)
-- [ ] **„Unklar“ auch in den Karten mit eigenem Zustand.** Änderungen, Portfreigaben und weitere Karten mit eigenem
-  `busy` raten nach 504 noch „versuche es noch einmal“. Fertig, wenn jede schreibende Karte bei
-  502, 504 und abgebrochener Verbindung „noch keine Bestätigung“ zeigt (`writeFailed()` in `brand/actionState.ts`).
-  (Qualitätsphase Q11)
-- [ ] **Dialoge in „Experte“ mit der Tastatur.** Der Abtipp-Lauf meldet: Escape schließt die Dialoge „Verschlüsselung
-  einrichten“ (Konfiguration), „Automatische Kanalwahl einschalten“ und „Nachbar-WLANs suchen“ (WLAN-Abstimmung) nicht, bei
-  den beiden letzten liegt der Fokus nach dem Öffnen nicht im Dialog, und in „Einst.“ liegt er nach dem Schließen nicht
-  wieder auf dem Knopf, der geöffnet hat. Fertig, wenn der Lauf dazu keinen Hinweis mehr meldet
-  (`node tests/browser/abtippen.mjs --report`). (Qualitätsphase Q11)
+- [ ] **Fokus nach dem Schließen in „Einst.“.** Der Abtipp-Lauf meldete 59-mal, dass der Fokus in „Einst.“ nach dem
+  Schließen nicht wieder auf dem Knopf liegt, der geöffnet hat. Escape und Fokus in der WLAN-Abstimmung und in der
+  Konfiguration sind erledigt. Fertig, wenn der Lauf für „Einst.“ dazu keinen Hinweis mehr meldet
+  (`node tests/browser/abtippen.mjs --area Einst.`, dann `--report`). (Qualitätsphase Q11)
 - [ ] **Abgelehnter Auftrag ohne sichtbare Meldung ansehen.** In der WLAN-Abstimmung („Einschalten“, „Jetzt suchen“,
   „Jetzt einen Schritt ausführen“, „Ausschalten“, Haken „breite Kanäle schmaler machen“) fand der Abtipp-Lauf nach einer
   Ablehnung keinen Text in einem Hinweisfeld. Von Hand ansehen, ob die Meldung nur anders ausgezeichnet ist.

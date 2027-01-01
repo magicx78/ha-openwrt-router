@@ -4,6 +4,7 @@
  * the table of the sockets).
  */
 
+import { UNCONFIRMED_TEXT, isUnconfirmed } from '../brand/plainError';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { saveBlobInBrowser } from '../enterprise/config/configApi';
 import type { PlanItem, PortChoice, ReplaceApi, ReplacePlan, ReplaceRouter as Router, ReplaceRun, ReplaceState } from './replaceApi';
@@ -243,14 +244,15 @@ export function ReplaceRouter({ api, state, offline, onState, expert = false }: 
   }, [step]);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
-  const send = async <T,>(request: () => Promise<T>, then: (answer: T) => void) => {
+  const send = async <T,>(request: () => Promise<T>, then: (answer: T) => void, write = false) => {
     setBusy(true);
     setError(null);
     try {
       const answer = await request();
       if (alive.current) then(answer);
     } catch (err) {
-      if (alive.current) setError(errorText(err));
+      // a write without an answer (502, 504, connection lost) may have arrived
+      if (alive.current) setError(write && isUnconfirmed(err) ? UNCONFIRMED_TEXT : errorText(err));
     } finally {
       if (alive.current) setBusy(false);
     }
@@ -263,7 +265,7 @@ export function ReplaceRouter({ api, state, offline, onState, expert = false }: 
       <>
         <div ref={top} className="rr-top" />
         <Problem text={error} />
-        <RunPanel run={state.run} offline={offline} sending={busy} onUndo={() => void send(() => api.undo(), onState)} onClose={() => void send(() => api.close(), onState)} />
+        <RunPanel run={state.run} offline={offline} sending={busy} onUndo={() => void send(() => api.undo(), onState, true)} onClose={() => void send(() => api.close(), onState, true)} />
       </>
     );
   }
@@ -295,7 +297,7 @@ export function ReplaceRouter({ api, state, offline, onState, expert = false }: 
         <PreviewStep
           plan={plan} title={old.title} expert={expert} locked={locked} busy={busy} onCancel={leave}
           onPorts={ports => void send(() => api.preview(plan.old, plan.target, ports), setPlan)}
-          onStart={() => void send(() => api.start(plan.preview_id), next => { leave(); onState(next); })}
+          onStart={() => void send(() => api.start(plan.preview_id), next => { leave(); onState(next); }, true)}
         />
       )}
     </>

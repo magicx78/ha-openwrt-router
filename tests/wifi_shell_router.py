@@ -348,7 +348,13 @@ class ShellRouter:
         out = done.stdout.decode()
         for secret in (OLD, NEW):
             assert secret not in out
-        assert done.stderr == b"", done.stderr
+        # what the router looked like, so a rare race shows its cause in the log
+        assert done.stderr == b"", (
+            done.stderr,
+            command.rsplit("; ", 2)[-1][:60],
+            self.files(),
+            self.calls()[-12:],
+        )
         return ws.parse_output(out)
 
     def write_hostapd(self) -> None:

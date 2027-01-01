@@ -7,7 +7,7 @@
  */
 
 import { TopologyFetchError } from '../api';
-import { NOT_STORED_TEXT } from '../brand/plainError';
+import { NOT_STORED_TEXT, UNCONFIRMED_TEXT, isUnconfirmed } from '../brand/plainError';
 import type { Ddns, DdnsEntry, VpnData, VpnPeer, VpnRouter, VpnStatus, VpnTunnel } from './vpnApi';
 import { countLabel } from '../utils/format';
 
@@ -203,6 +203,8 @@ const DEVICE_ERROR: Record<string, string> = {
 };
 
 export function deviceErrorText(err: unknown): string {
+  // no answer came back (502, 504, connection lost): it may have arrived, so no advice to send it again
+  if (isUnconfirmed(err)) return UNCONFIRMED_TEXT;
   const code = err instanceof TopologyFetchError ? err.code : undefined;
   return (code && DEVICE_ERROR[code]) || 'Das hat nicht geklappt. Versuche es in einer Minute noch einmal.';
 }

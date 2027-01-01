@@ -1,7 +1,7 @@
 # Abläufe im Browser prüfen
 
-39 Abläufe, elf für Laien (A1 bis A11), zwölf für Fachleute (B1 bis B12), dreizehn zum Verhalten bei später oder fehlender
-Antwort und bei doppeltem Tippen (C1 bis C13) und drei für jeden der sieben Lesewege (L1 bis L3), laufen bei jeder Änderung in einem echten
+40 Abläufe, elf für Laien (A1 bis A11), zwölf für Fachleute (B1 bis B12), vierzehn zum Verhalten bei später oder fehlender
+Antwort und bei doppeltem Tippen (C1 bis C14) und drei für jeden der sieben Lesewege (L1 bis L3), laufen bei jeder Änderung in einem echten
 Browser durch. Der Test bedient das Panel wie ein Mensch: antippen, lesen, bestätigen. Er nutzt nur erfundene Beispieldaten und
 spricht nie mit einem Router oder mit Home Assistant.
 
@@ -46,10 +46,10 @@ C10 läuft viermal: deutsch und englisch, je 360 und 1280 Pixel breit.
 | A11 | Nachsehen, was passiert ist | „Was ist passiert?“: Sätze ohne rohe Meldung, „Nur Probleme“, Suche | nach einer Woche |
 | B1 | VLAN untersuchen | VLAN je Port, Firewall-Matrix; der erste Schalter fragt erst um Erlaubnis | Vergleich mit LuCI |
 | B2 | Port-Zuordnung nachvollziehen | Herkunft jeder Verbindung; Gerät am Switch-Port und Gerät in der Liste nur mit der Tastatur | Beschriftung am echten Router |
-| B3 | Roaming analysieren | Roaming-Prüfung je WLAN, Client-Steuerung | Wechsel mit dem Handy |
+| B3 | Roaming analysieren | Roaming-Prüfung je WLAN, Client-Steuerung; die Fragen vor „Nachbar-WLANs suchen“ und „Automatische Kanalwahl einschalten“ mit der Tastatur: Fokus in der Frage, Escape bricht ab, Fokus wieder am Knopf | Wechsel mit dem Handy |
 | B4 | Traffic-Spitzen untersuchen | Übersicht, Verursacher, Verlauf mit Lücke; keine Geräteadresse zu sehen | Zähler bei Hardware-Beschleunigung |
 | B5 | DNS- oder Gateway-Fehler finden | Diagnosekette, Ursache, Messpunkte | echte Ziele |
-| B6 | Einstellungen vergleichen | zwei Router, dann die Änderung an einem Router | – |
+| B6 | Einstellungen vergleichen | zwei Router, dann die Änderung an einem Router; „Verschlüsselung einrichten“ mit der Tastatur: Fokus im Dialog, Escape schließt nur, solange nichts getippt ist, Fokus wieder am Knopf | – |
 | B7 | Vorfall nachstellen | Zeitleiste, Zustand, Vergleich | – |
 | B8 | Sicherheitsvorfall untersuchen | Bewertung, Belege, Status setzen | – |
 | B9 | Plan der Selbstheilung prüfen | gesperrt nur Anzeige, ohne einen Knopf, der etwas auslöst; ohne bestandene Vorabprüfung keine Freigabe | Abnahme je Router |
@@ -69,13 +69,14 @@ C10 läuft viermal: deutsch und englisch, je 360 und 1280 Pixel breit.
 | C11 | Verbindung bricht ab, dann eine klare Ablehnung | erst „unklar“, dann der Grund (403, 500) mit „Erneut versuchen“; nie ein zweiter Auftrag von selbst | – |
 | C12 | Die Antwort 504 kommt, wenn die Liste schon zu ist | kein Hinweis in der neuen Ansicht, kein zweiter Auftrag | – |
 | C13 | Namen speichern ohne Bestätigung (504) | „noch nicht bestätigt“ statt „nicht gespeichert“, ein Auftrag | – |
+| C14 | Fünf Karten ohne Antwort (Internet-Pause, Änderungen, WLAN-Nachtruhe, Urlaubsmodus, Neue Geräte) | 80 Sekunden lang kein weiterer Abruf neben dem offenen, danach genau einer je Karte | – |
 | L1 | Ein Leseweg bekommt keine Antwort | je Leseweg (Konfiguration, WiFi Intelligence, Zeitreise, Traffic Analytics, Netzwerkdiagnose, Security Center, Internet-Protokoll): bis 89 Sekunden kein weiterer Abruf daneben, nach 90 Sekunden der Satz und „Erneut versuchen“; der Knopf fragt neu, eine klare Antwort ersetzt den Satz | Home Assistant unter Last |
 | L2 | Die Antwort kommt kurz vor der Grenze | nach 85 Sekunden gilt sie, die Grenze meldet sich danach nicht mehr | – |
 | L3 | Der Bereich wird verlassen, während der Abruf offen ist | die späte Antwort zeigt nichts, der verlassene Bereich fragt nicht weiter | – |
 
 ## Einen Ablauf ergänzen
 
-- Dateien: `tests/browser/laien.test.mjs`, `fachleute.test.mjs`, `bedienung.test.mjs` (C1 bis C13), `lesewege.test.mjs`
+- Dateien: `tests/browser/laien.test.mjs`, `fachleute.test.mjs`, `bedienung.test.mjs` (C1 bis C14), `lesewege.test.mjs`
   (L1 bis L3), Helfer in `kit.mjs`, Start in `run.mjs`.
 - Englisch und Breite: `flow(name, { lang: 'en', width: 360 }, …)`. `run.mjs` startet dafür ein zweites, englisches Panel.
 - Abgebrochene Verbindung: Eine Antwort in `openInHa` darf `LOST` sein. Ein Schlüssel `irgend/eine/route/*` beantwortet

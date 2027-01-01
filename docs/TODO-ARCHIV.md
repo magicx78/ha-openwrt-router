@@ -24,6 +24,19 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
   noch beim Beenden von Home Assistant zurück. Sperre je Schalter (`RemoteTimers.order`): zwei Aufträge, ein fälliges
   altes Ende und Schalten von Hand laufen nacheinander. Beleg: `tests/test_timed_access_proven_q8.py` (55 Fälle), auch
   mit Home Assistant 2027.1.0b0.
+- [x] **Fünf weitere Listen mit einem Abruf zur selben Zeit** (Q11, Nachtrag). Internet-Pause, Änderungen,
+  WLAN-Nachtruhe, Urlaubsmodus und Neue Geräte starten keinen Abruf mehr neben einem offenen, und eine überholte Antwort
+  ersetzt keine neuere. Beleg: `useFreshLoad` in `brand/useLatestRead.ts`, Ablauf C14 in
+  `tests/browser/bedienung.test.mjs` (mit dem alten Stand rot: drei bis vier Abrufe statt zwei).
+- [x] **„Unklar“ auch in den Karten mit eigenem Zustand** (Q11, Nachtrag). Nach 502, 504 oder abgebrochener Verbindung
+  sagen Änderungen, Portfreigaben, VPN-Geräte, WLAN-Nachtruhe, Urlaubsmodus, Neue Geräte, Internet-Pause, WLAN-Passwort,
+  Firewall, DHCP und Router ersetzen „noch keine Bestätigung“ statt „versuche es noch einmal“. Abrufe und eine klare
+  Ablehnung behalten ihren Satz. Beleg: `brand/unconfirmedCards.test.mjs` (12 Fälle), Aufrufstellen mit `isUnconfirmed`.
+- [x] **Fragen in der WLAN-Abstimmung mit der Tastatur** (Q11, Nachtrag). „Nachbar-WLANs suchen“ und „Automatische
+  Kanalwahl einschalten“: Der Fokus liegt in der Frage auf „Abbrechen“, Escape bricht ab, danach liegt er wieder auf dem
+  Knopf. „Verschlüsselung einrichten“ schließt mit Escape, solange nichts getippt ist und am Ende. Beleg: `useAsk` und
+  `AskBox` in `wifitune/TuneView.tsx`, `escape` in `ConfigModal`, je ein zweiter Ablauf B3 und B6 in
+  `tests/browser/fachleute.test.mjs`. Die Dialoge der Konfiguration geben den Fokus beim Schließen an den Knopf zurück.
 - [x] **Probe eines einzeln entladenen Routers abbrechen** (Q12). Das Entladen eines Eintrags beendet die
   laufende Probe seines Routers, vergisst die wartende und verwirft späte Antworten, auch nach einem Neuladen desselben
   Eintrags. Beleg: `ConfigurationManager.release_router` in `config_api.py`, Aufruf in `EnterpriseCore.forget_entry`,

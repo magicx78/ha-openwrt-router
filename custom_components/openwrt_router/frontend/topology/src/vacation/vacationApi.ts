@@ -4,6 +4,7 @@
  * holiday mode is on; everything else is for administrators.
  */
 
+import { UNCONFIRMED_TEXT, isUnconfirmed } from '../brand/plainError';
 import { apiRequest, TopologyFetchError, type HassLike } from '../api';
 
 export type NetworkBlock = 'uplink' | 'router' | 'home_assistant' | 'devices' | 'own_device';
@@ -104,6 +105,8 @@ export function createVacationApi(getHass: () => HassLike | null): VacationApi {
 }
 
 export function vacationErrorText(err: unknown): string {
+  // no answer came back (502, 504, connection lost): it may have arrived, so no advice to send it again
+  if (isUnconfirmed(err)) return UNCONFIRMED_TEXT;
   const code = err instanceof TopologyFetchError ? err.code : undefined;
   switch (code) {
     case 'blocked': return 'Etwas aus deiner Auswahl wird im Urlaub gebraucht und muss an bleiben. Es wurde nichts geändert. Sieh dir die Auswahl bitte noch einmal an.';

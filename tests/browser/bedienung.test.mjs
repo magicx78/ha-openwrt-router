@@ -1,5 +1,5 @@
 // What the panel does when an answer comes late, never, or a button is tapped
-// twice (docs/browser-tests.md, C1 to C6; docs/panel-look.md, "Zustand einer Aktion").
+// twice (docs/browser-tests.md, C1 to C14; docs/panel-look.md, "Zustand einer Aktion").
 // The real panel element with invented answers of Home Assistant, the clock in
 // the test's hand.
 import assert from 'node:assert/strict';
@@ -451,4 +451,44 @@ flow('C13 Name speichern ohne Bestätigung (504): „noch nicht bestätigt“ st
   assert.equal(sent[0].name, 'Drucker im Flur');
   // the form is still there with what was typed
   assert.equal(await page.getByLabel('Name', { exact: true }).inputValue(), 'Drucker im Flur');
+});
+
+// ── Die fünf Karten mit eigenem Zustand laden wie die Geräteliste (Q11, Rest) ──
+
+const OWN_LISTS = {
+  'Internet-Pause': 'openwrt_topology/internet_pause',
+  'Änderungen': 'openwrt_router/changes',
+  'WLAN-Nachtruhe': 'openwrt_router/night_rest',
+  'Urlaubsmodus': 'openwrt_router/vacation',
+  'Neue Geräte': 'openwrt_router/new_devices',
+};
+
+flow('C14 Fünf Karten ohne Antwort: kein weiterer Abruf neben dem offenen, danach genau einer', { view: 'simple' }, async page => {
+  const asked = Object.fromEntries(Object.values(OWN_LISTS).map(route => [route, 0]));
+  const first = Object.fromEntries(Object.values(OWN_LISTS).map(route => [route, held()]));
+  let waiting = true;
+  const answers = Object.fromEntries(Object.values(OWN_LISTS).map(route => [route, () => {
+    asked[route] += 1;
+    // no such module: the card stays away, which is all this flow needs
+    return waiting ? first[route].answer() : { status: 404, body: { message: 'not found' } };
+  }]));
+  await page.clock.install();
+  await openInHa(page, { 'openwrt_topology/snapshot': ticking(), ...answers });
+  await page.clock.runFor(1_000);
+  for (const [card, route] of Object.entries(OWN_LISTS)) await until(() => asked[route] >= 1, `the first request of ${card}`);
+  await page.waitForTimeout(500);
+  // while developing React shows every card twice: that first pair is not a second request of the panel
+  const before = { ...asked };
+  // two more snapshots arrive, each one a wish for new data
+  // (after 90 seconds the read limit ends the open request, that is flow C1)
+  await page.clock.runFor(80_000);
+  await page.waitForTimeout(500);
+  assert.deepEqual(asked, before, 'no request beside the open one');
+  // the open request ends: the wish that waited is asked once, not once per snapshot
+  waiting = false;
+  for (const late of Object.values(first)) late.send({ status: 404, body: { message: 'not found' } });
+  await page.clock.runFor(500);
+  for (const [card, route] of Object.entries(OWN_LISTS)) await until(() => asked[route] > before[route], `${card} asks again after the open request`);
+  await page.waitForTimeout(500);
+  for (const [card, route] of Object.entries(OWN_LISTS)) assert.equal(asked[route], before[route] + 1, `${card}: one request for the wishes that waited`);
 });

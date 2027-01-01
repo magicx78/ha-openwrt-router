@@ -4,7 +4,7 @@
  */
 
 import { apiRequest, TopologyFetchError, type HassLike } from '../api';
-import { NOT_STORED_TEXT } from '../brand/plainError';
+import { NOT_STORED_TEXT, UNCONFIRMED_TEXT, isUnconfirmed } from '../brand/plainError';
 
 export type ChangeStatus = 'undoable' | 'back' | 'superseded' | 'changed' | 'offline' | 'unknown' | 'final';
 
@@ -63,6 +63,8 @@ export function changeErrorCode(err: unknown): string | undefined {
 }
 
 export function changeErrorText(err: unknown): string {
+  // no answer came back (502, 504, connection lost): it may have arrived, so no advice to send it again
+  if (isUnconfirmed(err)) return UNCONFIRMED_TEXT;
   switch (changeErrorCode(err)) {
     case 'busy': return 'Gerade läuft schon eine andere Änderung. Versuche es in ein paar Minuten noch einmal.';
     case 'repair_running': return 'Die Selbstheilung arbeitet gerade an diesem Router. Versuche es in ein paar Minuten noch einmal.';

@@ -5,7 +5,8 @@
  * device to another Wi-Fi, or keep out someone who knows the password.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFreshLoad } from '../brand/useLatestRead';
 import { GuestWifiCard } from '../simple/GuestWifiCard';
 import type { GuestApi } from '../simple/guestApi';
 import { LIMITS } from '../records/recordModel';
@@ -206,10 +207,10 @@ export function NewDevicesCard({ api, guest, refreshKey, focus = null, initial =
     alive.current = true;
     return () => { alive.current = false; };
   }, []);
-  useEffect(() => {
-    // Without an answer (or without rights) there is simply no card.
-    api.load().then(d => { if (alive.current && !working.current) setData(d); }, () => {});
-  }, [api, refreshKey]);
+  // Without an answer (or without rights) there is simply no card.
+  // One request at a time, the newest answer stays (brand/latestRead.ts).
+  const load = useMemo(() => () => api.load(), [api]);
+  useFreshLoad(load, refreshKey ?? '', d => { if (alive.current && !working.current) setData(d); });
   useEffect(() => {
     if (!loaded || !focus) return;
     if (focus.step) setStep({ id: focus.id, step: focus.step });

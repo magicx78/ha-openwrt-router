@@ -4,6 +4,7 @@
  * at most every few minutes.
  */
 
+import { UNCONFIRMED_TEXT, isUnconfirmed } from '../brand/plainError';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { DhcpApi, DhcpChange, DhcpPreview, DhcpState } from './dhcpApi';
 import { errorText } from './dhcpModel';
@@ -108,13 +109,14 @@ export function useDhcp(api: DhcpApi, initial: DhcpState | null = null): Dhcp {
   const allowed = state !== null && state.released && state.enabled;
   const locked = !allowed || state?.run?.state === 'running';
 
-  const guarded = useCallback(async (at: string, work: () => Promise<void>) => {
+  const guarded = useCallback(async (at: string, work: () => Promise<void>, sent: () => boolean = () => true) => {
     setBusy(true);
     setError(null);
     try {
       await work();
     } catch (err) {
-      if (alive.current) setError({ at, text: errorText(err) });
+      // `sent`: a change was on its way; without an answer (502, 504, connection lost) it may have arrived
+      if (alive.current) setError({ at, text: sent() && isUnconfirmed(err) ? UNCONFIRMED_TEXT : errorText(err) });
     } finally {
       if (alive.current) setBusy(false);
     }
@@ -126,14 +128,16 @@ export function useDhcp(api: DhcpApi, initial: DhcpState | null = null): Dhcp {
     state, offline: store.offline, busy, locked, asking, error, send,
     propose: (at, change, quick = false) => {
       setAsking(null);
+      let changing = false;
       return guarded(at, async () => {
         const preview = await api.preview(change);
         if (quick && !locked && !preview.locked && !preview.confirm && preview.warnings.length === 0) {
+          changing = true;
           store.accept(await api.change(change, preview.hash, false));
         } else if (alive.current) {
           setAsking({ change, preview, at });
         }
-      });
+      }, () => changing);
     },
     confirm: async confirmed => {
       if (!asking) return;
@@ -143,6 +147,6 @@ export function useDhcp(api: DhcpApi, initial: DhcpState | null = null): Dhcp {
       });
     },
     cancel: () => { setAsking(null); setError(null); },
-    refresh: () => guarded('page', () => store.load(true)),
+    refresh: () => guarded('page', () => store.load(true), () => false),
   };
 }

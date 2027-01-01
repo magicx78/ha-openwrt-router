@@ -22,6 +22,15 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Fixed
 
+- **Fünf weitere Karten laden nicht mehr doppelt.** Internet-Pause, Änderungen, WLAN-Nachtruhe, Urlaubsmodus und Neue
+  Geräte starten keinen Abruf neben einem, der noch offen ist. Eine späte, überholte Antwort ersetzt keine neuere mehr.
+- **Keine Antwort heißt auch in diesen Karten nicht „gescheitert“.** Bricht die Verbindung bei einer Änderung ab oder
+  meldet ein Proxy 502 oder 504, steht dort jetzt „noch keine Bestätigung“ mit dem Rat, zuerst nachzusehen. Das gilt für
+  Änderungen, Portfreigaben, VPN-Geräte, WLAN-Nachtruhe, Urlaubsmodus, Neue Geräte, Internet-Pause, WLAN-Passwort, Firewall,
+  DHCP und Router ersetzen. Bisher stand dort „versuche es noch einmal“, obwohl die Änderung angekommen sein konnte.
+- **Fragen in der WLAN-Abstimmung mit der Tastatur.** Vor „Nachbar-WLANs suchen“ und „Automatische Kanalwahl einschalten“
+  liegt der Fokus jetzt in der Frage, Escape bricht ab, und danach liegt er wieder auf dem Knopf. Der Dialog
+  „Verschlüsselung einrichten“ schließt mit Escape, solange noch nichts getippt ist.
 - **„Für eine Zeit öffnen“ öffnet nur noch, wenn das Ende wirklich gespeichert ist** ([docs/remote-access.md](docs/remote-access.md),
   [docs/port-openings.md](docs/port-openings.md), [docs/vpn-devices.md](docs/vpn-devices.md)). Bis Home Assistant 2026.12
   schreibt Home Assistant einen Schreibfehler (Speicher voll) nur ins Protokoll. Die Integration hielt das Ende dann für
