@@ -4,7 +4,7 @@ import type { PortStat, SwitchPort, TopologyData } from '../types';
 import { formatBitRate, formatBytes, num } from '../utils/format';
 import { BaseCard, levelIcon, navigate, percent } from './baseCard';
 import {
-  ago, deviceRows, internetState, isWeak, managedSwitches, parseDashboardConfig, problemRows,
+  ago, deviceRows, foldedProblemRows, internetState, isWeak, managedSwitches, parseDashboardConfig, problemRows,
   rateHistory, recentDevices, SECTIONS, topDevices, weakDevices, wifiRows, wifiRowText,
   type DashboardConfig, type DeviceRow, type RouterRow, type SectionKey,
 } from './cardModel';
@@ -82,7 +82,7 @@ export class DashboardCard extends BaseCard<DashboardConfig> {
   }
 
   private problems(data: TopologyData): Child {
-    const all = problemRows(data);
+    const all = foldedProblemRows(data);
     if (!all.length) return h('p', { class: 'note good' }, levelIcon('ok'), 'Keine Probleme gefunden.');
     const shown = this.allProblems ? all : all.slice(0, this.config.rows);
     return [

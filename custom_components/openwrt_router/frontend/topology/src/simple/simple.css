@@ -140,6 +140,10 @@
 .simple-problem__names { margin-top: 2px; font-size: 14px; color: var(--text-secondary); overflow-wrap: anywhere; }
 .simple-problem__advice { margin-top: 6px; font-size: 15px; line-height: 1.45; color: var(--text-primary); }
 
+.simple-problem__single { margin-top: 8px; font-size: 14px; color: var(--text-secondary); }
+.simple-problem__single summary { min-height: 44px; display: flex; align-items: center; cursor: pointer; color: var(--accent); }
+.simple-problem__single ul { margin: 0; padding-left: 18px; line-height: 1.6; }
+
 /* ── "Was möchtest du tun?" ─────────────────────────────────────────────── */
 .simple-tasks__row { display: flex; flex-wrap: wrap; gap: 10px; }
 .simple-tasks__row .simple-link { margin-top: 0; }

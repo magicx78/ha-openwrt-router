@@ -9,6 +9,7 @@
 
 import { recordText } from '../records/recordModel';
 import type { Client, TopologyData } from '../types';
+import { SHARED_ADVICE, sharedCauses, sharedTitle, type SharedCause } from '../sharedCause';
 import { GATEWAY_UNCHECKED, WAN_FLOW_MIN_BPS, internetAnswers, type Alert, type Problems } from '../useAlerts';
 import { signalQuality } from '../layout';
 
@@ -132,6 +133,27 @@ export function devicesLabel(data: TopologyData): string {
   return n.lastSeen > 0 ? `${n.confirmed} verbunden, ${n.lastSeen} zuletzt gesehen` : `${n.confirmed} verbunden`;
 }
 
+/**
+ * How old the list of connected devices is: the oldest poll of a router that
+ * answers, against the time of the snapshot (both from Home Assistant's clock,
+ * never the browser's). null when that is not known; then nothing is claimed.
+ */
+export function listAge(data: Pick<TopologyData, 'devicesAsOf' | 'timestamp' | 'noRouters'>): string | null {
+  if (data.noRouters || !data.devicesAsOf) return null;
+  const seconds = (new Date(data.timestamp).getTime() - new Date(data.devicesAsOf).getTime()) / 1000;
+  if (!Number.isFinite(seconds) || seconds < -5) return null;
+  const rest = 'Wer seitdem kurz weg war, steht trotzdem hier.';
+  if (seconds < 90) return `Die Router wurden vor weniger als zwei Minuten gefragt. ${rest}`;
+  return `Die Router wurden vor ${Math.round(seconds / 60)} Minuten gefragt. ${rest}`;
+}
+
+/** "dreimal kurz weg": short losses the list itself cannot show; null = none counted. */
+export function dropsLabel(client: Pick<Client, 'recentDrops'>): string | null {
+  const n = client.recentDrops?.count ?? 0;
+  if (n <= 0) return null;
+  return n === 1 ? 'einmal kurz weg' : `${n}-mal kurz weg`;
+}
+
 /** Reception in three steps; null for cable, old data and when the router sent no value. */
 export function receptionOf(c: Client): Reception | null {
   if (connectionOf(c) !== 'wlan' || c.signalKnown === false || c.stale) return null;
@@ -192,6 +214,8 @@ export interface PlainProblem {
   names: string[];
   /** How many of the counted problems this entry stands for. */
   count: number;
+  /** One spot behind several problems: the single messages, shown folded. */
+  folded?: string[];
 }
 
 interface Kind {
@@ -282,28 +306,46 @@ export function kindOfAlert(alert: Pick<Alert, 'id' | 'variant'>): string {
   return RULES.find(([id]) => alert.id === id || (id.endsWith('-') && alert.id.startsWith(id)))?.[1] ?? 'other';
 }
 
-/** The counted problems, grouped by kind; the counts add up to `problems.total`. Reception comes as an uncounted hint. */
-export function plainProblems(problems: Problems): PlainProblem[] {
+/**
+ * The counted problems, grouped by kind; the counts add up to `problems.total`.
+ * Reception comes as an uncounted hint. With `data`, routers that do not
+ * answer behind one spot become one entry naming that spot (sharedCause.ts);
+ * the single messages stay in it, folded.
+ */
+export function plainProblems(problems: Problems, data?: TopologyData): PlainProblem[] {
+  const spotOf = new Map<string, SharedCause>();
+  for (const cause of data ? sharedCauses(data) : []) {
+    spotOf.set(cause.id, cause);
+    for (const r of cause.behind) spotOf.set(r.id, cause);
+  }
   const groups = new Map<string, PlainProblem>();
-  const add = (kind: string, name: string, bad: boolean) => {
-    const g = groups.get(kind) ?? { key: kind, tone: 'warn', title: '', advice: KINDS[kind].advice, names: [], count: 0 };
+  const add = (kind: string, name: string, bad: boolean, nodeId?: string) => {
+    const cause = kind === 'routerDown' || kind === 'gatewayDown' ? spotOf.get(nodeId ?? '') : undefined;
+    const key = cause ? `shared-${cause.id}` : kind;
+    const g = groups.get(key) ?? (cause
+      ? { key, tone: 'warn', title: sharedTitle(cause), advice: SHARED_ADVICE, names: [], count: 0, folded: [] }
+      : { key, tone: 'warn', title: '', advice: KINDS[kind].advice, names: [], count: 0 });
     g.count += 1;
     if (bad) g.tone = 'bad';
-    if (!g.names.includes(name)) g.names.push(name);
-    groups.set(kind, g);
+    if (cause) {
+      const line = `${name}: antwortet nicht`;
+      if (!g.folded!.includes(line)) g.folded!.push(line);
+      if (nodeId !== cause.id && !g.names.includes(name)) g.names.push(name);
+    } else if (!g.names.includes(name)) g.names.push(name);
+    groups.set(key, g);
   };
-  for (const a of [...problems.critical, ...problems.warning]) add(kindOfAlert(a), a.nodeName, a.severity === 'critical');
+  for (const a of [...problems.critical, ...problems.warning]) add(kindOfAlert(a), a.nodeName, a.severity === 'critical', a.nodeId);
   if (problems.statusGateway) {
     const off = problems.statusGateway.status === 'offline';
-    add(off ? 'gatewayDown' : 'routerWarn', problems.statusGateway.name, off);
+    add(off ? 'gatewayDown' : 'routerWarn', problems.statusGateway.name, off, problems.statusGateway.id);
   }
-  for (const ap of problems.statusAPs) add(ap.status === 'offline' ? 'routerDown' : 'routerWarn', ap.name, ap.status === 'offline');
+  for (const ap of problems.statusAPs) add(ap.status === 'offline' ? 'routerDown' : 'routerWarn', ap.name, ap.status === 'offline', ap.id);
   for (const c of problems.statusClients) add('deviceDown', c.name, true);
   for (const a of problems.hints) if (kindOfAlert(a) === 'reception') add('reception', a.nodeName, false);
   for (const c of problems.hintClients) add('reception', c.name, false);
 
   return [...groups.values()]
-    .map(g => ({ ...g, title: KINDS[g.key].title(g.count) }))
+    .map(g => ({ ...g, title: g.title || KINDS[g.key].title(g.count) }))
     .sort((a, b) => (a.tone === b.tone ? 0 : a.tone === 'bad' ? -1 : 1));
 }
 
@@ -316,7 +358,7 @@ export function plainProblems(problems: Problems): PlainProblem[] {
  * (`settled` false).
  */
 export function todoLine(data: TopologyData, plain: readonly PlainProblem[], lines: number, settled = true): string | null {
-  const n = plain.filter(p => !KINDS[p.key].waits).length + lines;
+  const n = plain.filter(p => !KINDS[p.key]?.waits).length + lines;
   if (n > 0) return n === 1 ? 'Bitte sieh dir unten eine Sache an.' : `Bitte sieh dir unten ${n} Dinge an.`;
   const net = internetInfo(data).tone;
   return !settled || data.noRouters || !wifiInfo(data).known || net === 'unknown' || net === 'bad' ? null : 'Du musst nichts tun.';

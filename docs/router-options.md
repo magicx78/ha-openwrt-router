@@ -28,6 +28,18 @@ So lange gilt ein Gerät noch als zu Hause, nachdem es das WLAN verlassen hat. E
 
 **Einzelheiten:** So lange gilt ein WLAN-Gerät noch als zu Hause, das kein Router mehr meldet. Standard und Minimum 120. Eine längere Zeit hilft bei Handys, die ihr WLAN im Ruhezustand abschalten. Gilt für die Geräte, die dieser Router gefunden hat.
 
+### Dein Internet-Tarif: Download (Mbit/s) (`line_down_mbit`)
+
+Die Download-Geschwindigkeit, die dein Anbieter dir verkauft, zum Beispiel 100. Das Panel warnt dann, wenn dein Anschluss fast voll ist. 0: nicht eingetragen. Empfehlung: beim Hauptrouter eintragen.
+
+**Einzelheiten:** Ohne Eintrag vergleicht die Meldung „Anschluss fast voll“ den Durchsatz mit der Geschwindigkeit der WAN-Buchse. Bei einem Tarif mit 100 Mbit/s an einer Gigabit-Buchse meldet sie sich dann nie. Mit Eintrag warnt sie ab 90 % des Tarifs. Der Wert wird nur gelesen, wenn das Panel offen ist, und geht an keinen Router. Bei einem Router, der kein Hauptrouter ist, hat er keine Wirkung.
+
+### Dein Internet-Tarif: Upload (Mbit/s) (`line_up_mbit`)
+
+Die Upload-Geschwindigkeit deines Tarifs, zum Beispiel 40. 0: nicht eingetragen. Empfehlung: beim Hauptrouter eintragen.
+
+**Einzelheiten:** Wie beim Download, für die Gegenrichtung. Beide Werte sind einzeln möglich: Ist nur einer eingetragen, wird nur diese Richtung gegen den Tarif geprüft.
+
 ### Mesh und Uplink dürfen ausgeschaltet werden (`allow_link_off`)
 
 Erlaubt es, die Funkverbindung zwischen Routern auszuschalten. Empfehlung: aus, denn ohne diese Verbindung kann ein Router unerreichbar werden.

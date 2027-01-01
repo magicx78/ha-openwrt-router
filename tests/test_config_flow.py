@@ -423,6 +423,9 @@ class TestNoSwitchOrFritzboxSteps:
         keys = {str(k) for k in flat_schema(result["data_schema"])}
         assert keys == {
             "away_delay",
+            # The tariff of the line, for "line nearly full": empty (0).
+            "line_down_mbit",
+            "line_up_mbit",
             # Mesh and uplink switches may be turned off: per router, off.
             "allow_link_off",
             # Port forwards as switches: per router, off by default.

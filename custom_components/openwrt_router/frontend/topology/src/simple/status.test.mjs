@@ -22,7 +22,8 @@ before(async () => {
         "export { SimpleView } from './SimpleView';",
         "export { collectProblems, collectAlerts } from '../useAlerts';",
         "export { adaptSnapshot } from '../api';",
-        "export { internetState, problemRows, routerRows, deviceRows, wifiRows, wifiRowText } from '../cards/cardModel';",
+        "export { internetState, problemRows, foldedProblemRows, routerRows, deviceRows, wifiRows, wifiRowText } from '../cards/cardModel';",
+        "export { sharedCauses } from '../sharedCause';",
         "export { AlertsView } from '../components/AlertsView';",
       ].join('\n'),
       resolveDir: here, loader: 'ts',
@@ -48,6 +49,7 @@ const net = ({ gateway = {}, accessPoints = [], clients = [], ...rest } = {}) =>
   accessPoints, clients, switchNodes: [], ...rest,
 });
 const plain = data => M.plainProblems(M.collectProblems(data));
+const plainWith = data => M.plainProblems(M.collectProblems(data), data);
 const head = data => M.headline(data, plain(data));
 const simple = data => renderToStaticMarkup(React.createElement(M.SimpleView, { data, onViewChange: noop, onOpenExpert: noop }));
 const alert = (data, id) => M.collectAlerts(data).find(a => a.id === id);
@@ -263,6 +265,34 @@ test('C: the WAN limit follows the speed of the socket, not a fixed 900 Mbit/s',
   assert.equal(alert(wan(null, 950_000_000), 'gw-wan-traffic-high'), undefined);
 });
 
+test('C: with a tariff entered the warning measures against it, each direction alone', () => {
+  const line = (tariff, traffic, speed = 1000) => net({ gateway: {
+    wanTraffic: traffic, lineTariff: tariff,
+    portStats: [{ name: 'wan', role: 'wan', up: true, speed_mbps: speed }],
+  } });
+  // 100 Mbit/s booked on a gigabit socket: 95 Mbit/s fill the line
+  const full = alert(line({ down: 100, up: 40 }, { downstream_bps: 95_000_000, upstream_bps: 1_000_000 }), 'gw-wan-traffic-high');
+  assert.equal(full.severity, 'warning');
+  assert.equal(full.message, 'Anschluss fast voll: Download 95 von 100 Mbit/s (dein Tarif)');
+  // the upload alone fills it too
+  assert.equal(
+    alert(line({ down: 100, up: 40 }, { downstream_bps: 5_000_000, upstream_bps: 38_000_000 }), 'gw-wan-traffic-high').message,
+    'Anschluss fast voll: Upload 38 von 40 Mbit/s (dein Tarif)',
+  );
+  // below 90 % nothing; a direction without an entry is not judged by the other one
+  assert.equal(alert(line({ down: 100, up: 40 }, { downstream_bps: 80_000_000, upstream_bps: 30_000_000 }), 'gw-wan-traffic-high'), undefined);
+  assert.equal(alert(line({ down: 100 }, { downstream_bps: 5_000_000, upstream_bps: 60_000_000 }), 'gw-wan-traffic-high'), undefined);
+  // without an entry it stays as it was: the socket counts
+  assert.equal(alert(line(undefined, { downstream_bps: 95_000_000 }), 'gw-wan-traffic-high'), undefined);
+  assert.match(alert(line(undefined, { downstream_bps: 95_000_000 }, 100), 'gw-wan-traffic-high').message, /Buchse/);
+  // a tariff above the socket: the socket still warns
+  assert.match(alert(line({ down: 1000 }, { downstream_bps: 95_000_000 }, 100), 'gw-wan-traffic-high').message, /Buchse/);
+  // the snapshot carries the entry; nothing entered, nothing read
+  assert.deepEqual(M.adaptSnapshot(snapshot({ line_tariff: { down_mbit: 100 } })).gateway.lineTariff, { down: 100 });
+  assert.equal(M.adaptSnapshot(snapshot({ line_tariff: {} })).gateway.lineTariff, undefined);
+  assert.equal(M.adaptSnapshot(snapshot({})).gateway.lineTariff, undefined);
+});
+
 // ── Q4: four routers, every view tells the same story ────────────────────
 
 test('Q4: four routers: "Einfach", the cards and the alarm list agree in every outage, and after it', () => {
@@ -303,4 +333,130 @@ test('Q4: four routers: "Einfach", the cards and the alarm list agree in every o
   assert.deepEqual(story(fleet({ gateway: { wanConnected: false, pingMs: null } })), { ...normal, simple: 'bad', card: 'bad', alarms: 'bad', head: 'bad' });
   // everything is back: exactly the first story again
   assert.deepEqual(story(fleet()), normal);
+});
+
+// ── how old the list of devices is ────────────────────────────────────────
+test('the age of the device list is the oldest poll against the snapshot, never the browser clock', () => {
+  const at = '2027-01-01T12:00:00+00:00';
+  const ago = s => new Date(Date.parse(at) - s * 1000).toISOString();
+  assert.match(M.listAge({ timestamp: at, devicesAsOf: ago(20) }), /^Die Router wurden vor weniger als zwei Minuten gefragt\. Wer seitdem kurz weg war/);
+  assert.match(M.listAge({ timestamp: at, devicesAsOf: ago(280) }), /^Die Router wurden vor 5 Minuten gefragt\./);
+  // nothing known, nothing claimed
+  assert.equal(M.listAge({ timestamp: at }), null);
+  assert.equal(M.listAge({ timestamp: at, devicesAsOf: 'kaputt' }), null);
+  assert.equal(M.listAge({ timestamp: at, devicesAsOf: ago(-600) }), null);
+  assert.equal(M.listAge({ timestamp: at, devicesAsOf: ago(20), noRouters: true }), null);
+});
+
+test('short losses stand with the device, read from the snapshot', () => {
+  assert.equal(M.dropsLabel({}), null);
+  assert.equal(M.dropsLabel({ recentDrops: { count: 1, since: '2027-01-01T11:00:00+00:00' } }), 'einmal kurz weg');
+  assert.equal(M.dropsLabel({ recentDrops: { count: 4, since: '2027-01-01T11:00:00+00:00' } }), '4-mal kurz weg');
+  const snap = {
+    ...snapshot({}, { nodes: [
+      { id: 'c1', type: 'client', label: 'Tablet', attributes: { mac: '02:00:00:00:00:aa', recent_drops: { count: 3, since: '2027-01-01T11:00:00+00:00' } } },
+      { id: 'c2', type: 'client', label: 'Radio', attributes: { mac: '02:00:00:00:00:bb', recent_drops: { count: 0, since: 'x' } } },
+    ] }),
+    meta: { devices_as_of: '2027-01-01T11:58:00+00:00' },
+  };
+  const data = M.adaptSnapshot(snap);
+  assert.equal(data.devicesAsOf, '2027-01-01T11:58:00+00:00');
+  const by = Object.fromEntries(data.clients.map(c => [c.name, c.recentDrops]));
+  assert.deepEqual(by.Tablet, { count: 3, since: '2027-01-01T11:00:00+00:00' });
+  assert.equal(by.Radio, undefined);
+});
+
+// ── one spot behind several routers ──────────────────────────────────────
+
+/** Four routers in a row: gw - 1 - 2 - 3; `down` do not answer. */
+const chain = (down, { gateway = {}, switchNodes = [], uplinks = { 1: 'gw', 2: '1', 3: '2' } } = {}) => net({
+  gateway,
+  accessPoints: ['1', '2', '3'].map(id => ap(id, {
+    uplinkTo: uplinks[id], ...(down.includes(id) ? { status: 'offline', stale: true, clientCount: 0 } : {}),
+  })),
+  switchNodes,
+});
+
+test('shared spot: one router down with two behind it is one message, the single ones folded', () => {
+  const data = chain(['1', '2', '3']);
+  assert.deepEqual(M.sharedCauses(data), [{ id: '1', name: 'AP 1', kind: 'router', behind: [{ id: '2', name: 'AP 2' }, { id: '3', name: 'AP 3' }] }]);
+  const problems = M.collectProblems(data);
+  const list = M.plainProblems(problems, data);
+  assert.equal(list.length, 1);
+  const [one] = list;
+  assert.equal(one.title, 'Router „AP 1“ antwortet nicht, 2 weitere hängen an ihm');
+  assert.equal(one.tone, 'bad');
+  assert.deepEqual(one.names, ['AP 2', 'AP 3']);
+  assert.deepEqual(one.folded, ['AP 1: antwortet nicht', 'AP 2: antwortet nicht', 'AP 3: antwortet nicht']);
+  assert.match(one.advice, /^Wahrscheinlich dieselbe Ursache/);
+  // nothing is lost: the entry stands for every counted problem
+  assert.equal(one.count, problems.total);
+  // one thing to look at, and the page shows the sentence with the single ones folded
+  assert.equal(M.todoLine(data, list, 0), 'Bitte sieh dir unten eine Sache an.');
+  const html = simple(data);
+  assert.match(html, /Router „AP 1“ antwortet nicht, 2 weitere hängen an ihm/);
+  assert.match(html, /<details class="simple-problem__single"><summary>Einzelne Meldungen \(3\)<\/summary>/);
+  assert.equal(M.headline(data, list).title, 'Router „AP 1“ antwortet nicht, 2 weitere hängen an ihm');
+});
+
+test('shared spot: without the topology nothing changes, and unrelated outages stay apart', () => {
+  // the old call without data: one group by kind, as before
+  const data = chain(['1', '2', '3']);
+  const old = M.plainProblems(M.collectProblems(data));
+  assert.deepEqual(old.map(p => [p.key, p.title]), [['routerDown', '3 Router antworten nicht']]);
+  // two routers on the main router, both down: no common spot among them
+  const apart = chain(['1', '2'], { uplinks: { 1: 'gw', 2: 'gw', 3: 'gw' } });
+  assert.deepEqual(M.sharedCauses(apart), []);
+  assert.deepEqual(plainWith(apart).map(p => p.title), ['2 Router antworten nicht']);
+  // the router in the middle answers: the one behind it is an outage of its own
+  const gap = chain(['1', '3']);
+  assert.deepEqual(M.sharedCauses(gap), []);
+  // one alone is never a shared spot
+  assert.deepEqual(M.sharedCauses(chain(['3'])), []);
+  // a chain and a single one next to it: one shared message, one plain
+  const mixed = chain(['1', '2', '3'], { uplinks: { 1: 'gw', 2: '1', 3: 'gw' } });
+  assert.deepEqual(plainWith(mixed).map(p => p.title).sort(), ['Ein Router antwortet nicht', 'Router „AP 1“ antwortet nicht, ein weiterer hängt an ihm']);
+  assert.equal(plainWith(mixed).reduce((n, p) => n + p.count, 0), M.collectProblems(mixed).total);
+});
+
+test('shared spot: the main router and a switch can be the spot', () => {
+  const gwDown = chain(['1', '2', '3'], { gateway: { status: 'offline', stale: true, wanConnected: undefined, pingMs: 15 } });
+  const [cause] = M.sharedCauses(gwDown);
+  assert.deepEqual([cause.id, cause.kind, cause.behind.length], ['gw', 'gateway', 3]);
+  const list = plainWith(gwDown);
+  assert.equal(list[0].title, 'Der Hauptrouter antwortet nicht, 3 weitere hängen an ihm');
+  assert.equal(list.reduce((n, p) => n + p.count, 0), M.collectProblems(gwDown).total);
+  // a switch read over SNMP that does not answer, one router behind it is enough
+  const onSwitch = { 1: 'sw', 2: 'sw', 3: 'gw' };
+  const managed = chain(['1'], { uplinks: onSwitch, switchNodes: [{ id: 'sw', label: 'Keller', apCount: 2, managed: true, reachable: false }] });
+  assert.equal(plainWith(managed)[0].title, 'Hinter dem Verteiler „Keller“ antwortet ein Router nicht');
+  // the same switch answers: it is not the spot
+  const answers = chain(['1', '2'], { uplinks: onSwitch, switchNodes: [{ id: 'sw', label: 'Keller', apCount: 2, managed: true, reachable: true }] });
+  assert.deepEqual(M.sharedCauses(answers), []);
+  // a switch nobody can ask: only when every router behind it is silent, and at least two
+  const guessed = sw => chain(sw, { uplinks: onSwitch, switchNodes: [{ id: 'sw', label: 'Switch an LAN2', apCount: 2 }] });
+  assert.equal(plainWith(guessed(['1', '2']))[0].title, 'Hinter dem Verteiler „Switch an LAN2“ antworten 2 Router nicht');
+  assert.deepEqual(M.sharedCauses(guessed(['1'])), []);
+  // no router at all: nothing is claimed
+  assert.deepEqual(M.sharedCauses({ ...chain(['1', '2', '3']), noRouters: true }), []);
+});
+
+test('shared spot: the dashboard cards fold the same rows and keep their count', () => {
+  const data = chain(['1', '2', '3']);
+  const rows = M.problemRows(data);
+  const folded = M.foldedProblemRows(data);
+  const flat = folded.flatMap(r => [r, ...(r.behind ?? [])]);
+  assert.equal(flat.length, rows.length);
+  const spot = folded.find(r => r.behind);
+  assert.equal(spot.nodeId, '1');
+  assert.equal(spot.text, 'Router „AP 1“ antwortet nicht, 2 weitere hängen an ihm');
+  assert.deepEqual([...new Set(spot.behind.map(r => r.nodeId))], ['2', '3']);
+  // without a shared spot the list is the old one
+  const apart = chain(['1', '2'], { uplinks: { 1: 'gw', 2: 'gw', 3: 'gw' } });
+  assert.deepEqual(M.foldedProblemRows(apart), M.problemRows(apart));
+  // a switch has no row of its own: it gets the head row, nothing is dropped
+  const sw = chain(['1', '2'], { uplinks: { 1: 'sw', 2: 'sw', 3: 'gw' }, switchNodes: [{ id: 'sw', label: 'Keller', apCount: 2 }] });
+  const swRows = M.foldedProblemRows(sw);
+  assert.equal(swRows[0].id, 'shared-sw');
+  assert.equal(swRows[0].behind.length, M.problemRows(sw).length);
 });

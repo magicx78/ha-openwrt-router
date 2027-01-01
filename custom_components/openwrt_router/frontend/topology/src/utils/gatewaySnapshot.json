@@ -119,6 +119,7 @@
  ],
  "meta": {
   "client_count": 1,
+  "devices_as_of": "2026-12-27T10:00:00+00:00",
   "edge_count": 5,
   "inference_used": true,
   "interface_count": 4,

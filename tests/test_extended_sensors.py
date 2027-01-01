@@ -133,6 +133,9 @@ class TestOptionsFlow:
             {"llm_connector_enabled", "llm_actions_enabled"} if llm_capable() else set()
         )
         assert keys - llm_keys == {
+            # The tariff of the line, for "line nearly full": empty (0).
+            "line_down_mbit",
+            "line_up_mbit",
             "allow_link_off",
             # Port forwards as switches: per router, off by default.
             "port_switches",

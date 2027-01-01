@@ -36,6 +36,23 @@ export function wanPortSpeed(gw: Gateway): number | null {
   return port?.speed_mbps ?? null;
 }
 
+/**
+ * The direction that fills the tariff the user entered to WAN_PORT_FULL or
+ * more; null when none does or none is entered. Download first.
+ */
+export function tariffFull(gw: Gateway): { direction: 'down' | 'up'; mbit: string; tariff: number } | null {
+  const pairs = [
+    ['down', gw.wanTraffic?.downstream_bps, gw.lineTariff?.down],
+    ['up', gw.wanTraffic?.upstream_bps, gw.lineTariff?.up],
+  ] as const;
+  for (const [direction, bps, tariff] of pairs) {
+    if (tariff && bps != null && bps > tariff * 1_000_000 * WAN_PORT_FULL) {
+      return { direction, mbit: (bps / 1_000_000).toFixed(0), tariff };
+    }
+  }
+  return null;
+}
+
 /** An answer from the Internet, measured in the current poll. */
 export const internetAnswers = (gw: Gateway): boolean => gw.pingMs != null && gw.pingMs > 0;
 
@@ -129,11 +146,25 @@ export function collectAlerts(data: TopologyData): Alert[] {
     });
   }
 
-  // Rule 10: the WAN socket is nearly full. Measured against the link speed
-  // of the socket (100, 1000, 2500 Mbit/s …), not against a fixed number;
-  // without a link speed there is nothing to compare with.
+  // Rule 10: the line is nearly full. With a tariff entered by the user
+  // (options) each entered direction is measured against it. Otherwise, and
+  // when the tariff is not reached, against the link speed of the WAN socket
+  // (100, 1000, 2500 Mbit/s …), not against a fixed number; without a link
+  // speed there is nothing to compare with.
   const wanSpeed = wanPortSpeed(gw);
-  if (wanSpeed !== null && wanBps > wanSpeed * 1_000_000 * WAN_PORT_FULL) {
+  const overTariff = tariffFull(gw);
+  if (overTariff) {
+    alerts.push({
+      id: 'gw-wan-traffic-high',
+      severity: 'warning',
+      message: overTariff.direction === 'down'
+        ? `Anschluss fast voll: Download ${overTariff.mbit} von ${overTariff.tariff} Mbit/s (dein Tarif)`
+        : `Anschluss fast voll: Upload ${overTariff.mbit} von ${overTariff.tariff} Mbit/s (dein Tarif)`,
+      nodeId: gw.id,
+      nodeName: gw.name,
+      nodeType: 'gateway',
+    });
+  } else if (wanSpeed !== null && wanBps > wanSpeed * 1_000_000 * WAN_PORT_FULL) {
     alerts.push({
       id: 'gw-wan-traffic-high',
       severity: 'warning',

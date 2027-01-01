@@ -315,6 +315,20 @@ OPTION_AWAY_DELAY = "away_delay"
 DEFAULT_AWAY_DELAY_S = 120
 AWAY_DELAY_MIN_S = 120
 AWAY_DELAY_MAX_S = 3600
+# What the provider sells on this line, in Mbit/s; 0 = not entered (options).
+# Only read for the message "line nearly full" of the panel.
+OPTION_LINE_DOWN_MBIT = "line_down_mbit"
+OPTION_LINE_UP_MBIT = "line_up_mbit"
+LINE_MBIT_MAX = 100000
+
+
+def line_mbit(value: object) -> int:
+    """A stored tariff value as whole Mbit/s; 0 for nothing usable."""
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return 0
+    return int(value) if 0 < value <= LINE_MBIT_MAX else 0
+
+
 # Lets a Wi-Fi switch turn off a link the router itself may hang on (option)
 OPTION_ALLOW_LINK_OFF = "allow_link_off"
 DEFAULT_ALLOW_LINK_OFF = False

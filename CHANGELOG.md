@@ -4,6 +4,20 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.87.0] - 2027-01-01
+
+### Added
+
+- **„Einfach“ sagt, wie alt die Geräteliste ist.** Über der Liste steht, wann die Router zuletzt gefragt wurden. Mit dem
+  Modul Client-Stabilität steht bei einem Gerät außerdem, wie oft es seit der vorigen vollen Stunde kurz weg war. Dafür
+  wird kein Router zusätzlich gefragt. Beschreibung: [docs/status-claims.md](docs/status-claims.md).
+- **Die Warnung „Anschluss fast voll“ rechnet mit deinem Tarif.** In den Optionen des Hauptrouters gibt es zwei neue
+  Felder für Download und Upload in Mbit/s. Ohne Eintrag bleibt alles wie bisher: Dann zählt die Geschwindigkeit der
+  WAN-Buchse. Beschreibung: [docs/router-options.md](docs/router-options.md).
+- **Eine gemeinsame Störung ist eine Meldung.** Antworten mehrere Router nicht und hängen sie hintereinander oder an
+  einem Switch, nennen „Einfach“ und die Dashboard-Karten die gemeinsame Stelle in einem Satz. Die einzelnen Meldungen
+  stehen eingeklappt darunter. Das geht auch ohne Network Intelligence.
+
 ### Changed
 
 - **Ein Release wartet jetzt auf alle Prüfungen genau des Stands, der veröffentlicht wird** (Qualitätsphase Q13). Bisher

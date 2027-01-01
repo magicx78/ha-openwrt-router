@@ -210,9 +210,16 @@ export abstract class BaseCard<C extends CardConfig> extends HTMLElement {
       open && this.deviceDetails(d, key));
   }
 
+  /** One problem; a spot with routers behind it folds their rows open on tap. */
   protected problemRow(p: ProblemRow): HTMLElement {
-    return h('div', { class: 'problem' }, levelIcon(p.level),
-      h('span', { class: 'main' }, h('b', null, p.name), h('small', null, this.expert ? p.expert : p.text)));
+    const main = h('span', { class: 'main' }, h('b', null, p.name), h('small', null, this.expert && p.expert ? p.expert : p.text));
+    if (!p.behind?.length) return h('div', { class: 'problem' }, levelIcon(p.level), main);
+    const key = `problem:${p.id}`;
+    const open = this.open === key;
+    return h('div', { class: 'row shared' },
+      h('button', { class: 'line', 'data-k': key, 'aria-expanded': String(open), onClick: () => this.toggle(key) },
+        levelIcon(p.level), main, h('span', { class: 'value' }, open ? 'Weniger' : `${p.behind.length} einzeln`)),
+      open && h('div', { class: 'behind' }, p.behind.map(b => this.problemRow(b))));
   }
 
   private signal(d: DeviceRow): Child {

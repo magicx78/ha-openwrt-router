@@ -189,5 +189,9 @@
   "Der Test ins Internet bekommt keine Antwort, Daten fließen aber": "The internet test gets no answer, but data is flowing",
   "1 antwortet nicht": "1 does not answer",
   "{0} antworten nicht": "{0} do not answer",
-  "Router antwortet nicht": "router does not answer"
+  "Router antwortet nicht": "router does not answer",
+  "{0} einzeln": "{0} single",
+  "{0} · {1} dahinter": "{0} · {1} behind",
+  "{0} Router dahinter offline": "{0} routers behind offline",
+  "Weniger": "Less"
 }

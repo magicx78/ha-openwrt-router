@@ -110,6 +110,7 @@ from .const import (
     ERROR_TIMEOUT,
     ERROR_UNKNOWN,
     ERROR_WIRED_PRESENCE_MAC,
+    LINE_MBIT_MAX,
     OPT_EXTENDED_WIFI_PREEXISTING,
     OPTION_ACL_AUTO_DEPLOY,
     OPTION_ALLOW_LINK_OFF,
@@ -126,6 +127,8 @@ from .const import (
     OPTION_FOLLOW_FOLLOWERS,
     OPTION_FOLLOW_MASTER_ENABLED,
     OPTION_FOLLOW_NETWORKS,
+    OPTION_LINE_DOWN_MBIT,
+    OPTION_LINE_UP_MBIT,
     OPTION_LLM_ACTIONS_ENABLED,
     OPTION_LLM_CONNECTOR_ENABLED,
     OPTION_PORT_SWITCHES,
@@ -153,6 +156,7 @@ from .const import (
     WIRED_PRESENCE_AWAY_MIN_MIN,
     export_second_admin,
     is_switch_entry,
+    line_mbit,
     normalise_switch_host,
     switch_unique_id,
 )
@@ -548,6 +552,16 @@ class OpenWrtOptionsFlow(OptionsFlow):
                     vol.Coerce(int),
                     vol.Range(min=AWAY_DELAY_MIN_S, max=AWAY_DELAY_MAX_S),
                 )
+            }
+        )
+        # The tariff of the line: empty (0) by default; read whenever the
+        # panel asks for the network, no reload.
+        schema = schema.extend(
+            {
+                vol.Optional(key, default=line_mbit(opts.get(key))): vol.All(
+                    vol.Coerce(int), vol.Range(min=0, max=LINE_MBIT_MAX)
+                )
+                for key in (OPTION_LINE_DOWN_MBIT, OPTION_LINE_UP_MBIT)
             }
         )
         # Mesh and uplink switches: read at every switch action, no reload.

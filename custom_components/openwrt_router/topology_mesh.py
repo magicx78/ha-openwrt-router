@@ -37,12 +37,15 @@ from .const import (
     LLDP_KEY_MGMT_IP,
     LLDP_KEY_PORT_DESCR,
     LLDP_KEY_PORT_ID,
+    OPTION_LINE_DOWN_MBIT,
+    OPTION_LINE_UP_MBIT,
     OPTION_SWITCH_GATEWAY_PORT,
     OPTION_SWITCH_PORT_MAP,
     SOURCE_LLDP,
     SWITCH_RUNTIME_ATTR,
     WAN_PROTOS,
     is_switch_entry,
+    line_mbit,
 )
 
 # Aliased: topology_ports exports a CONFIDENCE_HIGH of its own.
@@ -1981,6 +1984,58 @@ def _apply_security_marks(
         _LOGGER.debug("Security marks unavailable", exc_info=True)
 
 
+def _line_tariff(loaded: Iterable[tuple[Any, ...]], rid: str) -> dict[str, int]:
+    """What the user entered as the tariff of this router's line (options).
+
+    ``down_mbit`` and ``up_mbit``, each only when entered; empty without an
+    entry. The panel then measures "line nearly full" against it instead of
+    the speed of the WAN socket.
+    """
+    for entry, *_rest, entry_rid in loaded:
+        if entry_rid != rid:
+            continue
+        options = getattr(entry, "options", None)
+        if not isinstance(options, Mapping):
+            return {}
+        found = {
+            "down_mbit": line_mbit(options.get(OPTION_LINE_DOWN_MBIT)),
+            "up_mbit": line_mbit(options.get(OPTION_LINE_UP_MBIT)),
+        }
+        return {key: value for key, value in found.items() if value}
+    return {}
+
+
+def _apply_recent_drops(hass: HomeAssistant, nodes: list[dict[str, Any]]) -> None:
+    """``recent_drops``: short losses of a client in this hour and the one before.
+
+    The list of devices is as old as the last poll; a device that was away for
+    a moment in between still stands in it. The client stability engine counts
+    such losses from the router's own messages. Set only where it counted one,
+    and only while that module runs. Reads memory, never a router.
+    """
+    from .client_engine import async_get_client_engine
+
+    try:
+        cs = async_get_client_engine(hass)
+        if cs is None or not cs.settings["enabled"]:
+            return
+        first = int(time.time() // 3600) - 1
+        since = max(first * 3600.0, cs.history.drops_since or 0.0)
+        for node in nodes:
+            if node.get("type") != "client":
+                continue
+            attrs = node.setdefault("attributes", {})
+            mac = _mac_norm(attrs.get("mac")).upper()
+            count = sum(n for _h, _ap, n in cs.history.drops(mac, first)) if mac else 0
+            if count:
+                attrs["recent_drops"] = {
+                    "count": count,
+                    "since": datetime.fromtimestamp(since, UTC).isoformat(),
+                }
+    except Exception:
+        _LOGGER.debug("Recent drops unavailable", exc_info=True)
+
+
 def _apply_ha_names(
     hass: HomeAssistant, nodes: list[dict[str, Any]], entries: list[Any]
 ) -> None:
@@ -2501,6 +2556,7 @@ def build_mesh_snapshot(hass: HomeAssistant) -> dict[str, Any]:
     _apply_security_marks(
         hass, deduped_nodes, {rid: entry.entry_id for entry, *_, rid in loaded}
     )
+    _apply_recent_drops(hass, deduped_nodes)
 
     # Inject native WAN throughput + ping + DuckDNS into every gateway router
     # node (multi-site / dual-gateway fleets have more than one). Only
@@ -2515,6 +2571,8 @@ def build_mesh_snapshot(hass: HomeAssistant) -> dict[str, Any]:
                 wan_traffic = getattr(data, "wan_traffic", {}) or {}
                 # Native OpenWrt throughput (rx/tx byte deltas)
                 attrs["wan_traffic"] = wan_traffic
+                if tariff := _line_tariff(loaded, rid):
+                    attrs["line_tariff"] = tariff
                 attrs["ping_ms"] = getattr(data, "ping_ms", None)
                 if not getattr(data, "ping_checked", True):
                     # First poll after start skips the ping — not "offline"
@@ -2569,6 +2627,9 @@ def build_mesh_snapshot(hass: HomeAssistant) -> dict[str, Any]:
     }
     if intelligence is not None:
         meta["intelligence"] = intelligence
+    devices_as_of = _devices_as_of(loaded, offline_rids)
+    if devices_as_of is not None:
+        meta["devices_as_of"] = devices_as_of
     return {
         "generated_at": now,
         "nodes": deduped_nodes,
@@ -2577,6 +2638,24 @@ def build_mesh_snapshot(hass: HomeAssistant) -> dict[str, Any]:
         "clients": deduped_clients,
         "meta": meta,
     }
+
+
+def _devices_as_of(
+    loaded: list[tuple[Any, Any, OpenWrtCoordinatorData, str, str]],
+    offline_rids: set[str] | frozenset[str],
+) -> str | None:
+    """When the oldest poll behind the list of connected devices ended.
+
+    Only routers that answer count: the devices of a silent one are marked
+    ``stale`` one by one. None when no answering router has a time.
+    """
+    times = [
+        seen
+        for _entry, _coordinator, data, _host, rid in loaded
+        if rid not in offline_rids
+        and isinstance(seen := getattr(data, "last_seen", None), datetime)
+    ]
+    return min(times).isoformat() if times else None
 
 
 def _empty_mesh(now: str) -> dict[str, Any]:

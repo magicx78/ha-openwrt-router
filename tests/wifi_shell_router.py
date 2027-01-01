@@ -218,9 +218,19 @@ elif name == "iw":
     if status_of(sec) == "ENABLED" and not run.get("silent"):
         print("\tchannel 11 (2462 MHz), width: 20 MHz")
 '''
-# The real mkdir decides; who asked for the two markers and what it got is noted.
+# mkdir as on the router (BusyBox): the system call decides, so of two that ask
+# at the same moment exactly one gets the directory. The mkdir of the machine
+# the tests run on is no stand-in for that: on Ubuntu 26.04 (Rust coreutils) two
+# racing calls both returned 0 for one directory (GitHub, 2027-01-01; the notes
+# below showed it). Who asked for the two markers and what it got is noted.
 _MKDIR = """#!/bin/sh
-"$(cat "$ROOT/real_mkdir")" "$@"
+__PYTHON__ -S -E -c 'import os, sys
+for path in sys.argv[1:]:
+    try:
+        os.mkdir(path)
+    except OSError as err:
+        sys.stderr.write("mkdir: %s: %s\\n" % (path, err.strerror))
+        sys.exit(1)' "$@"
 rc=$?
 case "$*" in */decided|*/applied) echo "$PPID ${*##*/} $rc" >>"$ROOT/mkdirs";; esac
 exit $rc
@@ -270,12 +280,8 @@ class ShellRouter:
             ["sh", "-c", "command -v sleep"], capture_output=True, text=True, check=True
         )
         (root / "real_sleep").write_text(real.stdout.strip())
-        real = subprocess.run(
-            ["sh", "-c", "command -v mkdir"], capture_output=True, text=True, check=True
-        )
-        (root / "real_mkdir").write_text(real.stdout.strip())
         (root / "mkdirs").write_text("")
-        (bin_dir / "mkdir").write_text(_MKDIR)
+        (bin_dir / "mkdir").write_text(_MKDIR.replace("__PYTHON__", sys.executable))
         (bin_dir / "mkdir").chmod(0o755)
         (root / "ticks").write_text("0\n")
         (root / "slow").write_text("")

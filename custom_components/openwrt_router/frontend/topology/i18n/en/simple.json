@@ -148,5 +148,14 @@
   "Über die Leitung fließen aber Daten. Vermutlich ist nur die Testadresse nicht erreichbar. Geht bei dir eine Webseite auf, musst du nichts tun.": "But data is flowing over the line. Probably only the test address cannot be reached. If a web page opens for you, there is nothing to do.",
   "An einem Router hängen viele Geräte": "Many devices are on one router",
   "An {0} Routern hängen viele Geräte": "Many devices are on {0} routers",
-  "Die Anzahl allein ist kein Problem. Ist das WLAN dort langsam, geht es näher an einem anderen Router oft schneller.": "The number alone is no problem. If the Wi-Fi is slow there, it is often faster closer to another router."
+  "Die Anzahl allein ist kein Problem. Ist das WLAN dort langsam, geht es näher an einem anderen Router oft schneller.": "The number alone is no problem. If the Wi-Fi is slow there, it is often faster closer to another router.",
+  "Die Router wurden vor weniger als zwei Minuten gefragt. {0}": "The routers were asked less than two minutes ago. {0}",
+  "Die Router wurden vor {0} Minuten gefragt. {1}": "The routers were asked {0} minutes ago. {1}",
+  "Wer seitdem kurz weg war, steht trotzdem hier.": "A device that was away for a moment since then is still listed.",
+  "einmal kurz weg": "away once for a moment",
+  "{0}-mal kurz weg": "away {0} times for a moment",
+  "Kurze Abbrüche": "Short drops",
+  "{0} seit {1} Uhr": "{0} since {1}",
+  "{0}: antwortet nicht": "{0}: does not answer",
+  "Einzelne Meldungen ({0})": "Single messages ({0})"
 }
