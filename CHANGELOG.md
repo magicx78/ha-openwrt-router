@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.87.0] - 2027-01-01
+
 ### Added
 
 - **„Einfach“ sagt, wie alt die Geräteliste ist.** Über der Liste steht, wann die Router zuletzt gefragt wurden. Mit dem
