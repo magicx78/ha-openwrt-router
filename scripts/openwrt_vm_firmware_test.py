@@ -152,6 +152,9 @@ class FirmwareChecks(vmt.Checks):
         for _ in range(120):
             reply = self.ask(self.fw.download_status_command())
             if reply.values.get("state") != "running":
+                if reply.values.get("state") != "done":
+                    # the build server's own words (also printed for the damaged download)
+                    print("     owut:", reply.log, flush=True)
                 return reply
             time.sleep(5)
         raise vmt.VmError(f"the build did not finish: {reply.log}")
