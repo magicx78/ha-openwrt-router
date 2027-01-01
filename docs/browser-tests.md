@@ -110,10 +110,12 @@ Für jeden Knopf, Schalter, Haken und jede Klappzeile:
 1. **ein Tipp:** welche Aufträge gehen ans Backend, was öffnet sich, wirft die Seite einen Fehler;
 2. **zwei Tipps** im Abstand von 120 ms: derselbe schreibende Auftrag geht nie doppelt hinaus;
 3. **Tastatur:** Enter oder Leertaste wirkt wie der Tipp. Was sich geöffnet hat, wird wieder geschlossen (Escape,
-   „Abbrechen“, „Schließen“), und das Schließen sendet nichts. Bei einem echten Dialog zählt auch, wo der Fokus liegt;
+   „Abbrechen“, „Schließen“), und das Schließen sendet nichts. Bei einem echten Dialog zählt auch, wo der Fokus liegt.
+   Ist der Knopf mit seinem Fenster verschwunden (ein verwandter Fachbegriff), genügt ein Knopf der Seite;
 4. **abgelehnt:** Das Backend lehnt den schreibenden Auftrag ab. Erwartet ist eine Meldung, kein Absturz.
 
-Was sich nach einem Tipp öffnet, wird genauso getippt, drei Ebenen tief. Von gleichnamigen Knöpfen (eine Zeile je Gerät)
+Getippt wird nur, was jemand sehen kann: Knöpfe in einem zugeklappten Bereich zählen nicht, auch wenn der Browser
+ihnen eine Größe gibt (`checkVisibility`). Was sich nach einem Tipp öffnet, wird genauso getippt, drei Ebenen tief. Von gleichnamigen Knöpfen (eine Zeile je Gerät)
 werden zwei geprüft, die übrigen stehen als Hinweis im Ergebnis.
 
 **Zwischenstand.** Nach jedem Bereich schreibt der Lauf eine Datei außerhalb des Repos

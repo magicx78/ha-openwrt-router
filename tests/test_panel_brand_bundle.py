@@ -232,6 +232,8 @@ BUNDLE_VERSIONS = {
     "9aac4a977c9b2af3bfa07bab2ff7dca05dca403938d72683f55a578f1775e43d": "20270101-q8q14-1",
     # rest of Q11: five more lists with one read at a time, "unclear" in cards with their own state, keyboard in two questions
     "717c469d8cbfe80f51cb2544e60b9ff169dd50b5a0dc13f0f586a9ffd9cd2f6e": "20270101-q8q14-2",
+    # a refused order in the Wi-Fi tuning view is an alert (read out, not only shown)
+    "52f012b8431fb35b0f275e05b66585de908409b59f4019868fa198ef6e11d313": "20270101-q12-rest-1",
 }
 
 CDN_HOSTS = (

@@ -39,6 +39,16 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
   `tests/browser/fachleute.test.mjs`. Die Dialoge der Konfiguration geben den Fokus beim Schließen an den Knopf zurück.
 - [x] **Abtippen auf Englisch** (Q11, Nachtrag). `node tests/browser/abtippen.mjs --lang en` am Stand 3c51b01: 31 von 31
   Bereichen, 2171 Eingaben, 533 Dialoge oder Aufklappbereiche, kein Befund.
+- [x] **Fokus nach dem Schließen in „Einst.“** (Q11, Nachtrag). Angesehen: Alle 59 Hinweise stammen aus den
+  Fachbegriffen. Dort öffnet ein verwandter Begriff im Fenster den nächsten; nach dem Schließen liegt der Fokus auf dem
+  Begriff in der Liste, der das Fenster geöffnet hat. Das ist richtig, der Knopf im Fenster ist mit ihm verschwunden.
+  Der Abtipp-Lauf wertet das jetzt so (`tests/browser/abtippen.mjs`, `focusBack`).
+- [x] **Abgelehnter Auftrag ohne sichtbare Meldung** (Q11, Nachtrag). Die WLAN-Abstimmung zeigte die Meldung, aber nicht
+  als Hinweis, den ein Vorleseprogramm ansagt. Jetzt `role="alert"` in `wifitune/TuneView.tsx`.
+- [x] **Abtippen am Handy: vier Meldungen** (Q11, Nachtrag). Angesehen bei 360 Pixeln: Die drei Befunde „Tastatur wirkt
+  anders als der Tipp“ (Neue Geräte, Firewall, VPN) betrafen Knöpfe in zugeklappten Bereichen. Der Browser meldet für sie
+  eine Größe, obwohl niemand sie sieht; der Lauf tippte an der Stelle auf etwas anderes. Am Panel ist nichts falsch. Der
+  Lauf prüft jetzt mit `checkVisibility` und nennt die Bereiche auch am Handy beim Namen.
 - [x] **Probe eines einzeln entladenen Routers abbrechen** (Q12). Das Entladen eines Eintrags beendet die
   laufende Probe seines Routers, vergisst die wartende und verwirft späte Antworten, auch nach einem Neuladen desselben
   Eintrags. Beleg: `ConfigurationManager.release_router` in `config_api.py`, Aufruf in `EnterpriseCore.forget_entry`,

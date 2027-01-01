@@ -163,7 +163,9 @@ function look(frame) {
   const shown = e => {
     const r = e.getBoundingClientRect();
     const s = getComputedStyle(e);
-    return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none';
+    // A closed fold-out (<details>) keeps a box for what is inside: only
+    // checkVisibility says that nobody can see or tap it.
+    return r.width > 0 && r.height > 0 && s.visibility !== 'hidden' && s.display !== 'none' && (e.checkVisibility?.() ?? true);
   };
   for (const e of root.querySelectorAll('button, [role=button], [role=switch], input[type=checkbox], summary')) {
     e.removeAttribute('data-tap');
@@ -189,7 +191,7 @@ function look(frame) {
   const first = e => (e?.innerText ?? '').split('\n')[0].trim();
   return {
     keys, dialog: box !== null, title, said,
-    where: [first(root.querySelector('.sidebar-item.active')), first(root.querySelector('.ent-tabs [role=tab][aria-selected=true]'))].filter(Boolean).join(' › '),
+    where: [(root.querySelector('.sidebar-item.active .sidebar-item__label')?.textContent ?? '').trim() || first(root.querySelector('.sidebar-item.active')), first(root.querySelector('.ent-tabs [role=tab][aria-selected=true]'))].filter(Boolean).join(' › '),
     focus: active ? (active.getAttribute('data-tap') ?? active.tagName.toLowerCase()) : 'none',
     focusInDialog: Boolean(box && active && box.contains(active)),
   };
@@ -301,7 +303,11 @@ const keys = (area, last) => async (page, el, before) => {
     }
   }
   close.sent = (await callsOf(page)).slice(sent).filter(c => !isRead(c.m)).map(c => `${c.api}.${c.m}`);
-  close.focusBack = close.focus === last;
+  // A control inside a window that closed with it cannot take the focus back
+  // (a related term in the glossary): then any control of the page will do,
+  // only "nowhere" is a note.
+  const left = (await page.evaluate(look, area.frame)).keys;
+  close.focusBack = close.focus === last || (!left.includes(last) && String(close.focus).includes('|'));
   return { after, close };
 };
 
@@ -318,7 +324,8 @@ async function inventory() {
   const { context, page } = await fresh();
   const list = [];
   const first = t => t.split('\n')[0].trim();
-  const items = (await page.locator('.sidebar-item').allInnerTexts()).map(first);
+  // On a phone the labels of the bar are hidden: read the text, not what shows.
+  const items = await page.locator('.sidebar-item').evaluateAll(all => all.map(e => (e.querySelector('.sidebar-item__label')?.textContent ?? e.textContent ?? '').trim()));
   // the area "Enterprise" is the one whose row of tabs appears
   let ent = -1;
   for (const [i, t] of items.entries()) {

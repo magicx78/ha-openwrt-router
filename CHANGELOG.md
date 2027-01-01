@@ -30,6 +30,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
   öffnet ihn mit dem nächsten wieder.
 - **Automatische Kanalwahl: Eine Nacht ohne geladenen Router schreibt keinen Eintrag mehr.** Bisher stand dann jede
   Nacht „unvollständig“ in der Liste. Antwortet ein geladener Router nicht, steht das weiter dort.
+- **WLAN-Abstimmung: Eine abgelehnte Änderung wird jetzt auch vorgelesen.** Die Meldung stand schon da, ein
+  Vorleseprogramm sagte sie aber nicht an.
 - **WLAN-Nachtruhe fragt einen entladenen Router nicht mehr ab**, wenn ein Schaltbefehl erst nach dem Entladen fertig wird.
 - **Fünf weitere Karten laden nicht mehr doppelt.** Internet-Pause, Änderungen, WLAN-Nachtruhe, Urlaubsmodus und Neue
   Geräte starten keinen Abruf neben einem, der noch offen ist. Eine späte, überholte Antwort ersetzt keine neuere mehr.

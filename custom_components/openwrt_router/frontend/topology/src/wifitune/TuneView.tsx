@@ -366,7 +366,8 @@ export function TuneView({ api, initial = null, below = null }: { api: TuneApi; 
         Alle Router werden als ein gemeinsames WLAN geplant. Aus dem Kanalplan wird eine Reihenfolge einzelner Schritte,
         nach denen es nie schlechter ist als vorher. Jeder Schritt hat eine Klasse und einen Rückweg.
       </div>
-      {error && <Notice tone="warn">{error}</Notice>}
+      {/* role="alert": a refused order is read out, not only shown */}
+      {error && <div role="alert"><Notice tone="warn">{error}</Notice></div>}
       {data?.status === 'off' && <Notice tone="info">{RF_OFF_TEXT}</Notice>}
       {data && head && (
         <div className="cfg-stack">

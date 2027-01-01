@@ -312,21 +312,6 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   `vm` und `beta` je einmal gelaufen und einmal übersprungen waren. (docs/release-ablauf.md)
 - [ ] **Home Assistant 2027.1.0 prüfen, sobald es erschienen ist** (Qualitätsphase Q13). Am 31.12.2026 gab es nur
   2027.1.0b0; die Beta besteht. Fertig, wenn `ha-compat.yaml` oder der Lauf `test (3.14)` mit 2027.1.0 grün ist.
-- [ ] **Fokus nach dem Schließen in „Einst.“.** Der Abtipp-Lauf meldete 59-mal, dass der Fokus in „Einst.“ nach dem
-  Schließen nicht wieder auf dem Knopf liegt, der geöffnet hat. Escape und Fokus in der WLAN-Abstimmung und in der
-  Konfiguration sind erledigt. Fertig, wenn der Lauf für „Einst.“ dazu keinen Hinweis mehr meldet
-  (`node tests/browser/abtippen.mjs --area Einst.`, dann `--report`). (Qualitätsphase Q11)
-- [ ] **Abgelehnter Auftrag ohne sichtbare Meldung ansehen.** In der WLAN-Abstimmung („Einschalten“, „Jetzt suchen“,
-  „Jetzt einen Schritt ausführen“, „Ausschalten“, Haken „breite Kanäle schmaler machen“) fand der Abtipp-Lauf nach einer
-  Ablehnung keinen Text in einem Hinweisfeld. Von Hand ansehen, ob die Meldung nur anders ausgezeichnet ist.
-  (Qualitätsphase Q11)
-- [ ] **Abtippen am Handy: vier Meldungen von Hand ansehen.** Auf Englisch (1280 Pixel) ist der Lauf ganz durch, ohne
-  Befund. Bei 360 Pixeln läuft er durch, nennt die Bereiche aber ohne Namen und meldet vier Befunde, die es bei 1280 Pixeln
-  nicht gibt: dreimal „Tastatur wirkt anders als der Tipp“ (Neue Geräte, Firewall „Regel ändern“, VPN „Gerät entfernen“) und
-  einmal einen Fehler der Seite bei „Mein Internet geht nicht“. Der letzte kommt vom Lauf selbst: Er lehnt die eigene
-  Prüfung des Geräts ab, die im echten Panel nie scheitert (`probeInternet`). Fertig, wenn die drei anderen von Hand
-  angesehen sind und der Lauf bei 360 Pixeln die Bereiche benennt (`node tests/browser/abtippen.mjs --width 360`).
-  (Qualitätsphase Q11)
 - [ ] **Gemeinsame Störung in „Einfach“ als eine Meldung.** Network Intelligence fasst Vorfälle mit gemeinsamer Ursache schon
   zusammen. „Einfach“ und die Dashboard-Karten nennen bei einem ausgefallenen Router oder Switch trotzdem jedes Problem
   einzeln. Fertig, wenn dort ein Satz mit der gemeinsamen Stelle steht und die einzelnen Meldungen darunter eingeklappt
