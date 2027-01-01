@@ -15,6 +15,7 @@
  *  - Careful wording: "Hinweis", "Indikator", "Hypothese"; never "Angriff".
  */
 
+import { READ_LATE_TEXT } from '../../brand/readLimit.ts';
 import { routerName } from '../../utils/routerNames.ts';
 import { serverText } from '../../utils/serverText.ts';
 import type {
@@ -139,6 +140,8 @@ export function errorInfo(err: unknown): ErrorInfo {
       return { kind: 'forbidden', message: known ?? ERROR_TEXT.authorization_denied, retry: false };
     case 404:
       return { kind: 'not_found', message: known ?? 'Nicht gefunden.', retry: false };
+    case 408: // the panel gave the read up (brand/readLimit.ts)
+      return { kind: 'network', message: READ_LATE_TEXT, retry: true };
     case 409:
       if (err.code === 'not_ready') return { kind: 'not_ready', message: ERROR_TEXT.not_ready, retry: true };
       return { kind: 'disabled', message: ERROR_TEXT.disabled, retry: false };

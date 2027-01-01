@@ -55,9 +55,17 @@ export interface LogSettings {
   bytes: number;
   oldestDay: string | null;
   problem: string | null;
+  /** Everything that is wrong, each with its own sentence: write_failed, settings_not_stored, mapping_lost. */
+  problems: string[];
+  /** Switches that are off now but not stored as off: a restart may switch them on again. */
+  notStored: LogSwitch[];
+  /** Entries up to this day (ISO) can no longer be matched to a device; null when all can. */
+  unmappedUntil: string | null;
   receiving: boolean;
   /** How many rows the last "delete one device" removed. */
   deleted: number | null;
+  /** False: older entries of the device may be left that nobody can find any more. */
+  complete: boolean;
 }
 
 export type LogSwitch = 'enabled' | 'presence' | 'assistant';
@@ -137,8 +145,24 @@ export function parseSettings(raw: unknown): LogSettings {
   return {
     enabled: b.enabled === true, presence: b.presence === true, assistant: b.assistant === true, since: number(b.since),
     bytes: number(b.bytes) ?? 0, oldestDay: text(b.oldest_day), problem: text(b.problem), receiving: b.receiving === true,
-    deleted: number(b.deleted),
+    // An older server only says `problem`, and means the rows by it.
+    problems: Array.isArray(b.problems) ? list(b.problems).filter((p): p is string => typeof p === 'string') : b.problem ? ['write_failed'] : [],
+    notStored: list(b.not_stored).filter((n): n is LogSwitch => n === 'enabled' || n === 'presence' || n === 'assistant'),
+    unmappedUntil: text(b.unmapped_until),
+    deleted: number(b.deleted), complete: b.complete !== false,
   };
+}
+
+/**
+ * The sentence for a change of a switch that the server did not store (code `not_stored`), else undefined.
+ * Off holds at once and only the storing failed; on was not done at all.
+ */
+export function changeFailedText(err: unknown, on: boolean): string | undefined {
+  const code = err && typeof err === 'object' ? (err as { code?: unknown }).code : undefined;
+  if (code !== 'not_stored') return undefined;
+  return on
+    ? 'Nicht eingeschaltet: Home Assistant konnte die Einstellung nicht speichern. Prüfe, ob auf dem Speicher von Home Assistant noch Platz ist.'
+    : 'Jetzt ausgeschaltet, aber nicht gespeichert. Nach einem Neustart von Home Assistant kann es wieder an sein.';
 }
 
 // ── Words ────────────────────────────────────────────────────────────────
@@ -328,7 +352,14 @@ export function sizeText(bytes: number): string {
   return `${(bytes / 1_000_000).toLocaleString('de-DE', { maximumFractionDigits: 1 })} MB`;
 }
 
-export const deletedText = (rows: number): string => (rows === 0 ? 'Zu diesem Gerät stand nichts im Protokoll.' : `${countLabel(rows, 'Eintrag', 'Einträge')} gelöscht.`);
+export function deletedText(rows: number, complete = true): string {
+  if (!complete) {
+    return rows === 0
+      ? 'Kein Eintrag gefunden. Ob ältere Einträge zu diesem Gerät gehören, lässt sich nicht mehr prüfen.'
+      : `${countLabel(rows, 'Eintrag', 'Einträge')} gelöscht. Ob ältere Einträge zu diesem Gerät gehören, lässt sich nicht mehr prüfen.`;
+  }
+  return rows === 0 ? 'Zu diesem Gerät stand nichts im Protokoll.' : `${countLabel(rows, 'Eintrag', 'Einträge')} gelöscht.`;
+}
 
 // ── "Einfach" ────────────────────────────────────────────────────────────
 

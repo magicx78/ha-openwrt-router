@@ -23,6 +23,7 @@ import {
   parseOverview,
   parseSettingsView,
 } from './securityLogic.ts';
+import { limitRead, READ_LIMIT_MS } from '../../brand/readLimit.ts';
 import type {
   IncidentStatus,
   OverviewFilters,
@@ -95,6 +96,8 @@ type FetchLike = (url: string, init: RequestInit & { headers: Record<string, str
 
 export interface SecurityApiDeps {
   fetch?: FetchLike;
+  /** How long a read may stay without an answer; reads only (brand/readLimit.ts). */
+  readLimitMs?: number;
 }
 
 function token(hass: SecurityHass): string | undefined {
@@ -141,6 +144,7 @@ function callApiError(err: unknown): unknown {
 
 export function createSecurityApi(getHass: () => SecurityHass | null, deps: SecurityApiDeps = {}): SecurityApi {
   const doFetch: FetchLike = deps.fetch ?? ((url, init) => window.fetch(url, init));
+  const limitMs = deps.readLimitMs ?? READ_LIMIT_MS;
 
   function hassOrThrow(): SecurityHass {
     const hass = getHass();
@@ -148,7 +152,7 @@ export function createSecurityApi(getHass: () => SecurityHass | null, deps: Secu
     return hass;
   }
 
-  async function send(hass: SecurityHass, method: Method, path: string, body: unknown): Promise<Response> {
+  async function send(hass: SecurityHass, method: Method, path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
     const headers: Record<string, string> = { Authorization: `Bearer ${token(hass) ?? ''}` };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     return doFetch(`${SECURITY_BASE}/${path}`, {
@@ -157,22 +161,28 @@ export function createSecurityApi(getHass: () => SecurityHass | null, deps: Secu
       body: body !== undefined ? JSON.stringify(body) : undefined,
       credentials: 'same-origin',
       cache: 'no-store',
+      ...(signal ? { signal } : {}),
     });
   }
 
   /** One authorised request; a 401 is retried once after a token refresh. */
-  async function authorised(method: Method, path: string, body: unknown): Promise<Response> {
+  async function authorised(method: Method, path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
     const hass = hassOrThrow();
     if (hass.auth?.expired) await refreshToken(hass);
-    let response = await send(hass, method, path, body);
+    let response = await send(hass, method, path, body, signal);
     if (response.status === 401 && (await refreshToken(hass))) {
-      response = await send(hass, method, path, body);
+      response = await send(hass, method, path, body, signal);
     }
     if (!response.ok) throw errorFrom(response.status, await readJson(response));
     return response;
   }
 
-  async function json(method: Method, path: string, body?: unknown): Promise<unknown> {
+  /** A read without an answer is given up after the limit; a request that changes something never is. */
+  const json = (method: Method, path: string, body?: unknown): Promise<unknown> => method === 'GET'
+    ? limitRead(signal => request(method, path, body, signal), () => new SecurityApiError(408, 'timeout'), limitMs)
+    : request(method, path, body);
+
+  async function request(method: Method, path: string, body?: unknown, signal?: AbortSignal): Promise<unknown> {
     const hass = hassOrThrow();
     if (token(hass) === undefined) {
       try {
@@ -182,7 +192,7 @@ export function createSecurityApi(getHass: () => SecurityHass | null, deps: Secu
         throw callApiError(err);
       }
     }
-    return readJson(await authorised(method, path, body));
+    return readJson(await authorised(method, path, body, signal));
   }
 
   return {

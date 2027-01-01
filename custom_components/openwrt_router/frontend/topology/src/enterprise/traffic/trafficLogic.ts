@@ -16,6 +16,7 @@
  *  - The tab only reads; nothing here builds a write.
  */
 
+import { READ_LATE_TEXT } from '../../brand/readLimit.ts';
 import { formatBitRate, formatBytes } from '../../utils/format.ts';
 import { DASH, POLL_MIN_MS, fmtNum, formatTs, linePath, pollDelay, routerLabel, scrub as scrubWords, shouldFetch } from '../wifi/wifiLogic.ts';
 import type {
@@ -1289,6 +1290,8 @@ export function errorInfo(err: unknown): ErrorInfo {
       return { kind: 'forbidden', message: 'Admin nötig: Diese Ansicht ist Administratoren vorbehalten.', retry: false };
     case 404:
       return { kind: 'not_found', message: 'Nicht gefunden.', retry: false };
+    case 408: // the panel gave the read up (brand/readLimit.ts)
+      return { kind: 'network', message: READ_LATE_TEXT, retry: true };
     case 410:
       return { kind: 'unavailable', message: 'Traffic Analytics ist nicht verfügbar: die Integration ist nicht geladen.', retry: true };
     case 503:

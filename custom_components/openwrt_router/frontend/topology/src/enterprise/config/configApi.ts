@@ -27,6 +27,7 @@ import {
   safeFilename,
   sanitizeNote,
 } from './configLogic.ts';
+import { limitRead, READ_LIMIT_MS } from '../../brand/readLimit.ts';
 import { parseComparison, parseConvert, parseDeletePlan, parseEncryption } from './configArchive.ts';
 import type { ConfigApi, ConfigHass, ExportArtifact } from './configTypes';
 
@@ -76,6 +77,8 @@ type FetchLike = (url: string, init: RequestInit & { headers: Record<string, str
 
 export interface ConfigApiDeps {
   fetch?: FetchLike;
+  /** How long a read may stay without an answer; reads only (brand/readLimit.ts). */
+  readLimitMs?: number;
   /** Hands the file to the browser; default: short-lived object URL + <a download>. */
   saveBlob?: (blob: Blob, filename: string) => void;
 }
@@ -150,6 +153,7 @@ function callApiError(err: unknown): unknown {
 
 export function createConfigApi(getHass: () => ConfigHass | null, deps: ConfigApiDeps = {}): ConfigApi {
   const doFetch: FetchLike = deps.fetch ?? ((url, init) => window.fetch(url, init));
+  const limitMs = deps.readLimitMs ?? READ_LIMIT_MS;
   const save = deps.saveBlob ?? saveBlobInBrowser;
 
   function hassOrThrow(): ConfigHass {
@@ -158,7 +162,7 @@ export function createConfigApi(getHass: () => ConfigHass | null, deps: ConfigAp
     return hass;
   }
 
-  async function send(hass: ConfigHass, method: Method, path: string, body: unknown): Promise<Response> {
+  async function send(hass: ConfigHass, method: Method, path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
     const t = token(hass);
     const headers: Record<string, string> = { Authorization: `Bearer ${t ?? ''}` };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
@@ -168,16 +172,17 @@ export function createConfigApi(getHass: () => ConfigHass | null, deps: ConfigAp
       body: body !== undefined ? JSON.stringify(body) : undefined,
       credentials: 'same-origin',
       cache: 'no-store',
+      ...(signal ? { signal } : {}),
     });
   }
 
   /** One authorised request; a 401 is retried once after a token refresh. */
-  async function authorised(method: Method, path: string, body: unknown): Promise<Response> {
+  async function authorised(method: Method, path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
     const hass = hassOrThrow();
     if (hass.auth?.expired) await refreshToken(hass);
-    let response = await send(hass, method, path, body);
+    let response = await send(hass, method, path, body, signal);
     if (response.status === 401 && (await refreshToken(hass))) {
-      response = await send(hass, method, path, body);
+      response = await send(hass, method, path, body, signal);
     }
     if (!response.ok) {
       throw errorFrom(response.status, await readJson(response), response.headers.get('Retry-After'));
@@ -185,7 +190,12 @@ export function createConfigApi(getHass: () => ConfigHass | null, deps: ConfigAp
     return response;
   }
 
-  async function json(method: Method, path: string, body?: unknown): Promise<unknown> {
+  /** A read without an answer is given up after the limit; a request that changes something never is. */
+  const json = (method: Method, path: string, body?: unknown): Promise<unknown> => method === 'GET'
+    ? limitRead(signal => request(method, path, body, signal), () => new ConfigApiError(408, 'timeout', true, {}, null), limitMs)
+    : request(method, path, body);
+
+  async function request(method: Method, path: string, body?: unknown, signal?: AbortSignal): Promise<unknown> {
     const hass = hassOrThrow();
     if (token(hass) === undefined) {
       try {
@@ -195,7 +205,7 @@ export function createConfigApi(getHass: () => ConfigHass | null, deps: ConfigAp
         throw callApiError(err);
       }
     }
-    return readJson(await authorised(method, path, body));
+    return readJson(await authorised(method, path, body, signal));
   }
 
   const post = (path: string, body: Record<string, unknown> = {}) => json('POST', path, body);

@@ -38,6 +38,19 @@ Sie stehen unten auf der Seite „Meldungen“, gelten für alle Router und sind
   ablesen, wer wann zu Hause war. Ohne den Schalter werden diese Zeilen nur gezählt.
 - **KI darf mitlesen:** siehe unten.
 
+**Ausschalten gilt sofort, Einschalten erst, wenn es gespeichert ist.** Home Assistant liest die Datei nach dem Schreiben noch
+einmal und glaubt nur, was darin steht.
+
+| Was passiert ist | Was die Seite zeigt | Nach einem Neustart |
+| :--- | :--- | :--- |
+| ausgeschaltet und gespeichert | Schalter aus | bleibt aus |
+| ausgeschaltet, Speichern gescheitert | Schalter aus, dazu „Jetzt ausgeschaltet, aber nicht gespeichert“ und ein Hinweis, der bleibt, bis es gespeichert ist | kann wieder an sein, siehe „Grenzen beim Speichern“ |
+| einschalten, Speichern gescheitert | Schalter bleibt aus, „Nicht eingeschaltet“ | bleibt aus |
+| Speicher geht wieder | der Hinweis verschwindet, sobald die Datei gelesen und richtig ist | wie gezeigt |
+
+Home Assistant versucht es nach einer Minute noch einmal und danach alle zehn Minuten. Gespeichert wird immer der Stand, der
+gerade gilt, nie ein älterer Wunsch. Die KI bekommt auch keine Antwort mehr, die gerade unterwegs war, als du ausgeschaltet hast.
+
 „Ein Gerät aus dem Protokoll löschen“ entfernt alle Einträge zu einer MAC-Adresse, „Alles löschen“ alle gespeicherten
 Meldungen. Beides lässt sich nicht zurückholen. Beim Löschen eines Geräts verwirft Home Assistant auch die über UDP empfangenen
 Zeilen, die noch keine Lücke gefüllt haben; fehlt danach etwas, steht es als „Lücke“ in der Liste. Ausschalten löscht nichts, das Alte läuft nach seiner Zeit ab. Wird ein Router
@@ -56,7 +69,7 @@ Zusammen höchstens 50 MB. Wird es mehr, fällt das Älteste zuerst weg, Warnung
 auch wenn die Aufzeichnung aus ist; dazwischen kann es kurz mehr sein. Die Tage laufen in Weltzeit (UTC), ein Eintrag bleibt
 deshalb bis zu einen Tag länger als in der Tabelle. Je Router und Tag werden höchstens
 10 000 gewöhnliche Einträge gespeichert, der Rest wird gezählt und als eigener Eintrag gemeldet. Gleiche Zeilen innerhalb von
-zehn Minuten werden ein Eintrag mit Anzahl.
+zehn Minuten werden ein Eintrag mit Anzahl. Die Grenze gilt für den ganzen Tag, auch über Neustarts von Home Assistant.
 
 ## Was nie gespeichert wird
 
@@ -71,6 +84,36 @@ Das gilt auch in den ersten Sekunden nach einem Neustart, solange der Router mit
 Adressen aus dem Internet, die eine Anmeldung versucht haben oder von der Firewall abgewiesen wurden, sind für Administratoren
 zu sehen. Von einer IPv6-Adresse bleibt nur das Netz (`2a01:db8:1:2::/64`): Die zweite Hälfte nennt ein einzelnes Gerät, und das
 kann eines von deinen sein, dessen MAC-Adresse darin steckt.
+
+## Grenzen beim Speichern
+
+Drei Meldungen auf der Seite haben nichts miteinander zu tun und stehen deshalb einzeln da:
+
+- **„Die letzten Meldungen ließen sich nicht speichern“:** Zeilen der Router oder der Lesestand sind noch nicht in der Datei.
+  Bis zu 10 000 Zeilen je Router warten im Arbeitsspeicher auf den nächsten Versuch.
+- **„Ausgeschaltet, aber noch nicht gespeichert“:** ein Schalter ist aus, in der Datei steht aber noch „an“.
+- **„Die Einstellungen des Protokolls sind verloren gegangen“:** siehe unten.
+
+**Was sich nicht verhindern lässt:** Nimmt der Speicher bis zum Ende von Home Assistant gar nichts mehr an (voll, kaputt, nur
+lesbar), steht in der Datei der alte Stand, und nach dem Neustart gilt er wieder. Ein zurückgenommenes Ja kann dann wieder ein Ja
+sein. Die Seite hat das beim Ausschalten gesagt, nach dem Neustart weiß Home Assistant davon nichts mehr. Wer sichergehen will,
+schaut nach einem solchen Hinweis nach dem nächsten Neustart auf die Schalter. Dasselbe gilt für „Alles löschen“: die Dateien sind
+sofort weg, aber ein Router, dessen Lesestand nicht gespeichert wurde, liefert nach dem Neustart noch einmal, was er im eigenen
+Speicher hat.
+
+**Verlorene Einstellungen.** Welche Einträge zu einem Gerät gehören, erkennt Home Assistant an einer Kennung, die es mit einem
+eigenen Schlüssel aus der MAC-Adresse bildet. Geht die Datei mit den Einstellungen verloren oder ist sie beschädigt, gibt es einen
+neuen Schlüssel, alle drei Schalter sind aus, und die älteren Einträge lassen sich keinem Gerät mehr zuordnen. Das steht dann auf
+der Seite, mit dem Tag, bis zu dem es gilt. „Gerät löschen“ findet solche Einträge nicht und sagt das auch („Ob ältere Einträge zu
+diesem Gerät gehören, lässt sich nicht mehr prüfen“). Home Assistant rät nicht und löscht nicht von sich aus alles. Die alten
+Einträge verschwinden nach ihrer Frist, spätestens nach 90 Tagen, oder sofort mit „Alles löschen“. Neue Einträge lassen sich
+weiter einzeln löschen.
+
+**Nichts doppelt.** Neben den Zeilen eines Routers liegt eine kleine Datei mit dem Lesestand, die im selben Schritt geschrieben
+wird. Geht danach das Speichern der Einstellungen verloren, liest Home Assistant nach einem Neustart trotzdem nicht noch einmal,
+was schon in der Datei steht. Ein Lesestand wird nie weiter gespeichert, als Zeilen geschrieben sind. Was bleibt: Bricht das
+Schreiben mitten in einem Router ab und endet Home Assistant, bevor der Rest geschrieben ist, kann der schon geschriebene Teil
+nach dem Neustart doppelt dastehen.
 
 ## Lücken
 
@@ -117,13 +160,27 @@ nichts auslösen können.
 | `frontend/topology/src/log/` | Seite, Einstellungen, „Was ist passiert?“, Texte (`logTexts.ts`) |
 
 - Dateien: `.storage/openwrt_router_router_log/<Eintrags-ID>/<UTC-Tag>.<Klasse>.jsonl`, vergangene Tage gepackt; eigene Warnungen
-  unter `_integration`. Zeiger, Schalter und Tageszahlen: `.storage/openwrt_router.router_log`.
+  unter `_integration`. Zeiger, Schalter und Tageszahlen: `.storage/openwrt_router.router_log`. Daneben je Router
+  `position.json` (Zeiger, Zeilen des Tages und Tageszahlen zum Zeitpunkt des letzten Schreibens); sie gilt nur, wenn sie weiter
+  ist als der Speicher.
+- Gespeichert wird nur der Zeiger, zu dem alle Zeilen geschrieben sind (`_Router.kept`), nie der laufende.
+- Ein Speicher ohne ganzen Schlüssel gibt kein Ja: Schalter und Schlüssel werden immer zusammen geschrieben.
+- `POST …/log/settings` antwortet mit 507 und `code: not_stored`, wenn die Änderung nicht in der Datei steht:
+  `details.reason` ist `off_not_stored` (aus, aber nicht gespeichert) oder `not_switched_on`, `state` ist der Stand, der gilt.
+  `GET …/log/settings` nennt `problems` (`write_failed`, `settings_not_stored`, `mapping_lost`), `not_stored` (Schalter, die aus
+  sind und in der Datei noch an sein können) und `unmapped_until`. `POST …/log/delete` nennt `complete`.
+- Ältere Speicher (bis 1.86.2) werden unverändert gelesen. Fehlt darin die Zahl der Zeilen des Tages, zählt Home Assistant beim
+  Start einmal die Dateien von heute. Zurück auf eine ältere Version geht ohne Umbau: sie liest dieselbe Datei und übergeht
+  `position.json`.
 - Router-Aufrufe: keine. Quelle ist das `log read`, das jeder Poll ohnehin macht.
 - Neue Codes brauchen eine Zeile in `LOG_TITLE` (`tests/test_log_panel_texts.py`) und einen englischen Text.
 - Die Sätze der Seite kennt nur das Panel. Es schickt deshalb zu jedem Suchwort die passenden Codes mit (`match`).
 
 Geprüft: Tests, Browser-Abläufe A11 und B12, Test-Home-Assistant mit zwei nachgestellten Routern (Aufzeichnen, Suche, Neustart,
 Löschen, beide KI-Adressen; am 2026-12-30). Am 2026-12-31 mit gestellter Uhr und erfundenen Daten nachgeprüft: Rechte, Inhalt
-der Dateien, Löschen über einen Neustart, Fristen, die echten 50 MB, CSV (`tests/test_log_privacy_q5.py`). Nicht geprüft: echte
-Router über mehrere Tage.
+der Dateien, Löschen über einen Neustart, Fristen, die echten 50 MB, CSV (`tests/test_log_privacy_q5.py`). Ebenfalls am
+2026-12-31 mit erfundenen Daten und nachgestellten Schreibfehlern: Widerruf und Einschalten bei stillem und lautem Fehler und
+mit dem Speicher von Home Assistant selbst, gleichzeitige Änderungen, verlorene Einstellungen, Tagesgrenze über Neustarts,
+kein doppeltes Einlesen (`tests/test_log_durable_q9.py`, Browser-Ablauf B12). Nicht geprüft: echte Router über mehrere Tage, ein
+wirklich voller Datenträger.
 Plan: [plans/2026-12-30-protokoll.md](plans/2026-12-30-protokoll.md).

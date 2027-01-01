@@ -1,4 +1,4 @@
-// Elf Abläufe für Fachleute, Ansicht „Experte“ am Computer (B11 am Handy).
+// Zwölf Abläufe für Fachleute, Ansicht „Experte“ am Computer (B11 am Handy).
 // Übersicht aller Abläufe: docs/browser-tests.md.
 import assert from 'node:assert/strict';
 import * as traffic from '../../custom_components/openwrt_router/frontend/topology/src/enterprise/traffic/trafficSamples.mjs';
@@ -63,6 +63,28 @@ flow('B3 Roaming analysieren: Prüfung je WLAN mit Befund und Stationen', {}, as
   await sees(view(page), 'Roaming-Prüfung je WLAN', 'WLAN „Zuhause“', /Schneller Wechsel \(802\.11r\) fehlt auf einem Teil der Stationen/, /Client-Steuerung antwortet auf 1 von 6 WLAN-Routern/);
 });
 
+flow('B3 WLAN-Abstimmung mit der Tastatur: die Frage nimmt den Fokus, Escape bricht ab, der Fokus kehrt zurück', {}, async page => {
+  await open(page, 'tune=auto');
+  await tab(page, 'WLAN-Abstimmung');
+  for (const [opener, label, go] of [
+    [/Nachbar-WLANs suchen/, 'Suche bestätigen', 'Jetzt suchen'],
+    [/Automatische Kanalwahl einschalten/, 'Einschalten bestätigen', 'Einschalten'],
+  ]) {
+    const button = view(page).getByRole('button', { name: opener });
+    await button.focus();
+    await page.keyboard.press('Enter');
+    const box = view(page).getByRole('alertdialog', { name: label });
+    await box.waitFor();
+    // the focus is inside the question, on the button that changes nothing
+    assert.equal(await box.evaluate(el => el.getRootNode().activeElement?.textContent), 'Abbrechen');
+    await page.keyboard.press('Escape');
+    await box.waitFor({ state: 'hidden' });
+    assert.ok(await button.evaluate(el => el.getRootNode().activeElement === el), `${label}: Fokus wieder am Knopf`);
+    // nothing was started: the button that would do it is gone, the opener is back
+    assert.equal(await view(page).getByRole('button', { name: go, exact: true }).count(), 0);
+  }
+});
+
 const TRAFFIC = {
   'openwrt_topology/snapshot': SNAPSHOT,
   'openwrt_topology/traffic/overview': traffic.overviewReady(),
@@ -112,6 +134,29 @@ flow('B6 Einstellungen vergleichen: zwei Router, dann eine Änderung am Router',
   await sees(view(page), '7 Einstellungen geändert · 1 kritisch · 1 von dir');
   await press(view(page), 'Unterschiede ansehen');
   await page.getByText('PasswordAuth').or(page.getByText(/firewall|dropbear|network/i)).filter({ visible: true }).first().waitFor();
+});
+
+flow('B6 Verschlüsselung einrichten mit der Tastatur: Escape schließt nur, solange nichts getippt ist', {}, async page => {
+  await open(page, 'configmock');
+  await tab(page, 'Konfiguration');
+  const opener = view(page).getByRole('button', { name: /Verschlüsselung einrichten/ });
+  const box = page.getByRole('dialog', { name: 'Archive verschlüsseln' });
+  await opener.focus();
+  await page.keyboard.press('Enter');
+  await box.waitFor();
+  assert.ok(await box.evaluate(el => el.contains(el.getRootNode().activeElement)), 'Fokus im Dialog');
+  await page.keyboard.press('Escape');
+  await box.waitFor({ state: 'hidden' });
+  await page.waitForFunction(el => el.getRootNode().activeElement === el, await opener.elementHandle(), { timeout: 2_000 }).catch(() => {});
+  assert.ok(await opener.evaluate(el => el.getRootNode().activeElement === el), 'Fokus wieder am Knopf');
+  // once something is typed, Escape must not lose it
+  await page.keyboard.press('Enter');
+  await box.waitFor();
+  await box.locator('input').first().fill('x');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  assert.ok(await box.isVisible(), 'getippt: Escape schließt nicht');
+  assert.equal(await box.locator('input').first().inputValue(), 'x');
 });
 
 const TM = 'openwrt_router/enterprise/timemachine/';
@@ -285,6 +330,30 @@ flow('B12 Protokoll durchsuchen: Aufzeichnung ist ab Werk aus und lässt sich ei
   }
   await keep.click();
   await page.getByRole('switch', { name: 'Router-Meldungen aufheben', checked: true }).waitFor();
+});
+
+flow('B12 Protokoll durchsuchen: ein Schalter, der sich nicht speichern lässt, wird nie als erledigt gezeigt', {}, async page => {
+  await open(page, 'logmock=full');
+  await tab(page, 'Protokoll');
+  // Ausschalten gilt sofort, und die Seite sagt, was ein Neustart daraus machen kann.
+  await page.getByRole('switch', { name: 'KI darf mitlesen', checked: true }).click();
+  await page.getByRole('switch', { name: 'KI darf mitlesen', checked: false }).waitFor();
+  await sees(view(page), /Jetzt ausgeschaltet, aber nicht gespeichert\. Nach einem Neustart von Home Assistant kann es wieder an sein\./,
+    /Ausgeschaltet, aber noch nicht gespeichert: KI darf mitlesen\./);
+  // Einschalten ohne Speichern findet nicht statt.
+  await page.getByRole('switch', { name: 'Auch Kommen und Gehen der Geräte', checked: false }).click();
+  await sees(view(page), /Nicht eingeschaltet: Home Assistant konnte die Einstellung nicht speichern/);
+  assert.equal(await page.getByRole('switch', { name: 'Auch Kommen und Gehen der Geräte' }).getAttribute('aria-checked'), 'false');
+  await sees(view(page), /Ausgeschaltet, aber noch nicht gespeichert: KI darf mitlesen\./);
+});
+
+flow('B12 Protokoll durchsuchen: nach verlorenen Einstellungen behauptet „Gerät löschen“ nicht mehr, als es weiß', {}, async page => {
+  await open(page, 'logmock=lost');
+  await tab(page, 'Protokoll');
+  await sees(view(page), /Einträge bis zum 20\.12\.2026 lassen sich keinem Gerät mehr zuordnen/);
+  await page.getByPlaceholder('MAC-Adresse').fill('02:00:00:00:00:01');
+  await press(view(page), 'Gerät löschen');
+  await sees(view(page), /Kein Eintrag gefunden\. Ob ältere Einträge zu diesem Gerät gehören, lässt sich nicht mehr prüfen\./);
 });
 
 flow('B12 Protokoll durchsuchen: ohne Administrator nur die Zeitreise', {}, async page => {

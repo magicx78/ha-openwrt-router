@@ -2,7 +2,9 @@ name: OpenWrt VM
 
 # Tests what runs on the routers (rpcd plugin, firmware update, remote access,
 # Wi-Fi password, DHCP, firewall, replacing a router) on real OpenWrt
-# in a virtual machine. Runs only when that changes; no release gate.
+# in a virtual machine. Runs on pull requests only when that changes. Before a
+# release, release.yaml calls it when one of these files changed since the last
+# release (the same list: VM_PATHS in scripts/release_gate.py).
 on:
   pull_request:
     branches: [main]
@@ -27,6 +29,7 @@ on:
       - scripts/openwrt_vm_replace_test.py
       - .github/workflows/openwrt-vm.yaml
   workflow_dispatch:
+  workflow_call:
 
 permissions:
   contents: read

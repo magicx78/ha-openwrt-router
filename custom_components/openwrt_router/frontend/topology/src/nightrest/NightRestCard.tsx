@@ -4,7 +4,8 @@
  * routers do is decided by the backend (night_engine.py), never here.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFreshLoad } from '../brand/useLatestRead';
 import { nightErrorText, type NightApi, type NightData, type NightSettings } from './nightApi';
 import { blockedText, DAYS, needsConfirm, nightHead, nightWarnings, problemOf, startSettings } from './nightModel';
 
@@ -97,10 +98,10 @@ export function NightRestCard({ api, refreshKey, initial = null, always = false 
     alive.current = true;
     return () => { alive.current = false; };
   }, []);
-  useEffect(() => {
-    // Without an answer there is simply no card; the rest of the page works on.
-    api.load().then(d => { if (alive.current && !working.current) setData(d); }, () => { if (alive.current) setFailed(true); });
-  }, [api, refreshKey]);
+  // Without an answer there is simply no card; the rest of the page works on.
+  // One request at a time, the newest answer stays (brand/latestRead.ts).
+  const load = useMemo(() => () => api.load(), [api]);
+  useFreshLoad(load, refreshKey ?? '', d => { if (alive.current && !working.current) setData(d); }, () => { if (alive.current) setFailed(true); });
 
   const run = useCallback(async (work: () => Promise<NightData>) => {
     if (working.current) return;

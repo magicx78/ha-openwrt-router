@@ -1,5 +1,6 @@
 /** useFirewall.ts — loads the firewall, asks for previews and follows a running change (both views). */
 
+import { UNCONFIRMED_TEXT, isUnconfirmed } from '../brand/plainError';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { FirewallApi, FirewallData, FirewallStatus, Op, Preview, Role } from './firewallApi';
 import { errorText } from './firewallModel';
@@ -52,8 +53,12 @@ export function useFirewall(api: FirewallApi, initial: FirewallData | null = nul
     setData(old => (old ? { ...old, ...status } : old));
   }, []);
 
-  /** One request at a time; its error is shown, the last state stays. */
-  const run = useCallback(async <T,>(work: () => Promise<T>, done: (answer: T) => void) => {
+  /**
+   * One request at a time; its error is shown, the last state stays. `write`: the
+   * request changes something, so no answer (502, 504, connection lost) means
+   * "not confirmed yet", never "failed".
+   */
+  const run = useCallback(async <T,>(work: () => Promise<T>, done: (answer: T) => void, write = false) => {
     const mine = ++turn.current;
     setBusy(true);
     try {
@@ -62,7 +67,7 @@ export function useFirewall(api: FirewallApi, initial: FirewallData | null = nul
       setError(null);
       done(answer);
     } catch (err) {
-      if (alive.current && mine === turn.current) setError(errorText(err));
+      if (alive.current && mine === turn.current) setError(write && isUnconfirmed(err) ? UNCONFIRMED_TEXT : errorText(err));
     } finally {
       if (alive.current && mine === turn.current) setBusy(false);
     }
@@ -119,16 +124,16 @@ export function useFirewall(api: FirewallApi, initial: FirewallData | null = nul
     allow: useCallback((on: boolean) => void run(() => api.settings({ enabled: on }), next => {
       loaded(next);
       if (on && request) look(request);
-    }), [api, run, loaded, look, request]),
-    setRole: useCallback((zone, role) => void run(() => api.settings({ roles: { [zone]: role } }), loaded), [api, run, loaded]),
+    }, true), [api, run, loaded, look, request]),
+    setRole: useCallback((zone, role) => void run(() => api.settings({ roles: { [zone]: role } }), loaded, true), [api, run, loaded]),
     start: useCallback(() => {
-      if (preview?.token) void run(() => api.apply(preview.token!, (request?.done ?? request?.title ?? '').replace(/\?$/, '')), status => { taken(status); setRequest(null); setPreview(null); });
+      if (preview?.token) void run(() => api.apply(preview.token!, (request?.done ?? request?.title ?? '').replace(/\?$/, '')), status => { taken(status); setRequest(null); setPreview(null); }, true);
     }, [api, run, taken, preview, request]),
     decide: useCallback((keep: boolean) => {
       const id = data?.run?.id;
-      if (id) void run(() => api.decide(id, keep), taken);
+      if (id) void run(() => api.decide(id, keep), taken, true);
     }, [api, run, taken, data?.run?.id]),
-    undo: useCallback(() => void run(() => api.undo(), taken), [api, run, taken]),
-    dismiss: useCallback(() => void run(() => api.dismiss(), taken), [api, run, taken]),
+    undo: useCallback(() => void run(() => api.undo(), taken, true), [api, run, taken]),
+    dismiss: useCallback(() => void run(() => api.dismiss(), taken, true), [api, run, taken]),
   };
 }

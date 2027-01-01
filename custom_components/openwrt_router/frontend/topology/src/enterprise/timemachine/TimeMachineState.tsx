@@ -666,6 +666,8 @@ export function StateContainer({ api, active, viewSwitch, isAdmin = false, onSho
   const lastMs = useRef<number | null>(null);
   const opened = useRef(false);
   const due = useRef(false);
+  // requests still without an answer: the 60 s check waits for them
+  const open = useRef(0);
   const ref = useRef({ input, live, routerId, active, state, isAdmin });
   ref.current = { input, live, routerId, active, state, isAdmin };
 
@@ -687,9 +689,10 @@ export function StateContainer({ api, active, viewSwitch, isAdmin = false, onSho
       setInput(step.input);
     }
     lastMs.current = Date.now();
+    open.current += 1;
     api.state(q).then(
-      answer => dispatch({ type: 'done', seq: n, answer, query: q }),
-      error => dispatch({ type: 'fail', seq: n, error }),
+      answer => { open.current -= 1; dispatch({ type: 'done', seq: n, answer, query: q }); },
+      error => { open.current -= 1; dispatch({ type: 'fail', seq: n, error }); },
     );
   }, [api]);
 
@@ -716,7 +719,7 @@ export function StateContainer({ api, active, viewSwitch, isAdmin = false, onSho
   useEffect(() => {
     if (!active || !live) return;
     const check = () => {
-      if (!ref.current.active || !ref.current.live) return;
+      if (!ref.current.active || !ref.current.live || open.current > 0) return;
       if (shouldFetch({ visible: pageVisible(), lastMs: lastMs.current, nowMs: Date.now(), intervalMs: POLL_MIN_MS })) {
         // one fetch; load() sets the field to the moment it asks for
         load();

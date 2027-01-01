@@ -469,6 +469,7 @@ class ConfigurationManager:
             "probe_errors": 0,
             "probes_skipped": 0,
             "probes_coalesced": 0,
+            "probes_void": 0,
             "probe_entries_dropped": 0,
             "backups_started": 0,
             "backups_created": 0,
@@ -823,10 +824,31 @@ class ConfigurationManager:
             name=f"openwrt_router config probe {router_id}",
         )
 
+    @callback
+    def release_router(self, router_id: str) -> None:
+        """The router's entry unloads: nothing of its probes stays (Q12).
+
+        The call that is on its way is cancelled, the one waiting behind it
+        is forgotten and the stored results are dropped (the next setup
+        probes again). The other routers and the provider are not touched.
+        A provider call that does not stop on the cancel goes on by itself;
+        :meth:`async_probe` then throws its answer away.
+        """
+        self._probe_again.pop(router_id, None)
+        task = self._probe_tasks.pop(router_id, None)
+        if task is not None and not task.done():
+            task.cancel()
+        if self._probes.pop(router_id, None) is not None:
+            self.registry.invalidate_capabilities()
+
     async def _async_probe_loop(self, router_id: str, reason: str) -> None:
         try:
             while True:
                 await self.async_probe(router_id, reason)
+                if self._probe_tasks.get(router_id) is not asyncio.current_task():
+                    # released meanwhile (or finished before it was noted):
+                    # a probe waiting now belongs to a newer setup
+                    return
                 again = self._probe_again.pop(router_id, None)
                 if again is None:
                     return
@@ -873,6 +895,12 @@ class ConfigurationManager:
             return False
         if self._provider is not provider:
             return False  # unregistered meanwhile: results are void
+        now_attached = self.registry.attached(router_id)
+        if now_attached is None or now_attached.coordinator is not conn.coordinator:
+            # the entry was unloaded (and maybe set up again) during the
+            # call: this answer belongs to a connection that is gone
+            self.stats["probes_void"] += 1
+            return False
         stored: dict[str, CapabilityStatus] = {}
         dropped = 0
         for name, status in dict(result or {}).items():

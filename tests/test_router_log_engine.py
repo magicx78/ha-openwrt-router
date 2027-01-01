@@ -68,6 +68,7 @@ async def world(tmp_path):
         patch.object(mod, "Store", FakeStore),
         patch.object(mod, "time", clock),
         patch.object(mod, "async_track_time_interval", lambda *a, **k: MagicMock()),
+        patch.object(mod, "async_call_later", lambda *a, **k: MagicMock()),
         patch.object(security_center, "async_get_security_center", lambda _h: center),
     ):
         w.log = await start(w)

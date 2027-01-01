@@ -60,6 +60,8 @@ export function StaleNote({ error }: { error: PlainError }) {
 /**
  * How an action is going, in the shared words of actionState.ts: one line below the button.
  * A problem is an alert with the technical line below it; everything else is a quiet status.
+ * "Erneut versuchen" stands only below a failure: not where trying again does not help,
+ * and not where the order may have arrived (unclear).
  */
 export function ActionNote({ state, onRetry }: { state: ActionState; onRetry?: () => void }) {
   if (state.phase === 'idle') return null;

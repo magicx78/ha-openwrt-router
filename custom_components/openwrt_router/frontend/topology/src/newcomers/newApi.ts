@@ -3,6 +3,7 @@
  * administrators only. The backend decides what is new and what may be done.
  */
 
+import { UNCONFIRMED_TEXT, isUnconfirmed } from '../brand/plainError';
 import { apiRequest, TopologyFetchError, type HassLike } from '../api';
 
 export type NewState = 'open' | 'allowed' | 'guest' | 'blocked';
@@ -73,6 +74,8 @@ export function createNewApi(getHass: () => HassLike | null): NewApi {
 export const errorCode = (err: unknown): string | undefined => (err instanceof TopologyFetchError ? err.code : undefined);
 
 export function newErrorText(err: unknown): string {
+  // no answer came back (502, 504, connection lost): it may have arrived, so no advice to send it again
+  if (isUnconfirmed(err)) return UNCONFIRMED_TEXT;
   switch (errorCode(err)) {
     case 'own_device': return 'Das ist das Gerät, mit dem du gerade hier bist. Es lässt sich nicht sperren.';
     case 'confirm_required': return 'Bestätige bitte, dass es nicht das Gerät ist, mit dem du gerade hier bist.';

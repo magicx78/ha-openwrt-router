@@ -124,6 +124,8 @@ function SetupDialog({ api, status, change, onStatus, onClose }: {
   const [error, setError] = useState<unknown>(null);
   const problem = passphraseProblem(pass);
   const at = SETUP_STEPS.findIndex(([id]) => id === step);
+  // Escape closes while nothing would get lost: before the first letter, and at the end
+  const untouched = !busy && (step === 'done' || (step === 'choose' && pass === ''));
 
   const send = async (fn: () => Promise<void>) => {
     if (busy) return;
@@ -168,7 +170,7 @@ function SetupDialog({ api, status, change, onStatus, onClose }: {
   };
 
   return (
-    <ConfigModal title={change ? 'Passphrase ändern' : 'Archive verschlüsseln'} onClose={onClose} sticky>
+    <ConfigModal title={change ? 'Passphrase ändern' : 'Archive verschlüsseln'} onClose={onClose} sticky escape={untouched}>
       <div className="cfg-stack">
         <ol className="cfg-stepper" aria-label="Schritte">
           {SETUP_STEPS.map(([id, title], i) => (

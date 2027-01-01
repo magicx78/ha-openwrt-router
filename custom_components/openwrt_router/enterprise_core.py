@@ -244,8 +244,16 @@ class EnterpriseCore:
 
     @callback
     def forget_entry(self, entry_id: str) -> None:
-        """Detach the entry, drop its runtime state and the live-set entry."""
+        """Detach the entry, drop its runtime state and the live-set entry.
+
+        Also ends the capability probe of its router (Q12): without it the
+        call stayed in the air until the router answered or the probe
+        timeout, and a setup of the same entry waited behind it.
+        """
+        router_id = self.registry.router_id_for_entry(entry_id)
         self.registry.release_entry(entry_id)
+        if router_id is not None:
+            self.manager.release_router(router_id)
         self._entries.discard(entry_id)
 
     @callback

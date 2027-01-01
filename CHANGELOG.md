@@ -4,6 +4,99 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Changed
+
+- **Ein Release wartet jetzt auf alle Prüfungen genau des Stands, der veröffentlicht wird** (Qualitätsphase Q13). Bisher
+  wartete es nur auf drei eigene Läufe; v1.86.2 war schon veröffentlicht, als der Lauf mit Python 3.13 noch lief. Jetzt
+  zählen beide Python-Läufe, die niedrigste unterstützte Home-Assistant-Version, SNMP-Untergrenze, Panel,
+  Browser-Abläufe, KI-Zugang mit MCP, hassfest und HACS, dazu die OpenWrt-VM und die Home-Assistant-Beta, wenn die
+  Änderungen seit dem letzten Release sie betreffen. Der Tag zeigt auf den geprüften Commit, nicht mehr auf den Namen
+  `main`; ein vorhandener Tag wird nie verschoben. Für Nutzer ändert sich nichts an der Integration.
+  Beschreibung: [docs/release-ablauf.md](docs/release-ablauf.md).
+- **Die niedrigste unterstützte Home-Assistant-Version (2026.2.0 aus `hacs.json`) wird jetzt genau geprüft**, nicht nur
+  die letzte Version derselben Reihe. Sie besteht die volle Testsuite.
+
+- **WLAN-Passwort: Ein eingeschaltetes WLAN, das dauerhaft nicht sendet, verhindert die Änderung.** Früher lief sie
+  durch und ließ dieses WLAN unbeobachtet. Abhilfe steht in der Meldung und in
+  [docs/wifi-password.md](docs/wifi-password.md): das WLAN aus- und wieder einschalten.
+
+### Fixed
+
+- **Fünf weitere Karten laden nicht mehr doppelt.** Internet-Pause, Änderungen, WLAN-Nachtruhe, Urlaubsmodus und Neue
+  Geräte starten keinen Abruf neben einem, der noch offen ist. Eine späte, überholte Antwort ersetzt keine neuere mehr.
+- **Keine Antwort heißt auch in diesen Karten nicht „gescheitert“.** Bricht die Verbindung bei einer Änderung ab oder
+  meldet ein Proxy 502 oder 504, steht dort jetzt „noch keine Bestätigung“ mit dem Rat, zuerst nachzusehen. Das gilt für
+  Änderungen, Portfreigaben, VPN-Geräte, WLAN-Nachtruhe, Urlaubsmodus, Neue Geräte, Internet-Pause, WLAN-Passwort, Firewall,
+  DHCP und Router ersetzen. Bisher stand dort „versuche es noch einmal“, obwohl die Änderung angekommen sein konnte.
+- **Fragen in der WLAN-Abstimmung mit der Tastatur.** Vor „Nachbar-WLANs suchen“ und „Automatische Kanalwahl einschalten“
+  liegt der Fokus jetzt in der Frage, Escape bricht ab, und danach liegt er wieder auf dem Knopf. Der Dialog
+  „Verschlüsselung einrichten“ schließt mit Escape, solange noch nichts getippt ist.
+- **„Für eine Zeit öffnen“ öffnet nur noch, wenn das Ende wirklich gespeichert ist** ([docs/remote-access.md](docs/remote-access.md),
+  [docs/port-openings.md](docs/port-openings.md), [docs/vpn-devices.md](docs/vpn-devices.md)). Bis Home Assistant 2026.12
+  schreibt Home Assistant einen Schreibfehler (Speicher voll) nur ins Protokoll. Die Integration hielt das Ende dann für
+  gespeichert und öffnete VPN oder Portfreigabe. Nach einem Neustart von Home Assistant war das Ende weg und der Zugang
+  blieb offen. Jetzt liest Home Assistant die Datei nach dem Schreiben noch einmal. Steht das Ende nicht darin, wird nicht
+  geöffnet, der Schalter meldet „Home Assistant kann gerade nicht speichern“, und ein Ende von vorher gilt weiter. Dasselbe
+  gilt für die Kopie einer gelöschten Portfreigabe und den Eintrag eines neuen VPN-Geräts: ohne sie ändert sich am Router
+  nichts. Geht der Speicher wieder, öffnet nichts von selbst.
+- **Von Hand schalten und „für eine Zeit öffnen“ überholen sich nicht mehr.** Wer einen Zugang von Hand ausschaltete,
+  während gerade ein Ende gespeichert wurde, konnte einen offenen Zugang ohne Ende bekommen. Aufträge für denselben
+  Schalter laufen jetzt nacheinander, und ein altes Ende schließt keinen Zugang mehr, der gerade verlängert wurde.
+- **Protokoll: Ein Nein gilt sofort, ein Ja erst, wenn es gespeichert ist** ([docs/log.md](docs/log.md)). Konnte Home
+  Assistant nicht speichern, zum Beispiel bei voller Platte, meldete das Panel beim Ausschalten von „Router-Meldungen
+  aufheben“, „Auch Kommen und Gehen der Geräte“ oder „KI darf mitlesen“ trotzdem Erfolg, und nach einem Neustart war die Funktion
+  wieder an. Jetzt ist die Funktion sofort aus und bleibt es, solange Home Assistant läuft. Das Panel sagt: „Jetzt
+  ausgeschaltet. Nach einem Neustart kann die Funktion wieder aktiv sein.“ Home Assistant versucht es nach einer Minute
+  und danach mit jedem Schreiben des Protokolls erneut, der Hinweis verschwindet erst, wenn das Nein wirklich auf der
+  Platte steht. Einschalten geht nur noch, wenn es gespeichert werden konnte; sonst bleibt alles aus und das Panel sagt
+  es. Ein Aufruf der KI, der beim Ausschalten gerade läuft, bekommt nichts mehr. Die Grenze: Schreibt die Platte bis zum
+  Ende von Home Assistant nie, kann die alte Datei die Funktion nach dem Neustart wieder einschalten.
+- **Protokoll: „Ein Gerät löschen“ sagt, wenn es ältere Einträge nicht prüfen kann.** Geht die Einstellungsdatei des
+  Protokolls verloren, kann Home Assistant ältere Einträge keinem Gerät mehr zuordnen. Bisher meldete das Löschen dann
+  „0 Einträge“, als wäre alles weg. Jetzt steht ein Hinweis in den Einstellungen des Protokolls, und nach dem Löschen
+  heißt es, dass ältere Einträge nicht geprüft werden konnten und „Alles löschen“ sie sicher entfernt. Der Hinweis endet
+  von selbst nach 90 Tagen, dann sind die alten Einträge abgelaufen.
+- **Protokoll: Die Grenze von 10 000 Einträgen je Router und Tag gilt auch über einen Neustart.** Bisher begann sie nach
+  jedem Neustart von Home Assistant neu.
+- **Protokoll: keine doppelten Einträge nach einem Abbruch.** Brach Home Assistant zwischen dem Schreiben der Einträge und
+  dem Merken der Lesestelle ab, standen die letzten Meldungen danach doppelt im Protokoll. Die Lesestelle wird jetzt
+  zusammen mit den Einträgen geschrieben. Eine Tagesdatei bekommt einen Teil ganz oder gar nicht.
+- **Protokoll: „Schreiben fehlgeschlagen“ und „Einstellung nicht gespeichert“ sind getrennte Hinweise.** Die Antwort der
+  Einstellungen nennt dafür `problems` als Liste; `problem` bleibt als erster Eintrag.
+- **Router-Sicherungen: Beim Neuladen eines einzelnen Routers blieb seine Prüfung hängen.** Wurde einer von mehreren
+  Routern entladen oder neu geladen, während Home Assistant gerade prüfte, was der Router für Sicherungen kann, lief
+  dieser eine lesende Aufruf weiter, bis der Router antwortete oder 60 Sekunden um waren. Kam der Router vorher zurück,
+  wartete seine neue Prüfung so lange. Jetzt endet die Prüfung mit dem Entladen, und der Router wird nach dem Neuladen
+  sofort neu geprüft. Eine Antwort, die trotzdem noch spät eintrifft, wird verworfen (neuer Zähler `probes_void` in der
+  Diagnose). Die anderen Router merken davon nichts.
+- **WLAN-Passwort: Ein WLAN, das beim Vorbereiten gerade erst startet, wird nicht mehr übersehen.** Bisher merkte sich der
+  Router nur die WLANs, die in diesem Augenblick schon sendeten. Ein startendes WLAN wurde danach weder geprüft noch neu
+  angestoßen und konnte neben einem Mesh nach dem Rückweg stumm bleiben. Jetzt wartet der Router bis zu zwölf Sekunden.
+  Sendet das WLAN dann noch nicht, lehnt er ab, bevor sich etwas ändert, mit dem Hinweis „Dort startet ein WLAN gerade
+  oder sendet nicht“. Was mit Absicht aus ist (ausgeschaltetes WLAN, ausgeschaltetes oder von Hand angehaltenes
+  Funkmodul), bleibt aus und hält nichts auf.
+- **Portfreigaben: nur noch eine Kopie in „Gelöscht“.** Blieb die Antwort des Routers auf ein Löschen aus und die Freigabe
+  war noch da, legte ein zweites Löschen eine zweite Kopie an; eine davon ließ sich nie zurückholen. Jetzt ersetzt das
+  bestätigte Löschen die ältere Kopie derselben Freigabe.
+- **Liste „Kabelgeräte und ausgeschaltete Geräte“ zeigt immer den neuesten Stand** ([docs/panel-look.md](docs/panel-look.md)).
+  Antwortete Home Assistant langsam, startete die Liste bei jeder Aktualisierung des Panels einen weiteren Abruf. Kam die
+  ältere Antwort zuletzt, stand wieder die alte Liste da. Jetzt läuft nur ein Abruf zur selben Zeit, eine überholte Antwort
+  wird verworfen, und beim Schließen der Liste endet der offene Abruf. Kommt 90 Sekunden keine Antwort, steht dort ein Satz
+  mit „Erneut versuchen“; eine schon gezeigte Liste bleibt dabei stehen.
+- **Ein Auftrag ohne Antwort heißt nicht mehr „gescheitert“** ([docs/panel-look.md](docs/panel-look.md), „Zustand einer
+  Aktion“). Antwortete Home Assistant auf „Aufwecken“ oder auf das Speichern eines Gerätenamens mit 502 oder 504, oder brach
+  die Verbindung ab, riet das Panel „Versuche es in einer Minute noch einmal“ und bot „Erneut versuchen“ an, obwohl der Auftrag
+  vielleicht schon ausgeführt war. Jetzt steht dort „Home Assistant hat noch keine Bestätigung geliefert. Prüfe zuerst, ob
+  das Gerät schon aufgewacht ist.“ ohne Knopf zum Wiederholen. Eine klare Ablehnung (zum Beispiel 403 oder 500) behält ihren
+  Grund und den Knopf. Das gilt für alle Karten mit dem gemeinsamen Zustand: „Aufwecken“, Notfallblatt und Aufzeichnung im
+  Protokoll.
+- **Enterprise-Reiter und Internet-Protokoll warten nicht mehr endlos** ([docs/panel-look.md](docs/panel-look.md)).
+  Konfiguration, WiFi Intelligence, Zeitreise, Traffic Analytics, Netzwerkdiagnose, Security Center und das
+  Internet-Protokoll geben eine lesende Anfrage nach 90 Sekunden auf und zeigen „Home Assistant braucht zu lange für die
+  Antwort. Versuche es in einer Minute noch einmal.“ mit „Erneut versuchen“. Vorher stand dort „wird geladen“, solange keine
+  Antwort kam. WiFi Intelligence, Traffic Analytics und die Zeitreise starteten dabei jede Minute einen weiteren Abruf neben
+  dem offenen; das ist vorbei. Schreibende Aufträge haben weiter keine Zeitgrenze.
+
 ## [1.86.2] - 2026-12-31
 
 ### Fixed

@@ -18,6 +18,7 @@
 import {
   TmApiError, cursorOf, exportQueryString, parseSessions, parseTimeline, queryString, sessionQueryString,
 } from './tmLogic.ts';
+import { limitRead, READ_LIMIT_MS } from '../../brand/readLimit.ts';
 import { compareQueryString, parseCompare, parseState, stateQueryString } from './tmState.ts';
 import type { CompareQuery, ExportFile, SessionQuery, StateQuery, TimelineQuery, TmApi, TmHass } from './tmTypes';
 
@@ -28,6 +29,8 @@ type FetchLike = (url: string, init: RequestInit & { headers: Record<string, str
 
 export interface TmApiDeps {
   fetch?: FetchLike;
+  /** How long a read may stay without an answer; reads only (brand/readLimit.ts). */
+  readLimitMs?: number;
 }
 
 function token(hass: TmHass): string | undefined {
@@ -73,18 +76,24 @@ function callApiError(err: unknown): unknown {
 
 export function createTmApi(getHass: () => TmHass | null, deps: TmApiDeps = {}): TmApi {
   const doFetch: FetchLike = deps.fetch ?? ((url, init) => window.fetch(url, init));
+  const limitMs = deps.readLimitMs ?? READ_LIMIT_MS;
 
-  function send(hass: TmHass, path: string): Promise<Response> {
+  function send(hass: TmHass, path: string, signal: AbortSignal): Promise<Response> {
     return doFetch(`${TM_BASE}/${path}`, {
       method: 'GET',
       headers: { Authorization: `Bearer ${token(hass) ?? ''}` },
       credentials: 'same-origin',
       cache: 'no-store',
+      signal,
     });
   }
 
+  /** Every route here is a read: without an answer it is given up after the limit. */
+  const raw = (path: string): Promise<{ text: string | null; body: unknown }> =>
+    limitRead(signal => read(path, signal), () => new TmApiError(408, 'timeout'), limitMs);
+
   /** The answer as text (fetch), or the parsed body of hass.callApi (no token). */
-  async function raw(path: string): Promise<{ text: string | null; body: unknown }> {
+  async function read(path: string, signal: AbortSignal): Promise<{ text: string | null; body: unknown }> {
     const hass = getHass();
     if (!hass) throw new TmApiError(null, 'not_connected');
     if (token(hass) === undefined) {
@@ -95,8 +104,8 @@ export function createTmApi(getHass: () => TmHass | null, deps: TmApiDeps = {}):
       }
     }
     if (hass.auth?.expired) await refreshToken(hass);
-    let response = await send(hass, path);
-    if (response.status === 401 && (await refreshToken(hass))) response = await send(hass, path);
+    let response = await send(hass, path, signal);
+    if (response.status === 401 && (await refreshToken(hass))) response = await send(hass, path, signal);
     if (!response.ok) throw errorFrom(response.status, await readJson(response));
     const text = await response.text();
     let body: unknown = null;

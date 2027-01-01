@@ -50,6 +50,7 @@ import type {
   UnknownDirectionLink,
 } from './types';
 import type { InternetReport, LoadInternetLog } from './internetlog/ilTypes';
+import { limitRead, READ_LIMIT_MS } from './brand/readLimit';
 import { setRouterNames } from './utils/routerNames';
 import { clientDisplayName, clientVendor } from './utils/clientName';
 import { parseRouterTraffic, parseUplinkTraffic, type UplinkTraffic } from './enterprise/traffic/trafficTopology';
@@ -907,32 +908,19 @@ export class TopologyFetchError extends Error {
   }
 }
 
-/** Return the access token the panel would send (undefined = callApi path). */
-/** A read that got no answer for this long is given up, so no card waits forever. */
-export const READ_LIMIT_MS = 90_000;
+export { READ_LIMIT_MS };
 const READ_LIMIT_NOTE = 'timeout';
 
 /**
- * Give a read at most `ms`. Only for reads: an action that writes may take
- * long on a router, and giving it up would call a running change "failed".
+ * Give a read at most `ms` (brand/readLimit.ts). Only for reads: an action
+ * that writes may take long on a router, and giving it up would call a
+ * running change "failed". `stop` is the caller's own signal (a card that closes).
  */
-export async function withReadLimit<T>(work: (signal: AbortSignal) => Promise<T>, ms: number = READ_LIMIT_MS): Promise<T> {
-  const control = new AbortController();
-  let timer: ReturnType<typeof setTimeout> | undefined;
-  const late = new Promise<never>((_, reject) => {
-    timer = setTimeout(() => {
-      reject(new TopologyFetchError(`HTTP 408: ${READ_LIMIT_NOTE}`, 408, 'timeout'));
-      control.abort();
-    }, ms);
-  });
-  try {
-    // The race also ends a read that cannot be aborted (hass.callApi).
-    return await Promise.race([work(control.signal), late]);
-  } finally {
-    clearTimeout(timer);
-  }
+export function withReadLimit<T>(work: (signal: AbortSignal) => Promise<T>, ms: number = READ_LIMIT_MS, stop?: AbortSignal): Promise<T> {
+  return limitRead(work, () => new TopologyFetchError(`HTTP 408: ${READ_LIMIT_NOTE}`, 408, 'timeout'), ms, stop);
 }
 
+/** Return the access token the panel would send (undefined = callApi path). */
 export function hassAccessToken(hass: HassLike | null): string | undefined {
   return hass?.auth?.data?.access_token;
 }
@@ -1052,9 +1040,9 @@ function queryString(query?: IntelQuery): string {
   return parts.length ? `?${parts.join('&')}` : '';
 }
 
-function requestOnce<T>(hass: HassLike, method: 'GET' | 'POST', path: string, body: unknown, forceCallApi: boolean): Promise<T> {
+function requestOnce<T>(hass: HassLike, method: 'GET' | 'POST', path: string, body: unknown, forceCallApi: boolean, stop?: AbortSignal): Promise<T> {
   if (method !== 'GET') return sendOnce<T>(hass, method, path, body, forceCallApi);
-  return withReadLimit(signal => sendOnce<T>(hass, method, path, body, forceCallApi, signal));
+  return withReadLimit(signal => sendOnce<T>(hass, method, path, body, forceCallApi, signal), READ_LIMIT_MS, stop);
 }
 
 async function sendOnce<T>(
@@ -1108,23 +1096,27 @@ async function sendOnce<T>(
   }
 }
 
-/** One JSON request to `/api/<path>`; a 401 is retried once with a refreshed token. */
+/**
+ * One JSON request to `/api/<path>`; a 401 is retried once with a refreshed token.
+ * `stop` ends a read the caller no longer waits for; a write is never ended.
+ */
 export async function apiRequest<T>(
   getHass: () => HassLike | null,
   method: 'GET' | 'POST',
   path: string,
   body?: unknown,
+  stop?: AbortSignal,
 ): Promise<T> {
   const hass = getHass();
   if (!hass) throw new TopologyFetchError('Home Assistant not connected', null);
   if (hass.auth?.expired) await refreshToken(hass);
   try {
-    return await requestOnce<T>(hass, method, path, body, false);
+    return await requestOnce<T>(hass, method, path, body, false, stop);
   } catch (err) {
     if (!(err instanceof TopologyFetchError) || err.status !== 401) throw err;
   }
   const refreshed = await refreshToken(hass);
-  return requestOnce<T>(hass, method, path, body, !refreshed);
+  return requestOnce<T>(hass, method, path, body, !refreshed, stop);
 }
 
 /** One request below /api/openwrt_topology/. */
@@ -1184,11 +1176,18 @@ export function createIntelApi(getHass: () => HassLike | null): IntelApi {
   };
 }
 
-/** Client of /api/openwrt_topology/internet_log; `getHass` is read on every call. */
-export function createInternetLogApi(getHass: () => HassLike | null): LoadInternetLog {
+/**
+ * Client of /api/openwrt_topology/internet_log; `getHass` is read on every call.
+ * A read like every other: without an answer it is given up after `limitMs`.
+ */
+export function createInternetLogApi(getHass: () => HassLike | null, limitMs: number = READ_LIMIT_MS): LoadInternetLog {
   return async days => {
     const hass = getHass();
     if (!hass) throw new TopologyFetchError('Home Assistant not connected', null);
-    return hass.callApi<InternetReport>('GET', `openwrt_topology/internet_log?days=${days}`);
+    try {
+      return await withReadLimit(() => hass.callApi<InternetReport>('GET', `openwrt_topology/internet_log?days=${days}`), limitMs);
+    } catch (err) {
+      throw toFetchError(err);
+    }
   };
 }

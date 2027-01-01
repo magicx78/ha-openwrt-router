@@ -10,6 +10,7 @@
  * are dropped while parsing.
  */
 
+import { READ_LATE_TEXT } from '../../brand/readLimit.ts';
 import type {
   AclOffer,
   Approval,
@@ -717,6 +718,7 @@ const STATUS_TEXT: Record<number, string> = {
   401: 'Sitzung abgelaufen. Bitte die Seite neu laden.',
   403: 'Nur für Administratoren.',
   404: 'Nicht gefunden.',
+  408: READ_LATE_TEXT, // the panel gave the read up (brand/readLimit.ts)
   409: 'Die Aktion ist gerade nicht möglich.',
   410: 'Die Integration ist nicht geladen.',
   413: 'Die Anfrage ist zu groß.',
@@ -760,7 +762,7 @@ export interface ErrorInfo {
 }
 
 function errorKind(e: ConfigApiError): ErrorKind {
-  if (e.code === 'not_connected') return 'network';
+  if (e.code === 'not_connected' || e.status === 408) return 'network';
   if (e.status === 401) return 'auth';
   if (e.status === 403 || e.code === 'authorization_denied') return 'forbidden';
   if (e.status === 410) return 'gone';

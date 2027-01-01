@@ -28,7 +28,7 @@ from homeassistant.helpers.service import async_register_platform_entity_service
 from homeassistant.helpers.storage import Store
 
 from .const import DOMAIN
-from .store_guard import NotStoredError, async_save_or_later, async_save_surely
+from .store_guard import async_save_or_later, async_save_surely
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -63,6 +63,8 @@ class RemoteTimers:
         self._names: dict[str, str] = {}  # for hints, also without the switch
         self._loaded = False
         self._lock = asyncio.Lock()
+        self._writing = asyncio.Lock()  # one change of the ends at a time
+        self._orders: dict[str, asyncio.Lock] = {}
         self._close: dict[str, Close] = {}
         self._pending: dict[str, Callable[[], None]] = {}
         self._fails: dict[str, int] = {}
@@ -79,11 +81,26 @@ class RemoteTimers:
                     self._names[uid] = str(item.get("name"))
             self._loaded = True
 
-    def _stored(self) -> dict[str, dict[str, Any]]:
+    def _stored(
+        self, ends: dict[str, float] | None = None
+    ) -> dict[str, dict[str, Any]]:
         return {
             uid: {"until": until, "name": self._names.get(uid, "")}
-            for uid, until in self._until.items()
+            for uid, until in (self._until if ends is None else ends).items()
         }
+
+    def order(self, uid: str) -> asyncio.Lock:
+        """One order for a switch at a time: open for a time, by hand, the end.
+
+        Without it an order could overtake another between its end and its
+        command, and something would stay open that has no end any more. It
+        is per switch and spans the router's answer; the lock of the store
+        (``_writing``) never does.
+        """
+        lock = self._orders.get(uid)
+        if lock is None:
+            lock = self._orders[uid] = asyncio.Lock()
+        return lock
 
     def until(self, uid: str) -> float | None:
         """When a switch closes; None: no end."""
@@ -107,22 +124,23 @@ class RemoteTimers:
         self._stop(uid)
 
     async def async_set_end(self, uid: str, seconds: float) -> None:
-        """Set the end, stored before this returns.
+        """Set the end; it is on disk before this returns.
 
-        NotStoredError: the disk refused it; the end before still counts and
-        the caller must not open anything.
+        NotStoredError: the end is not proven to be on disk (refused, lost
+        without a word, or not readable again). The end before still counts,
+        here and for the plan to close, and the caller must not open anything.
+        The lock is held for the disk only, never for a router.
         """
         await self._load()
-        before = self._until.get(uid)
-        self._until[uid] = time.time() + seconds
-        try:
-            await async_save_surely(self._store, self._stored(), "The end of a time")
-        except NotStoredError:
-            if before is None:
-                del self._until[uid]
-            else:
-                self._until[uid] = before
-            raise
+        async with self._writing:
+            # Nothing in memory changes before the file holds it: no end is
+            # shown that a restart would not know, and an end that falls due
+            # meanwhile still finds itself.
+            wanted = {**self._until, uid: time.time() + seconds}
+            await async_save_surely(
+                self._store, self._stored(wanted), "The end of a time", self._stored
+            )
+            self._until[uid] = wanted[uid]
         self._fails.pop(uid, None)
         self._plan(uid)
 
@@ -132,10 +150,14 @@ class RemoteTimers:
         self._stop(uid)
         self._fails.pop(uid, None)
         ir.async_delete_issue(self.hass, DOMAIN, hint_id(uid))
-        if self._until.pop(uid, None) is not None:
-            # Whatever was switched is switched: a disk that refuses must not
-            # make an error of it. An end left on disk would only close again.
-            await async_save_or_later(self._store, self._stored(), "The end of a time")
+        async with self._writing:
+            if self._until.pop(uid, None) is not None:
+                # Whatever was switched is switched: a disk that refuses must
+                # not make an error of it. An end left on disk would only
+                # close again; the later try writes what holds then.
+                await async_save_or_later(
+                    self._store, self._stored(), "The end of a time", self._stored
+                )
 
     async def async_give_up(self, prefix: str, keep: Container[str] = ()) -> None:
         """Switches that are gone for good cannot close: say so, once."""
@@ -174,13 +196,19 @@ class RemoteTimers:
         self._pending[uid] = async_call_later(self.hass, seconds, _due)
 
     async def _end(self, uid: str, until: float) -> None:
+        async with self.order(uid):
+            if self._until.get(uid) != until:
+                return  # a newer order set another end or took it away
+            await self._close_now(uid, until)
+
+    async def _close_now(self, uid: str, until: float) -> None:
         if (close := self._close.get(uid)) is None:
             return
         try:
             await close()
         except Exception as err:  # noqa: BLE001 - tried again
             if self._until.get(uid) != until:
-                return  # somebody set another end meanwhile
+                return  # another end was set meanwhile (a forward came back)
             fails = self._fails[uid] = self._fails.get(uid, 0) + 1
             _LOGGER.warning(
                 "Time is over, but %s was not closed (%s); trying again",

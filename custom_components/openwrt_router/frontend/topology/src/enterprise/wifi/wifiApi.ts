@@ -22,6 +22,7 @@ import {
   parseTimeline,
   timelineQuery,
 } from './wifiLogic.ts';
+import { limitRead, READ_LIMIT_MS } from '../../brand/readLimit.ts';
 import { parseChannelPlan } from './channelPlanLogic.ts';
 import type { TimelineQuery, WifiApi, WifiHass } from './wifiTypes';
 
@@ -43,6 +44,8 @@ type FetchLike = (url: string, init: RequestInit & { headers: Record<string, str
 
 export interface WifiApiDeps {
   fetch?: FetchLike;
+  /** How long a read may stay without an answer; reads only (brand/readLimit.ts). */
+  readLimitMs?: number;
 }
 
 function token(hass: WifiHass): string | undefined {
@@ -89,6 +92,7 @@ function callApiError(err: unknown): unknown {
 
 export function createWifiApi(getHass: () => WifiHass | null, deps: WifiApiDeps = {}): WifiApi {
   const doFetch: FetchLike = deps.fetch ?? ((url, init) => window.fetch(url, init));
+  const limitMs = deps.readLimitMs ?? READ_LIMIT_MS;
 
   function hassOrThrow(): WifiHass {
     const hass = getHass();
@@ -96,17 +100,22 @@ export function createWifiApi(getHass: () => WifiHass | null, deps: WifiApiDeps 
     return hass;
   }
 
-  function send(hass: WifiHass, path: string): Promise<Response> {
+  function send(hass: WifiHass, path: string, signal: AbortSignal): Promise<Response> {
     return doFetch(`${WIFI_BASE}/${path}`, {
       method: 'GET',
       headers: { Authorization: `Bearer ${token(hass) ?? ''}` },
       credentials: 'same-origin',
       cache: 'no-store',
+      signal,
     });
   }
 
+  /** Every route here is a read: without an answer it is given up after the limit. */
+  const get = (path: string): Promise<unknown> =>
+    limitRead(signal => read(path, signal), () => new WifiApiError(408, 'timeout'), limitMs);
+
   /** One authorised GET; a 401 is retried once after a token refresh. */
-  async function get(path: string): Promise<unknown> {
+  async function read(path: string, signal: AbortSignal): Promise<unknown> {
     const hass = hassOrThrow();
     if (token(hass) === undefined) {
       try {
@@ -116,8 +125,8 @@ export function createWifiApi(getHass: () => WifiHass | null, deps: WifiApiDeps 
       }
     }
     if (hass.auth?.expired) await refreshToken(hass);
-    let response = await send(hass, path);
-    if (response.status === 401 && (await refreshToken(hass))) response = await send(hass, path);
+    let response = await send(hass, path, signal);
+    if (response.status === 401 && (await refreshToken(hass))) response = await send(hass, path, signal);
     if (!response.ok) throw errorFrom(response.status, await readJson(response));
     return readJson(response);
   }

@@ -152,6 +152,9 @@ class FirmwareChecks(vmt.Checks):
         for _ in range(120):
             reply = self.ask(self.fw.download_status_command())
             if reply.values.get("state") != "running":
+                if reply.values.get("state") != "done":
+                    # the build server's own words (also printed for the damaged download)
+                    print("     owut:", reply.log, flush=True)
                 return reply
             time.sleep(5)
         raise vmt.VmError(f"the build did not finish: {reply.log}")
@@ -212,6 +215,9 @@ class FirmwareChecks(vmt.Checks):
         vm.sh("rm /lib/apk/packages/nano.list; echo '# own' >>/sbin/fw4")
         check = self.ask(fw.check_command(NEW))
         self.expect("the check passes", check.error, None)
+        if check.error:
+            # owut asks the build server of OpenWrt: its own words say whether it was the server
+            print("     owut:", check.log, flush=True)
         print(
             "     memory", check.values.get("memory"), "free", check.values.get("free")
         )

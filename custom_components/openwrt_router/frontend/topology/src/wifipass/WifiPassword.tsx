@@ -5,6 +5,7 @@
  * gone when the page or the result is closed.
  */
 
+import { UNCONFIRMED_TEXT, isUnconfirmed } from '../brand/plainError';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { QrCode } from '../simple/GuestWifiCard';
 import { countLabel } from '../utils/format';
@@ -249,7 +250,7 @@ export function WifiPassword({ api, state, offline, onState }: {
       const next = await request();
       if (alive.current) { onState(next); setAsking(false); }
     } catch (err) {
-      if (alive.current) setError(errorText(err));
+      if (alive.current) setError(isUnconfirmed(err) ? UNCONFIRMED_TEXT : errorText(err));
     } finally {
       if (alive.current) setSending(false);
     }

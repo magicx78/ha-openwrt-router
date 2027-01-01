@@ -6,7 +6,8 @@
  * backend (change_log.py), never here.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFreshLoad } from '../brand/useLatestRead';
 import { changeErrorCode, changeErrorText, type ChangeApi, type ChangeRow } from './changeApi';
 import { beforeText, changeTitle, clock, dayText, isRoutine, simpleRows, statusText, undoQuestion, whereText, whoText } from './changeText';
 
@@ -105,13 +106,15 @@ export function ChangesCard({ api, expert = false, refreshKey, initial = null, n
     alive.current = true;
     return () => { alive.current = false; };
   }, []);
+  // Without an answer (no administrator, older backend) there is no card.
+  // One request at a time, the newest answer stays (brand/latestRead.ts).
+  const [tick, setTick] = useState(0);
+  const load = useMemo(() => () => api.load(), [api]);
+  useFreshLoad(load, `${refreshKey ?? ''}|${tick}`, r => { if (alive.current && !working.current) setRows(r); });
   useEffect(() => {
-    // Without an answer (no administrator, older backend) there is no card.
-    const load = () => api.load().then(r => { if (alive.current && !working.current) setRows(r); }, () => {});
-    void load();
-    const timer = setInterval(() => void load(), 60_000);
+    const timer = setInterval(() => setTick(t => t + 1), 60_000);
     return () => clearInterval(timer);
-  }, [api, refreshKey]);
+  }, []);
 
   const tap = useCallback(async (row: string, target: ChangeRow, confirmed: boolean) => {
     if (working.current) return;

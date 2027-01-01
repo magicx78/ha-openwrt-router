@@ -123,6 +123,11 @@ hassfest, HACS und einmal „HA Compatibility Check“ abwarten. Sind alle grün
 
 ## Teil B: Praxisplan (nichts davon ist ausgeführt)
 
+> **Abgelöst am 2027-01-01** durch [2027-01-01-praxisabnahme.md](2027-01-01-praxisabnahme.md). Bitte nach dem neuen Plan
+> arbeiten: B2 und B3 sind anders als unten gesagt kein reines Lesen (B2 schaltet die Aufzeichnung ein, B3 löscht und
+> braucht einen Neustart), und „Alles löschen“ ist keine Standardreaktion auf einen Fund. Der Text unten bleibt als
+> Stand vom 31.12.2026 stehen.
+
 Für alle Schritte gilt: nur mit Ja des Nutzers, vorher eine Sicherung von Home Assistant, kein Schritt während eines
 Router-Updates. Die Schritte 1 bis 3 lesen nur. Jeder Schritt wird mit Datum und Ergebnis in `docs/TODO-ARCHIV.md`
 festgehalten, bei einem Abbruch mit dem Grund in TODO.md.

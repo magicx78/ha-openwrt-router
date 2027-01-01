@@ -17,6 +17,65 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
   vier Wochen, Abnahme der Selbstheilung.
 - [x] Eigene Seite für die WLAN-Funkanalyse: [docs/wifi-rf.md](wifi-rf.md).
 
+### Qualitätsphase Q8 bis Q14 (2027-01-01, docs/plans/qualitaet-q8-q14/Fortschritt.md)
+
+- [x] **Befristete Zugänge: ein Ende gilt erst, wenn es auf der Platte steht** (Q8). `store_guard.async_save_surely` und
+  `async_save_or_later` lesen die Datei nach dem Schreiben zurück; ein abgelehntes Ende kommt weder nach einer Minute
+  noch beim Beenden von Home Assistant zurück. Sperre je Schalter (`RemoteTimers.order`): zwei Aufträge, ein fälliges
+  altes Ende und Schalten von Hand laufen nacheinander. Beleg: `tests/test_timed_access_proven_q8.py` (55 Fälle), auch
+  mit Home Assistant 2027.1.0b0.
+- [x] **Fünf weitere Listen mit einem Abruf zur selben Zeit** (Q11, Nachtrag). Internet-Pause, Änderungen,
+  WLAN-Nachtruhe, Urlaubsmodus und Neue Geräte starten keinen Abruf mehr neben einem offenen, und eine überholte Antwort
+  ersetzt keine neuere. Beleg: `useFreshLoad` in `brand/useLatestRead.ts`, Ablauf C14 in
+  `tests/browser/bedienung.test.mjs` (mit dem alten Stand rot: drei bis vier Abrufe statt zwei).
+- [x] **„Unklar“ auch in den Karten mit eigenem Zustand** (Q11, Nachtrag). Nach 502, 504 oder abgebrochener Verbindung
+  sagen Änderungen, Portfreigaben, VPN-Geräte, WLAN-Nachtruhe, Urlaubsmodus, Neue Geräte, Internet-Pause, WLAN-Passwort,
+  Firewall, DHCP und Router ersetzen „noch keine Bestätigung“ statt „versuche es noch einmal“. Abrufe und eine klare
+  Ablehnung behalten ihren Satz. Beleg: `brand/unconfirmedCards.test.mjs` (12 Fälle), Aufrufstellen mit `isUnconfirmed`.
+- [x] **Fragen in der WLAN-Abstimmung mit der Tastatur** (Q11, Nachtrag). „Nachbar-WLANs suchen“ und „Automatische
+  Kanalwahl einschalten“: Der Fokus liegt in der Frage auf „Abbrechen“, Escape bricht ab, danach liegt er wieder auf dem
+  Knopf. „Verschlüsselung einrichten“ schließt mit Escape, solange nichts getippt ist und am Ende. Beleg: `useAsk` und
+  `AskBox` in `wifitune/TuneView.tsx`, `escape` in `ConfigModal`, je ein zweiter Ablauf B3 und B6 in
+  `tests/browser/fachleute.test.mjs`. Die Dialoge der Konfiguration geben den Fokus beim Schließen an den Knopf zurück.
+- [x] **Abtippen auf Englisch** (Q11, Nachtrag). `node tests/browser/abtippen.mjs --lang en` am Stand 3c51b01: 31 von 31
+  Bereichen, 2171 Eingaben, 533 Dialoge oder Aufklappbereiche, kein Befund.
+- [x] **Probe eines einzeln entladenen Routers abbrechen** (Q12). Das Entladen eines Eintrags beendet die
+  laufende Probe seines Routers, vergisst die wartende und verwirft späte Antworten, auch nach einem Neuladen desselben
+  Eintrags. Beleg: `ConfigurationManager.release_router` in `config_api.py`, Aufruf in `EnterpriseCore.forget_entry`,
+  acht Fälle in `tests/test_unload_one_router_q12.py` (vorher 6 rot).
+- [x] **Reste nach dem Entladen bei Protokoll, Selbstheilung, Kanalwahl und Nachtruhe zählen** (Q12). Je
+  20 Runden, kein Wachstum, kein Befehl an einen entladenen Router. Beleg: `tests/test_unload_counts_engines_q12.py`
+  (13 Fälle), `tests/test_unload_counts_q12.py` (4 Fälle, davon ein Lauf mit 120 Runden).
+- [x] **Zusatzfälle `test_zwanzig.py` in die reguläre Suite übernommen** (Q12): Neuladen und letztes Entladen
+  mit je 20 Runden in `tests/test_unload_counts_q12.py`.
+- [x] **Python-3.13-Lauf prüft ein altes Home Assistant** (Q13). Der Lauf bleibt: er deckt die Reihe 2026.2
+  ab (pip löst 2026.2.3 auf). Die genaue Untergrenze 2026.2.0 prüft der neue Lauf `ha-floor`. Der Release-Ablauf wartet
+  jetzt auf beide Python-Läufe, die Browser-Abläufe und, wenn nötig, auf die Beta. Belegt: volle Suite lokal gegen
+  2026.2.0 (17 725 bestanden), 2026.2.3 (17 865), 2026.12.4 (17 880), 2027.1.0b0 (17 869), je nur der IPv6-Test des
+  Containers rot; `tests/test_release_gate_q13.py` (136), `tests/test_test_env_q13.py` (4).
+- [x] **DeviceInfo-Warnung im Test der Selbstheilungs-Entitäten** (Q13). `tests/test_heal_entities_v1530.py`
+  vergleicht über `info_dict`; die Warnung „compares a DeviceInfo to a mapping“ (endet mit HA 2027.12) ist weg.
+- [x] **WLAN-Passwort: Ein WLAN, das beim Vorbereiten gerade erst startet, wird abgewartet oder die Änderung abgelehnt**
+  (Q10). Beleg: `tests/test_wifi_pass_shell_q10.py` (vorher 10 von 31 rot, nachher 31 grün),
+  `tests/test_wifi_password_q10.py`, und in der virtuellen Maschine mit OpenWrt 25.12.7
+  `scripts/openwrt_vm_wifi_password_test.py`, Fall „starting“: mit den alten Befehlen wurde nur eines von zwei WLANs
+  überwacht, mit den neuen beide.
+- [x] **Doppeltipp, verlorene Antwort und Neuladen für Portfreigaben, VPN-Geräte, feste Adressen und Router-Updates**
+  (Q10): 21 Tests in `tests/test_write_matrix_*_q10.py`. Ein Fund behoben: doppelte Kopie in „Gelöscht“ nach einem
+  unbestätigten Löschen (`port_edit._copy_shape`).
+- [x] **Liste „Kabelgeräte und ausgeschaltete Geräte“ ohne Antwort** (2027-01-01, Q11.1). Ein Abruf zur selben Zeit, die
+  neueste Antwort bleibt, „Erneut versuchen“ nach 90 Sekunden. Beleg: Abläufe C7 bis C9 in
+  `tests/browser/bedienung.test.mjs` (vorher rot, jetzt grün), `src/brand/latestRead.test.mjs`, Prüfskript
+  `panel-diagnose.cjs` vorher mit Fund „Ältere Antwort verdrängt neuere Daten“, danach ohne.
+- [x] **Rat nach einer Zeitüberschreitung beim Schreiben** (2027-01-01, Q11.2). 502, 504 und abgebrochene Verbindung heißen
+  „unklar“, ohne „Erneut versuchen“. Beleg: Abläufe C10 bis C13 (deutsch und englisch, 360 und 1280 Pixel),
+  `src/brand/actionState.test.mjs`.
+- [x] **Zeitgrenze beim Lesen für die Enterprise-Module und das Internet-Protokoll** (2027-01-01, Q11.3). Beleg: Abläufe L1
+  bis L3 in `tests/browser/lesewege.test.mjs` (19 Tests, vorher 7 rot), `src/brand/enterpriseReads.test.mjs` (23 Tests).
+- [x] **Abtippen der Ansicht „Experte“ zu Ende geführt** (2027-01-01, Q11.4). `tests/browser/abtippen.mjs` schreibt nach
+  jedem Bereich einen Zwischenstand und setzt nach einer Unterbrechung fort; einmal ganz durchgelaufen auf Deutsch bei
+  1280 Pixeln: alle 31 Bereiche. Zahlen und die Liste der Dialoge stehen im Bericht Q11.
+
 ### Speichern bei voller Platte unter Home Assistant 2027.1 (2026-12-31)
 
 Geprüft mit nachgestellten Routern und einem Speicher, der wie Home Assistant 2027.1 einen Schreibfehler meldet, je unter
@@ -110,6 +169,16 @@ Alles mit nachgestellten Routern geprüft, nichts an der echten Anlage.
 - [x] Werkzeuge `log_summary` und `log_search` für den LLM-Konnektor, eigener Schalter.
 - [x] UDP 5514 als Lückenfüller, auch ohne Security Center.
 - Geprüft mit Tests, im Browser und im Test-Home-Assistant mit zwei nachgestellten Routern, nicht an echten Routern.
+- [x] **Ein Nein gilt sofort, ein Ja erst nach dem Speichern** (Qualitätsphase Q9): Antwort 507 `not_stored` mit Grund,
+      Hinweis im Panel bis zum geprüften Nachspeichern, KI-Werkzeuge prüfen die Freigabe nach jedem Warten.
+- [x] **Verlorene Zuordnung wird gesagt:** `mapping_lost` im Status, Löschantwort mit `complete: false`, endet nach 90 Tagen.
+- [x] **Tagesgrenze über Neustarts** und **keine doppelten Einträge nach einem Abbruch:** Lesestand und Zähler in
+      `position.json` neben den Einträgen, ein Teil ganz oder gar nicht.
+- [x] **Datenschutzregeln erneut geprüft**, ohne Fund; Fristen auf die Millisekunde.
+- [x] **Öffentlicher Helfer „was steht auf der Platte“:** `store_guard.async_on_disk` und `NOTHING`, vom Protokoll benutzt.
+- Geprüft mit `tests/test_log_durable_q9.py` (59 Tests, davon 48 von 53 am Stand davor gescheitert), den acht Zusatztests
+  des Prüfpakets (vorher 8 gescheitert, nachher 8 bestanden), zwei Panel-Tests und zwei Browser-Abläufen in B12. Nicht
+  geprüft: echte Router, eine wirklich volle Platte.
 
 ### Einrichtung von ap8 über „Entdeckt“ (2026-12-30, docs/plans/2026-12-30-ap8-einrichtung-befunde.md)
 

@@ -4,7 +4,9 @@
  * A state is what the router confirmed, never what was just tapped.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { UNCONFIRMED_TEXT, isUnconfirmed } from '../brand/plainError';
+import { useFreshLoad } from '../brand/useLatestRead';
 import { StatePill } from '../brand/Controls';
 import {
   pauseErrorCode, pauseErrorText,
@@ -160,21 +162,20 @@ export function PauseCard({ api, refreshKey }: { api: PauseApi; refreshKey: stri
     return () => { alive.current = false; };
   }, []);
 
-  useEffect(() => {
-    // Without an answer the card stays as it is. A refresh that was asked
-    // before a tap must not overwrite what the tap brought.
-    api.overview().then(o => { if (alive.current && !working.current) setOverview(o); }, () => {});
-  }, [api, refreshKey]);
+  // Without an answer the card stays as it is. A refresh that was asked
+  // before a tap must not overwrite what the tap brought. One request at a
+  // time, the newest answer stays (brand/latestRead.ts).
+  const [tick, setTick] = useState(0);
+  const load = useMemo(() => () => api.overview(), [api]);
+  useFreshLoad(load, `${refreshKey}|${tick}`, o => { if (alive.current && !working.current) setOverview(o); });
 
   // After a saved choice the router is loaded again: ask until it is back.
   const loading = overview?.gateways.some(g => g.error === 'not_ready') === true;
   useEffect(() => {
     if (!loading) return undefined;
-    const timer = setInterval(() => {
-      api.overview().then(o => { if (alive.current && !working.current) setOverview(o); }, () => {});
-    }, 3000);
+    const timer = setInterval(() => setTick(t => t + 1), 3000);
     return () => clearInterval(timer);
-  }, [api, loading]);
+  }, [loading]);
 
   const run = useCallback(async (work: () => Promise<void>) => {
     working.current = true;
@@ -184,7 +185,7 @@ export function PauseCard({ api, refreshKey }: { api: PauseApi; refreshKey: stri
       await work();
     } catch (err) {
       if (alive.current) {
-        setError(pauseErrorText(pauseErrorCode(err)));
+        setError(isUnconfirmed(err) ? UNCONFIRMED_TEXT : pauseErrorText(pauseErrorCode(err)));
         setSetup(null);
       }
       // The state may have changed all the same: show what is known now.

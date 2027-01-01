@@ -24,6 +24,7 @@ import {
   parseRunResult,
   parseSettingsView,
 } from './diagnosticsLogic.ts';
+import { limitRead, READ_LIMIT_MS } from '../../brand/readLimit.ts';
 import { parseDetail } from './diagDetail.ts';
 import type { DiagApi, DiagHass, SettingsUpdate } from './diagnosticsTypes';
 
@@ -43,6 +44,8 @@ type FetchLike = (url: string, init: RequestInit & { headers: Record<string, str
 
 export interface DiagApiDeps {
   fetch?: FetchLike;
+  /** How long a read may stay without an answer; reads only (brand/readLimit.ts). */
+  readLimitMs?: number;
 }
 
 function token(hass: DiagHass): string | undefined {
@@ -91,6 +94,7 @@ function callApiError(err: unknown): unknown {
 
 export function createDiagApi(getHass: () => DiagHass | null, deps: DiagApiDeps = {}): DiagApi {
   const doFetch: FetchLike = deps.fetch ?? ((url, init) => window.fetch(url, init));
+  const limitMs = deps.readLimitMs ?? READ_LIMIT_MS;
 
   function hassOrThrow(): DiagHass {
     const hass = getHass();
@@ -98,7 +102,7 @@ export function createDiagApi(getHass: () => DiagHass | null, deps: DiagApiDeps 
     return hass;
   }
 
-  async function send(hass: DiagHass, method: Method, path: string, body: unknown): Promise<Response> {
+  async function send(hass: DiagHass, method: Method, path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
     const headers: Record<string, string> = { Authorization: `Bearer ${token(hass) ?? ''}` };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     return doFetch(`${DIAG_BASE}/${path}`, {
@@ -107,16 +111,17 @@ export function createDiagApi(getHass: () => DiagHass | null, deps: DiagApiDeps 
       body: body !== undefined ? JSON.stringify(body) : undefined,
       credentials: 'same-origin',
       cache: 'no-store',
+      ...(signal ? { signal } : {}),
     });
   }
 
   /** One authorised request; a 401 is retried once after a token refresh. */
-  async function authorised(method: Method, path: string, body: unknown): Promise<Response> {
+  async function authorised(method: Method, path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
     const hass = hassOrThrow();
     if (hass.auth?.expired) await refreshToken(hass);
-    let response = await send(hass, method, path, body);
+    let response = await send(hass, method, path, body, signal);
     if (response.status === 401 && (await refreshToken(hass))) {
-      response = await send(hass, method, path, body);
+      response = await send(hass, method, path, body, signal);
     }
     if (!response.ok) {
       const wait = response.status === 429 ? parseRetryAfter(response.headers.get('Retry-After')) : null;
@@ -125,7 +130,12 @@ export function createDiagApi(getHass: () => DiagHass | null, deps: DiagApiDeps 
     return response;
   }
 
-  async function json(method: Method, path: string, body?: unknown): Promise<unknown> {
+  /** A read without an answer is given up after the limit; a request that changes something never is. */
+  const json = (method: Method, path: string, body?: unknown): Promise<unknown> => method === 'GET'
+    ? limitRead(signal => request(method, path, body, signal), () => new DiagApiError(408, 'timeout'), limitMs)
+    : request(method, path, body);
+
+  async function request(method: Method, path: string, body?: unknown, signal?: AbortSignal): Promise<unknown> {
     const hass = hassOrThrow();
     if (token(hass) === undefined) {
       try {
@@ -135,7 +145,7 @@ export function createDiagApi(getHass: () => DiagHass | null, deps: DiagApiDeps 
         throw callApiError(err);
       }
     }
-    return readJson(await authorised(method, path, body));
+    return readJson(await authorised(method, path, body, signal));
   }
 
   return {

@@ -5,7 +5,7 @@
  * button that reaches a router starts a neighbour scan, after a warning.
  */
 
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import configCSS from '../enterprise/config/config.css?inline';
 import wifiCSS from '../enterprise/wifi/wifi.css?inline';
 import { Notice } from '../enterprise/config/configUi';
@@ -197,8 +197,38 @@ function Bars({ channels }: { channels: NeighbourChannel[] }) {
   );
 }
 
-function Neighbours({ data, busy, onScan }: { data: TuneData; busy: boolean; onScan: () => void }) {
+/**
+ * A question before a button reaches a router. The button that asks gets
+ * `opener`; when the question goes away, the keyboard focus returns to it.
+ */
+function useAsk(): [boolean, (on: boolean) => void, React.RefObject<HTMLButtonElement>] {
   const [ask, setAsk] = useState(false);
+  const opener = useRef<HTMLButtonElement>(null);
+  const asked = useRef(false);
+  useEffect(() => {
+    if (asked.current && !ask) opener.current?.focus();
+    asked.current = ask;
+  }, [ask]);
+  return [ask, setAsk, opener];
+}
+
+/** The question itself: the focus starts on its last button ("Abbrechen"), Escape cancels. */
+function AskBox({ label, onCancel, children }: { label: string; onCancel: () => void; children: React.ReactNode }) {
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const buttons = box.current?.querySelectorAll<HTMLButtonElement>('button');
+    buttons?.[buttons.length - 1]?.focus();
+  }, []);
+  return (
+    <div ref={box} className="cfg-notice cfg-notice--warn" role="alertdialog" aria-label={label}
+      onKeyDown={e => { if (e.key === 'Escape') { e.stopPropagation(); onCancel(); } }}>
+      {children}
+    </div>
+  );
+}
+
+function Neighbours({ data, busy, onScan }: { data: TuneData; busy: boolean; onScan: () => void }) {
+  const [ask, setAsk, opener] = useAsk();
   const n = data.neighbours;
   const running = n.scan.running || busy;
   return (
@@ -240,16 +270,16 @@ function Neighbours({ data, busy, onScan }: { data: TuneData; busy: boolean; onS
         </details>
       )}
       {data.can_scan && !running && !ask && (
-        <button type="button" className="diag-btn diag-btn--primary cfg-btn" onClick={() => setAsk(true)}>Nachbar-WLANs suchen …</button>
+        <button ref={opener} type="button" className="diag-btn diag-btn--primary cfg-btn" onClick={() => setAsk(true)}>Nachbar-WLANs suchen …</button>
       )}
       {data.can_scan && !running && ask && (
-        <div className="cfg-notice cfg-notice--warn" role="alertdialog" aria-label="Suche bestätigen">
+        <AskBox label="Suche bestätigen" onCancel={() => setAsk(false)}>
           <span>{SCAN_WARNING}</span>
           <span className="tune-actions">
             <button type="button" className="diag-btn diag-btn--primary cfg-btn" onClick={() => { setAsk(false); onScan(); }}>Jetzt suchen</button>
             <button type="button" className="diag-btn cfg-btn" onClick={() => setAsk(false)}>Abbrechen</button>
           </span>
-        </div>
+        </AskBox>
       )}
       {!data.can_scan && <div className="cfg-hint">Die Suche kann nur ein Administrator starten.</div>}
     </SectionBox>
@@ -259,7 +289,7 @@ function Neighbours({ data, busy, onScan }: { data: TuneData; busy: boolean; onS
 const AUTO_TONE = { locked: 'muted', off: 'muted', on: 'ok', paused: 'warn', running: 'info' } as const;
 
 function Automatic({ data, busy, onSwitch, onNarrow, onRun }: { data: TuneData; busy: boolean; onSwitch: (on: boolean) => void; onNarrow: (on: boolean) => void; onRun: () => void }) {
-  const [ask, setAsk] = useState(false);
+  const [ask, setAsk, opener] = useAsk();
   const a = data.automation;
   const tone = AUTO_TONE[a.state as keyof typeof AUTO_TONE] ?? 'muted';
   const runs = a.runs ?? [];
@@ -290,17 +320,17 @@ function Automatic({ data, busy, onSwitch, onNarrow, onRun }: { data: TuneData; 
         </details>
       )}
       {canSwitch && a.enabled !== true && !ask && (
-        <button type="button" className="diag-btn diag-btn--primary cfg-btn" disabled={busy} onClick={() => setAsk(true)}>Automatische Kanalwahl einschalten …</button>
+        <button ref={opener} type="button" className="diag-btn diag-btn--primary cfg-btn" disabled={busy} onClick={() => setAsk(true)}>Automatische Kanalwahl einschalten …</button>
       )}
       {canSwitch && a.enabled !== true && ask && (
-        <div className="cfg-notice cfg-notice--warn" role="alertdialog" aria-label="Einschalten bestätigen">
+        <AskBox label="Einschalten bestätigen" onCancel={() => setAsk(false)}>
           <span>{AUTO_ON_WARNING}</span>
           {a.narrow !== false && <span>{AUTO_WIDTH_WARNING}</span>}
           <span className="tune-actions">
             <button type="button" className="diag-btn diag-btn--primary cfg-btn" onClick={() => { setAsk(false); onSwitch(true); }}>Einschalten</button>
             <button type="button" className="diag-btn cfg-btn" onClick={() => setAsk(false)}>Abbrechen</button>
           </span>
-        </div>
+        </AskBox>
       )}
       {canSwitch && a.enabled === true && (
         <span className="tune-actions">

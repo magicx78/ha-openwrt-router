@@ -5,7 +5,7 @@
  */
 
 import { panelRequest, TopologyFetchError, type HassLike } from '../api';
-import { NOT_STORED_TEXT } from '../brand/plainError';
+import { NOT_STORED_TEXT, UNCONFIRMED_TEXT, isUnconfirmed } from '../brand/plainError';
 
 export type Protocol = 'tcp' | 'udp';
 
@@ -116,6 +116,8 @@ const TEXT: Record<string, string> = {
 };
 
 export function editErrorText(err: unknown): string {
+  // no answer came back (502, 504, connection lost): it may have arrived, so no advice to send it again
+  if (isUnconfirmed(err)) return UNCONFIRMED_TEXT;
   const [code, status] = err instanceof TopologyFetchError ? [err.code, err.status] : [undefined, null];
   if (code && TEXT[code]) return TEXT[code];
   if (status === 403) return 'Das dürfen nur Administratoren.';

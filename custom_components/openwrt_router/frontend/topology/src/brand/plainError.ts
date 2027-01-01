@@ -10,6 +10,8 @@
  * falls back to plainErrorText. Rules: docs/panel-look.md, "Fehlertexte".
  */
 
+import { READ_LATE_TEXT } from './readLimit.ts';
+
 /** A record had to be on disk before a change on the router and was refused (code `not_stored`). */
 export const NOT_STORED_TEXT = 'Home Assistant kann gerade nicht speichern, vielleicht ist der Speicher voll. Am Router wurde nichts geändert.';
 
@@ -31,7 +33,7 @@ const TEXT: Record<ErrorKind, string> = {
   starting: 'Die Auswertung startet noch. Versuche es gleich noch einmal.',
   input: 'Diese Eingabe geht nicht. Prüfe die Felder.',
   busy: 'Das waren zu viele Versuche. Warte eine Minute.',
-  slow: 'Home Assistant braucht zu lange für die Antwort. Versuche es in einer Minute noch einmal.',
+  slow: READ_LATE_TEXT,
   offline: 'Home Assistant antwortet nicht. Prüfe, ob dein Gerät mit dem Netz verbunden ist.',
   failed: 'Das hat nicht geklappt. Versuche es in einer Minute noch einmal.',
 };
@@ -62,6 +64,21 @@ export function errorKind(status: number | null, err?: unknown): ErrorKind {
   // "Load failed", "NetworkError …"). Any other TypeError is a bug, not the network.
   return err instanceof TypeError && /fetch|network|load failed/i.test(err.message) ? 'offline' : 'failed';
 }
+
+/**
+ * A request that may have arrived although no answer came back: a proxy in
+ * between gave up (502, 504) or the connection broke. For a read that is just
+ * "too slow". For a write nobody knows whether it was carried out, so the
+ * panel must neither call it failed nor tell the person to send it again.
+ */
+export function isUnconfirmed(err: unknown): boolean {
+  const status = errorStatus(err);
+  if (status === 502 || status === 504) return true;
+  return status === null && errorKind(status, err) === 'offline';
+}
+
+/** The shared sentence for a write without a confirmation. */
+export const UNCONFIRMED_TEXT = 'Home Assistant hat noch keine Bestätigung geliefert. Prüfe zuerst, ob die Änderung schon angekommen ist.';
 
 /** The technical line of an error; null when it says nothing. */
 export function errorDetail(err: unknown): string | null {

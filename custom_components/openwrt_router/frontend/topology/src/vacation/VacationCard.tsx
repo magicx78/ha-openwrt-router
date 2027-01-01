@@ -4,7 +4,8 @@
  * stay on is decided by the backend (vacation_views.py), never here.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useFreshLoad } from '../brand/useLatestRead';
 import { serverText } from '../utils/serverText';
 import { vacationErrorText, type VacationAdminData, type VacationApi, type VacationData, type VacationStart } from './vacationApi';
 import { accessHint, changes, clock, networkWhy, newsText, portWhy, problemOf, samePort, startChoice, stays, summaryLines, vacationHead } from './vacationModel';
@@ -177,10 +178,10 @@ export function VacationCard({ api, refreshKey, initial = null }: { api: Vacatio
     alive.current = true;
     return () => { alive.current = false; };
   }, []);
-  useEffect(() => {
-    // Without an answer there is simply no card; the rest of the page works on.
-    api.load().then(d => { if (alive.current && !working.current) setData(d); }, () => {});
-  }, [api, refreshKey]);
+  // Without an answer there is simply no card; the rest of the page works on.
+  // One request at a time, the newest answer stays (brand/latestRead.ts).
+  const load = useMemo(() => () => api.load(), [api]);
+  useFreshLoad(load, refreshKey ?? '', d => { if (alive.current && !working.current) setData(d); });
 
   const run = useCallback(async (work: () => Promise<VacationData>) => {
     if (working.current) return;

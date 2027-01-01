@@ -50,11 +50,13 @@ const count = word => (bundle.match(new RegExp(`["'\`]${word}["'\`]`, 'g')) ?? [
 // replacing a router (replace/): one GET and one POST each, but for the firewall's second GET.
 // The limit for reads (api.ts requestOnce): + 1 GET, a comparison that picks the reads, no new request.
 // The log (log/logApi.ts): + 2 GET (page, settings) + 2 POST (settings, delete), Home Assistant's own files, never a router.
+// The limit for reads in the clients with their own fetch (config/, security/, diagnostics/, traffic/): + 4 GET,
+// one comparison each that picks the reads (as in api.ts requestOnce), no new request.
 test('the bundle has the tab, and no other method string than main had', () => {
   assert.ok(bundle.includes('/api/openwrt_router/enterprise/selfhealing/v1'), 'the tab is in the bundle');
   assert.deepEqual(
     { GET: count('GET'), POST: count('POST'), PUT: count('PUT'), DELETE: count('DELETE'), PATCH: count('PATCH') },
-    { GET: 55 + 1 + 1 + 1 + 2 + 1 + 1 + 1 + 2, POST: 42 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 2, PUT: 0, DELETE: 0, PATCH: 0 },
+    { GET: 55 + 1 + 1 + 1 + 2 + 1 + 1 + 1 + 2 + 4, POST: 42 + 1 + 1 + 1 + 1 + 1 + 1 + 2 + 2, PUT: 0, DELETE: 0, PATCH: 0 },
   );
 });
 

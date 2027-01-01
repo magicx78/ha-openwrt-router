@@ -882,6 +882,30 @@ def network_stub(request, monkeypatch):
     assert not stub.violations, chr(10).join(stub.violations)
 
 
+# --- Invented disks ---------------------------------------------------------------------
+# ``store_guard`` counts a write as stored only when the file holds it (Q8). The
+# code under test reads the real file of the real ``Store``. A store invented by
+# a test has no file: what its ``async_load`` gives is its disk, so a test disk
+# that drops a write without a word is caught the same way.
+
+
+@pytest.fixture(autouse=True)
+def _invented_disks_are_read_back(monkeypatch: pytest.MonkeyPatch) -> None:
+    from homeassistant.helpers.storage import Store
+
+    from custom_components.openwrt_router import store_guard
+
+    real = store_guard._async_on_disk
+
+    async def on_disk(store: Any) -> Any:
+        if isinstance(store, Store):
+            return await real(store)
+        found = await store.async_load()
+        return store_guard._NOTHING if found is None else found
+
+    monkeypatch.setattr(store_guard, "_async_on_disk", on_disk)
+
+
 # --- No stray directories --------------------------------------------------------------
 # HA's real Store writes below ``hass.config.config_dir``; on a MagicMock hass that
 # path is a MagicMock repr and the file lands in ``./MagicMock/...`` of the working

@@ -5,6 +5,8 @@ on:
     branches: [main]
   pull_request:
     branches: [main]
+  # release.yaml runs this for the commit it is about to release
+  workflow_call:
 
 jobs:
   hacs:

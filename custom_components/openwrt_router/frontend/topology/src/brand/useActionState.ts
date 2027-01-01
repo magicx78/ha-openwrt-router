@@ -1,7 +1,7 @@
 /** useActionState — runs one action at a time and says in shared words how it is going (actionState.ts). */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { failed, finished, IDLE, isBusy, slowed, SLOW_MS, started, type ActionState } from './actionState';
+import { failed, finished, writeFailed, IDLE, isBusy, slowed, SLOW_MS, started, type ActionState } from './actionState';
 
 export interface RunOptions<T> {
   /** 'checking' for a preview or a test, 'running' (default) for the action itself. */
@@ -12,6 +12,12 @@ export interface RunOptions<T> {
   done?: string | null | ((result: T) => string | null);
   /** The card's own sentence for an error; `undefined` falls back to the shared one. */
   errorText?: (err: unknown) => string | undefined;
+  /**
+   * The card's own sentence when no confirmation came back (504, connection
+   * lost): what to look at before trying again. Only for the action itself
+   * (phase 'running'); a check changes nothing and may simply be repeated.
+   */
+  unclearText?: string;
 }
 
 export interface ActionHandle {
@@ -43,7 +49,10 @@ export function useActionState(slowMs: number = SLOW_MS): ActionHandle {
     try {
       result = await work();
     } catch (err) {
-      if (alive.current) setState(failed(err, options.errorText?.(err)));
+      if (alive.current) {
+        const checking = options.phase === 'checking';
+        setState(checking ? failed(err, options.errorText?.(err)) : writeFailed(err, options.errorText?.(err), options.unclearText));
+      }
       return undefined;
     } finally {
       clearTimeout(timer);

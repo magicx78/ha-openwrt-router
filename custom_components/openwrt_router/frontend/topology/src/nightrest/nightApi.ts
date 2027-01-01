@@ -4,6 +4,7 @@
  * panel; settings, devices and "skip" are for administrators.
  */
 
+import { UNCONFIRMED_TEXT, isUnconfirmed } from '../brand/plainError';
 import { apiRequest, TopologyFetchError, type HassLike } from '../api';
 
 export interface NightDevice {
@@ -69,6 +70,8 @@ export function createNightApi(getHass: () => HassLike | null): NightApi {
 }
 
 export function nightErrorText(err: unknown): string {
+  // no answer came back (502, 504, connection lost): it may have arrived, so no advice to send it again
+  if (isUnconfirmed(err)) return UNCONFIRMED_TEXT;
   const code = err instanceof TopologyFetchError ? err.code : undefined;
   switch (code) {
     case 'blocked': return 'Eines der gewählten WLANs muss an bleiben, weil Home Assistant oder ein Router darüber verbunden ist. Es wurde nichts gespeichert.';

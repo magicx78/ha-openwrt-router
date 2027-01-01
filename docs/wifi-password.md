@@ -27,7 +27,7 @@ weiter; verbinde dich mit dem neuen Passwort und öffne das Panel wieder.
 | Schritt | Was passiert | Geht etwas schief |
 |---|---|---|
 | Prüfen | alle Router antworten, das WLAN lässt sich ändern | es ändert sich nichts |
-| Vorbereiten | jeder Router bekommt den neuen Wert und den Rückweg | es ändert sich nichts |
+| Vorbereiten | jeder Router bekommt den neuen Wert und den Rückweg und merkt sich, welche WLANs gerade senden | es ändert sich nichts |
 | Einstellen | alle Router stellen gleichzeitig um, **ohne zu speichern** | jeder Router geht von selbst zurück |
 | Nachsehen | jeder Router antwortet und sendet mit dem neuen Passwort, zweimal nacheinander | alle gehen zurück |
 | Speichern | alle Router speichern | siehe unten |
@@ -41,6 +41,13 @@ weiter; verbinde dich mit dem neuen Passwort und öffne das Panel wieder.
   demselben Funkmodul, kann es ein paar Sekunden weg sein und kommt von selbst wieder: OpenWrt 25.12.7 lässt
   dort nach einem Passwortwechsel das WLAN stumm, obwohl es als aktiv gemeldet wird. Der Router merkt das und
   startet nur dieses Funkmodul neu, beim Umstellen und beim Rückweg.
+- **Ein WLAN, das gerade erst startet,** wird abgewartet, bevor sich etwas ändert, höchstens zwölf Sekunden. Sendet es
+  dann noch nicht, lehnt der Router ab („Dort startet ein WLAN gerade oder sendet nicht“), und es ändert sich auf keinem
+  Router etwas. Der Grund: Nach dem Umstellen und nach dem Rückweg sieht der Router nur nach den WLANs, die beim
+  Vorbereiten gesendet haben. Ein startendes WLAN wäre sonst unbeobachtet geblieben. Von selbst wiederholt Home Assistant
+  nichts; versuche es nach einer Minute noch einmal.
+- **Was mit Absicht aus ist, bleibt aus** und hält nichts auf: ein ausgeschaltetes WLAN, ein ausgeschaltetes oder von Hand
+  angehaltenes Funkmodul. Der Rückweg schaltet nichts davon ein.
 - **Die WLAN-Nachtruhe wartet,** bis die Änderung vorbei ist. Ein WLAN, das gerade ausgeschaltet ist, bekommt das neue
   Passwort trotzdem und hat es nach dem Einschalten.
 - **Verschwindet ein Router genau beim Speichern,** kann er das alte Passwort behalten, während die anderen das
@@ -67,6 +74,8 @@ weiter; verbinde dich mit dem neuen Passwort und öffne das Panel wieder.
 - Home Assistant kann sich auf einem Router nicht als `root` per SSH anmelden. Ohne SSH lässt sich nicht
   speichern, die Rechte der Integration über ubus erlauben es nicht.
 - Gerade arbeitet ein Router-Update, die automatische Kanalwahl oder die Selbstheilung.
+- Auf einem Router ist ein WLAN dieses Namens eingeschaltet, sendet aber nach zwölf Sekunden Warten noch nicht (es startet
+  gerade, oder es hängt). Warte eine Minute. Bleibt es so, schalte dieses WLAN aus und wieder ein.
 
 Antwortet ein Router nicht, kannst du ihn ausdrücklich auslassen. Er behält das alte Passwort, bis du es noch
 einmal änderst. Tu das nicht, wenn er nur per Funk an einem anderen hängt.
@@ -92,6 +101,25 @@ Hat ein anderes WLAN dasselbe alte Passwort, nennt das Panel dessen Namen. Geän
 - Der KI-Zugang kann das Passwort weder lesen noch ändern.
 - Wie jede Eingabe in Home Assistant ist sie nur mit HTTPS auf dem Weg vom Browser verschlüsselt.
 
+## Zeiten beim Rückweg
+
+Drei Zeitpunkte sind nicht dasselbe, und die Tests halten sie getrennt fest:
+
+| Zeitpunkt | Wann | Woran man ihn sieht |
+|---|---|---|
+| Der Wächter löst aus | 2 Sekunden nach „Einstellen“ plus 240 Runden von je einer Sekunde | Der Router zählt Runden, keine Uhrzeit. Jede Runde dauert etwas länger als eine Sekunde, auf einem langsamen Router mehr. Früher als nach 242 Sekunden löst er nie aus. |
+| Der Router meldet „zurück“ | sobald die alten Werte wieder gelten, zurückgelesen sind und das WLAN neu geladen ist | Antwort `state reverted`. Home Assistant fragt alle 6 Sekunden und wartet bis 285 Sekunden nach dem Einstellen. Danach heißt ein Router ohne Antwort „unklar“. |
+| Das WLAN geht wieder | wenn die Funkmodule neu gestartet sind; neben einem Mesh muss der Router dafür oft ein Funkmodul ein zweites Mal starten | Ein Gerät kann sich mit dem alten Passwort anmelden. In der virtuellen Maschine lagen zwischen „zurück“ und der ersten Anmeldung an beiden Funkmodulen rund 35 Sekunden. |
+
+In der virtuellen Maschine (ohne Hardware-Beschleunigung, also langsam) meldete der Router „zurück“ 252 Sekunden nach dem
+Einstellen. Das sind 2 Sekunden Vorlauf, 240 Runden, die dort zusammen etwa 248 Sekunden dauern, und die Zeit bis zur
+nächsten Abfrage. Bei der Firewall ist es dasselbe Bild: 180 Runden, gemessen 198 Sekunden.
+
+Eine gespeicherte Einstellung und das Wort „ENABLED“ des Routers belegen noch kein sendendes WLAN. Deshalb prüft der Router
+zusätzlich, ob das Funkmodul einen Kanal hat (sonst „silent“). Auf einem Radarkanal meldet er „DFS“: Das WLAN hört dann
+vorgeschrieben eine Minute zu, bevor es sendet. Das gilt nicht als Fehler, ist aber auch kein Beleg, dass es schon sendet.
+Ob Geräte wirklich überall Empfang haben, zeigt nur die echte Anlage.
+
 ## Schnittstelle und Tests
 
 Code: `wifi_pass_model.py` (welche Abschnitte, reine Logik), `wifi_pass_shell.py` (Befehle auf dem Router),
@@ -109,6 +137,10 @@ Basis `/api/openwrt_router/wifi_password`, nur Administratoren:
 Eine Ablehnung ist ein 409 mit festem `code` (z. B. `not_released`, `busy`, `bad_password`).
 
 - `tests/test_wifi_password.py`: Ablauf mit simulierten Routern, auch mit Ausfällen in jedem Schritt.
+- `tests/test_wifi_pass_shell_q10.py`: die unveränderten Befehle in einer Shell gegen einen Router aus Dateien
+  (`tests/wifi_shell_router.py`): welche WLANs überwacht werden, startendes und ausgeschaltetes WLAN, Radarkanal,
+  Rückweg, Bestätigen und Zurücknehmen im selben Augenblick. `tests/test_wifi_password_q10.py`: dasselbe aus Sicht von
+  Home Assistant, dazu verlorene Antworten.
 - `scripts/openwrt_vm_wifi_password_test.py`: dieselben Befehle auf echtem OpenWrt in einer virtuellen Maschine
-  mit simulierten Funkmodulen (Workflow `openwrt-vm.yaml`).
+  mit simulierten Funkmodulen (Workflow `openwrt-vm.yaml`), auch das WLAN, das beim Vorbereiten gerade startet.
 - Beispieldaten im Dev-Modus: `npm run dev`, dann `?wifipassmock`, auch `=locked`, `=silent`, `=fail`, `=mixed`, `=differ`.

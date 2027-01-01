@@ -58,7 +58,7 @@ Eine Anfrage, die scheitert, zeigt überall denselben Satz. Er kommt aus `brand/
 | 503 | Die Auswertung startet noch. … |
 | 400, 422 | Diese Eingabe geht nicht. Prüfe die Felder. |
 | 429 | Das waren zu viele Versuche. Warte eine Minute. |
-| 408, 504 | Home Assistant braucht zu lange für die Antwort. Versuche es gleich noch einmal. |
+| 408, 504 | Home Assistant braucht zu lange für die Antwort. Versuche es in einer Minute noch einmal. |
 | keine Antwort | Home Assistant antwortet nicht. Prüfe, ob dein Gerät mit dem Netz verbunden ist. |
 | alles andere | Das hat nicht geklappt. Versuche es in einer Minute noch einmal. |
 
@@ -68,6 +68,9 @@ Eine Anfrage, die scheitert, zeigt überall denselben Satz. Er kommt aus `brand/
 - **Eigene Gründe einer Karte** (zum Beispiel „Gerade läuft ein Router-Update“) schlägt die Karte zuerst in ihrer eigenen
   Tabelle nach. Für alles andere nimmt sie `plainErrorText(err)` und schreibt keinen eigenen Satz für 403 oder 500.
 - Ausnahme: Lehnt der Server eine Eingabe in den Einstellungen der Diagnose ab, steht sein Grund da.
+- **Schreiben ohne Antwort ist kein Fehlschlag.** Bei 502, 504 oder abgebrochener Verbindung weiß niemand, ob der Auftrag
+  angekommen ist (`isUnconfirmed`). Dann gilt der Zustand „unklar“ aus dem nächsten Abschnitt, nicht der Satz aus dieser
+  Tabelle.
 
 Noch mit eigenen Sätzen: Firewall, Router-Updates, Konfiguration, Selbstheilung, Dashboard-Karten. Sie zeigen keinen rohen
 Fehler und werden beim nächsten Umbau angeschlossen.
@@ -82,23 +85,35 @@ Ein Knopf, der etwas tut, sagt in denselben Worten, wie weit er ist. Die Worte s
 | wartet | Wartet auf deine Freigabe. | eine Rückfrage ist offen |
 | läuft | Läuft … | die Aktion selbst |
 | fertig | Erledigt. | |
-| fehlgeschlagen | der Satz aus „Fehlertexte“ | mit „Erneut versuchen“ |
+| fehlgeschlagen | der Satz aus „Fehlertexte“ | eine klare Ablehnung; mit „Erneut versuchen“ |
+| unklar | Home Assistant hat noch keine Bestätigung geliefert. Prüfe zuerst, ob die Änderung schon angekommen ist. | Schreiben ohne Antwort: 502, 504 oder Verbindung weg. Ohne „Erneut versuchen“, damit nichts doppelt ausgeführt wird |
 | nicht verfügbar | Das ist gerade nicht verfügbar. … | 404, 410, 503; noch einmal tippen hilft nicht |
 | Rechte fehlen | Das dürfen nur Administratoren. | 403 |
 
 - **Neue Karte:** `useActionState()` aus `brand/useActionState.ts` und darunter `ActionNote` aus `brand/Controls.tsx`. Kein
   eigenes `busy`. `run()` lässt einen zweiten Tipp ins Leere laufen, solange der erste läuft.
-- **Eigene Worte** sind erlaubt, wo sie genauer sind („Sendet …“, „Gespeichert.“), über `text`, `done` und `errorText`.
+- **Eigene Worte** sind erlaubt, wo sie genauer sind („Sendet …“, „Gespeichert.“), über `text`, `done`, `errorText` und
+  `unclearText` („Prüfe zuerst, ob das Gerät schon aufgewacht ist.“).
+- **Fehlgeschlagen oder unklar** entscheidet `writeFailed()` in `brand/actionState.ts`. Wer `useActionState()` nutzt, bekommt
+  es von selbst. Eine Vorschau oder Prüfung (`phase: 'checking'`) ändert nichts und bleibt bei „fehlgeschlagen“.
+  Karten mit eigenem `busy` fragen `isUnconfirmed()` aus `brand/plainError.ts` und zeigen dann `UNCONFIRMED_TEXT`, nur beim
+  Schreiben, nie bei einem Abruf oder einer Vorschau (`brand/unconfirmedCards.test.mjs`).
 - **Dauert es länger als 8 Sekunden,** steht darunter „Das dauert länger als sonst. Es läuft noch, bitte warte.“ Die Aktion
   wird nicht abgebrochen: Eine Änderung am Router darf dauern, und ein Abbruch im Browser hielte sie nicht an.
 - **Lesen hat eine Zeitgrenze.** Kommt auf eine lesende Anfrage 90 Sekunden lang keine Antwort, gibt das Panel sie auf
-  (`api.withReadLimit`) und zeigt den Satz für „braucht zu lange“. Schreibende Anfragen haben keine Grenze. Das gilt für
-  alles, was über `apiRequest` und `panelRequest` läuft, und für das Laden des Panels. Noch ohne Grenze: die sieben
-  Enterprise-Module mit eigenem Abruf (Konfiguration, WLAN, Selbstheilung, Zeitreise, Traffic, Diagnose, Sicherheit) und
-  Prüfungen, die als POST laufen („Mein Internet geht nicht“).
+  und zeigt den Satz für „braucht zu lange“ mit „Erneut versuchen“. Schreibende Anfragen haben keine Grenze. Die Grenze
+  steht in `brand/readLimit.ts` (`limitRead`). Sie gilt für alles, was über `apiRequest` und `panelRequest` läuft
+  (`api.withReadLimit`), für das Laden des Panels, für das Internet-Protokoll und für die Enterprise-Module mit eigenem Abruf
+  (Konfiguration, WLAN, Zeitreise, Traffic, Diagnose, Sicherheit). Die Selbstheilung hat ihre eigene Grenze. Noch ohne
+  Grenze: Prüfungen, die als POST laufen („Mein Internet geht nicht“).
+- **Nie zwei Abrufe derselben Liste nebeneinander.** Eine Liste, die bei jeder Aktualisierung des Panels neu lädt, nimmt
+  `useLatestRead()` aus `brand/useLatestRead.ts`: ein Abruf zur selben Zeit, der neueste Wunsch wird nachgeholt, eine
+  überholte Antwort wird verworfen, beim Schließen endet der offene Abruf, ein Fehler bietet „Erneut versuchen“ und lässt
+  die letzte Liste stehen. Angeschlossen: die Liste aller bekannten Geräte. Ein Takt (alle 60 Sekunden) startet nie einen
+  zweiten Abruf neben einem offenen, sonst erscheint der Satz für „braucht zu lange“ nie (`usePolled`, Zeitreise).
 
 Angeschlossen: „Aufwecken“, das Notfallblatt und die Aufzeichnung im [Protokoll](log.md). Der Hook hat einen Test im Browser (zweiter Tipp, „dauert länger“, kein Abbruch, späte Antwort): Abläufe C3 und C4 in
-[browser-tests.md](browser-tests.md); C1 und C2 prüfen die Zeitgrenze beim Lesen. Alle anderen Karten haben noch ihr eigenes `busy` und kommen Karte für Karte
+[browser-tests.md](browser-tests.md); C1 und C2 prüfen die Zeitgrenze beim Lesen, C7 bis C9 die Liste der bekannten Geräte, C10 bis C13 „unklar“, C14 fünf weitere Listen ohne doppelten Abruf, L1 bis L3 die Zeitgrenze der sieben Lesewege. Alle anderen Karten haben noch ihr eigenes `busy` und kommen Karte für Karte
 dazu, am besten dann, wenn eine Karte ohnehin angefasst wird.
 
 ## Messen

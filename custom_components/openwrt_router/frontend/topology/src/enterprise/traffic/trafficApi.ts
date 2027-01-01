@@ -34,6 +34,7 @@ import {
   seriesQuery,
   talkerQuery,
 } from './trafficLogic.ts';
+import { limitRead, READ_LIMIT_MS } from '../../brand/readLimit.ts';
 import type { SeriesQuery, SettingsUpdate, TalkerQuery, TrafficApi, TrafficHass } from './trafficTypes';
 
 export const TRAFFIC_BASE = '/api/openwrt_topology/traffic';
@@ -61,6 +62,8 @@ type FetchLike = (url: string, init: RequestInit & { headers: Record<string, str
 
 export interface TrafficApiDeps {
   fetch?: FetchLike;
+  /** How long a read may stay without an answer; reads only (brand/readLimit.ts). */
+  readLimitMs?: number;
 }
 
 function token(hass: TrafficHass): string | undefined {
@@ -133,6 +136,7 @@ function checkedUpdate(update: SettingsUpdate): SettingsUpdate {
 
 export function createTrafficApi(getHass: () => TrafficHass | null, deps: TrafficApiDeps = {}): TrafficApi {
   const doFetch: FetchLike = deps.fetch ?? ((url, init) => window.fetch(url, init));
+  const limitMs = deps.readLimitMs ?? READ_LIMIT_MS;
 
   function hassOrThrow(): TrafficHass {
     const hass = getHass();
@@ -140,7 +144,7 @@ export function createTrafficApi(getHass: () => TrafficHass | null, deps: Traffi
     return hass;
   }
 
-  function send(hass: TrafficHass, method: Method, path: string, body: unknown): Promise<Response> {
+  function send(hass: TrafficHass, method: Method, path: string, body: unknown, signal?: AbortSignal): Promise<Response> {
     const headers: Record<string, string> = { Authorization: `Bearer ${token(hass) ?? ''}` };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     return doFetch(`${TRAFFIC_BASE}/${path}`, {
@@ -149,11 +153,17 @@ export function createTrafficApi(getHass: () => TrafficHass | null, deps: Traffi
       body: body !== undefined ? JSON.stringify(body) : undefined,
       credentials: 'same-origin',
       cache: 'no-store',
+      ...(signal ? { signal } : {}),
     });
   }
 
+  /** A read without an answer is given up after the limit; saving the settings never is. */
+  const json = (method: Method, path: string, body?: unknown): Promise<unknown> => method === 'GET'
+    ? limitRead(signal => request(method, path, body, signal), () => new TrafficApiError(408, 'timeout'), limitMs)
+    : request(method, path, body);
+
   /** One authorised request; a 401 is retried once after a token refresh. */
-  async function json(method: Method, path: string, body?: unknown): Promise<unknown> {
+  async function request(method: Method, path: string, body?: unknown, signal?: AbortSignal): Promise<unknown> {
     const hass = hassOrThrow();
     if (token(hass) === undefined) {
       try {
@@ -163,8 +173,8 @@ export function createTrafficApi(getHass: () => TrafficHass | null, deps: Traffi
       }
     }
     if (hass.auth?.expired) await refreshToken(hass);
-    let response = await send(hass, method, path, body);
-    if (response.status === 401 && (await refreshToken(hass))) response = await send(hass, method, path, body);
+    let response = await send(hass, method, path, body, signal);
+    if (response.status === 401 && (await refreshToken(hass))) response = await send(hass, method, path, body, signal);
     if (!response.ok) throw errorFrom(response.status, await readJson(response));
     return readJson(response);
   }

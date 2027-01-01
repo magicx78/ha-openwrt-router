@@ -270,6 +270,14 @@ Regeln:
 - Neue Proben: beim Anhängen eines Routers, nach Firmware-Wechsel und auf Anfrage
   (`request_probe`, z. B. nach ACL-Neuverteilung). Laufende Proben werden zusammengefasst:
   höchstens eine läuft und eine wartet je Router (Zähler `probes_coalesced`).
+- Wird der Eintrag eines Routers entladen (auch nach einem gescheiterten Setup oder beim Entfernen),
+  ruft der Core `ConfigurationManager.release_router(router_id)`: die laufende Probe dieses Routers
+  wird abgebrochen, die wartende vergessen, die gespeicherten Ergebnisse fallen weg. Das nächste
+  Setup probt neu und wartet nicht hinter dem alten Aufruf. Die anderen Router und der Provider
+  bleiben unberührt. Bricht ein Provider-Aufruf trotz Abbruch nicht ab, läuft er für sich zu Ende;
+  seine Antwort wird verworfen, weil sie zu einer Verbindung gehört, die es nicht mehr gibt
+  (Zähler `probes_void`). Sie landet auch dann nicht im Speicher, wenn derselbe Eintrag inzwischen
+  neu geladen ist.
 - Ohne Provider: alle `config.*` `unavailable`/`no_provider`.
 - Option `config_backup_enabled` aus (`OPTION_CONFIG_BACKUP_ENABLED`): alle `config.*`
   `unavailable`/`disabled`, es wird nicht geprobt.

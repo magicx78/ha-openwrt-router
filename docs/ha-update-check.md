@@ -19,6 +19,15 @@ Schlägt etwas fehl, auch schon die Installation, ist der Lauf rot und es entste
 Label `ha-compat`: eines je stabiler Version und eines je Beta-Reihe. Das Ergebnis der Namensprüfung
 steht in der Zusammenfassung des Laufs.
 
+Lässt sich die Liste der Versionen nicht abfragen, endet der Lauf rot (`ha_versions.py` endet mit 2).
+„Nicht ermittelt“ gilt nie als „es gibt keine Beta“.
+
+Die Schritte „genau diese Version installieren, die installierte Version belegen, testen, Namen prüfen“
+stehen einmal in `.github/actions/ha-tests`. Dieselben Schritte prüfen in `tests.yaml` die niedrigste
+unterstützte Version aus `hacs.json` und vor einem Release die Beta ([release-ablauf.md](release-ablauf.md)).
+Der normale Lauf mit Python 3.14 in `tests.yaml` prüft zusätzlich, dass pip wirklich die neueste stabile
+Version installiert hat (`ha_versions.py --installed-is-stable`), und liest die Namen und Warnungen aus.
+
 Monatsversionen erscheinen am ersten Mittwoch des Monats, die Beta meist eine Woche davor. Geplante
 Läufe startet GitHub mitunter Stunden später.
 
