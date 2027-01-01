@@ -78,6 +78,7 @@ BUNDLE_VERSIONS = {
     "41eb9d50380d73ef9d85194680e2fda2ca0583336d302e9da3e2e62a452014ad": "20261231-cards-q4-1",
     # quality phase Q11: shared read limit and "unclear" in api.ts and plainError.ts
     "d6466ca79512128468feba782be66742aa0e65f90f39144cf7cc507bef81c182": "20270101-cards-q11-1",
+    "95b0d623ad6a172db6a85a18a2e42a6d0b0b1f8d4aa731b0d7d67e14edfd87e4": "20270101-cards-stoerung-1",
 }
 
 

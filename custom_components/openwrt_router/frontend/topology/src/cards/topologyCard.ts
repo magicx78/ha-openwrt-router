@@ -4,7 +4,7 @@ import type { TopologyData } from '../types';
 import { countLabel, formatBitRate, formatBytes, num } from '../utils/format';
 import { BaseCard, levelIcon, navigate } from './baseCard';
 import {
-  configuredEntries, deviceRows, internetState, problemRows, sortDevices, topDevices,
+  configuredEntries, deviceRows, foldedProblemRows, internetState, problemRows, sortDevices, topDevices,
   type DeviceRow, type DeviceShow, type Level, type ProblemRow,
 } from './cardModel';
 import { mapForm, stub } from './configForm';
@@ -61,7 +61,7 @@ export class TopologyCard extends BaseCard<MapConfig> {
     return [
       h('div', { class: 'chips' }, tab('map', 'Karte'), tab('devices', `Geräte (${devices.length})`), tab('problems', `Probleme (${problems.length})`)),
       this.tab === 'devices' ? this.allDevices(devices)
-        : this.tab === 'problems' ? this.problemList(problems)
+        : this.tab === 'problems' ? this.problemList(foldedProblemRows(data, problems))
         : this.map(data, devices, problems),
     ];
   }

@@ -56,5 +56,13 @@
   "Internet-Test ohne Antwort, aber Daten fließen (Messpunkt: Home Assistant, Ziel 8.8.8.8)": "Internet test unanswered, but data is flowing (measured from Home Assistant, target 8.8.8.8)",
   "WAN-Buchse fast voll: {0} von {1} Mbit/s (Geschwindigkeit der Buchse, nicht des Tarifs)": "WAN socket almost full: {0} of {1} Mbit/s (speed of the socket, not of your plan)",
   "Viele Geräte: {0} Geräte an diesem Router (kein Nachweis für Last)": "Many devices: {0} devices on this router (no proof of load)",
-  "Home Assistant erreicht den Hauptrouter gerade nicht. Der Internet-Test von Home Assistant aus bekommt keine Antwort.": "Home Assistant cannot reach the main router right now. Home Assistant's own internet test gets no answer."
+  "Home Assistant erreicht den Hauptrouter gerade nicht. Der Internet-Test von Home Assistant aus bekommt keine Antwort.": "Home Assistant cannot reach the main router right now. Home Assistant's own internet test gets no answer.",
+  "Anschluss fast voll: Download {0} von {1} Mbit/s (dein Tarif)": "Line almost full: download {0} of {1} Mbit/s (your plan)",
+  "Anschluss fast voll: Upload {0} von {1} Mbit/s (dein Tarif)": "Line almost full: upload {0} of {1} Mbit/s (your plan)",
+  "Hinter dem Verteiler „{0}“ antwortet ein Router nicht": "Behind the switch “{0}” one router does not answer",
+  "Hinter dem Verteiler „{0}“ antworten {1} Router nicht": "Behind the switch “{0}” {1} routers do not answer",
+  "Der Hauptrouter": "The main router",
+  "{0} antwortet nicht, ein weiterer hängt an ihm": "{0} does not answer, one more hangs on it",
+  "{0} antwortet nicht, {1} weitere hängen an ihm": "{0} does not answer, {1} more hang on it",
+  "Wahrscheinlich dieselbe Ursache. Prüfe zuerst Strom und Kabel an dieser Stelle. Die anderen Router melden sich meist von selbst zurück.": "Probably the same cause. Check power and cable at this spot first. The other routers usually come back by themselves."
 }

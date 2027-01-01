@@ -524,6 +524,7 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
     lastPingMs: !pingCurrent && typeof pingRaw === 'number' && pingRaw > 0 ? pingRaw : undefined,
     ddnsServices: (gwAttr.ddns_status as DdnsService[] | undefined) ?? [],
     wanTraffic: gwStale ? undefined : gwAttr.wan_traffic,
+    lineTariff: adaptLineTariff(gwAttr.line_tariff),
     portStats: ((gwAttr.port_stats as any[] | undefined) ?? []).map(adaptPortStat),
     cpuHistoryBackend: (gwAttr.cpu_history as CpuHistoryPoint[] | undefined) ?? [],
     vlans: ((gwAttr.vlans as any[] | undefined) ?? []).map((v: any): VlanInfo => ({
@@ -800,6 +801,7 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
       manufacturer: vendor,
       connectedSince: connectedSince && connectedSince > 0 ? connectedSince : undefined,
       securityHints: adaptSecurityHints(attr?.security_hints),
+      recentDrops: adaptRecentDrops(attr?.recent_drops),
       dhcpExpires: dhcpExpires && dhcpExpires > 0 ? dhcpExpires : undefined,
       rxBytes: attr?.rx_bytes as number | null | undefined,
       txBytes: attr?.tx_bytes as number | null | undefined,
@@ -836,6 +838,7 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
     timestamp: snap.generated_at,
     ...(unknownDirectionLinks.length ? { unknownDirectionLinks } : {}),
     intelligence: adaptIntelligenceMeta(snap.meta?.intelligence),
+    ...(typeof snap.meta?.devices_as_of === 'string' ? { devicesAsOf: snap.meta.devices_as_of } : {}),
   };
 }
 
@@ -851,6 +854,23 @@ function adaptIncidentCounts(raw: unknown): IncidentCounts | undefined {
 function adaptSecurityHints(raw: unknown): SecurityHintCounts | undefined {
   const c = adaptIncidentCounts(raw);
   return c && c.critical + c.warning > 0 ? { critical: c.critical, warning: c.warning } : undefined;
+}
+
+/** `attributes.line_tariff` of the gateway; undefined = the user entered none. */
+function adaptLineTariff(raw: unknown): { down?: number; up?: number } | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  const n = (v: unknown) => (typeof v === 'number' && v > 0 ? v : undefined);
+  const down = n(r.down_mbit), up = n(r.up_mbit);
+  return down || up ? { ...(down ? { down } : {}), ...(up ? { up } : {}) } : undefined;
+}
+
+/** `attributes.recent_drops` of a client; undefined = none counted or module off. */
+function adaptRecentDrops(raw: unknown): { count: number; since: string } | undefined {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const r = raw as Record<string, unknown>;
+  return typeof r.count === 'number' && r.count > 0 && typeof r.since === 'string'
+    ? { count: Math.round(r.count), since: r.since } : undefined;
 }
 
 /** `meta.intelligence` of the snapshot (P7). */

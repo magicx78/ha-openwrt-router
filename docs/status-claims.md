@@ -46,6 +46,41 @@ Antwortet ein Router nicht, liefert `topology_mesh` seine letzten Geräte und Ve
 - Sieht ein anderer Router dasselbe Gerät frisch, gewinnt die frische Beobachtung (Wechsel des Routers). Das Gerät steht
   dann nur dort.
 
+### Wie alt die Geräteliste ist
+
+Die Liste der verbundenen Geräte stammt aus der letzten Abfrage jedes Routers (60 bis 300 Sekunden). „Einfach“ sagt das
+über der Liste: „Die Router wurden vor weniger als zwei Minuten gefragt“ oder „vor N Minuten“, dazu „Wer seitdem kurz weg
+war, steht trotzdem hier.“
+
+- Maßgeblich ist die älteste Abfrage eines Routers, der antwortet (`meta.devices_as_of`), gemessen gegen die Zeit der
+  Antwort von Home Assistant, nie gegen die Uhr des Browsers. Router ohne Antwort zählen nicht mit, ihre Geräte heißen
+  einzeln „zuletzt gesehen“. Ist keine Zeit bekannt, steht dort nichts.
+- Mit dem Modul Client-Stabilität steht bei einem Gerät zusätzlich „einmal kurz weg“ oder „3-mal kurz weg“ und in den
+  Einzelheiten „Kurze Abbrüche: … seit 11:00 Uhr“ (`attributes.recent_drops`). Gezählt werden die kurzen Abbrüche der
+  laufenden und der vorigen vollen Stunde, also höchstens der letzten zwei Stunden; die Uhrzeit nennt den Beginn. Die
+  Zahlen kommen aus dem Speicher des Moduls, ohne zusätzlichen Router-Aufruf. Ohne das Modul steht dort nichts: Dann
+  weiß das Panel von solchen Abbrüchen nichts.
+
+## Gemeinsame Störung
+
+Antworten mehrere Router nicht und hängen sie hintereinander, nennen „Einfach“ und die Dashboard-Karten **eine** Meldung
+mit der gemeinsamen Stelle. Die einzelnen Meldungen stehen eingeklappt darunter, keine geht verloren, und die Zahl der
+Probleme bleibt dieselbe. Das geht ohne Network Intelligence, allein aus dem Bild des Netzes (`sharedCause.ts`).
+
+| Gemeinsame Stelle | Bedingung | Satz |
+|---|---|---|
+| Ein Router | Er antwortet nicht, und mindestens ein Router, der über ihn angeschlossen ist, antwortet auch nicht | „Router „Flur“ antwortet nicht, 2 weitere hängen an ihm“ |
+| Der Hauptrouter | wie oben | „Der Hauptrouter antwortet nicht, 2 weitere hängen an ihm“ |
+| Ein Switch mit SNMP | Der Switch antwortet nicht, mindestens ein Router dahinter auch nicht | „Hinter dem Verteiler „Keller“ antwortet ein Router nicht“ |
+| Ein Switch ohne SNMP | Mindestens zwei Router hängen an ihm, und keiner davon antwortet | „Hinter dem Verteiler … antworten 2 Router nicht“ |
+
+- Die Verbindungen sind die zuletzt bekannten. Dass die Stelle die Ursache ist, ist wahrscheinlich, nicht bewiesen. Der
+  Rat beginnt deshalb mit „Wahrscheinlich dieselbe Ursache“.
+- Antwortet ein Router dazwischen, ist der Ausfall dahinter eine eigene Meldung. Zwei Router, die beide direkt am
+  laufenden Hauptrouter hängen, haben keine gemeinsame Stelle.
+- Ein Switch mit SNMP, der antwortet, ist nie die gemeinsame Stelle.
+- Der Tab „Alarme“ in „Experte“ zeigt weiter jede Meldung einzeln.
+
 ## WLAN-Netze: aus, still oder unbekannt
 
 Ein WLAN-Netz hat drei Zustände, die nie vermischt werden:
@@ -70,12 +105,17 @@ Ein WLAN-Netz hat drei Zustände, die nie vermischt werden:
 | Meldung | Stützt sich auf | Stufe |
 |---|---|---|
 | „Viele Geräte: N Geräte an diesem Router (kein Nachweis für Last)“ (`ap-overloaded-<Router>`) | Anzahl der Geräte, mehr als 30 | Hinweis, keine Aufforderung |
-| „Der Anschluss des Hauptrouters ist fast voll ausgelastet“ (`gw-wan-traffic-high`) | Durchsatz gegen die ausgehandelte Geschwindigkeit der WAN-Buchse, ab 90 % | Warnung |
+| „Der Anschluss des Hauptrouters ist fast voll ausgelastet“ (`gw-wan-traffic-high`) | Durchsatz gegen den eingetragenen Tarif, je Richtung, ab 90 %. Ohne Eintrag und unterhalb des Tarifs: gegen die ausgehandelte Geschwindigkeit der WAN-Buchse, ab 90 % | Warnung |
 
 Die Zahl der Geräte beweist keine Überlastung. Belegung des Kanals und Wiederholungen stehen nur in der
 [WLAN-Funkanalyse](wifi-rf.md). Ist die Geschwindigkeit der WAN-Buchse unbekannt, gibt es keine Warnung zur Auslastung;
 eine feste Grenze wie 900 Mbit/s gibt es nicht mehr. Die Buchse sagt nichts über den Tarif des Anbieters: Bei einem
-Anschluss mit 100 Mbit/s an einer Gigabit-Buchse meldet sich diese Regel nie.
+Anschluss mit 100 Mbit/s an einer Gigabit-Buchse meldet sich die Regel ohne Eintrag nie.
+
+Den Tarif trägt der Nutzer in den Optionen des Hauptrouters ein
+([`line_down_mbit` und `line_up_mbit`](router-options.md)), Download und Upload einzeln. Dann heißt die Meldung
+„Anschluss fast voll: Download 95 von 100 Mbit/s (dein Tarif)“. Eine Richtung ohne Eintrag wird nicht gegen den Tarif
+geprüft. Das Panel kennt den Tarif nur aus diesem Eintrag, es misst ihn nicht.
 
 Die Kennungen der Regeln sind unverändert, damit Automationen und gespeicherte Auswahlen weiter passen.
 

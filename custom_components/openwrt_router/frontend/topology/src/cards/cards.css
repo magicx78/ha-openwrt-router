@@ -106,6 +106,8 @@ dd { overflow-wrap: anywhere; }
 .kpi b, .kpi span, .kpi small { display: block; }
 .kpi b { font-size: 20px; line-height: 1.2; }
 .problem { display: flex; align-items: center; gap: 12px; min-height: 52px; padding-block: 6px; }
+.row.shared .behind { padding: 0 0 6px 12px; }
+.row.shared .behind .problem { margin-bottom: 4px; padding-inline: 0; background: none; }
 .state { display: flex; align-items: center; gap: 8px; }
 .rates { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 12px 0; }
 .rates b { display: block; font-size: 18px; }

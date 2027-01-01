@@ -13,7 +13,7 @@ import {
   IconAlerts, IconClients, IconGlobe, IconGuest, IconIoT, IconLaptop, IconOther, IconRouter, IconSearch, IconSmartphone, IconAP,
 } from '../components/Icons';
 import {
-  CONNECTION_LABEL, PRESENCE_LABEL, connectionOf, devicesLabel, findDevices, headline, internetInfo, plainProblems, receptionOf, routerList, todoLine, wifiInfo,
+  CONNECTION_LABEL, PRESENCE_LABEL, connectionOf, devicesLabel, dropsLabel, findDevices, headline, listAge, internetInfo, plainProblems, receptionOf, routerList, todoLine, wifiInfo,
   type PlainProblem, type Tone,
 } from './simpleModel';
 import { KnownDevices } from '../records/KnownDevices';
@@ -184,6 +184,12 @@ function ProblemCard({ problem }: { problem: PlainProblem }) {
         <div className="simple-problem__title">{problem.title}</div>
         <div className="simple-problem__names">{namesText(problem.names)}</div>
         <div className="simple-problem__advice">{problem.advice}</div>
+        {problem.folded && problem.folded.length > 0 && (
+          <details className="simple-problem__single">
+            <summary>Einzelne Meldungen ({problem.folded.length})</summary>
+            <ul>{problem.folded.map(line => <li key={line}>{line}</li>)}</ul>
+          </details>
+        )}
       </div>
     </li>
   );
@@ -192,11 +198,15 @@ function ProblemCard({ problem }: { problem: PlainProblem }) {
 function DeviceRow({ client, routerName }: { client: Client; routerName: string }) {
   const reception = receptionOf(client);
   const [open, setOpen] = useState(false);
+  const drops = dropsLabel(client);
+  const dropsSince = client.recentDrops ? new Date(client.recentDrops.since) : null;
   const facts: Array<[string, string]> = [
     ...recordFacts(client.record),
     [client.stale ? 'Zuletzt verbunden mit' : 'Verbunden mit', routerName],
     ['Verbindung', CONNECTION_LABEL[connectionOf(client)]],
     ...(reception ? [['Empfang', reception] as [string, string]] : []),
+    ...(drops && dropsSince && !Number.isNaN(dropsSince.getTime())
+      ? [['Kurze Abbrüche', `${drops} seit ${dropsSince.toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })} Uhr`] as [string, string]] : []),
     ['Hersteller', manufacturerText(client)],
     ['IP-Adresse', valueOrDash(client.ip)],
     ['MAC-Adresse', valueOrDash(client.mac)],
@@ -211,6 +221,7 @@ function DeviceRow({ client, routerName }: { client: Client; routerName: string 
             <span className="simple-device__sub">
               {CONNECTION_LABEL[connectionOf(client)]} · {routerName}
               {client.stale && ` · ${PRESENCE_LABEL.lastSeen}`}
+              {drops && ` · ${drops}`}
             </span>
           </span>
           {reception && <span className={`simple-reception simple-reception--${reception}`}>Empfang {reception}</span>}
@@ -241,7 +252,7 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
   const records = useRecordApi();
   const connected = useMemo(() => new Set(data.clients.map(c => c.mac.toLowerCase())), [data.clients]);
   const problems = useProblems(data);
-  const plain = useMemo(() => plainProblems(problems), [problems]);
+  const plain = useMemo(() => plainProblems(problems, data), [problems, data]);
   const head = headline(data, plain);
   const net = internetInfo(data);
   const wifi = wifiInfo(data);
@@ -278,6 +289,7 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
   const searching = query.trim() !== '';
   const shown = searching || showAll ? devices : devices.slice(0, FIRST_DEVICES);
   const updated = new Date(data.timestamp);
+  const age = listAge(data);
 
   return (
     <FoldContext.Provider value={page}>
@@ -331,6 +343,7 @@ export function SimpleView({ data, guest, pause, internetLog, weekly, vpn, openi
 
         <section className="simple-card simple-devices">
           <h2>Geräte</h2>
+          {age && <p className="simple-note">{age}</p>}
           <label className="simple-search">
             <IconSearch size={18} />
             <input

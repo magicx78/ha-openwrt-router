@@ -764,9 +764,10 @@ async def test_fdb_toggle_saved() -> None:
 # Updated for the port forwards as switches (box port_switches, saved before
 # the reload it schedules), the VPN events and the check of the DDNS address
 # (vpn_events with the same reload, ddns_address_check) and
-# new VPN devices (vpn_add_devices).
+# new VPN devices (vpn_add_devices). Updated for the tariff of the line (fields
+# line_down_mbit and line_up_mbit, read by the panel, no reload).
 ROUTER_OPTIONS_SOURCE_SHA256 = (
-    "900e5d1c46b14b0e8fcbf6053bbccfad0823b3b4fac12520a4c783ee89877171"
+    "a010c048e724743377f80831b28cc6c9bc64ac8a11ba3c35396b29590fd0d24d"
 )
 ROUTER_OPTIONS_PARTS = (
     "OpenWrtOptionsFlow",

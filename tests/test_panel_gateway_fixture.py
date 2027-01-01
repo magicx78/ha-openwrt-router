@@ -38,6 +38,7 @@ FIXTURE = (
 VOLATILE: dict[str, Any] = {
     "generated_at": "2026-12-27T10:00:00+00:00",
     "last_seen": "2026-12-27T10:00:00+00:00",
+    "devices_as_of": "2026-12-27T10:00:00+00:00",
     "connected_since": 3600,
     "dhcp_expires": 1798400000,
     "ts": 1798365600,

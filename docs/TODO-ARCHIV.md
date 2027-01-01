@@ -135,6 +135,19 @@ Geprüft mit nachgestellten Routern, nicht an der echten Anlage.
   die Pseudonyme sind dieselben wie vorher (`tests/test_core_module_key_caller.py`, `tests/test_module_key_binding.py`).
   Plan mit Ergebnis: `docs/plans/2026-12-30-modulschluessel-bindung.md`.
 
+### Zustandsmeldungen, drei Erweiterungen (2027-01-01, docs/status-claims.md)
+
+Alles mit nachgestellten Routern geprüft, nichts an der echten Anlage.
+
+- [x] Gemeinsame Störung als eine Meldung in „Einfach“ und den Dashboard-Karten, einzelne Meldungen eingeklappt, ohne
+  Network Intelligence; vier nachgestellte Router in einer Reihe, dazu Hauptrouter und Switch als Stelle
+  (`sharedCause.ts`, `status.test.mjs` „shared spot“, vier Fälle).
+- [x] „Einfach“ nennt das Alter der Geräteliste (`meta.devices_as_of`) und mit Client-Stabilität kurze Abbrüche je Gerät
+  seit der vorigen vollen Stunde (`attributes.recent_drops`), ohne Router-Aufruf (`tests/test_devices_as_of.py`,
+  `status.test.mjs`).
+- [x] Auslastung des Anschlusses gegen den eingetragenen Tarif, Optionen `line_down_mbit` und `line_up_mbit`; ohne
+  Eintrag wie bisher (`tests/test_line_tariff.py`, `status.test.mjs`).
+
 ### Zustandsmeldungen (2026-12-30, docs/status-claims.md)
 
 Alles mit nachgestellten Routern geprüft, nichts an der echten Anlage.

@@ -103,6 +103,8 @@ export interface Gateway {
   lastPingMs?: number;
   ddnsServices?: DdnsService[];
   wanTraffic?: WanTraffic;
+  /** The tariff the user entered in the options, in Mbit/s; a direction is absent when not entered. */
+  lineTariff?: { down?: number; up?: number };
   portStats?: PortStat[];
   vlans?: VlanInfo[];
   vlansStale?: boolean;  // true = VLAN-Daten aus Cache (Router war kurzzeitig offline)
@@ -261,6 +263,8 @@ export interface SecurityHintCounts {
 
 export interface Client {
   securityHints?: SecurityHintCounts;
+  /** Short losses since `since` (ISO), counted by the client stability module; absent = none or module off. */
+  recentDrops?: { count: number; since: string };
   id: string;
   name: string;
   hostname: string;
@@ -401,6 +405,8 @@ export interface TopologyData {
   unknownDirectionLinks?: UnknownDirectionLink[];
   /** Fleet health score from the network intelligence (P7); absent = engine not running. */
   intelligence?: { fleetScore: number | null; coverage: number };
+  /** ISO time of the oldest poll behind the list of connected devices; absent = not known. */
+  devicesAsOf?: string;
 }
 
 // ── Layout types ──────────────────────────────────────────────────────────

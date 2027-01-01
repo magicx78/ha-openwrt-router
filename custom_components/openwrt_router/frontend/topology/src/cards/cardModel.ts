@@ -12,6 +12,7 @@ import { signalQuality } from '../layout';
 import { clientDisplayName } from '../utils/clientName';
 import { connectionOf, internetInfo, receptionOf, type Connection, type Tone } from '../simple/simpleModel';
 import { collectProblems } from '../useAlerts';
+import { sharedCauses, sharedTitle } from '../sharedCause';
 
 // ── Configuration ────────────────────────────────────────────────────────
 
@@ -382,7 +383,11 @@ export function searchDevices(rows: DeviceRow[], query: string): DeviceRow[] {
 
 // ── Problems ─────────────────────────────────────────────────────────────
 
-export interface ProblemRow { id: string; level: 'warn' | 'bad'; name: string; text: string; expert: string; nodeId: string }
+export interface ProblemRow {
+  id: string; level: 'warn' | 'bad'; name: string; text: string; expert: string; nodeId: string;
+  /** One spot behind several routers: their rows, shown folded below this one. */
+  behind?: ProblemRow[];
+}
 
 /** Everyday words for the panel's rule texts; the original stays for experts. */
 function plainProblem(id: string, message: string): string {
@@ -419,6 +424,32 @@ export function problemRows(data: TopologyData): ProblemRow[] {
     ...p.statusClients.map(c => state(c, 'Gerät ist nicht erreichbar', 'Gerät offline')),
   ];
   return rows.sort((a, b) => Number(b.level === 'bad') - Number(a.level === 'bad'));
+}
+
+/**
+ * The rows for a list: routers that do not answer behind one spot stand
+ * folded below the row of that spot (sharedCause.ts). `problemRows` stays
+ * the count; nothing is dropped here.
+ */
+export function foldedProblemRows(data: TopologyData, rows: ProblemRow[] = problemRows(data)): ProblemRow[] {
+  const down = (r: ProblemRow) => r.id.startsWith('ap-offline-') || r.id === 'gw-wan-offline' || (r.id === `status-${r.nodeId}` && r.level === 'bad');
+  let out = rows;
+  for (const cause of sharedCauses(data)) {
+    const ids = new Set(cause.behind.map(b => b.id));
+    const behind = out.filter(r => ids.has(r.nodeId) && down(r));
+    if (!behind.length) continue;
+    const own = out.find(r => r.nodeId === cause.id && down(r));
+    const head: ProblemRow = {
+      ...(own ?? { id: `shared-${cause.id}`, level: 'bad' as const, name: cause.name, nodeId: cause.id, expert: '' }),
+      text: sharedTitle(cause),
+      expert: own ? `${own.expert} · ${behind.length} dahinter` : `${behind.length} Router dahinter offline`,
+      behind,
+    };
+    const at = out.indexOf(own ?? behind[0]);
+    out = out.filter(r => r !== own && !behind.includes(r));
+    out.splice(Math.min(at, out.length), 0, head);
+  }
+  return out;
 }
 
 // ── Wi-Fi networks and switches ──────────────────────────────────────────

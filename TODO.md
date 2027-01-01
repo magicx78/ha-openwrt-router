@@ -11,7 +11,7 @@ abgehakte Punkte im [Archiv](docs/TODO-ARCHIV.md), Wünsche ohne Termin und beka
 | :--- | :--- |
 | [Braucht den Nutzer](#braucht-den-nutzer) | Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe braucht |
 | [Braucht die echte Anlage](#braucht-die-echte-anlage) | Ansehen und Messen an echten Routern oder über mehrere Tage |
-| [Machbar ohne echte Hardware](#machbar-ohne-echte-hardware) | Reste aus der Qualitätsphase, Rest von Schritt 6 der Bedienung, Offenes zu den Zustandsmeldungen |
+| [Machbar ohne echte Hardware](#machbar-ohne-echte-hardware) | Reste aus der Qualitätsphase, Rest von Schritt 6 der Bedienung |
 | [In einem eigenen Thread oder Pull-Request](#in-einem-eigenen-thread-oder-pull-request) | Dort in Arbeit oder eingeplant |
 
 **Fertig gebaut, aber noch gesperrt.** Jeder Riegel öffnet erst nach einer Prüfung am echten Router und mit einem Ja des
@@ -318,17 +318,6 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   die Spur zeigt zwei Rücknahmen und eine Fehlerzeile der Shell. Das dürfte es nach dem Ablauf nicht geben. Der
   nachgestellte Router schreibt seitdem mit, welche Shell was geändert hat (`tests/wifi_shell_router.py`). Fertig, wenn
   die Ursache feststeht: Fehler im Test-Router oder in `wifi_pass_shell.py`. (Qualitätsphase Q10)
-- [ ] **Gemeinsame Störung in „Einfach“ als eine Meldung.** Network Intelligence fasst Vorfälle mit gemeinsamer Ursache schon
-  zusammen. „Einfach“ und die Dashboard-Karten nennen bei einem ausgefallenen Router oder Switch trotzdem jedes Problem
-  einzeln. Fertig, wenn dort ein Satz mit der gemeinsamen Stelle steht und die einzelnen Meldungen darunter eingeklappt
-  sind, auch ohne das Modul; geprüft mit vier nachgestellten Routern. (Zustandsmeldungen)
-- [ ] **„Einfach“ sagt, wie alt die Geräteliste ist.** Die Liste stammt aus der letzten Abfrage (60 bis 300 s). Kurze Abbrüche
-  dazwischen stehen nur in „Stabilität“, und nur mit dem Modul Client-Stabilität. Fertig, wenn „Einfach“ das Alter der Liste
-  nennt und bei eingeschaltetem Modul kurze Abbrüche der letzten Stunde je Gerät zeigt, ohne zusätzlichen Router-Aufruf.
-  (Zustandsmeldungen)
-- [ ] **Auslastung des Anschlusses gegen den Tarif.** Die Warnung rechnet mit der Geschwindigkeit der WAN-Buchse. Bei einem
-  Tarif mit 100 Mbit/s an einer Gigabit-Buchse meldet sie sich nie. Fertig, wenn der Nutzer seinen Tarif eintragen kann und
-  die Warnung dann damit rechnet; ohne Eintrag bleibt es wie jetzt. (Zustandsmeldungen)
 - [ ] **Bedienung für Laien und Fachleute, Rest von Schritt 6:** Die übrigen Karten an den gemeinsamen Zustand für Aktionen
   anschließen (`brand/useActionState.ts`, bisher nur „Aufwecken“, Notfallblatt und Aufzeichnung im Protokoll), am besten,
   wenn eine Karte ohnehin angefasst wird. Stand: [docs/panel-look.md](docs/panel-look.md), „Zustand einer Aktion“.
