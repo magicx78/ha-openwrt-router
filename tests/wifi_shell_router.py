@@ -74,6 +74,10 @@ def save():
         json.dump(S, f)
     os.replace(root + "/state.json.new", root + "/state.json")
 
+def trace(what):
+    # which shell did it (never a value): a rare race then shows who raced
+    S.setdefault("trace", []).append([os.getppid(), what])
+
 def view():
     out = {k: dict(v) for k, v in S["saved"].items()}
     for k, v in S["pending"].items():
@@ -136,6 +140,7 @@ elif name == "uci":
             sys.exit(1)
         print(val)
     elif cmd == "batch":
+        trace("uci batch")
         for line in sys.stdin.read().splitlines():
             verb, what = shlex.split(line)
             path, val = what.split("=", 1)
@@ -154,12 +159,15 @@ elif name == "uci":
             S["saved"].setdefault(sec, {}).update(opts)
         S["pending"] = {}
         S["calls"].append([now, "uci commit"])
+        trace("uci commit")
         save()
     elif cmd == "revert":
         S["pending"] = {}
+        trace("uci revert")
         save()
 elif name == "wifi":
     S["calls"].append([now, "wifi " + " ".join(args)])
+    trace("wifi " + args[0])
     cfg = view()
     for sec, run in S["ifaces"].items():
         opts = cfg.get(sec, {})
@@ -210,6 +218,13 @@ elif name == "iw":
     if status_of(sec) == "ENABLED" and not run.get("silent"):
         print("\tchannel 11 (2462 MHz), width: 20 MHz")
 '''
+# The real mkdir decides; who asked for the two markers and what it got is noted.
+_MKDIR = """#!/bin/sh
+"$(cat "$ROOT/real_mkdir")" "$@"
+rc=$?
+case "$*" in */decided|*/applied) echo "$PPID ${*##*/} $rc" >>"$ROOT/mkdirs";; esac
+exit $rc
+"""
 _SLEEP = """#!/bin/sh
 echo "$1" >>"$ROOT/ticks"
 [ -s "$ROOT/slow" ] && exec "$(cat "$ROOT/real_sleep")" "$(cat "$ROOT/slow")"
@@ -255,6 +270,13 @@ class ShellRouter:
             ["sh", "-c", "command -v sleep"], capture_output=True, text=True, check=True
         )
         (root / "real_sleep").write_text(real.stdout.strip())
+        real = subprocess.run(
+            ["sh", "-c", "command -v mkdir"], capture_output=True, text=True, check=True
+        )
+        (root / "real_mkdir").write_text(real.stdout.strip())
+        (root / "mkdirs").write_text("")
+        (bin_dir / "mkdir").write_text(_MKDIR)
+        (bin_dir / "mkdir").chmod(0o755)
         (root / "ticks").write_text("0\n")
         (root / "slow").write_text("")
         radios = {n: {} for n, s in config.items() if s[".type"] == "wifi-device"}
@@ -354,6 +376,8 @@ class ShellRouter:
             command.rsplit("; ", 2)[-1][:60],
             self.files(),
             self.calls()[-12:],
+            self.state.get("trace", [])[-24:],
+            (self.root / "mkdirs").read_text().split("\n"),
         )
         return ws.parse_output(out)
 

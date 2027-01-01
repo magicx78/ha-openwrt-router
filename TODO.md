@@ -312,33 +312,12 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   `vm` und `beta` je einmal gelaufen und einmal übersprungen waren. (docs/release-ablauf.md)
 - [ ] **Home Assistant 2027.1.0 prüfen, sobald es erschienen ist** (Qualitätsphase Q13). Am 31.12.2026 gab es nur
   2027.1.0b0; die Beta besteht. Fertig, wenn `ha-compat.yaml` oder der Lauf `test (3.14)` mit 2027.1.0 grün ist.
-- [ ] **Reste nach dem Entladen bei den übrigen Modulen zählen** (Urlaubsmodus, Neue Geräte, Wochenbericht,
-  Internet-Protokoll, Master-Router), nach dem Muster von `tests/test_unload_counts_engines_q12.py`. (Qualitätsphase Q12)
-- [ ] **Router-Protokoll: UDP-Empfänger nach dem letzten Router.** Ist das Protokoll eingeschaltet und der letzte Router
-  entladen, bleiben Timer, Log-Handler und der UDP-Empfänger bis zum Ende von Home Assistant. Der Empfänger nimmt dann von
-  keinem Router mehr etwas an, aber erst nach dem nächsten Timerlauf (bis zu 10 Minuten). Entscheiden, ob der Port mit
-  dem letzten Router freigegeben werden soll. Festgehalten in `tests/test_unload_counts_engines_q12.py`. (Qualitätsphase Q12)
-- [ ] **Kanalwahl: Nacht ohne geladenen Router.** Ist die automatische Kanalwahl eingeschaltet und kein Router geladen,
-  schreibt jede Nacht einen Eintrag „unvollständig“ und speichert. Die Liste ist bei 20 gedeckelt, kein Router wird
-  gefragt. Fertig, wenn eine Nacht ohne Router nichts speichert. (Qualitätsphase Q12)
-- [ ] **Nachtruhe: Schreibbefehl beim Entladen.** Ein Schaltbefehl, der beim Entladen schon am Router ist, läuft zu Ende
-  (höchstens 45 Sekunden), danach folgt eine Poll-Anfrage an den alten Coordinator. Kein zweiter Befehl. Prüfen, ob die
-  Poll-Anfrage entfallen kann. (Qualitätsphase Q12)
-- [ ] **Fokus nach dem Schließen in „Einst.“.** Der Abtipp-Lauf meldete 59-mal, dass der Fokus in „Einst.“ nach dem
-  Schließen nicht wieder auf dem Knopf liegt, der geöffnet hat. Escape und Fokus in der WLAN-Abstimmung und in der
-  Konfiguration sind erledigt. Fertig, wenn der Lauf für „Einst.“ dazu keinen Hinweis mehr meldet
-  (`node tests/browser/abtippen.mjs --area Einst.`, dann `--report`). (Qualitätsphase Q11)
-- [ ] **Abgelehnter Auftrag ohne sichtbare Meldung ansehen.** In der WLAN-Abstimmung („Einschalten“, „Jetzt suchen“,
-  „Jetzt einen Schritt ausführen“, „Ausschalten“, Haken „breite Kanäle schmaler machen“) fand der Abtipp-Lauf nach einer
-  Ablehnung keinen Text in einem Hinweisfeld. Von Hand ansehen, ob die Meldung nur anders ausgezeichnet ist.
-  (Qualitätsphase Q11)
-- [ ] **Abtippen am Handy: vier Meldungen von Hand ansehen.** Auf Englisch (1280 Pixel) ist der Lauf ganz durch, ohne
-  Befund. Bei 360 Pixeln läuft er durch, nennt die Bereiche aber ohne Namen und meldet vier Befunde, die es bei 1280 Pixeln
-  nicht gibt: dreimal „Tastatur wirkt anders als der Tipp“ (Neue Geräte, Firewall „Regel ändern“, VPN „Gerät entfernen“) und
-  einmal einen Fehler der Seite bei „Mein Internet geht nicht“. Der letzte kommt vom Lauf selbst: Er lehnt die eigene
-  Prüfung des Geräts ab, die im echten Panel nie scheitert (`probeInternet`). Fertig, wenn die drei anderen von Hand
-  angesehen sind und der Lauf bei 360 Pixeln die Bereiche benennt (`node tests/browser/abtippen.mjs --width 360`).
-  (Qualitätsphase Q11)
+- [ ] **WLAN-Passwort: seltener roter Test klären.** `test_confirm_and_cancel_at_the_same_moment_end_one_way` in
+  `tests/test_wifi_pass_shell_q10.py` war in GitHub zweimal rot (01.01.2027, je einmal in `test (3.14)` und `ha-floor`),
+  lokal in über 1700 Durchläufen nie. Bestätigen und Zurücknehmen zur selben Zeit: Am Ende gilt das alte Passwort, aber
+  die Spur zeigt zwei Rücknahmen und eine Fehlerzeile der Shell. Das dürfte es nach dem Ablauf nicht geben. Der
+  nachgestellte Router schreibt seitdem mit, welche Shell was geändert hat (`tests/wifi_shell_router.py`). Fertig, wenn
+  die Ursache feststeht: Fehler im Test-Router oder in `wifi_pass_shell.py`. (Qualitätsphase Q10)
 - [ ] **Gemeinsame Störung in „Einfach“ als eine Meldung.** Network Intelligence fasst Vorfälle mit gemeinsamer Ursache schon
   zusammen. „Einfach“ und die Dashboard-Karten nennen bei einem ausgefallenen Router oder Switch trotzdem jedes Problem
   einzeln. Fertig, wenn dort ein Satz mit der gemeinsamen Stelle steht und die einzelnen Meldungen darunter eingeklappt

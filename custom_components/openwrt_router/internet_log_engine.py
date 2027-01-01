@@ -133,6 +133,10 @@ class InternetLogEngine:
         data: OpenWrtCoordinatorData | None,
     ) -> None:
         """One finished poll; ``data`` is None when it failed."""
+        if entry_id not in self.entries:
+            # A poll that ends after the unload: the router no longer feeds
+            # the log, and after the last one the store may have a new owner.
+            return
         now = dt_util.utcnow().timestamp()
         if data is None:
             # The log forgets a silent main router once the internet answers

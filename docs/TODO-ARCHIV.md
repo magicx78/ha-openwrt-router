@@ -39,6 +39,16 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
   `tests/browser/fachleute.test.mjs`. Die Dialoge der Konfiguration geben den Fokus beim Schließen an den Knopf zurück.
 - [x] **Abtippen auf Englisch** (Q11, Nachtrag). `node tests/browser/abtippen.mjs --lang en` am Stand 3c51b01: 31 von 31
   Bereichen, 2171 Eingaben, 533 Dialoge oder Aufklappbereiche, kein Befund.
+- [x] **Fokus nach dem Schließen in „Einst.“** (Q11, Nachtrag). Angesehen: Alle 59 Hinweise stammen aus den
+  Fachbegriffen. Dort öffnet ein verwandter Begriff im Fenster den nächsten; nach dem Schließen liegt der Fokus auf dem
+  Begriff in der Liste, der das Fenster geöffnet hat. Das ist richtig, der Knopf im Fenster ist mit ihm verschwunden.
+  Der Abtipp-Lauf wertet das jetzt so (`tests/browser/abtippen.mjs`, `focusBack`).
+- [x] **Abgelehnter Auftrag ohne sichtbare Meldung** (Q11, Nachtrag). Die WLAN-Abstimmung zeigte die Meldung, aber nicht
+  als Hinweis, den ein Vorleseprogramm ansagt. Jetzt `role="alert"` in `wifitune/TuneView.tsx`.
+- [x] **Abtippen am Handy: vier Meldungen** (Q11, Nachtrag). Angesehen bei 360 Pixeln: Die drei Befunde „Tastatur wirkt
+  anders als der Tipp“ (Neue Geräte, Firewall, VPN) betrafen Knöpfe in zugeklappten Bereichen. Der Browser meldet für sie
+  eine Größe, obwohl niemand sie sieht; der Lauf tippte an der Stelle auf etwas anderes. Am Panel ist nichts falsch. Der
+  Lauf prüft jetzt mit `checkVisibility` und nennt die Bereiche auch am Handy beim Namen.
 - [x] **Probe eines einzeln entladenen Routers abbrechen** (Q12). Das Entladen eines Eintrags beendet die
   laufende Probe seines Routers, vergisst die wartende und verwirft späte Antworten, auch nach einem Neuladen desselben
   Eintrags. Beleg: `ConfigurationManager.release_router` in `config_api.py`, Aufruf in `EnterpriseCore.forget_entry`,
@@ -46,6 +56,21 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
 - [x] **Reste nach dem Entladen bei Protokoll, Selbstheilung, Kanalwahl und Nachtruhe zählen** (Q12). Je
   20 Runden, kein Wachstum, kein Befehl an einen entladenen Router. Beleg: `tests/test_unload_counts_engines_q12.py`
   (13 Fälle), `tests/test_unload_counts_q12.py` (4 Fälle, davon ein Lauf mit 120 Runden).
+- [x] **Reste nach dem Entladen bei den übrigen Modulen zählen** (Q12, Nachtrag): Urlaubsmodus, Neue Geräte,
+  Wochenbericht, Internet-Protokoll und Master-Router, je 20 Runden, kein Wachstum, ein Timer und ein Zuhörer je Home
+  Assistant. Beleg: `tests/test_unload_counts_rest_q12.py` (11 Fälle). Dabei gefunden und behoben: Eine Abfrage, die
+  nach dem Entladen eines Routers endete, machte ihn im Internet-Protokoll wieder zum Hauptrouter und startete einen
+  eigenen Internet-Test (`InternetLogEngine.observe` nimmt nur noch Router an, die es speisen; vorher 1 Fall rot).
+- [x] **Router-Protokoll: UDP-Empfänger nach dem letzten Router** (Q12, Nachtrag). Entschieden: Der eigene Empfänger
+  gibt den Port mit dem letzten Router sofort frei und öffnet ihn mit dem nächsten wieder; der Empfänger des Security
+  Centers bleibt unberührt. Beleg: `RouterLog.detach` und `_async_sync_receiver`,
+  `test_router_log_twenty_rounds_of_routers_coming_and_going`.
+- [x] **Kanalwahl: Nacht ohne geladenen Router** (Q12, Nachtrag). Eine Nacht, in der kein Router geladen ist, schreibt
+  keinen Eintrag und speichert nicht; antwortet ein geladener Router nicht, steht weiter „unvollständig“ da. Beleg:
+  `fleet.fleet_loaded`, zwei Fälle in `tests/test_unload_counts_engines_q12.py`.
+- [x] **Nachtruhe: Schreibbefehl beim Entladen** (Q12, Nachtrag). Der Befehl, der schon am Router ist, läuft zu Ende;
+  die Poll-Anfrage an den entladenen Coordinator entfällt. Beleg:
+  `test_night_rest_a_write_under_way_when_its_router_unloads`.
 - [x] **Zusatzfälle `test_zwanzig.py` in die reguläre Suite übernommen** (Q12): Neuladen und letztes Entladen
   mit je 20 Runden in `tests/test_unload_counts_q12.py`.
 - [x] **Python-3.13-Lauf prüft ein altes Home Assistant** (Q13). Der Lauf bleibt: er deckt die Reihe 2026.2

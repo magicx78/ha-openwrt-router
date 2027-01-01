@@ -152,9 +152,11 @@ def log_entries(w: Any) -> dict[str, FakeEntry]:
 
 
 async def test_router_log_twenty_rounds_of_routers_coming_and_going(log_world):
-    """The log is on. One timer, one stop listener, one handler, one receiver
-    stay while Home Assistant runs (the module has one instance per HA and
-    no unload); per round nothing is added."""
+    """The log is on. One timer, one stop listener and one handler stay while
+    Home Assistant runs (the module has one instance per HA and no unload).
+    The UDP receiver listens only while a router is loaded: the last router
+    frees the port at once, the next one opens it again. Per round nothing
+    is added."""
     w = log_world
     before = {
         "timers": 0,
@@ -172,21 +174,24 @@ async def test_router_log_twenty_rounds_of_routers_coming_and_going(log_world):
         "timers": 1,
         "stop_listeners": 1,
         "handlers": 1,
-        "receivers_listening": 1,
+        "receivers_listening": 0,  # no router yet: nothing to listen to
         "feeding_routers": 0,
         "known_routers": 0,
         "write_tasks": 0,
     }
-    receiver = log._own_receiver
+    assert log._own_receiver is None
+    receivers = []
     lines = 0
     for round_no in range(ROUNDS):
         for entry_id, entry in entries.items():
             await rl.async_attach_router(w.hass, entry, w.coordinators[entry_id])
         loaded = log_counts(w, log)
-        assert loaded == {**empty, "feeding_routers": 2, "known_routers": 0} or (
-            round_no > 0
-            and loaded == {**empty, "feeding_routers": 2, "known_routers": 2}
+        listening = {**empty, "receivers_listening": 1, "feeding_routers": 2}
+        assert loaded == {**listening, "known_routers": 0} or (
+            round_no > 0 and loaded == {**listening, "known_routers": 2}
         ), (round_no, loaded)
+        receiver = log._own_receiver
+        receivers.append(receiver)
         w.now += 60
         for entry_id in entries:
             # each router counts its own lines: 1, 2, 3, ... without a gap
@@ -202,13 +207,18 @@ async def test_router_log_twenty_rounds_of_routers_coming_and_going(log_world):
             await entry.run_on_unload()
         unloaded = log_counts(w, log)
         assert unloaded == {**empty, "known_routers": 2}, (round_no, unloaded)
+        # the port is free with the last router, not ten minutes later
+        assert log._own_receiver is None and not receiver.listening, round_no
         # time goes on without routers: the timer writes, nobody is asked
+        # and the port stays free
         w.now += 300
         await w.timers.fire()
         assert log_counts(w, log) == unloaded, round_no
-        assert log._own_receiver is receiver  # the same socket, never a second
-        assert receiver._senders == {}  # no router is listened to any more
+        assert log._own_receiver is None
         assert w.calls == []  # no router call at all
+    # one socket per round, never two at the same time
+    assert len(set(map(id, receivers))) == ROUNDS
+    assert [r.listening for r in receivers] == [False] * ROUNDS
     assert w.timers.made == 1
     marks = (await log_kit.page(w, limit=500))["marks"]
     assert len(marks) == lines  # every line once: no round fed the log twice
@@ -220,10 +230,8 @@ async def test_router_log_twenty_rounds_of_routers_coming_and_going(log_world):
         "timers": 0,
         "stop_listeners": 0,
         "handlers": 0,
-        "receivers_listening": 0,
         "known_routers": 2,
     }
-    assert not receiver.listening
     print(f"\nQ12 router log: empty={empty} loaded={loaded} closed={closed}")
 
 
@@ -508,7 +516,7 @@ async def test_channel_choice_is_set_up_once_whatever_the_routers_do(wifi_bench)
 async def test_channel_choice_twenty_nights_without_a_loaded_router(wifi_bench):
     """Switched on and allowed (in this test only), but every router is
     unloaded: the night comes, no writer is made, no router is asked, and
-    the list of runs does not grow past one row."""
+    nothing is kept or saved, night after night."""
     bench = wifi_bench
     await wt.async_setup_auto_channel(bench.hass)
     engine = wt.async_get_auto_channel(bench.hass)
@@ -516,23 +524,40 @@ async def test_channel_choice_twenty_nights_without_a_loaded_router(wifi_bench):
     engine._writer = bench.writer
     entries = [bench.router("e1", loaded=False), bench.router("e2", loaded=False)]
     assert engine.enabled is True
+    saves = bench.stores[0].saves
     for night in range(ROUNDS):
         await bench.timers.fire()
-        assert engine.runs[0]["result"] == wt.RESULT_INCOMPLETE, night
+        assert engine.runs == [], night
         assert engine.running is False
+    assert bench.stores[0].saves == saves
     assert bench.writers == 0
     assert [e.api.mock_calls for e in entries] == [[], []]
-    assert len(engine.runs) <= wt.KEEP_RUNS
     assert len(bench.timers.active) == 1
     # no entry at all (the last router was removed): the same
     bench.hass.entries.clear()
     await bench.timers.fire()
-    assert engine.runs[0]["result"] == wt.RESULT_INCOMPLETE
+    assert engine.runs == [] and bench.stores[0].saves == saves
     assert bench.writers == 0
-    print(
-        f"\nQ12 channel choice: timers={len(bench.timers.active)} "
-        f"runs_kept={len(engine.runs)} saves={bench.stores[0].saves} writers=0"
-    )
+    # asked by hand it still says why nothing happens
+    record = await engine.async_run(wt.TRIGGER_ADMIN)
+    assert record["result"] == wt.RESULT_INCOMPLETE and engine.runs == []
+
+
+async def test_channel_choice_keeps_the_night_a_loaded_router_did_not_answer(
+    wifi_bench,
+):
+    """One router is loaded but its last poll failed: that night is kept,
+    so the panel can say why nothing was changed."""
+    bench = wifi_bench
+    await wt.async_setup_auto_channel(bench.hass)
+    engine = wt.async_get_auto_channel(bench.hass)
+    engine._released = lambda: True  # the double of this test, not the latch
+    engine._writer = bench.writer
+    entry = bench.router("e1", loaded=True)
+    entry.runtime_data.coordinator.last_update_success = False
+    await bench.timers.fire()
+    assert [run["result"] for run in engine.runs] == [wt.RESULT_INCOMPLETE]
+    assert bench.writers == 0
 
 
 async def test_channel_choice_switched_off_does_nothing_at_night(wifi_bench):
@@ -690,9 +715,9 @@ async def test_night_rest_brings_a_network_back_once_after_reloads(night_world):
 
 
 async def test_night_rest_a_write_under_way_when_its_router_unloads(night_world):
-    """Pins what holds today: the one write that is already at the router
-    ends by itself (it is not cancelled); the worker then asks the old
-    coordinator for one refresh and starts nothing else for that router."""
+    """The one write that is already at the router ends by itself (it is not
+    cancelled); the worker then starts nothing else for that router, not
+    even a poll of the coordinator that was unloaded."""
     w = night_world
     w.router("r1", night_kit.radio("guest"))
     await w.start(night_kit.GUEST)
@@ -719,10 +744,11 @@ async def test_night_rest_a_write_under_way_when_its_router_unloads(night_world)
     gate.set()
     await w.settle()
     assert w.writes == [("r1", "guest", False)]  # no second write
-    assert w.coords["r1"].async_request_refresh.await_count == refreshes + 1
+    # and no poll is asked of the coordinator that was unloaded
+    assert w.coords["r1"].async_request_refresh.await_count == refreshes
     assert night_counts(w)["worker_running"] == 0
     # minutes go by: nothing more for the unloaded router
     w.night._on_minute()
     await w.settle()
     assert w.writes == [("r1", "guest", False)]
-    assert w.coords["r1"].async_request_refresh.await_count == refreshes + 1
+    assert w.coords["r1"].async_request_refresh.await_count == refreshes

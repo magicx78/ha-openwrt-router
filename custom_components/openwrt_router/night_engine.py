@@ -571,10 +571,12 @@ class NightRest:
                 self.title_of(held.entry_id),
                 "on" if enabled else "off",
             )
-            try:
-                await router.coordinator.async_request_refresh()
-            except Exception:
-                _LOGGER.debug("Night rest: refresh failed", exc_info=True)
+            # A router that was unloaded meanwhile has nobody to read for.
+            if self._routers.get(held.entry_id) is router:
+                try:
+                    await router.coordinator.async_request_refresh()
+                except Exception:
+                    _LOGGER.debug("Night rest: refresh failed", exc_info=True)
         else:
             held.not_before = self._mono() + backoff(held.tries)
             if follow is not None:

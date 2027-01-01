@@ -633,6 +633,14 @@ def fleet_complete(hass: HomeAssistant) -> bool:
     return seen
 
 
+def fleet_loaded(hass: HomeAssistant) -> bool:
+    """True when at least one router is loaded (answering or not)."""
+    return any(
+        entry.state is ConfigEntryState.LOADED and not is_switch_entry(entry)
+        for entry in hass.config_entries.async_entries(DOMAIN)
+    )
+
+
 @callback
 def wifi_tuning_output(hass: HomeAssistant, now: float | None = None) -> dict[str, Any]:
     """The panel answer of the fleet Wi-Fi tuning (route ``tuning``).

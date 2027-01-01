@@ -22,6 +22,17 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ### Fixed
 
+- **Internet-Protokoll: Ein gerade entladener Router zählt nicht mehr mit.** Endete eine Abfrage erst nach dem Entladen
+  oder Neuladen eines Routers, galt er im Internet-Protokoll wieder als Hauptrouter, und Home Assistant startete für
+  ihn einen eigenen Internet-Test. Solche späten Ergebnisse werden jetzt verworfen.
+- **Protokoll: Ohne geladenen Router hört Home Assistant nicht mehr auf dem UDP-Port** ([docs/log.md](docs/log.md)).
+  Bisher blieb der Empfänger offen, bis Home Assistant endete. Jetzt gibt er den Port mit dem letzten Router frei und
+  öffnet ihn mit dem nächsten wieder.
+- **Automatische Kanalwahl: Eine Nacht ohne geladenen Router schreibt keinen Eintrag mehr.** Bisher stand dann jede
+  Nacht „unvollständig“ in der Liste. Antwortet ein geladener Router nicht, steht das weiter dort.
+- **WLAN-Abstimmung: Eine abgelehnte Änderung wird jetzt auch vorgelesen.** Die Meldung stand schon da, ein
+  Vorleseprogramm sagte sie aber nicht an.
+- **WLAN-Nachtruhe fragt einen entladenen Router nicht mehr ab**, wenn ein Schaltbefehl erst nach dem Entladen fertig wird.
 - **Fünf weitere Karten laden nicht mehr doppelt.** Internet-Pause, Änderungen, WLAN-Nachtruhe, Urlaubsmodus und Neue
   Geräte starten keinen Abruf neben einem, der noch offen ist. Eine späte, überholte Antwort ersetzt keine neuere mehr.
 - **Keine Antwort heißt auch in diesen Karten nicht „gescheitert“.** Bricht die Verbindung bei einer Änderung ab oder
