@@ -10,6 +10,7 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useReadOrder } from '../../brand/useLatestRead';
+import { useSecondTap } from '../../brand/useSecondTap';
 import configCSS from './config.css?inline';
 import { clearEnterpriseEntry, peekEnterpriseEntry, type EnterpriseEntry } from '../registry';
 import type { Approval, ConfigApi, DriftState, Overview, RouterDetail, RouterSummary, Version } from './configTypes';
@@ -511,8 +512,11 @@ export function ConfigManagerView({ api }: { api: ConfigApi }) {
   const conflict = errorInfo(error).kind === 'conflict';
   const summary = overview?.routers.find(r => r.routerId === selected) ?? null;
 
+  // A router opens under the finger: a second quick tap must not press "Jetzt sichern".
+  const secondTap = useSecondTap();
+
   return (
-    <div className="cfg">
+    <div className="cfg" onClickCapture={secondTap}>
       <style>{configCSS}</style>
       <div className="cfg-header">
         <span className="view-title">Configuration Manager</span>

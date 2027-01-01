@@ -237,6 +237,8 @@ BUNDLE_VERSIONS = {
     "8583a4da11a774c09d3fc103e5beea9d01add9b61f395ee77add8ed29001eeca": "20270101-erweiterungen-1",
     # corrections after the independent check of 1.87.0: old answers after a switch, shared outage only with evidence, line from 90 %
     "52f342b561fbd758a7fc8897f7585186a3af57e73b367449d725cb8afa0594e5": "20270101-korrektur-1",
+    # a quick second tap meant for what is gone does nothing; the focus stays in the dialogs of the configuration
+    "95b28f6f5bfc8c144d857daffb1d75256a44d3065ce58af49a0a7bd337552f8f": "20270101-tippen-1",
 }
 
 CDN_HOSTS = (

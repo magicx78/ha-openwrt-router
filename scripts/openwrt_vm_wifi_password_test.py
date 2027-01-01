@@ -158,7 +158,13 @@ class WifiChecks(vmt.Checks):
         self.vm.power_cycle()
 
     def radios(self) -> None:
-        """Load the radios and start the Wi-Fi (also after a restart)."""
+        """Load the radios and start the Wi-Fi (also after a restart).
+
+        The shell answers long before the start is over. Radios loaded in the
+        middle of it meet the network service while it starts: seen once, the
+        first radio then never came up.
+        """
+        self.vm._booted()
         self.vm.sh(
             "rmmod mac80211_hwsim; modprobe mac80211; "
             "insmod mac80211_hwsim radios=4 2>&1; sleep 6"

@@ -4,6 +4,13 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Fixed
+
+- **Zwei schnelle Tipps starten nichts mehr, was eben erst erschienen ist.** In „Konfiguration“ startete der zweite Tipp auf
+  einen Router am Handy eine Sicherung, bei „Neue Geräte“ übersprang er die Frage nach dem Namen.
+- **„Konfiguration“ mit der Tastatur:** Beim Exportieren und beim Vorbereiten einer Wiederherstellung bleibt der Fokus nach
+  jedem Schritt im Dialog. Vorher ging er verloren, und Escape schloss den Dialog nicht mehr.
+
 ## [1.87.0] - 2027-01-01
 
 ### Added
