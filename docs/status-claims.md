@@ -74,6 +74,10 @@ Probleme bleibt dieselbe. Das geht ohne Network Intelligence, allein aus dem Bil
 | Ein Switch mit SNMP | Der Switch antwortet nicht, mindestens ein Router dahinter auch nicht | „Hinter dem Verteiler „Keller“ antwortet ein Router nicht“ |
 | Ein Switch ohne SNMP | Mindestens zwei Router hängen an ihm, und keiner davon antwortet | „Hinter dem Verteiler … antworten 2 Router nicht“ |
 
+- Gezählt wird nur eine **belegte** Verbindung mit bekannter Richtung. Kennt das Panel für einen Router keine, oder nur
+  das gemeinsame Adressnetz, zeichnet es ihn am Hauptrouter, damit er nicht fehlt. Das ist ein Platz im Bild, kein
+  Nachweis: Der Router trägt die Marke `uplinkGuess`, und kein Satz behauptet, dass er an etwas hängt. Die Dashboard-Karten
+  sagen dann „Verbindungsweg unbekannt“.
 - Die Verbindungen sind die zuletzt bekannten. Dass die Stelle die Ursache ist, ist wahrscheinlich, nicht bewiesen. Der
   Rat beginnt deshalb mit „Wahrscheinlich dieselbe Ursache“.
 - Antwortet ein Router dazwischen, ist der Ausfall dahinter eine eigene Meldung. Zwei Router, die beide direkt am
@@ -106,6 +110,9 @@ Ein WLAN-Netz hat drei Zustände, die nie vermischt werden:
 |---|---|---|
 | „Viele Geräte: N Geräte an diesem Router (kein Nachweis für Last)“ (`ap-overloaded-<Router>`) | Anzahl der Geräte, mehr als 30 | Hinweis, keine Aufforderung |
 | „Der Anschluss des Hauptrouters ist fast voll ausgelastet“ (`gw-wan-traffic-high`) | Durchsatz gegen den eingetragenen Tarif, je Richtung, ab 90 %. Ohne Eintrag und unterhalb des Tarifs: gegen die ausgehandelte Geschwindigkeit der WAN-Buchse, ab 90 % | Warnung |
+
+„Ab 90 %“ schließt die Grenze ein: Bei 100 Mbit/s warnt das Panel ab 90.000.000 bit/s, bei 89.999.999 nicht. Meldet der
+Router die Leitung als getrennt, gibt es keine Warnung zur Auslastung: Der Durchsatz stammt dann aus der Zeit davor.
 
 Die Zahl der Geräte beweist keine Überlastung. Belegung des Kanals und Wiederholungen stehen nur in der
 [WLAN-Funkanalyse](wifi-rf.md). Ist die Geschwindigkeit der WAN-Buchse unbekannt, gibt es keine Warnung zur Auslastung;
@@ -156,6 +163,7 @@ Die Kennungen der Regeln sind unverändert, damit Automationen und gespeicherte 
 |---|---|
 | Router, WAN und Internet getrennt; alte Daten; Last | `frontend/topology/src/simple/status.test.mjs`, `tests/test_status_truth.py` |
 | Vier Router: Ausfall eines Zugangspunkts, Hauptrouter ohne Antwort, Leitung getrennt, Wiederkehr; alle Ansichten sagen dasselbe | `tests/test_status_four_routers.py`, `frontend/topology/src/simple/status.test.mjs` („Q4“) |
+| Gemeinsame Störung nur mit belegter Richtung; Grenze von 90 %, beide Richtungen; keine Auslastung bei getrennter Leitung | `frontend/topology/src/simple/status.test.mjs`, `cards/cards.test.mjs` |
 | WLAN aus, still oder unbekannt, in beiden Reihenfolgen | `frontend/topology/src/cards/cards.test.mjs`, `simple/simple.test.mjs`, `devices/devices.test.mjs`, `tests/test_llm_tools.py` |
 | Eigene Prüfung von Home Assistant, kein zusätzlicher Router-Aufruf bei vier Routern | `tests/test_internet_log_engine.py`, `tests/test_status_truth.py` |
 | Neue Geräte | `frontend/topology/src/newcomers/newcomers.test.mjs`, `tests/test_new_devices.py` |

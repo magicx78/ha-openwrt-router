@@ -99,13 +99,14 @@ export function NightRestCard({ api, refreshKey, initial = null, always = false 
     return () => { alive.current = false; };
   }, []);
   // Without an answer there is simply no card; the rest of the page works on.
-  // One request at a time, the newest answer stays (brand/latestRead.ts).
+  // One request at a time, the newest answer stays; a tap outdates an open one (brand/latestRead.ts).
   const load = useMemo(() => () => api.load(), [api]);
-  useFreshLoad(load, refreshKey ?? '', d => { if (alive.current && !working.current) setData(d); }, () => { if (alive.current) setFailed(true); });
+  const hold = useFreshLoad(load, refreshKey ?? '', d => { if (alive.current) setData(d); }, () => { if (alive.current) setFailed(true); });
 
   const run = useCallback(async (work: () => Promise<NightData>) => {
     if (working.current) return;
     working.current = true;
+    const release = hold();
     setBusy(true);
     setError(null);
     try {
@@ -118,9 +119,10 @@ export function NightRestCard({ api, refreshKey, initial = null, always = false 
       if (alive.current && fresh) setData(fresh);
     } finally {
       working.current = false;
+      release();
       if (alive.current) setBusy(false);
     }
-  }, [api]);
+  }, [api, hold]);
 
   if (!data) {
     return always && failed

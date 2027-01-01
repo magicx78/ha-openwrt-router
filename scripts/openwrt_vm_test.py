@@ -215,18 +215,27 @@ class Vm:
         self._shell()
 
     def _shell(self) -> None:
-        """Press Enter until the shell gives a clean answer."""
+        """Press Enter until the shell gives a clean answer.
+
+        While the machine boots, the console loses characters. When it loses a
+        quotation mark of our own line, the shell waits for the end of the text
+        and answers every Enter with ">", never with its prompt. Ctrl-C ends
+        that; it is sent only once a shell was there (its prompt or that ">").
+        """
+        seen, trouble = self._buffer.endswith(b"> "), ""
         for _ in range(60):
-            self._serial.sendall(b"\n")
+            self._serial.sendall(b"\x03\n" if seen else b"\n")
             try:
                 self._until(b"root@", 2)
-                # While the machine boots, the console loses characters and
-                # kernel messages run into the answers: ready is a clean answer.
+                seen = True
+                # Kernel messages run into the answers, too: ready is a clean
+                # answer.
                 if self.sh("dmesg -n 1; echo ready", 5) == "ready":
                     return
-            except VmError:
-                continue
-        raise VmError("no shell on the serial console")
+            except VmError as err:
+                trouble = str(err)
+                seen = seen or self._buffer.endswith(b"\n> ")
+        raise VmError(f"no shell on the serial console, last: {trouble}")
 
     def sh(self, command: str, timeout: float = 60) -> str:
         """Run one short command line and return its output."""

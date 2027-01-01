@@ -11,6 +11,7 @@
 
 import { TROUBLE_NAME } from '../simple/expertTargets';
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { useReadOrder } from '../brand/useLatestRead';
 import type { IntelApi } from '../api';
 import type {
   IntelEvent,
@@ -276,19 +277,22 @@ function IncidentDetailView({
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // an answer asked before a change must not undo it
+  const order = useReadOrder();
   useEffect(() => {
     let alive = true;
+    const turn = order.ask();
     api.incident(id).then(
-      d => { if (alive) { setDetail(d); setError(null); } },
-      e => { if (alive) setError(errorMessage(e)); },
+      d => { if (alive && turn.take()) { setDetail(d); setError(null); } },
+      e => { if (alive && !turn.overtaken()) setError(errorMessage(e)); },
     );
     return () => { alive = false; };
-  }, [api, id, refreshKey]);
+  }, [api, id, refreshKey, order]);
 
   const act = async (status: 'acknowledged' | 'ignored' | 'active', days?: number) => {
     setBusy(true);
     try {
-      setDetail(await api.setIncidentStatus(id, status, days));
+      setDetail(await api.setIncidentStatus(id, status, days).finally(() => order.written()));
       setError(null);
       onChanged();
     } catch (e) {

@@ -1134,6 +1134,9 @@
     "not_stored": {
       "message": "Home Assistant cannot save right now, perhaps the storage is full. Nothing was changed on the router."
     },
+    "end_not_proven": {
+      "message": "The longer time applies, but Home Assistant could not confirm that it is saved. If Home Assistant restarts now, access may already end at the earlier time. Home Assistant saves again in a minute."
+    },
     "no_time_limit": {
       "message": "{entity_id} cannot be switched on for a limited time. That works for WireGuard and port forwards only."
     },

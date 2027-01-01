@@ -8,6 +8,10 @@ A change of the switches that is not on disk answers 507 with the code
 ``not_stored``, a reason and the state as it is now: a switch that could not
 be stored is not switched on, and one that was switched off stays off but may
 be on again after a restart. The page must never show such a change as done.
+
+A deletion that cannot be confirmed answers 507 as well, with the code
+``files_left`` (something is still there) or ``may_return`` (gone, but a
+restart would read it from the router again), the state and what did go.
 """
 
 from __future__ import annotations
@@ -24,9 +28,12 @@ from homeassistant.core import HomeAssistant, callback
 from .device_records import mac_key
 from .log_query import MATCH_CHARS, QUERY_KEYS, async_log_page, parse_log_query
 from .router_log_engine import (
+    FILES_LEFT,
+    MAY_RETURN,
     REFUSED_OFF,
     REFUSED_ON,
     SETTINGS,
+    DeleteUnproven,
     RouterLog,
     async_get_router_log,
 )
@@ -45,13 +52,41 @@ _NOT_STORED_MESSAGE: Final = {
 }
 
 
-class _NotStored(Exception):
-    """A change of the switches is not on disk; carries the state as it is."""
+_NOT_DELETED_MESSAGE: Final = {
+    FILES_LEFT: "Not everything could be deleted",
+    MAY_RETURN: "Deleted, but it may come back after a restart",
+}
 
-    def __init__(self, reason: str, state: dict[str, Any]) -> None:
-        super().__init__(reason)
-        self.reason = reason
-        self.state = state
+
+class _Refused(Exception):
+    """Not done, or not on disk; carries the whole answer with the state as it is."""
+
+    def __init__(self, body: dict[str, Any]) -> None:
+        super().__init__(body["code"])
+        self.body = body
+
+
+def _not_stored(reason: str, state: dict[str, Any]) -> _Refused:
+    return _Refused(
+        {
+            "message": _NOT_STORED_MESSAGE[reason],
+            "code": NOT_STORED,
+            "details": {"reason": reason},
+            "state": state,
+        }
+    )
+
+
+def _not_deleted(reason: str, state: dict[str, Any], deleted: int | None) -> _Refused:
+    return _Refused(
+        {
+            "message": _NOT_DELETED_MESSAGE[reason],
+            "code": reason,
+            "deleted": deleted,
+            "complete": False,
+            "state": state,
+        }
+    )
 
 
 def _bad(field: str, reason: str = "invalid") -> RequestError:
@@ -108,17 +143,8 @@ class _LogBase(HomeAssistantView):
             return error_response(_bad(err.field, err.reason))
         except RequestError as err:
             return error_response(err)
-        except _NotStored as err:
-            return self.json(
-                {
-                    "message": _NOT_STORED_MESSAGE[err.reason],
-                    "code": NOT_STORED,
-                    "details": {"reason": err.reason},
-                    "state": err.state,
-                },
-                NOT_STORED_STATUS,
-                headers=dict(NO_STORE),
-            )
+        except _Refused as err:
+            return self.json(err.body, NOT_STORED_STATUS, headers=dict(NO_STORE))
         except Exception as err:  # noqa: BLE001 - only the type: it may be a line
             _LOGGER.warning("Request for the log failed: %s", type(err).__name__)
             return error_response(RequestError(500, "internal"))
@@ -167,7 +193,7 @@ class LogSettingsView(_LogBase):
             refused = await log.async_set(changes)
             state = await log.async_status()
             if refused is not None:
-                raise _NotStored(refused, state)
+                raise _not_stored(refused, state)
             return state
 
         return await self._answer(request, work)
@@ -190,12 +216,17 @@ class LogDeleteView(_LogBase):
             data = await read_body(request, {"all": _flag, "mac": _mac})
             if ("mac" in data) == (data.get("all") is True):
                 raise _bad("body", "one_of")
-            deleted = None
-            if "mac" in data:
-                deleted = await log.async_forget_device(data["mac"])
-            else:
-                await log.async_clear()
+            deleted = why = None
+            try:
+                if "mac" in data:
+                    deleted = await log.async_forget_device(data["mac"])
+                else:
+                    why = await log.async_clear()
+            except DeleteUnproven as err:
+                why, deleted = err.reason, err.gone
             state = await log.async_status()
+            if why is not None:
+                raise _not_deleted(why, state, deleted)
             return {
                 **state,
                 "deleted": deleted,

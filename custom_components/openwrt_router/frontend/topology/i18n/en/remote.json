@@ -8,6 +8,7 @@
   "Der Router hat es übernommen. Die Anzeige folgt gleich.": "The router has accepted it. The display follows shortly.",
   "no connection": null,
   "Diese Portfreigabe gibt es auf dem Router so nicht mehr. Drücke auf „Neu prüfen“.": "This port opening no longer exists on the router as it was. Press “Check again”.",
+  "Die längere Zeit gilt, aber Home Assistant konnte nicht bestätigen, dass sie gespeichert ist. Startet Home Assistant jetzt neu, endet der Zugang vielleicht schon zur früheren Zeit. In einer Minute wird noch einmal gespeichert.": "The longer time applies, but Home Assistant could not confirm that it is saved. If Home Assistant restarts now, access may already end at the earlier time. Home Assistant saves again in a minute.",
   "Auf dem Router läuft gerade eine Reparatur. Versuche es in ein paar Minuten noch einmal.": "A repair is running on the router right now. Try again in a few minutes.",
   "Das hat nicht geklappt. Der Router hat die Änderung nicht bestätigt.": "That did not work. The router did not confirm the change.",
   "Schaltet sich von selbst aus: {0} Uhr.": "Switches off by itself: {0}.",

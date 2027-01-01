@@ -708,6 +708,8 @@ async def async_setup_entry(hass: HomeAssistant, entry: OpenWrtConfigEntry) -> b
     coordinator.attach_outage_tracker(outage_tracker)
     coordinator.attach_node_resolver(partial(usteer_node_info, hass))
     entry.async_on_unload(partial(outage_tracker.unregister, entry.entry_id))
+    # A poll that ends after the unload speaks for nobody any more.
+    entry.async_on_unload(coordinator.detach)
     # The RAM pressure issue lives as long as the entry is loaded.
     entry.async_on_unload(
         partial(async_clear_issue, hass, ram_high_issue_id(entry.entry_id))

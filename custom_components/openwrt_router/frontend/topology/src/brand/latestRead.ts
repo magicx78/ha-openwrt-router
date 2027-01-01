@@ -8,6 +8,11 @@
  * request is over. So no answer can overtake a newer one, and a request
  * without an answer does not pile up more of them. A card that closes ends
  * its open request. Pure logic; the hook is in useLatestRead.ts.
+ *
+ * A card that also writes has a second way to an old answer: the request went
+ * out before the write and comes back after it. `LatestRead.hold` ends the
+ * open request while the write is on its way; `ReadOrder` does the same for
+ * cards that load on their own timer.
  */
 
 export interface ReadState<T> {
@@ -30,6 +35,8 @@ export class LatestRead<T> {
   private again = false;
   private closed = false;
   private asked: string | undefined;
+  /** Writes on their way; no request starts before they are over. */
+  private held = 0;
   private readonly read: Read<T>;
   private readonly tell: (state: ReadState<T>) => void;
 
@@ -47,11 +54,33 @@ export class LatestRead<T> {
     if (key === this.asked) return;
     this.asked = key;
     if (this.closed) return;
-    if (this.open) {
+    if (this.open || this.held > 0) {
       this.again = true;
       return;
     }
     this.start();
+  }
+
+  /**
+   * A write begins: an answer that is still on its way is older than what the
+   * write brings, so it is given up, and wishes wait. Call the returned
+   * function when the write is over, however it ended; a request that was
+   * given up or waited is asked then. Calling it twice does no harm.
+   */
+  hold(): () => void {
+    this.held += 1;
+    if (this.open) {
+      this.open.abort();
+      this.open = null;
+      this.again = true;
+    }
+    let over = false;
+    return () => {
+      if (over) return;
+      over = true;
+      this.held -= 1;
+      if (this.held === 0 && this.again && !this.closed) this.start();
+    };
   }
 
   /**
@@ -60,6 +89,10 @@ export class LatestRead<T> {
    */
   restart(): void {
     if (this.closed) return;
+    if (this.held > 0) {
+      this.again = true;
+      return;
+    }
     this.open?.abort();
     this.start();
   }
@@ -78,7 +111,8 @@ export class LatestRead<T> {
     this.closed = false;
     if (back && !this.open) {
       this.asked = key;
-      this.start();
+      if (this.held > 0) this.again = true;
+      else this.start();
     } else {
       this.ask(key);
     }
@@ -112,5 +146,40 @@ export class LatestRead<T> {
   private set(next: ReadState<T>): void {
     this.state = next;
     this.tell(next);
+  }
+}
+
+/** One request of a `ReadOrder`. */
+export interface ReadTurn {
+  /** True when this answer may be shown; from then on every older one is out of date. */
+  take(): boolean;
+  /** True when a newer answer or a write has overtaken this request: its error says nothing any more. */
+  overtaken(): boolean;
+}
+
+/**
+ * For a card with its own timer that also writes: every request draws a turn
+ * before it goes out. An answer counts only when nothing newer is shown and
+ * no write has ended since it was asked.
+ */
+export class ReadOrder {
+  private asked = 0;
+  private floor = 0;
+
+  ask(): ReadTurn {
+    const mine = ++this.asked;
+    return {
+      take: () => {
+        if (mine <= this.floor) return false;
+        this.floor = mine;
+        return true;
+      },
+      overtaken: () => mine <= this.floor,
+    };
+  }
+
+  /** A write has ended, also without success: what was asked before may show the state before it. */
+  written(): void {
+    this.floor = this.asked;
   }
 }

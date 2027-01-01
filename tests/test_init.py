@@ -650,6 +650,8 @@ class TestOutageTrackerWiring:
             for call in entry.async_on_unload.call_args_list:
                 call.args[0]()
         tracker.unregister.assert_called_once_with("test_entry_id")
+        # a poll that is still on its way speaks for nobody from here on
+        mock_coordinator.detach.assert_called_once_with()
         assert sorted(
             c.args for c in mock_ir.async_delete_issue.call_args_list
         ) == [

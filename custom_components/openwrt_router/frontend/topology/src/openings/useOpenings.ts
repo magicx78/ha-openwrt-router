@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { onUndone } from '../changes/changeApi';
+import { useReadOrder } from '../brand/useLatestRead';
 import { TopologyFetchError } from '../api';
 import type { OpeningsApi, OpeningsData } from './openingsApi';
 import { openingsError } from './openingsModel';
@@ -10,20 +11,23 @@ export function useOpenings(api: OpeningsApi, initial: OpeningsData | null = nul
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const alive = useRef(true);
+  // reloaded after a change: the answer asked before it must not come last
+  const order = useReadOrder();
 
   const load = useCallback(async (refresh: boolean) => {
     setBusy(true);
+    const turn = order.ask();
     try {
       const next = await api.load(refresh);
-      if (!alive.current) return;
+      if (!alive.current || !turn.take()) return;
       setData(next);
       setError(null);
     } catch (err) {
-      if (alive.current) setError(openingsError(err instanceof TopologyFetchError ? err.status : null));
+      if (alive.current && !turn.overtaken()) setError(openingsError(err instanceof TopologyFetchError ? err.status : null));
     } finally {
       if (alive.current) setBusy(false);
     }
-  }, [api]);
+  }, [api, order]);
 
   useEffect(() => {
     alive.current = true;

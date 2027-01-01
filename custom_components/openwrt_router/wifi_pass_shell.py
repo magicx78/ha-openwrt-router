@@ -7,7 +7,8 @@ The change is made so that nobody can be locked out (docs/wifi-password.md):
   send now: only those are looked at and, if need be, restarted afterwards.
   One that is switched on but still starting is waited for (:data:`READY_S`);
   if it does not get ready, ``arm`` refuses with ``wifi_starting`` and leaves
-  nothing behind. What is off on purpose stays off and is not waited for.
+  nothing behind. So it does, with ``wifi_unclear``, when the router does not
+  say where one stands. Only what is proven to be off on purpose is left out.
 * ``apply`` sets the new password **without saving it** and starts a watchdog
   on the router. Unless ``confirm`` arrives within :data:`WINDOW_S` seconds
   the router goes back to the old password by itself, also when Home
@@ -80,6 +81,12 @@ class Reply:
         return self.values.get("state", STATE_NONE)
 
     @property
+    def watched(self) -> int:
+        """After ``arm``: how many access points the router looks after."""
+        value = self.values.get("watched", "")
+        return int(value) if value.isdecimal() else 0
+
+    @property
     def on_air(self) -> bool:
         """Every access point that was on before sends with the new password.
 
@@ -147,7 +154,7 @@ _REVERT: Final = (
 _STATUS_OF: Final = (
     "sends() { if command -v iw >/dev/null; then "
     'iw dev "$1" info 2>/dev/null | grep -q "channel [1-9]"; fi; }; '
-    'status_of() { s_=$(ubus call "hostapd.$1" get_status 2>/dev/null | '
+    'status_of() { s_=$(ubus -t 3 call "hostapd.$1" get_status 2>/dev/null | '
     "jsonfilter -q -e '@.status'); "
     '[ "$s_" = ENABLED ] && ! sends "$1" && s_=silent; echo "${s_:-gone}"; }; '
     # interface of a section (its internal name)
@@ -157,25 +164,48 @@ _STATUS_OF: Final = (
 # How long ``arm`` waits for an access point that is still starting. The whole
 # command has to end well inside the 25 seconds of one SSH call.
 READY_S: Final = 12
-# Where an access point stands before the change: 0 it sends (or listens for
-# radar), 1 it is off on purpose, 2 it should send and does not yet. "Off on
-# purpose" is what netifd says: the section or the radio is disabled, the
-# radio was taken down by hand or gave up, or netifd left the interface out.
-# Everything else that is not ENABLED or DFS is a radio that still starts.
+# No new question to the router later than this; one takes up to 3 seconds.
+_ASK_UNTIL_S: Final = READY_S + 4
+# Where an access point stands before the change, from one answer of netifd
+# (``r_``) for all of them: 0 it sends (or listens for radar), 1 it is off on
+# purpose, 2 it should send and does not yet, 3 the router does not say.
+# Only a positive proof counts as "off on purpose": the section or its radio is
+# disabled in the settings, the radio was taken down by hand (``autostart``
+# false; a reload does not start it), or netifd left the interface out because
+# every network it belongs to was taken down. A missing answer or a missing
+# field proves nothing. A radio that gave up is not off, either: the reload of
+# the change starts it again (seen on OpenWrt 25.12.7).
 _READY: Final = (
-    'is_on() { case "$1" in true|1) return 0;; esac; return 1; }; '
-    'ready() { case "$(uci -q get "wireless.$1.disabled")" in '
-    "1|on|yes|true|enabled) return 1;; esac; "
-    'd_=$(uci -q get "wireless.$1.device"); [ -n "$d_" ] || return 1; '
-    "r_=$(ubus call network.wireless status 2>/dev/null); "
-    'of() { echo "$r_" | jsonfilter -q -e "@.$d_.$1"; }; '
-    'u_=$(of up); [ -n "$u_" ] || return 1; '
-    'is_on "$(of disabled)" && return 1; '
-    'is_on "$(of retry_setup_failed)" && return 1; '
-    'case "$(of autostart)" in false|0) return 1;; esac; '
+    'is_on() { case "$1" in true|1|on|yes|enabled) return 0;; esac; return 1; }; '
+    "idle() { o_=1; "
+    'for w_ in $(uci -q get "wireless.$1.network"); do o_=0; '
+    "a_=$(ubus -t 3 call network.interface status "
+    '"{\\"interface\\":\\"$w_\\"}" 2>/dev/null | jsonfilter -q -e @.autostart); '
+    '[ "$a_" = false ] || return 1; done; return "$o_"; }; '
+    'ready() { is_on "$(uci -q get "wireless.$1.disabled")" && return 1; '
+    'd_=$(uci -q get "wireless.$1.device"); [ -n "$d_" ] || return 3; '
+    'is_on "$(uci -q get "wireless.$d_.disabled")" && return 1; '
+    '[ -n "$r_" ] || return 3; '
+    'of() { echo "$r_" | jsonfilter -q -e "@[\\"$d_\\"].$1"; }; '
+    'u_=$(of up); [ -n "$u_" ] || return 3; '
+    '[ "$(of autostart)" = false ] && return 1; '
+    # the settings say "on" (see above): saved, but not loaded yet
+    'is_on "$(of disabled)" && return 2; '
     'is_on "$(of pending)" && return 2; is_on "$u_" || return 2; '
-    'i_=$(ifname_of "$1"); [ -n "$i_" ] || return 1; '
+    'i_=$(echo "$r_" | jsonfilter -q -e '
+    '"@.*.interfaces[@.section=\\"$1\\"].ifname"); '
+    '[ -n "$i_" ] || { idle "$1" && return 1; return 3; }; '
     'case "$(status_of "$i_")" in ENABLED|DFS) return 0;; esac; return 2; }; '
+    # one look at everything in "wait"; what is not settled stays there
+    'look() { rm -f "$W/unclear"; : >"$W/still"; '
+    "r_=$(ubus -t 3 call network.wireless status 2>/dev/null); "
+    "while read -r n; do "
+    f'if [ $(($(date +%s) - t0)) -lt {_ASK_UNTIL_S} ]; then ready "$n"; c_=$?; '
+    'else c_=3; fi; case "$c_" in 0) echo "$n" >>"$W/up";; '
+    '1) echo "$n" >>"$W/off";; 2) echo "$n" >>"$W/still";; '
+    '*) echo "$n" >>"$W/still"; : >"$W/unclear";; esac; '
+    'done <"$W/wait"; mv "$W/still" "$W/wait"; }; '
+    'count() { if [ -f "$1" ]; then grep -c . "$1"; else echo 0; fi; }; '
 )
 # Restart a radio with a silent access point; a mesh on it is back in seconds.
 # Silent for a moment is normal while a radio starts, so it is seen twice.
@@ -221,8 +251,10 @@ def arm_command(sections: Iterable[str]) -> str:
 
     Every section is checked once more: an access point of exactly this
     network, not a link between routers. Every access point that should send
-    has to send before anything changes (``wifi_starting`` otherwise): the
-    watch after the change knows only those.
+    has to send before anything changes (``wifi_starting`` otherwise, or
+    ``wifi_unclear`` when the router does not say): the watch after the change
+    knows only those. The answer says how many are ``watched`` and ``off``;
+    together they are always all sections.
     """
     names = list(sections)
     if not names or not all(_SECTION.fullmatch(name) for name in names):
@@ -247,19 +279,21 @@ def arm_command(sections: Iterable[str]) -> str:
         'echo "set wireless.$n.key=\'$(quoted "$o")\'" >>"$W/old"; '
         'echo "set wireless.$n.key=\'$(quoted "$KEY")\'" >>"$W/new"; '
         'printf "%s\\n" "$o" >>"$W/before"; echo "$n" >>"$W/sections"; '
-        'ready "$n"; case $? in 0) echo "$n" >>"$W/up";; '
-        '2) echo "$n" >>"$W/wait";; esac; '
         "done; "
-        # An access point that still starts would not be watched afterwards:
-        # wait for it, or refuse before anything changes.
-        "t0=$(date +%s); "
+        # An access point that is not seen to send would not be watched
+        # afterwards: wait for it, or refuse before anything changes.
+        't0=$(date +%s); cp "$W/sections" "$W/wait" || bad not_written; look; '
         f'while [ -s "$W/wait" ] && [ $(($(date +%s) - t0)) -lt {READY_S} ]; do '
-        'sleep 2; : >"$W/still"; while read -r n; do ready "$n"; case $? in '
-        '0) echo "$n" >>"$W/up";; 2) echo "$n" >>"$W/still";; esac; '
-        'done <"$W/wait"; mv "$W/still" "$W/wait"; done; '
-        '[ -s "$W/wait" ] && bad wifi_starting; rm -f "$W/wait"; '
+        "sleep 2; look; done; "
+        'if [ -s "$W/wait" ]; then '
+        '[ -e "$W/unclear" ] && bad wifi_unclear; bad wifi_starting; fi; '
+        'u=$(count "$W/up"); o=$(count "$W/off"); '
+        # nothing may fall out of the list, not even for a full memory
+        f'[ "$((u + o))" = {len(names)} ] || bad not_written; '
+        'rm -f "$W/wait" "$W/off" "$W/unclear"; '
         'printf "%s\\n" "$KEY" >"$W/key"; [ -s "$W/key" ] || bad not_written; '
-        '[ -n "$D" ] && say changes yes || say changes no; say ok'
+        '[ -n "$D" ] && say changes yes || say changes no; '
+        'say watched "$u"; say off "$o"; say ok'
     )
 
 

@@ -293,6 +293,48 @@ test('C: with a tariff entered the warning measures against it, each direction a
   assert.equal(M.adaptSnapshot(snapshot({})).gateway.lineTariff, undefined);
 });
 
+test('C: the limit of 90 % counts itself, for the tariff and the socket, in both directions', () => {
+  const wan = (gateway, port) => net({ gateway: {
+    ...gateway, portStats: port ? [{ name: 'wan', role: 'wan', up: true, speed_mbps: port }] : [],
+  } });
+  const message = data => alert(data, 'gw-wan-traffic-high')?.message;
+  for (const [bps, warns] of [[89_999_999, false], [90_000_000, true], [90_000_001, true]]) {
+    for (const [direction, word] of [['downstream_bps', 'Download'], ['upstream_bps', 'Upload']]) {
+      const wanTraffic = { downstream_bps: 0, upstream_bps: 0, [direction]: bps };
+      const tariff = message(wan({ wanTraffic, lineTariff: { down: 100, up: 100 } }));
+      assert.equal(tariff, warns ? `Anschluss fast voll: ${word} 90 von 100 Mbit/s (dein Tarif)` : undefined, `tariff, ${word}, ${bps}`);
+      const socket = message(wan({ wanTraffic }, 100));
+      assert.equal(!!socket, warns, `socket, ${word}, ${bps}`);
+      if (warns) assert.match(socket, /90 von 100 Mbit\/s .*Buchse/);
+    }
+  }
+  // the limit has no exact binary form for most tariffs; whole numbers keep it sharp
+  for (const tariff of [16, 35, 50, 175, 250, 1000]) {
+    const at = bps => message(wan({ wanTraffic: { upstream_bps: bps }, lineTariff: { up: tariff } }));
+    assert.ok(at(tariff * 900_000), `${tariff} Mbit/s`);
+    assert.equal(at(tariff * 900_000 - 1), undefined, `${tariff} Mbit/s`);
+  }
+});
+
+test('C: a line the router reports as down has no current load: the rate is left over', () => {
+  const down = (rate, more = {}) => M.adaptSnapshot(snapshot({
+    node_status: 'online', wan_connected: false, ping_ms: null, wan_traffic: rate, ...more,
+  }));
+  const port = { port_stats: [{ name: 'wan', role: 'wan', up: true, speed_mbps: 100 }] };
+  for (const rate of [{ downstream_bps: 95_000_000 }, { upstream_bps: 95_000_000 }]) {
+    for (const more of [{ line_tariff: { down_mbit: 100, up_mbit: 100 } }, port]) {
+      const data = down(rate, more);
+      assert.equal(alert(data, 'gw-wan-traffic-high'), undefined);
+      // the outage itself is still said, and alone
+      assert.ok(M.collectAlerts(data).some(a => a.severity === 'critical'));
+      assert.deepEqual(plainWith(data).map(p => p.key), ['noAnswer']);
+      assert.doesNotMatch(simple(data), /fast voll/);
+      // the same values with the line up do warn
+      assert.ok(alert(M.adaptSnapshot(snapshot({ node_status: 'online', wan_connected: true, ping_ms: 10, wan_traffic: rate, ...more })), 'gw-wan-traffic-high'));
+    }
+  }
+});
+
 // ── Q4: four routers, every view tells the same story ────────────────────
 
 test('Q4: four routers: "Einfach", the cards and the alarm list agree in every outage, and after it', () => {
@@ -459,4 +501,49 @@ test('shared spot: the dashboard cards fold the same rows and keep their count',
   const swRows = M.foldedProblemRows(sw);
   assert.equal(swRows[0].id, 'shared-sw');
   assert.equal(swRows[0].behind.length, M.problemRows(sw).length);
+});
+
+test('shared spot: only an uplink with evidence says that one router hangs on the other', () => {
+  // the snapshot as the backend sends it: both do not answer, `link` is the edge between them
+  const home = link => M.adaptSnapshot({
+    ...snapshot({}),
+    nodes: [{ id: 'gw', type: 'router', role: 'gateway', label: 'Router Test', attributes: { node_status: 'offline' } }, { id: 'ap', type: 'router', role: 'ap', label: 'AP Test', attributes: { node_status: 'offline' } }],
+    edges: link ? [{ id: 'link', from: 'gw', to: 'ap', attributes: {}, ...link }] : [],
+  });
+  const says = data => ({
+    simple: plainWith(data).map(p => p.title),
+    cards: M.foldedProblemRows(data).map(r => r.text),
+    place: M.routerRows(data).find(r => r.id === 'ap').uplink,
+  });
+  const unproven = {
+    'no edge': null,
+    'direction unknown': { relationship: 'router_uplink', attributes: { direction_known: false } },
+    'only the same subnet': { relationship: 'mesh_member', attributes: { inference_source: 'subnet_fallback' } },
+  };
+  for (const [name, link] of Object.entries(unproven)) {
+    const data = home(link);
+    // drawn at the main router, but marked as a guess
+    assert.equal(data.accessPoints[0].uplinkTo, 'gw', name);
+    assert.ok(data.accessPoints[0].uplinkGuess, name);
+    assert.deepEqual(M.sharedCauses(data), [], name);
+    const { simple: titles, cards, place } = says(data);
+    assert.ok(titles.every(t => !/h(ä|a)ng/.test(t)), `${name}: ${titles}`);
+    assert.deepEqual(cards, M.problemRows(data).map(r => r.text), name);
+    assert.equal(place, undefined, name);
+    assert.doesNotMatch(simple(data), /hängt an ihm|dieselbe Ursache/, name);
+    // both outages are still there
+    assert.equal(plainWith(data).reduce((n, p) => n + p.count, 0), M.collectProblems(data).total, name);
+  }
+  // the control: with a proven direction it is one message in both views
+  const known = home({ relationship: 'router_uplink', attributes: { direction_known: true } });
+  assert.equal(known.accessPoints[0].uplinkGuess, undefined);
+  assert.deepEqual(M.sharedCauses(known).map(c => [c.id, c.behind.map(b => b.id)]), [['gw', ['ap']]]);
+  const { simple: titles, cards, place } = says(known);
+  assert.deepEqual(titles, ['Der Hauptrouter antwortet nicht, ein weiterer hängt an ihm']);
+  assert.ok(cards.includes('Der Hauptrouter antwortet nicht, ein weiterer hängt an ihm'));
+  assert.equal(place, 'Kabel an Router Test');
+  // a chain stops where the evidence stops: the lower pair is one message, the main router another
+  const data = chain(['1', '2', '3'], { gateway: { status: 'offline', stale: true, wanConnected: undefined } });
+  data.accessPoints[0].uplinkGuess = 'none';
+  assert.deepEqual(M.sharedCauses(data).map(c => [c.id, c.behind.length]), [['1', 2]]);
 });

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useReadOrder } from '../brand/useLatestRead';
 import { TopologyFetchError } from '../api';
 import type { WeeklyApi, WeeklyData } from './weeklyApi';
 import { allWeeks, defaultWeek } from './weeklyModel';
@@ -20,17 +21,20 @@ export function useWeekly(api: WeeklyApi, initial: WeeklyData | null = null) {
   const [chosen, setChosen] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const alive = useRef(true);
+  // an answer asked before a change must not undo it
+  const order = useReadOrder();
 
   const load = useCallback(async () => {
+    const turn = order.ask();
     try {
       const next = await api.load();
-      if (!alive.current) return;
+      if (!alive.current || !turn.take()) return;
       setData(next);
       setError(null);
     } catch (err) {
-      if (alive.current) setError(weeklyError(err));
+      if (alive.current && !turn.overtaken()) setError(weeklyError(err));
     }
-  }, [api]);
+  }, [api, order]);
 
   useEffect(() => {
     alive.current = true;
@@ -50,9 +54,10 @@ export function useWeekly(api: WeeklyApi, initial: WeeklyData | null = null) {
     } catch {
       if (alive.current) setError('Die Einstellung wurde nicht gespeichert.');
     } finally {
+      order.written();
       if (alive.current) setSaving(false);
     }
-  }, [api]);
+  }, [api, order]);
 
   const weeks = data ? allWeeks(data) : [];
   const report = data ? weeks.find(w => w.start === chosen) ?? weeks.find(w => w.start === defaultWeek(data)) ?? null : null;

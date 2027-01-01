@@ -5,6 +5,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useReadOrder } from '../brand/useLatestRead';
 import type { PortSwitch } from '../openings/openingsApi';
 import { onUndone } from '../changes/changeApi';
 import { editErrorText, type EditApi, type EditInfo } from './assistApi';
@@ -16,9 +17,12 @@ import { PortForm } from './PortForm';
 export function useEditInfo(api: EditApi | undefined): { info: EditInfo | null; reload: () => void } {
   const [info, setInfo] = useState<EditInfo | null>(null);
   const alive = useRef(true);
+  // reloaded after a change: the answer asked before it must not come last
+  const order = useReadOrder();
   const reload = useCallback(() => {
-    api?.info().then(next => { if (alive.current) setInfo(next); }, () => { /* the list itself says what is wrong */ });
-  }, [api]);
+    const turn = order.ask();
+    api?.info().then(next => { if (alive.current && turn.take()) setInfo(next); }, () => { /* the list itself says what is wrong */ });
+  }, [api, order]);
   useEffect(() => {
     alive.current = true;
     reload();

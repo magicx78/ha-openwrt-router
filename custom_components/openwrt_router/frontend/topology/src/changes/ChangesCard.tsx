@@ -107,10 +107,10 @@ export function ChangesCard({ api, expert = false, refreshKey, initial = null, n
     return () => { alive.current = false; };
   }, []);
   // Without an answer (no administrator, older backend) there is no card.
-  // One request at a time, the newest answer stays (brand/latestRead.ts).
+  // One request at a time, the newest answer stays; a tap outdates an open one (brand/latestRead.ts).
   const [tick, setTick] = useState(0);
   const load = useMemo(() => () => api.load(), [api]);
-  useFreshLoad(load, `${refreshKey ?? ''}|${tick}`, r => { if (alive.current && !working.current) setRows(r); });
+  const hold = useFreshLoad(load, `${refreshKey ?? ''}|${tick}`, r => { if (alive.current) setRows(r); });
   useEffect(() => {
     const timer = setInterval(() => setTick(t => t + 1), 60_000);
     return () => clearInterval(timer);
@@ -121,6 +121,7 @@ export function ChangesCard({ api, expert = false, refreshKey, initial = null, n
     setMessage(null);
     if (target.confirm && !confirmed) { setAsking({ row, target }); return; }
     working.current = true;
+    const release = hold();
     setBusy(true);
     try {
       const next = await api.undo(target.id, confirmed);
@@ -138,9 +139,10 @@ export function ChangesCard({ api, expert = false, refreshKey, initial = null, n
       }
     } finally {
       working.current = false;
+      release();
       if (alive.current) setBusy(false);
     }
-  }, [api]);
+  }, [api, hold]);
 
   if (!rows) return null;
   const byId = new Map(rows.map(r => [r.id, r]));

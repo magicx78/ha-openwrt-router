@@ -346,9 +346,15 @@ class _TimedSwitch(_RemoteSwitch):
         async with timers.order(uid):
             # The end first: what is open must have one, whatever happens
             # next. It is on disk when this returns, or nothing is opened.
-            await timers.async_set_end(uid, seconds)
+            proven = await timers.async_set_end(uid, seconds)
             with visible_action_errors(self._entry.title):
                 await self._async_set(True)
+        if not proven:
+            # Open and with the later end, but a restart right now may still
+            # close at the one before: say so instead of a plain success.
+            raise HomeAssistantError(
+                translation_domain=DOMAIN, translation_key="end_not_proven"
+            )
 
     async def _async_switch(self, on: bool) -> None:
         timers, uid = async_timers(self.hass), str(self.unique_id)

@@ -9,6 +9,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useReadOrder } from '../../brand/useLatestRead';
 import configCSS from './config.css?inline';
 import { clearEnterpriseEntry, peekEnterpriseEntry, type EnterpriseEntry } from '../registry';
 import type { Approval, ConfigApi, DriftState, Overview, RouterDetail, RouterSummary, Version } from './configTypes';
@@ -211,17 +212,25 @@ function RouterDetailView({ api, summary, marked, fleetBusy, now, readOnly, onBa
   const [modal, setModal] = useState<Modal>(null);
   const [diffReq, setDiffReq] = useState<DiffRequest | null>(null);
 
+  // an answer asked before a change must not undo it
+  const order = useReadOrder();
   const load = useCallback(async () => {
+    const turn = order.ask();
     const [d, v, dr, ap] = await Promise.allSettled([
       api.router(rid), api.versions(rid, { limit: 50 }), api.drift(rid), api.approvals(rid),
     ]);
+    if (!turn.take()) return;
     const err: Record<string, unknown> = {};
     if (d.status === 'fulfilled') setDetail(d.value); else err.detail = d.reason;
     if (v.status === 'fulfilled') setVersions(v.value); else err.versions = v.reason;
     if (dr.status === 'fulfilled') setDrift(dr.value); else err.drift = dr.reason;
     if (ap.status === 'fulfilled') setApprovals(ap.value); else err.approvals = ap.reason;
     setErrors(err);
-  }, [api, rid]);
+  }, [api, rid, order]);
+  const noted = (nv: Version) => {
+    order.written();
+    setVersions(prev => (prev ?? []).map(x => (x.backupId === nv.backupId ? nv : x)));
+  };
 
   useEffect(() => { void load(); }, [load]);
 
@@ -250,7 +259,7 @@ function RouterDetailView({ api, summary, marked, fleetBusy, now, readOnly, onBa
     setBackupBusy(true);
     setActionError(null);
     try {
-      await api.backup(rid, sanitizeNote(note) || undefined);
+      await api.backup(rid, sanitizeNote(note) || undefined).finally(() => order.written());
       setNote('');
       await Promise.all([load(), reloadOverview()]);
     } catch (e) {
@@ -358,7 +367,7 @@ function RouterDetailView({ api, summary, marked, fleetBusy, now, readOnly, onBa
         <ErrorBox error={errors.drift} onRetry={() => void load()} />
         {drift === null && errors.drift === undefined ? <Skeleton rows={2} /> : (
           <ConfigDriftPanel api={api} routerId={rid} drift={drift} summary={summary.drift} enabled={enabled} readOnly={readOnly}
-            onChanged={d => { setDrift(d); void reloadOverview(); }}
+            onChanged={d => { order.written(); setDrift(d); void reloadOverview(); }}
             onShowDiff={from => setDiffReq({ from, to: 'live', seq: Date.now() })} />
         )}
       </section>
@@ -406,7 +415,7 @@ function RouterDetailView({ api, summary, marked, fleetBusy, now, readOnly, onBa
         )}
         {versions !== null && versions.length > 0 && (
           <ConfigVersionList api={api} versions={versions} marked={marked} now={now} readOnly={readOnly} enabled={enabled}
-            onChanged={nv => setVersions(prev => (prev ?? []).map(x => (x.backupId === nv.backupId ? nv : x)))}
+            onChanged={noted}
             onExport={v => setModal({ kind: 'export', version: v })}
             onRestore={v => setModal({ kind: 'restore', version: v })}
             onCompare={(from, to) => setDiffReq({ from, to, seq: Date.now() })}
@@ -433,7 +442,7 @@ function RouterDetailView({ api, summary, marked, fleetBusy, now, readOnly, onBa
       {modal?.kind === 'note' && (
         <ConfigNoteDialog api={api} version={modal.version} routerName={summary.name} onClose={() => setModal(null)}
           onSaved={nv => {
-            setVersions(prev => (prev ?? []).map(x => (x.backupId === nv.backupId ? nv : x)));
+            noted(nv);
             setModal(null);
           }} />
       )}
@@ -476,18 +485,21 @@ export function ConfigManagerView({ api }: { api: ConfigApi }) {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => clearEnterpriseEntry('config'), []);
 
+  const order = useReadOrder();
   const load = useCallback(async () => {
+    const turn = order.ask();
     try {
       const o = await api.overview();
+      if (!turn.take()) return;
       setOverview(o);
       setError(null);
     } catch (e) {
-      setError(e);
+      if (!turn.overtaken()) setError(e);
     } finally {
       setNow(Date.now());
       setLoading(false);
     }
-  }, [api]);
+  }, [api, order]);
 
   useEffect(() => { void load(); }, [load]);
 

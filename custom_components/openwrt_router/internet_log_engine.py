@@ -77,15 +77,39 @@ class InternetLogEngine:
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
         self.log = InternetLog()
-        self.entries: set[str] = set()
+        # Who feeds the log: after a reload the same entry has a new coordinator.
+        self._feeds: dict[str, OpenWrtCoordinator] = {}
         self._store: Store[dict[str, Any]] = Store(hass, 1, STORAGE_KEY)
         self._saved_mono = 0.0
         self._unsub_stop: CALLBACK_TYPE | None = None
         # Home Assistant's own test after a failed poll: (when, ms or None).
         self._alone: tuple[float, float | None] | None = None
         self._alone_task: asyncio.Task[None] | None = None
+        # The router whose failed poll started it.
+        self._alone_for: str | None = None
         # Routers seen as main router in this run.
         self._mains: set[str] = set()
+
+    @property
+    def entries(self) -> frozenset[str]:
+        """The loaded routers that feed the log."""
+        return frozenset(self._feeds)
+
+    @callback
+    def attach(self, entry_id: str, coordinator: OpenWrtCoordinator) -> None:
+        """This coordinator speaks for the router from now on."""
+        self._feeds[entry_id] = coordinator
+
+    @callback
+    def detach(self, entry_id: str) -> None:
+        """The router was unloaded; its own test would speak for nobody."""
+        self._feeds.pop(entry_id, None)
+        self._mains.discard(entry_id)
+        if self._alone_task is not None and (
+            not self._feeds or self._alone_for == entry_id
+        ):
+            self._alone_task.cancel()
+            self._alone_task = None
 
     async def async_load(self) -> None:
         """Read the store; an unreadable one starts a new log."""
@@ -133,9 +157,11 @@ class InternetLogEngine:
         data: OpenWrtCoordinatorData | None,
     ) -> None:
         """One finished poll; ``data`` is None when it failed."""
-        if entry_id not in self.entries:
+        if self._feeds.get(entry_id) is not coordinator:
             # A poll that ends after the unload: the router no longer feeds
             # the log, and after the last one the store may have a new owner.
+            # After a reload the same entry has a new coordinator: the late
+            # answer of the old one says nothing about now.
             return
         now = dt_util.utcnow().timestamp()
         if data is None:
@@ -152,6 +178,7 @@ class InternetLogEngine:
             self.log.gateway_silent(entry_id, now)
             # The failed poll tested nothing: measure before anything is booked.
             if self._alone_task is None or self._alone_task.done():
+                self._alone_for = entry_id
                 self._alone_task = self.hass.async_create_background_task(
                     self._async_test_alone(coordinator),
                     "openwrt_router internet test",
@@ -244,7 +271,7 @@ async def async_setup_internet_log(
             engine = InternetLogEngine(hass)
             await engine.async_load()
             hass.data[_DATA_KEY] = engine
-        engine.entries.add(entry.entry_id)
+        engine.attach(entry.entry_id, coordinator)
     observer = partial(
         engine.observe, entry.entry_id, entry.data[CONF_HOST], coordinator
     )
@@ -260,12 +287,9 @@ async def async_unload_internet_log(hass: HomeAssistant, entry_id: str) -> None:
         engine = async_get_internet_log(hass)
         if engine is None:
             return
-        engine.entries.discard(entry_id)
-        engine._mains.discard(entry_id)
+        engine.detach(entry_id)
         if engine.entries:
             engine.log.forget_gateway(entry_id)
             return
         del hass.data[_DATA_KEY]
-        if engine._alone_task is not None:
-            engine._alone_task.cancel()
         await engine.async_flush()

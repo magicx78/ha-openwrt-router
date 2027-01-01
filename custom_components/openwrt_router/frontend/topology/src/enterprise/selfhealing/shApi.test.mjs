@@ -218,6 +218,8 @@ test('P3-9: the shared modules the tab imports name no writing method and no net
   const shared = [...seen].filter(f => !f.startsWith(here)).map(f => f.slice(join(here, '../..').length + 1)).sort();
   // pinned: if the tab starts to import another module, it has to be looked at (and added here)
   assert.deepEqual(shared, [
+    // which answer is the newest, no request of its own
+    'brand/latestRead.ts', 'brand/useLatestRead.ts',
     'enterprise/registry.ts', 'enterprise/wifi/wifiLogic.ts', 'glossary/Glossary.tsx', 'glossary/terms.ts',
     // docs section 19: the choice with its dry run (one writing call, in healing/healApi.ts, handed in as a client)
     'healing/HealExpert.tsx', 'healing/HealParts.tsx', 'healing/healModel.ts', 'healing/useHeal.ts', 'utils/format.ts',

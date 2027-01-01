@@ -42,7 +42,7 @@ jobs:
       matrix:
         script: [openwrt_vm_test.py, openwrt_vm_firmware_test.py, openwrt_vm_remote_test.py, openwrt_vm_wifi_password_test.py, openwrt_vm_dhcp_test.py, openwrt_vm_firewall_test.py, openwrt_vm_replace_test.py]
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
 

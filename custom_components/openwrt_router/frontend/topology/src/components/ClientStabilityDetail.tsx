@@ -14,6 +14,7 @@
  */
 
 import React, { useEffect, useState } from 'react';
+import { useReadOrder } from '../brand/useLatestRead';
 import type { IntelApi } from '../api';
 import type { ClientStabilityDetail as Detail, StabilityWindow } from '../types';
 import { errorMessage, formatDuration, formatTs } from '../utils/intel';
@@ -76,19 +77,22 @@ export function ClientStabilityDetail({ api, mac, tick, nameOf, canEdit, onToggl
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
+  // an answer asked before a change must not undo it
+  const order = useReadOrder();
   useEffect(() => {
     let alive = true;
+    const turn = order.ask();
     api.client(mac, win).then(
-      d => { if (alive) { setDetail(d); setError(null); } },
-      e => { if (alive) setError(errorMessage(e)); },
+      d => { if (alive && turn.take()) { setDetail(d); setError(null); } },
+      e => { if (alive && !turn.overtaken()) setError(errorMessage(e)); },
     );
     return () => { alive = false; };
-  }, [api, mac, win, tick]);
+  }, [api, mac, win, tick, order]);
 
   const toggle = async (list: 'entity_macs' | 'sleepy_macs', on: boolean) => {
     setBusy(true);
     try {
-      await onToggle(list, on);
+      await onToggle(list, on).finally(() => order.written());
       setDetail(d => d && { ...d, [list === 'entity_macs' ? 'entity' : 'sleepy']: on });
       setError(null);
     } catch (e) {

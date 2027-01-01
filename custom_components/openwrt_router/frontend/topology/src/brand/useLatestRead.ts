@@ -1,7 +1,7 @@
 /** useLatestRead — loads again with every `refreshKey`, one request at a time, and keeps the newest answer (latestRead.ts). */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { EMPTY_READ, LatestRead, type Read, type ReadState } from './latestRead';
+import { EMPTY_READ, LatestRead, ReadOrder, type Read, type ReadState } from './latestRead';
 
 export interface ReadHandle<T> extends ReadState<T> {
   /** Asks now, also after an error; an open request is given up. */
@@ -36,13 +36,16 @@ export function useLatestRead<T>(read: Read<T> | undefined, refreshKey: string =
  * `take`. An answer that a later request has overtaken never arrives, and a
  * request without an answer does not pile up more of them. `fail` is told
  * when a request ends with an error.
+ *
+ * Returns `hold`: call it when a write begins and the function it returns
+ * when the write is over. An answer asked before the write never arrives.
  */
 export function useFreshLoad<T>(
   load: (() => Promise<T>) | undefined,
   refreshKey: string,
   take: (data: T) => void,
   fail?: (error: unknown) => void,
-): void {
+): () => () => void {
   const to = useRef({ take, fail });
   to.current = { take, fail };
   const reader = useRef<{ load: () => Promise<T>; of: LatestRead<{ value: T }> } | null>(null);
@@ -67,4 +70,10 @@ export function useFreshLoad<T>(
     return () => of.close();
   }, [load]);
   useEffect(() => { reader.current?.of.ask(refreshKey); }, [refreshKey]);
+  return useCallback(() => reader.current?.of.hold() ?? (() => {}), []);
+}
+
+/** The order of the requests of one card (latestRead.ts); the same object for its whole life. */
+export function useReadOrder(): ReadOrder {
+  return useState(() => new ReadOrder())[0];
 }

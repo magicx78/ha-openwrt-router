@@ -11,7 +11,7 @@ abgehakte Punkte im [Archiv](docs/TODO-ARCHIV.md), Wünsche ohne Termin und beka
 | :--- | :--- |
 | [Braucht den Nutzer](#braucht-den-nutzer) | Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe braucht |
 | [Braucht die echte Anlage](#braucht-die-echte-anlage) | Ansehen und Messen an echten Routern oder über mehrere Tage |
-| [Machbar ohne echte Hardware](#machbar-ohne-echte-hardware) | Reste aus der Qualitätsphase, Rest von Schritt 6 der Bedienung |
+| [Machbar ohne echte Hardware](#machbar-ohne-echte-hardware) | Reste aus der Qualitätsphase und der Korrekturrunde 1.87.0, Rest von Schritt 6 der Bedienung |
 | [In einem eigenen Thread oder Pull-Request](#in-einem-eigenen-thread-oder-pull-request) | Dort in Arbeit oder eingeplant |
 
 **Fertig gebaut, aber noch gesperrt.** Jeder Riegel öffnet erst nach einer Prüfung am echten Router und mit einem Ja des
@@ -96,8 +96,10 @@ Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe 
   Passwort gibt er selbst ein. Danach ansehen: Dauer, Mesh auf 2,4 GHz, Liste der fehlenden Geräte. (WLAN-Passwort)
 - [ ] **WLAN-Passwort: beim ersten Lauf an echten Routern auch den Rückweg stoppen.** Zeit vom Zurücknehmen bis zur
   Meldung „zurück“ und bis sich ein Gerät wieder anmelden kann, je Router. In der virtuellen Maschine lagen dazwischen
-  rund 35 Sekunden, weil das Funkmodul neben dem Mesh ein zweites Mal starten musste. Dazu: Ein WLAN auf einem
-  Radarkanal meldet „DFS“ und gilt als in Ordnung, obwohl es noch eine Minute nur zuhört. (WLAN-Passwort)
+  rund 35 Sekunden, weil das Funkmodul neben dem Mesh ein zweites Mal starten musste. Den Ablauf
+  beschreibt P6 in [der Praxisabnahme](docs/plans/2027-01-01-praxisabnahme.md): Das Panel zu schließen reicht nicht, Home
+  Assistant bestätigt selbst. Auf einem Radarkanal gibt OpenWrt in der Minute des Zuhörens keine Auskunft, das Vorbereiten
+  wird so lange abgelehnt. (WLAN-Passwort)
 
 ## Braucht die echte Anlage
 
@@ -306,12 +308,29 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 
 ## Machbar ohne echte Hardware
 
-- [ ] **Neuen Release-Ablauf in GitHub belegen** (Qualitätsphase Q13). Lokal sind die Entscheidungen getestet, in GitHub
-  ist er noch nie gelaufen. Erster Push auf `main` ohne neue Versionsnummer: alle Schritte müssen laufen, `release`
-  meldet „Keine neue Version“. Fertig, wenn ein Lauf mit und einer ohne neue Version in GitHub grün belegt sind und
-  `vm` und `beta` je einmal gelaufen und einmal übersprungen waren. (docs/release-ablauf.md)
-- [ ] **Home Assistant 2027.1.0 prüfen, sobald es erschienen ist** (Qualitätsphase Q13). Am 31.12.2026 gab es nur
-  2027.1.0b0; die Beta besteht. Fertig, wenn `ha-compat.yaml` oder der Lauf `test (3.14)` mit 2027.1.0 grün ist.
+- [ ] **Neuen Release-Ablauf in GitHub belegen** (Qualitätsphase Q13). Belegt ist nur der Negativfall: Die Läufe
+  53131450365, 53142182789 und 53147744138 vom 01.01.2027 hatten je eine rote Pflichtprüfung, `gate` hielt an, `release`
+  wurde übersprungen. Es fehlen ein grüner Lauf bis zum Release, der Fall „Keine neue Version“ und je ein Lauf, in dem
+  `vm` und `beta` übersprungen werden. (docs/release-ablauf.md)
+- [ ] **Home Assistant 2027.1.0 prüfen, sobald es erschienen ist** (Qualitätsphase Q13). Am 01.01.2027 gab es auf PyPI
+  weiter nur 2027.1.0b0; die Beta besteht. Fertig, wenn `ha-compat.yaml` oder der Lauf `test (3.14)` mit 2027.1.0 grün ist.
+- [ ] **WLAN-Passwort: nach dem Rückweg auch sagen, ob das WLAN wieder sendet.** „Zurückgesetzt“ heißt heute: Das alte
+  Passwort gilt wieder. Der Router stößt ein stummes WLAN danach selbst an (bis zu drei Versuche), meldet aber nicht, ob
+  es gelungen ist. Fertig, wenn das Ergebnis je Router beides getrennt nennt. (WLAN-Passwort)
+- [ ] **WLAN-Passwort: WLAN über mehrere Funkmodule (Wi-Fi 7 MLO) beobachten.** Wird heute vor der Änderung abgelehnt.
+  (WLAN-Passwort)
+- [ ] **„Experte“, Verkabelung und Topologie:** Ein Router ohne belegte Verbindung ist weiter am Hauptrouter gezeichnet, ohne
+  Hinweis, dass das nur ein Platz im Bild ist (Marke `uplinkGuess` in `types.ts`). (Korrekturrunde 1.87.0)
+- [ ] **Sorgenkinder, „Geräte am besten Router“ und „Was wäre, wenn“** lesen nur und haben keinen Schutz gegen vertauschte
+  Antworten. Praktisch kaum möglich: Der Takt ist 60 bis 300 Sekunden. (Korrekturrunde 1.87.0)
+- [ ] **Konfiguration in „Experte“:** In „Export beantragen“ und „Version prüfen“ liegt der Fokus nach dem Schritt nicht mehr im Dialog,
+  Escape schließt dann nicht. Zwei schnelle Tipps auf einen Router starten bei 360 Pixeln eine Sicherung. (Korrekturrunde 1.87.0)
+- [ ] **Neue Geräte:** Zwei schnelle einzelne Tipps auf „Anderes Gerät, erlauben“ überspringen die Namensfrage. (Korrekturrunde 1.87.0)
+- [ ] **Abtippen in zwei weiteren Größen:** `abtippen.mjs` auf Englisch bei 1280 Pixeln und auf Deutsch bei 360 Pixeln, Listen
+  `open` und `findings` ansehen. Am Stand der Korrekturrunde liefen nur Deutsch 1280 und Englisch 360. (Korrekturrunde 1.87.0)
+- [ ] **WLAN-Test auf echtem OpenWrt: das erste simulierte Funkmodul startete einmal nicht** (01.01.2027, lokal, einer von drei Läufen). Der
+  Lauf war dadurch von Anfang an rot; unsere Befehle lehnten mit `wifi_unclear` ab und änderten nichts. Nicht nachgestellt,
+  der Test schreibt jetzt mit, was das Funkmodul meldet. Beim nächsten Mal dort nachsehen. (Korrekturrunde 1.87.0)
 - [ ] **Bedienung für Laien und Fachleute, Rest von Schritt 6:** Die übrigen Karten an den gemeinsamen Zustand für Aktionen
   anschließen (`brand/useActionState.ts`, bisher nur „Aufwecken“, Notfallblatt und Aufzeichnung im Protokoll), am besten,
   wenn eine Karte ohnehin angefasst wird. Stand: [docs/panel-look.md](docs/panel-look.md), „Zustand einer Aktion“.

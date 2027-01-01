@@ -79,6 +79,8 @@ BUNDLE_VERSIONS = {
     # quality phase Q11: shared read limit and "unclear" in api.ts and plainError.ts
     "d6466ca79512128468feba782be66742aa0e65f90f39144cf7cc507bef81c182": "20270101-cards-q11-1",
     "95b0d623ad6a172db6a85a18a2e42a6d0b0b1f8d4aa731b0d7d67e14edfd87e4": "20270101-cards-stoerung-1",
+    # no cable or router named as the way when nobody has measured it
+    "ba299225b22cedfe30b7cff063811589bab271bcef3a01d831aa838fddace7bf": "20270101-cards-korrektur-1",
 }
 
 

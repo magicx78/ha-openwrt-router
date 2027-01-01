@@ -1,7 +1,7 @@
 # Abläufe im Browser prüfen
 
-40 Abläufe, elf für Laien (A1 bis A11), zwölf für Fachleute (B1 bis B12), vierzehn zum Verhalten bei später oder fehlender
-Antwort und bei doppeltem Tippen (C1 bis C14) und drei für jeden der sieben Lesewege (L1 bis L3), laufen bei jeder Änderung in einem echten
+43 Abläufe, elf für Laien (A1 bis A11), zwölf für Fachleute (B1 bis B12), siebzehn zum Verhalten bei später oder fehlender
+Antwort und bei doppeltem Tippen (C1 bis C17) und drei für jeden der sieben Lesewege (L1 bis L3), laufen bei jeder Änderung in einem echten
 Browser durch. Der Test bedient das Panel wie ein Mensch: antippen, lesen, bestätigen. Er nutzt nur erfundene Beispieldaten und
 spricht nie mit einem Router oder mit Home Assistant.
 
@@ -29,7 +29,7 @@ wie auf alle Läufe aus `tests.yaml` ([release-ablauf.md](release-ablauf.md)).
 ## Die Abläufe
 
 Laien: Ansicht „Einfach“, Handy (390 × 844), Fingertipp. Fachleute: Ansicht „Experte“, Computer (1280 × 900), nur B11 am Handy.
-C10 läuft viermal: deutsch und englisch, je 360 und 1280 Pixel breit.
+C10 und C15 laufen viermal: deutsch und englisch, je 360 und 1280 Pixel breit. C16 läuft einmal je Karte.
 
 | Nr. | Ablauf | Was der Test tut | Zusätzlich an echten Geräten |
 | :--- | :--- | :--- | :--- |
@@ -70,13 +70,16 @@ C10 läuft viermal: deutsch und englisch, je 360 und 1280 Pixel breit.
 | C12 | Die Antwort 504 kommt, wenn die Liste schon zu ist | kein Hinweis in der neuen Ansicht, kein zweiter Auftrag | – |
 | C13 | Namen speichern ohne Bestätigung (504) | „noch nicht bestätigt“ statt „nicht gespeichert“, ein Auftrag | – |
 | C14 | Fünf Karten ohne Antwort (Internet-Pause, Änderungen, WLAN-Nachtruhe, Urlaubsmodus, Neue Geräte) | 80 Sekunden lang kein weiterer Abruf neben dem offenen, danach genau einer je Karte | – |
+| C15 | Nachtruhe ausschalten, während ein Abruf offen ist | die Antwort von vor dem Ausschalten kommt danach an: die Karte bleibt aus, genau ein Auftrag; deutsch und englisch, 360 und 1280 Pixel | – |
+| C16 | Dasselbe bei sieben weiteren Karten (Internet-Pause, Urlaubsmodus, Änderungen, Neue Geräte, Internet-Nutzung, Wochenbericht, Verbindung der Router) | die alte Antwort ändert nichts mehr, genau ein Auftrag je Karte | – |
+| C17 | Protokoll: ein Schalter wird abgelehnt, der nächste gleich danach getippt | der Stand von vor dem zweiten Auftrag ändert nichts mehr, zwei Aufträge | – |
 | L1 | Ein Leseweg bekommt keine Antwort | je Leseweg (Konfiguration, WiFi Intelligence, Zeitreise, Traffic Analytics, Netzwerkdiagnose, Security Center, Internet-Protokoll): bis 89 Sekunden kein weiterer Abruf daneben, nach 90 Sekunden der Satz und „Erneut versuchen“; der Knopf fragt neu, eine klare Antwort ersetzt den Satz | Home Assistant unter Last |
 | L2 | Die Antwort kommt kurz vor der Grenze | nach 85 Sekunden gilt sie, die Grenze meldet sich danach nicht mehr | – |
 | L3 | Der Bereich wird verlassen, während der Abruf offen ist | die späte Antwort zeigt nichts, der verlassene Bereich fragt nicht weiter | – |
 
 ## Einen Ablauf ergänzen
 
-- Dateien: `tests/browser/laien.test.mjs`, `fachleute.test.mjs`, `bedienung.test.mjs` (C1 bis C14), `lesewege.test.mjs`
+- Dateien: `tests/browser/laien.test.mjs`, `fachleute.test.mjs`, `bedienung.test.mjs` (C1 bis C17), `lesewege.test.mjs`
   (L1 bis L3), Helfer in `kit.mjs`, Start in `run.mjs`.
 - Englisch und Breite: `flow(name, { lang: 'en', width: 360 }, …)`. `run.mjs` startet dafür ein zweites, englisches Panel.
 - Abgebrochene Verbindung: Eine Antwort in `openInHa` darf `LOST` sein. Ein Schlüssel `irgend/eine/route/*` beantwortet
@@ -102,6 +105,7 @@ Beispieldaten des Panels.
 node tests/browser/abtippen.mjs                        # deutsch, 1280 Pixel, alle Bereiche
 node tests/browser/abtippen.mjs --lang en --width 360  # englisch am Handy
 node tests/browser/abtippen.mjs --area Firewall        # nur Bereiche mit diesem Wort, immer neu
+node tests/browser/abtippen.mjs --area Firewall --most 200,60,40 --budget 2000  # offene Fälle schließen
 node tests/browser/abtippen.mjs --report               # was im Zwischenstand steht
 ```
 
@@ -124,6 +128,19 @@ des Panel-Quelltexts, Sprache, Breite und je Bereich: Zahl der Knöpfe und Einga
 Ergebnis, die letzte Aktion, Befunde, Hinweise und offene Fälle mit ihrem Weg. Ein unterbrochener Lauf (Strg+C) macht beim
 nächsten Start beim ersten unfertigen Bereich weiter. Hat sich der Quelltext des Panels geändert, gelten alle Bereiche als
 ungeprüft. `--fresh` beginnt von vorn.
+
+**„fertig“ heißt durchgetippt, nicht fehlerfrei.** Ein fertiger Bereich kann Befunde (`findings`) und offene Fälle (`open`)
+haben. Beide Listen gehören zu genau einem Stand (Revision, Quelltext, Sprache, Breite). Der Lauf nennt die betroffenen
+Bereiche am Ende und im Bericht und endet dann mit Code 1. Erst beide Listen leer heißt: nichts gefunden und nichts offen.
+Die meisten offenen Fälle sind Knöpfe über der Obergrenze je Ebene (80, 8, 4). `--most` hebt sie an, am besten je Bereich
+mit `--area`.
+
+Zwei Befunde sind angesehen und kein Fehler. Sie bleiben trotzdem in der Liste, der Lauf filtert nichts weg:
+
+- **Konfiguration, „Löschen …“ einer Sicherung:** Das Schließen sendet `reject`. Das ist Absicht, der Dialog zieht damit seine
+  eigene, unbenutzte Freigabe zurück.
+- **Neue Geräte, „Testnachricht senden“ zweimal:** Der Lauf tippt im Abstand von 120 ms, die Beispielantwort kommt nach 150 ms.
+  Auf einem langsamen Rechner trifft der zweite Tipp den wieder freien Knopf. Solange die Antwort aussteht, geht nur ein Auftrag raus.
 
 **Grenzen.** Der Lauf sieht, was gesendet wird und was sich öffnet, nicht, ob ein Satz verständlich ist. „Hinweise“ muss ein
 Mensch ansehen. Ein Knopf, der nur die Anzeige ändert (Filter), hat keine messbare Wirkung und wird nur einmal getippt.

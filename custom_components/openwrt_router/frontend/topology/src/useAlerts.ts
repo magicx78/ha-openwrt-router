@@ -20,8 +20,12 @@ const PING_HIGH_MS = 100;
 const AP_CLIENT_MAX = 30;
 const BACKHAUL_POOR_DBM = -80;
 const CLIENT_POOR_DBM = -80;
-/** Share of the WAN socket's link speed that counts as "full". */
-export const WAN_PORT_FULL = 0.9;
+/**
+ * "Full" from 90 % of the tariff or of the WAN socket's link speed on, the
+ * limit itself included (docs/status-claims.md). In whole numbers: 0.9 has no
+ * exact binary form.
+ */
+export const lineFull = (bps: number, mbit: number): boolean => bps * 10 >= mbit * 9_000_000;
 /** Below this the line is idle: no proof that data flows (bit/s). */
 export const WAN_FLOW_MIN_BPS = 100_000;
 
@@ -37,8 +41,8 @@ export function wanPortSpeed(gw: Gateway): number | null {
 }
 
 /**
- * The direction that fills the tariff the user entered to WAN_PORT_FULL or
- * more; null when none does or none is entered. Download first.
+ * The direction that fills the tariff the user entered to 90 % or more; null
+ * when none does or none is entered. Download first.
  */
 export function tariffFull(gw: Gateway): { direction: 'down' | 'up'; mbit: string; tariff: number } | null {
   const pairs = [
@@ -46,7 +50,7 @@ export function tariffFull(gw: Gateway): { direction: 'down' | 'up'; mbit: strin
     ['up', gw.wanTraffic?.upstream_bps, gw.lineTariff?.up],
   ] as const;
   for (const [direction, bps, tariff] of pairs) {
-    if (tariff && bps != null && bps > tariff * 1_000_000 * WAN_PORT_FULL) {
+    if (tariff && bps != null && lineFull(bps, tariff)) {
       return { direction, mbit: (bps / 1_000_000).toFixed(0), tariff };
     }
   }
@@ -150,9 +154,11 @@ export function collectAlerts(data: TopologyData): Alert[] {
   // (options) each entered direction is measured against it. Otherwise, and
   // when the tariff is not reached, against the link speed of the WAN socket
   // (100, 1000, 2500 Mbit/s …), not against a fixed number; without a link
-  // speed there is nothing to compare with.
-  const wanSpeed = wanPortSpeed(gw);
-  const overTariff = tariffFull(gw);
+  // speed there is nothing to compare with. While the router reports the line
+  // as down, the rate is left over from the interval before.
+  const lineUp = gw.wanConnected !== false;
+  const wanSpeed = lineUp ? wanPortSpeed(gw) : null;
+  const overTariff = lineUp ? tariffFull(gw) : null;
   if (overTariff) {
     alerts.push({
       id: 'gw-wan-traffic-high',
@@ -164,7 +170,7 @@ export function collectAlerts(data: TopologyData): Alert[] {
       nodeName: gw.name,
       nodeType: 'gateway',
     });
-  } else if (wanSpeed !== null && wanBps > wanSpeed * 1_000_000 * WAN_PORT_FULL) {
+  } else if (wanSpeed !== null && lineFull(wanBps, wanSpeed)) {
     alerts.push({
       id: 'gw-wan-traffic-high',
       severity: 'warning',

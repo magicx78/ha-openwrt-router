@@ -21,7 +21,7 @@ from __future__ import annotations
 import asyncio
 import json
 from collections.abc import Callable, Iterator
-from contextlib import contextmanager
+from contextlib import ExitStack, contextmanager
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, patch
@@ -284,6 +284,238 @@ async def test_a_refused_end_is_not_written_when_home_assistant_stops(
     home.bus.async_fire(EVENT_HOMEASSISTANT_FINAL_WRITE)
     await home.async_block_till_done()
     assert on_disk(home) == {UID: {"until": NOW + 600, "name": NAME}}
+
+
+# --- a crash before the refused write is made up for --------------------------------------------
+# RETRY_S stays at its real 60 seconds here: nothing repairs the file before the
+# restart, and Home Assistant does not stop cleanly.
+
+
+def crash(timers: rt.RemoteTimers, *uids: str) -> None:
+    """The process is gone: its plans never run, nothing more is written."""
+    for uid in uids or (UID,):
+        timers.async_detach(uid)
+    rt.async_call_later.waits.clear()
+
+
+@contextmanager
+def refused_after_the_first_step(refusal: Any) -> Iterator[list[Any]]:
+    """The first write of an order is proven; then the disk refuses."""
+    real, seen = rt.async_save_surely, []
+    with ExitStack() as stack:
+
+        async def surely(store: Any, data: Any, *rest: Any) -> None:
+            await real(store, data, *rest)
+            if not seen:
+                seen.append(stack.enter_context(refusal()))
+
+        stack.enter_context(patch.object(rt, "async_save_surely", surely))
+        yield seen
+
+
+@pytest.mark.parametrize("refusal", REFUSALS, ids=ids)
+async def test_a_refused_longer_time_never_survives_a_crash(
+    home: Any, refusal: Any
+) -> None:
+    world, switch, timers = await tunnel(home)
+    await switch.async_open_for(600)
+    with refusal() as hit:
+        with pytest.raises(HomeAssistantError) as err:
+            await switch.async_open_for(7200)
+        assert hit() and err.value.translation_key == "not_stored"
+    assert store_guard.RETRY_S == 60
+    assert world.router.calls == [UP]  # no further opening
+    assert timers.until(UID) == NOW + 600
+    assert [seconds for seconds, _ in rt.async_call_later.waits] == [600]
+    crash(timers)
+    fresh = await after_restart(home, switch)
+    if refusal is file_is_emptied:  # the whole file is gone, not one end of it
+        assert fresh.until(UID) is None
+        return
+    assert fresh.until(UID) == NOW + 600
+    await rt.async_call_later.run()
+    assert world.router.calls == [UP, DOWN]
+
+
+async def test_a_refused_longer_time_that_is_over_closes_after_a_crash(
+    home: Any,
+) -> None:
+    world, switch, timers = await tunnel(home)
+    await switch.async_open_for(600)
+    with file_is_not_readable(), pytest.raises(HomeAssistantError):
+        await switch.async_open_for(7200)
+    crash(timers)
+    with patch.object(rt.time, "time", lambda: float(NOW + 601)):
+        await after_restart(home, switch)
+        [(seconds, _)] = rt.async_call_later.waits
+        assert seconds == 0
+        await rt.async_call_later.run()
+    assert world.router.calls == [UP, DOWN]
+    assert on_disk(home) == {}
+
+
+async def test_a_longer_time_is_written_next_to_the_old_one_first(home: Any) -> None:
+    world, switch, timers = await tunnel(home)
+    await switch.async_open_for(600)
+    written: list[Any] = []
+    real = Store.async_save
+
+    async def save(store: Any, data: Any) -> None:
+        await real(store, data)
+        written.append(on_disk(home)[UID])
+
+    with patch.object(Store, "async_save", save):
+        await switch.async_open_for(7200)
+    assert written == [
+        {"until": NOW + 600, "name": NAME, "asked": NOW + 7200},
+        {"until": NOW + 7200, "name": NAME},
+    ]
+    assert world.router.calls == [UP, UP]
+    assert [seconds for seconds, _ in rt.async_call_later.waits] == [7200]
+    crash(timers)
+    assert (await after_restart(home, switch)).until(UID) == NOW + 7200
+
+
+@pytest.mark.parametrize("refusal", REFUSALS, ids=ids)
+async def test_a_longer_time_not_proven_in_its_place_holds_and_says_so(
+    home: Any, refusal: Any
+) -> None:
+    """Past the first step nobody can refuse any more: the file may hold it."""
+    world, switch, timers = await tunnel(home)
+    await switch.async_open_for(600)
+    with refused_after_the_first_step(refusal) as seen:
+        with pytest.raises(HomeAssistantError) as err:
+            await switch.async_open_for(7200)
+        assert seen[0]()
+    assert err.value.translation_key == "end_not_proven"
+    assert world.router.calls == [UP, UP]
+    assert timers.until(UID) == NOW + 7200
+    assert [seconds for seconds, _ in rt.async_call_later.waits] == [7200]
+    crash(timers)
+    after = (await after_restart(home, switch)).until(UID)
+    if refusal is file_is_emptied:
+        assert after is None
+    else:  # the old or the new end, never a later one
+        assert after in (NOW + 600, NOW + 7200)
+
+
+async def test_a_longer_time_not_proven_is_made_up_for(home: Any) -> None:
+    _world, switch, timers = await tunnel(home)
+    await switch.async_open_for(600)
+    with (
+        refused_after_the_first_step(save_is_silent),
+        patch.object(store_guard, "RETRY_S", 0),
+        pytest.raises(HomeAssistantError),
+    ):
+        await switch.async_open_for(7200)
+    assert on_disk(home)[UID]["until"] == NOW + 600
+    await asyncio.sleep(0)
+    await home.async_block_till_done()
+    assert on_disk(home) == {UID: {"until": NOW + 7200, "name": NAME}}
+    assert timers.until(UID) == NOW + 7200
+
+
+async def test_a_longer_time_cut_off_in_its_second_write_still_closes(
+    home: Any,
+) -> None:
+    _world, switch, timers = await tunnel(home)
+    await switch.async_open_for(600)
+    gate = Gate()
+    gate.count = -1  # the second write waits
+    with patch.object(Store, "async_save", lambda s, d: gate.save(s, d)):
+        longer = asyncio.ensure_future(switch.async_open_for(7200))
+        await asyncio.wait_for(gate.reached.wait(), 5)
+        longer.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await longer
+    assert not timers._writing.locked() and not timers.order(UID).locked()
+    # Memory and plan agree, and the file is not later than they are.
+    assert timers.until(UID) == NOW + 7200
+    assert [seconds for seconds, _ in rt.async_call_later.waits] == [7200]
+    crash(timers)
+    assert (await after_restart(home, switch)).until(UID) == NOW + 600
+
+
+async def test_a_shorter_time_is_one_write(home: Any) -> None:
+    world, switch, timers = await tunnel(home)
+    await switch.async_open_for(7200)
+    gate = Gate()
+    gate.go.set()
+    with patch.object(Store, "async_save", lambda s, d: gate.save(s, d)):
+        await switch.async_open_for(600)
+    assert gate.count == 1
+    assert on_disk(home) == {UID: {"until": NOW + 600, "name": NAME}}
+    assert [seconds for seconds, _ in rt.async_call_later.waits] == [600]
+    crash(timers)
+    assert (await after_restart(home, switch)).until(UID) == NOW + 600
+    assert world.router.calls == [UP, UP]
+
+
+@pytest.mark.parametrize("refusal", REFUSALS, ids=ids)
+async def test_a_refused_shorter_time_never_ends_later(home: Any, refusal: Any) -> None:
+    world, switch, timers = await tunnel(home)
+    await switch.async_open_for(7200)
+    with refusal() as hit:
+        with pytest.raises(HomeAssistantError) as err:
+            await switch.async_open_for(600)
+        assert hit() and err.value.translation_key == "not_stored"
+    assert world.router.calls == [UP]
+    assert timers.until(UID) == NOW + 7200
+    crash(timers)
+    after = (await after_restart(home, switch)).until(UID)
+    if refusal is file_is_emptied:
+        assert after is None
+    else:  # written but not proven: it may close at the sooner one
+        assert after in (NOW + 600, NOW + 7200)
+
+
+async def test_a_refused_longer_time_and_another_switch_in_a_crash(home: Any) -> None:
+    """The end of the other switch is kept, the refused one is not carried along."""
+    world, switch, timers = await tunnel(home)
+    other = AsyncMock()
+    await timers.async_attach(OTHER, "Other", other)
+    await switch.async_open_for(600)
+    await timers.async_set_end(OTHER, 900)
+    with file_is_not_readable(), pytest.raises(HomeAssistantError):
+        await switch.async_open_for(7200)
+    # The next order for the other switch already writes what holds.
+    assert on_disk(home)[UID]["asked"] == NOW + 7200
+    assert await timers.async_set_end(OTHER, 1200) is True
+    assert on_disk(home) == {
+        UID: {"until": NOW + 600, "name": NAME},
+        OTHER: {"until": NOW + 1200, "name": "Other"},
+    }
+    crash(timers, UID, OTHER)
+    fresh = new_timers(home)
+    await fresh.async_attach(UID, NAME, switch._async_time_is_over)
+    await fresh.async_attach(OTHER, "Other", other)
+    assert (fresh.until(UID), fresh.until(OTHER)) == (NOW + 600, NOW + 1200)
+    assert world.router.calls == [UP]
+
+
+async def test_two_longer_times_at_once_one_refused(home: Any) -> None:
+    """The refused order leaves nothing behind for the one waiting after it."""
+    world, switch, timers = await tunnel(home)
+    await switch.async_open_for(600)
+    real, answers = store_guard._async_on_disk, [OSError("input/output error")]
+
+    async def once(store: Any) -> Any:
+        if answers:
+            raise answers.pop()
+        return await real(store)
+
+    with patch.object(store_guard, "_async_on_disk", once):
+        done = await asyncio.gather(
+            switch.async_open_for(7200),
+            switch.async_open_for(1800),
+            return_exceptions=True,
+        )
+    assert isinstance(done[0], store_guard.NotStoredError) and done[1] is None
+    assert world.router.calls == [UP, UP]
+    assert timers.until(UID) == NOW + 1800
+    assert on_disk(home) == {UID: {"until": NOW + 1800, "name": NAME}}
+    crash(timers)
+    assert (await after_restart(home, switch)).until(UID) == NOW + 1800
 
 
 # --- several orders ---------------------------------------------------------------------------

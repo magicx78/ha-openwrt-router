@@ -53,12 +53,15 @@ if name == "jsonfilter":
             for item in radio["interfaces"]:
                 if item["section"] == m.group(1) and "ifname" in item:
                     print(item["ifname"])
-    elif m := re.fullmatch(r"@\.(\w+)\.(\w+)", expr):
-        value = data.get(m.group(1), {}).get(m.group(2))
+    elif m := re.fullmatch(r'@(?:\.([A-Za-z_]\w*)|\["(\w+)"\])?\.(\w+)', expr):
+        part = m.group(1) or m.group(2)
+        value = (data.get(part, {}) if part else data).get(m.group(3))
         if value is None:
             sys.exit(1)
         # jsonfilter prints a boolean as a word
         print(str(value).lower() if isinstance(value, bool) else value)
+    elif re.match(r"@\.\d", expr):  # no name for jsonfilter
+        sys.exit(1)
     else:
         sys.exit(f"jsonfilter stand-in: {expr}")
     sys.exit(0)
@@ -98,14 +101,26 @@ def status_of(section):
         return None
     if not started(radio_of(section)) or not started(run):
         return run.get("before")
-    # a radar channel: hostapd listens for a minute before it sends
+    # A radar channel: hostapd listens for a minute before it sends. 25.12.7 does
+    # not answer for the interface meanwhile (seen in the virtual machine): that
+    # is "ready_at" without "before". "radar" is a router that does say so.
     return "DFS" if section in S.get("radar", ()) else "ENABLED"
+
+def all_nets_down(section):
+    nets = view().get(section, {}).get("network", "").split()
+    return bool(nets) and all(net in S.get("nets_down", ()) for net in nets)
 
 def has_ifname(section):
     run = S["ifaces"].get(section)
     if run is None or not run.get("on", True):
         return False
     # netifd names the interfaces once the radio is up; hostapd may need longer
+    # an answer with a gap: the interface runs, its name is missing
+    if now < run.get("unnamed_until", 0):
+        return False
+    # netifd leaves an interface out when every network of it is down
+    if all_nets_down(section):
+        return False
     return started(radio_of(section)) and not radio_of(section).get("off")
 
 if name == "id":
@@ -181,6 +196,7 @@ elif name == "wifi":
             opts.get("disabled") != "1"
             and cfg.get(opts.get("device"), {}).get("disabled") != "1"
             and not rad.get("off")
+            and not all_nets_down(sec)
         )
         run["key"] = opts.get("key")
         # OpenWrt 25.12.7 beside a mesh: a reload leaves it silent, a restart
@@ -190,7 +206,19 @@ elif name == "wifi":
         run.pop("before", None)
     save()
 elif name == "ubus":
+    if args[0] == "-t":  # how long to wait for the answer
+        limit, args = float(args[1]), args[2:]
+    else:
+        limit = 30.0  # the default of ubus
+
+    def give_up():
+        with open(root + "/ticks", "a") as f:
+            f.write(f"{limit}\n")
+        sys.exit(7)
+
     if args[:2] == ["call", "network.wireless"]:
+        if now < S.get("mute_until", 0):  # netifd does not answer
+            give_up()
         cfg, out = view(), {}
         for rname, radio in S["radios"].items():
             up = started(radio) and not radio.get("off")
@@ -198,7 +226,10 @@ elif name == "ubus":
                 "up": up,
                 "pending": not started(radio),
                 "autostart": radio.get("autostart", True),
-                "disabled": cfg.get(rname, {}).get("disabled") == "1",
+                # what was loaded last, not what is in the file now
+                "disabled": radio.get(
+                    "loaded_off", cfg.get(rname, {}).get("disabled") == "1"
+                ),
                 "retry_setup_failed": radio.get("failed", False),
                 "interfaces": [
                     {"section": sec, **({"ifname": "if-" + sec} if has_ifname(sec) else {})}
@@ -207,7 +238,14 @@ elif name == "ubus":
                 ],
             }
         print(json.dumps(out))
+    elif args[:3] == ["call", "network.interface", "status"]:
+        net = json.loads(args[3])["interface"]
+        if net not in S.get("nets", ()):
+            sys.exit(4)
+        print(json.dumps({"up": False, "autostart": net not in S["nets_down"]}))
     elif args[0] == "call" and args[1].startswith("hostapd."):
+        if S.get("hostapd_mute"):
+            give_up()
         word = status_of(args[1][len("hostapd.if-"):])
         if word is None:
             sys.exit(4)

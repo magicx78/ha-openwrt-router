@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useReadOrder } from '../brand/useLatestRead';
 import { TopologyFetchError } from '../api';
 import type { UsageApi, UsageData } from './usageApi';
 
@@ -17,17 +18,20 @@ export function useUsage(api: UsageApi, initial: UsageData | null = null) {
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
   const alive = useRef(true);
+  // an answer asked before a change must not undo it
+  const order = useReadOrder();
 
   const load = useCallback(async () => {
+    const turn = order.ask();
     try {
       const next = await api.load();
-      if (!alive.current) return;
+      if (!alive.current || !turn.take()) return;
       setData(next);
       setError(null);
     } catch (err) {
-      if (alive.current) setError(usageError(err));
+      if (alive.current && !turn.overtaken()) setError(usageError(err));
     }
-  }, [api]);
+  }, [api, order]);
 
   useEffect(() => {
     alive.current = true;
@@ -53,9 +57,10 @@ export function useUsage(api: UsageApi, initial: UsageData | null = null) {
     } catch {
       if (alive.current) setError('Das Einschalten hat nicht geklappt.');
     } finally {
+      order.written();
       if (alive.current) setSaving(false);
     }
-  }, [api]);
+  }, [api, order]);
 
   return { data, error, reload: load, enable, saving };
 }

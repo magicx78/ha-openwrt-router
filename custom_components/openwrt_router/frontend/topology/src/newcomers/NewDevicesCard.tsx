@@ -208,9 +208,9 @@ export function NewDevicesCard({ api, guest, refreshKey, focus = null, initial =
     return () => { alive.current = false; };
   }, []);
   // Without an answer (or without rights) there is simply no card.
-  // One request at a time, the newest answer stays (brand/latestRead.ts).
+  // One request at a time, the newest answer stays; a tap outdates an open one (brand/latestRead.ts).
   const load = useMemo(() => () => api.load(), [api]);
-  useFreshLoad(load, refreshKey ?? '', d => { if (alive.current && !working.current) setData(d); });
+  const hold = useFreshLoad(load, refreshKey ?? '', d => { if (alive.current) setData(d); });
   useEffect(() => {
     if (!loaded || !focus) return;
     if (focus.step) setStep({ id: focus.id, step: focus.step });
@@ -225,6 +225,7 @@ export function NewDevicesCard({ api, guest, refreshKey, focus = null, initial =
   const run = useCallback(async <T,>(work: () => Promise<T>, done: (result: T) => void) => {
     if (working.current) return;
     working.current = true;
+    const release = hold();
     setBusy(true);
     setError(null);
     setNote(null);
@@ -237,9 +238,10 @@ export function NewDevicesCard({ api, guest, refreshKey, focus = null, initial =
       if (errorCode(err) === 'confirm_required') setAskMine(true);
     } finally {
       working.current = false;
+      release();
       if (alive.current) setBusy(false);
     }
-  }, []);
+  }, [hold]);
 
   const accept = (next: NewDevices) => { setData(next); setStep(null); setEdit(false); };
   const decide: Decide = (id, decision, more) => void run(() => api.decide(id, decision, more), accept);

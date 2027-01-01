@@ -2,6 +2,8 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { TopologyFetchError } from '../api';
+import type { ReadTurn } from '../brand/latestRead';
+import { useReadOrder } from '../brand/useLatestRead';
 import { everyText, linkView, linksError, linksHead, routerName, sortedLinks, type LinksApi, type LinksData } from './linksModel';
 
 const SIGN = { ok: '✓', warn: '!', bad: '✕', unknown: '?' } as const;
@@ -13,22 +15,26 @@ function useLinks(api: LinksApi, initial: LinksData | null) {
   const [status, setStatus] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const alive = useRef(true);
+  // an answer asked before a change must not undo it
+  const order = useReadOrder();
 
   const run = useCallback(async (work: () => Promise<unknown>) => {
+    let turn: ReadTurn | null = null;
     try {
       await work();
+      turn = order.ask();
       const next = await api.load();
-      if (!alive.current) return;
+      if (!alive.current || !turn.take()) return;
       setData(next);
       setError(null);
       setStatus(null);
     } catch (err) {
-      if (!alive.current) return;
+      if (!alive.current || turn?.overtaken()) return;
       const code = err instanceof TopologyFetchError ? err.status : null;
       setStatus(code);
       setError(linksError(code));
     }
-  }, [api]);
+  }, [api, order]);
 
   useEffect(() => {
     alive.current = true;
@@ -40,9 +46,9 @@ function useLinks(api: LinksApi, initial: LinksData | null) {
 
   const switchTests = useCallback(async (on: boolean) => {
     setBusy(true);
-    await run(() => api.switchTests(on));
+    await run(() => api.switchTests(on).finally(() => order.written()));
     if (alive.current) setBusy(false);
-  }, [api, run]);
+  }, [api, run, order]);
 
   return { data, error, status, busy, switchTests };
 }

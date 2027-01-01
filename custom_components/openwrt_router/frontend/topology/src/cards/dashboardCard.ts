@@ -5,7 +5,7 @@ import { formatBitRate, formatBytes, num } from '../utils/format';
 import { BaseCard, levelIcon, navigate, percent } from './baseCard';
 import {
   ago, deviceRows, foldedProblemRows, internetState, isWeak, managedSwitches, parseDashboardConfig, problemRows,
-  rateHistory, recentDevices, SECTIONS, topDevices, weakDevices, wifiRows, wifiRowText,
+  rateHistory, recentDevices, SECTIONS, topDevices, weakDevices, UPLINK_UNKNOWN, wifiRows, wifiRowText,
   type DashboardConfig, type DeviceRow, type RouterRow, type SectionKey,
 } from './cardModel';
 import { dashboardForm, stub } from './configForm';
@@ -134,7 +134,7 @@ export class DashboardCard extends BaseCard<DashboardConfig> {
       title: 'Geräte an diesem Router zeigen', onClick: pick,
     },
       h('span', { class: 'head' }, h('i', { class: `dot ${r.status}` }), h('b', null, r.name), h('small', null, status)),
-      h('span', { class: 'sub' }, r.main ? 'Hauptrouter' : `über ${r.uplink}`,
+      h('span', { class: 'sub' }, r.main ? 'Hauptrouter' : r.uplink ? `über ${r.uplink}` : UPLINK_UNKNOWN,
         this.expert && r.uplinkSignal !== undefined && ` (${r.uplinkSignal} dBm)`),
       h('span', { class: 'big' }, h('b', null, String(r.devices)), r.devices === 1 ? ' Gerät' : ' Geräte'),
       this.expert && [

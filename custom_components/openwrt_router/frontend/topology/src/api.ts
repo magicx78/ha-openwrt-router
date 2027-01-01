@@ -703,6 +703,7 @@ export function adaptSnapshot(snap: Snapshot): TopologyData {
       ip: n.attributes?.host_ip ?? '',
       uplinkType: uplink?.uplinkType ?? 'wired',
       uplinkTo: uplink?.uplinkTo ?? gwNode.id,
+      ...(!uplink ? { uplinkGuess: 'none' as const } : uplink.uplinkType === 'mesh' ? { uplinkGuess: 'subnet' as const } : {}),
       clientCount: clientCountMap.get(n.id) ?? 0,
       lastSeenCount: staleCountMap.get(n.id) || undefined,
       backhaulSignal: uplink?.backhaulSignal ?? -60,

@@ -633,6 +633,8 @@ class WifiPassword:
         """Phases 2 to 5, with the repair lock of every router held."""
         await self._async_phase(run, PREPARING)
         data = shell.secret_input(run.ssid, password)
+        # router -> access points it looks after from now on
+        watched: dict[str, int] = {}
 
         async def arm(entry_id: str) -> bool:
             reply = await self._async_ask(
@@ -640,6 +642,7 @@ class WifiPassword:
             )
             if reply.error or not reply.ok:
                 raise _StopRun(reply.error or "no_answer")
+            watched[entry_id] = reply.watched
             return reply.values.get("changes") != "no"
 
         answers = await self._async_each(run, plan, arm)
@@ -660,7 +663,7 @@ class WifiPassword:
         good = None not in applied.values()
         if good:
             await self._async_phase(run, VERIFYING)
-            good = await self._async_verify(run, plan, began)
+            good = await self._async_verify(run, watched, began)
         if good:
             await self._async_phase(run, SAVING)
             return await self._async_store_all(run, plan, began)
@@ -712,18 +715,23 @@ class WifiPassword:
     async def _async_cancel(self, entry_id: str) -> bool:
         return (await self._async_ask(entry_id, shell.cancel_command())).ok
 
-    async def _async_verify(self, run: Run, plan: Iterable[str], began: float) -> bool:
-        """Phase 4: everything answers and sends, twice in a row."""
+    async def _async_verify(
+        self, run: Run, watched: Mapping[str, int], began: float
+    ) -> bool:
+        """Phase 4: everything answers and sends, twice in a row.
+
+        ``watched`` holds every router that changes, with the number of access
+        points it prepared for: an answer about fewer of them proves nothing.
+        """
         everyone = [r.entry_id for r in run.routers if r.state != SKIPPED]
-        changed = set(plan)
 
         async def look(entry_id: str) -> bool:
             reply = await self._async_ask(entry_id, shell.status_command())
-            if entry_id not in changed:
+            if entry_id not in watched:
                 return reply.ok
             if reply.state != shell.STATE_APPLIED:
                 raise _StopRun("not_applied")
-            if not reply.on_air:
+            if not reply.on_air or len(reply.radios) != watched[entry_id]:
                 raise _StopRun("not_on_air")
             return True
 

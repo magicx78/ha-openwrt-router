@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useReadOrder } from '../brand/useLatestRead';
 import { TopologyFetchError } from '../api';
 import type { TuneApi, TuneData } from './tuneModel';
 import { tuneError } from './tuneModel';
@@ -13,21 +14,24 @@ export function useTune(api: TuneApi, initial: TuneData | null = null) {
   const [status, setStatus] = useState<number | null>(null);
   const [busy, setBusy] = useState(false);
   const alive = useRef(true);
+  // an answer asked before a change must not undo it
+  const order = useReadOrder();
 
   const load = useCallback(async () => {
+    const turn = order.ask();
     try {
       const next = await api.load();
-      if (!alive.current) return;
+      if (!alive.current || !turn.take()) return;
       setData(next);
       setError(null);
       setStatus(null);
     } catch (err) {
-      if (!alive.current) return;
+      if (!alive.current || turn.overtaken()) return;
       const code = err instanceof TopologyFetchError ? err.status : null;
       setStatus(code);
       setError(tuneError(code));
     }
-  }, [api]);
+  }, [api, order]);
 
   const running = data?.neighbours.scan.running === true || data?.automation.state === 'running';
   useEffect(() => {
@@ -40,26 +44,26 @@ export function useTune(api: TuneApi, initial: TuneData | null = null) {
   const scan = useCallback(async () => {
     setBusy(true);
     try {
-      await api.scan();
+      await api.scan().finally(() => order.written());
       await load();
     } catch (err) {
       if (alive.current) setError(tuneError(err instanceof TopologyFetchError ? err.status : null));
     } finally {
       if (alive.current) setBusy(false);
     }
-  }, [api, load]);
+  }, [api, load, order]);
 
   const act = useCallback(async (call: () => Promise<unknown>) => {
     setBusy(true);
     try {
-      await call();
+      await call().finally(() => order.written());
       await load();
     } catch (err) {
       if (alive.current) setError(tuneError(err instanceof TopologyFetchError ? err.status : null));
     } finally {
       if (alive.current) setBusy(false);
     }
-  }, [load]);
+  }, [load, order]);
   const setAuto = useCallback((on: boolean) => act(() => api.setAuto(on)), [act, api]);
   const setNarrow = useCallback((on: boolean) => act(() => api.setNarrow(on)), [act, api]);
   const runAuto = useCallback(() => act(() => api.runAuto()), [act, api]);

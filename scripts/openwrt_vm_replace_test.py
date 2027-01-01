@@ -188,9 +188,7 @@ class ReplaceChecks(vmt.Checks):
             f"sed -i 's#{fwt.UPSTREAM}#{fwt.RELAY}/up#' "
             "/etc/apk/repositories.d/distfeeds.list"
         )
-        out = vm.sh(f"apk update >/dev/null 2>&1; apk add {PACKAGES} 2>&1", 300)
-        if "wpad-mbedtls" not in vm.sh("cat /etc/apk/world"):
-            raise vmt.VmError(out[-400:])
+        fwt.add_packages(vm, PACKAGES)
         vm.sh(
             "rm -f /etc/modules.d/*hwsim*; "
             "echo 'mac80211_hwsim radios=2' >/etc/modules.d/zz-hwsim"
