@@ -332,8 +332,13 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   „Jetzt einen Schritt ausführen“, „Ausschalten“, Haken „breite Kanäle schmaler machen“) fand der Abtipp-Lauf nach einer
   Ablehnung keinen Text in einem Hinweisfeld. Von Hand ansehen, ob die Meldung nur anders ausgezeichnet ist.
   (Qualitätsphase Q11)
-- [ ] **Abtippen auf Englisch und am Handy.** Der Lauf ist auf Deutsch bei 1280 Pixeln ganz durch. Offen:
-  `node tests/browser/abtippen.mjs --lang en` und `--width 360`. (Qualitätsphase Q11)
+- [ ] **Abtippen am Handy: vier Meldungen von Hand ansehen.** Auf Englisch (1280 Pixel) ist der Lauf ganz durch, ohne
+  Befund. Bei 360 Pixeln läuft er durch, nennt die Bereiche aber ohne Namen und meldet vier Befunde, die es bei 1280 Pixeln
+  nicht gibt: dreimal „Tastatur wirkt anders als der Tipp“ (Neue Geräte, Firewall „Regel ändern“, VPN „Gerät entfernen“) und
+  einmal einen Fehler der Seite bei „Mein Internet geht nicht“. Der letzte kommt vom Lauf selbst: Er lehnt die eigene
+  Prüfung des Geräts ab, die im echten Panel nie scheitert (`probeInternet`). Fertig, wenn die drei anderen von Hand
+  angesehen sind und der Lauf bei 360 Pixeln die Bereiche benennt (`node tests/browser/abtippen.mjs --width 360`).
+  (Qualitätsphase Q11)
 - [ ] **Gemeinsame Störung in „Einfach“ als eine Meldung.** Network Intelligence fasst Vorfälle mit gemeinsamer Ursache schon
   zusammen. „Einfach“ und die Dashboard-Karten nennen bei einem ausgefallenen Router oder Switch trotzdem jedes Problem
   einzeln. Fertig, wenn dort ein Satz mit der gemeinsamen Stelle steht und die einzelnen Meldungen darunter eingeklappt

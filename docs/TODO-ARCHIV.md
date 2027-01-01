@@ -37,6 +37,8 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
   Knopf. „Verschlüsselung einrichten“ schließt mit Escape, solange nichts getippt ist und am Ende. Beleg: `useAsk` und
   `AskBox` in `wifitune/TuneView.tsx`, `escape` in `ConfigModal`, je ein zweiter Ablauf B3 und B6 in
   `tests/browser/fachleute.test.mjs`. Die Dialoge der Konfiguration geben den Fokus beim Schließen an den Knopf zurück.
+- [x] **Abtippen auf Englisch** (Q11, Nachtrag). `node tests/browser/abtippen.mjs --lang en` am Stand 3c51b01: 31 von 31
+  Bereichen, 2171 Eingaben, 533 Dialoge oder Aufklappbereiche, kein Befund.
 - [x] **Probe eines einzeln entladenen Routers abbrechen** (Q12). Das Entladen eines Eintrags beendet die
   laufende Probe seines Routers, vergisst die wartende und verwirft späte Antworten, auch nach einem Neuladen desselben
   Eintrags. Beleg: `ConfigurationManager.release_router` in `config_api.py`, Aufruf in `EnterpriseCore.forget_entry`,
