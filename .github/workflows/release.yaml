@@ -1,105 +1,135 @@
 name: Auto Release
 
+# A push to main releases the version of the manifest, if that version is new
+# and every check of exactly this commit has passed.  Description and the
+# reasons behind each rule: docs/release-ablauf.md.  The decisions live in
+# scripts/release_gate.py and are tested in tests/test_release_gate_q13.py.
+#
+#   scope ──┬─ vm    (only when something changed that runs on a router)
+#           └─ beta  (only when a beta is out and storage or life cycle changed)
+#   checks, hassfest, hacs   (always; the same files pull requests run)
+#   gate     reads all results, fails unless every required one is "success"
+#   release  the only job that may write; tags the checked commit, never "main"
+
 on:
   push:
     branches: [main]
   workflow_dispatch:
 
+# Every job reads only.  The job "release" alone asks for more.
+permissions:
+  contents: read
+
 jobs:
-  test:
+  # What changed since the last release decides the extra checks.  A failed
+  # lookup (tags, PyPI) fails this job and with it the release.
+  scope:
     runs-on: ubuntu-latest
+    outputs:
+      base: ${{ steps.scope.outputs.base }}
+      vm: ${{ steps.scope.outputs.vm }}
+      beta: ${{ steps.scope.outputs.beta }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # all commits and tags: the comparison reaches back to the last release
+          fetch-depth: 0
+
       - uses: actions/setup-python@v5
         with:
           python-version: "3.14"
-      - name: Install dependencies
-        run: pip install homeassistant pytest pytest-asyncio aiohttp ruff==0.17.3 asyncssh "pysnmp>=7.1.22,<8"
-      - name: Lint (ruff)
+
+      - name: Newest Home Assistant versions
+        id: ha
         run: |
-          ruff check custom_components/
-          ruff format --check custom_components/
-      - name: Run tests
-        run: pytest tests/ -v --tb=short
+          set -euo pipefail
+          pip install packaging
+          LIST=$(python scripts/ha_versions.py)
+          echo "$LIST"
+          echo "list=$LIST" >> "$GITHUB_OUTPUT"
+
+      - name: Changes since the last release
+        id: scope
+        env:
+          HA_VERSIONS: ${{ steps.ha.outputs.list }}
+        run: python scripts/release_gate.py scope
+
+  # Both Python runs, lowest supported Home Assistant, ruff, panel, browser,
+  # SNMP floor, MCP: the jobs of tests.yaml, not a copy of them.
+  checks:
+    uses: ./.github/workflows/tests.yaml
 
   hassfest:
+    uses: ./.github/workflows/hassfest.yaml
+
+  hacs:
+    uses: ./.github/workflows/hacs.yaml
+
+  vm:
+    needs: scope
+    if: needs.scope.outputs.vm == 'true'
+    uses: ./.github/workflows/openwrt-vm.yaml
+
+  beta:
+    needs: scope
+    if: needs.scope.outputs.beta != ''
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: home-assistant/actions/hassfest@master
 
-  # Same steps as the job "frontend" in tests.yaml
-  frontend:
-    runs-on: ubuntu-latest
-    defaults:
-      run:
-        working-directory: custom_components/openwrt_router/frontend/topology
-    steps:
-      - uses: actions/checkout@v4
-
-      # Node 24: the tests import .ts files directly (type stripping, Node >= 22.18)
-      - name: Set up Node 24
-        uses: actions/setup-node@v4
+      - name: Tests against Home Assistant ${{ needs.scope.outputs.beta }}
+        uses: ./.github/actions/ha-tests
         with:
-          node-version: "24"
-          cache: npm
-          cache-dependency-path: custom_components/openwrt_router/frontend/topology/package-lock.json
+          ha-version: ${{ needs.scope.outputs.beta }}
+          python-version: "3.14"
 
-      - name: Install dependencies
-        run: npm ci
+  # Runs always, also after a failure, and says in one place why nothing is
+  # released.  "skipped" counts only for vm and beta, and only when scope said
+  # they are not needed.
+  gate:
+    needs: [scope, checks, hassfest, hacs, vm, beta]
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    outputs:
+      sha: ${{ steps.sha.outputs.sha }}
+    steps:
+      - uses: actions/checkout@v4
 
-      - name: Type check (tsc)
-        run: npx --no-install tsc --noEmit -p .
+      - name: Every required check of this commit has passed
+        env:
+          NEEDS: ${{ toJSON(needs) }}
+        run: python3 scripts/release_gate.py verdict
 
-      - name: Run tests
-        run: npm test
+      - name: The checked commit
+        id: sha
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
   release:
-    needs: [test, hassfest, frontend]
+    needs: gate
+    # Not the default "success()": that also looks at vm and beta, which are
+    # skipped on purpose.  Only main of this repository; a pull request or a
+    # fork never gets here because nothing but a push to main and a manual
+    # start trigger this file.
+    if: >-
+      ${{ !cancelled() && needs.gate.result == 'success'
+          && github.ref == 'refs/heads/main'
+          && github.repository == 'magicx78/ha-openwrt-router' }}
     runs-on: ubuntu-latest
+    # One release step at a time.  A waiting older one is replaced by a newer.
+    concurrency:
+      group: release-${{ github.repository }}
+      cancel-in-progress: false
     permissions:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          # the commit of this run, with history and tags for the tag check
+          ref: ${{ github.sha }}
+          fetch-depth: 0
 
-      - name: Get version
-        id: ver
-        run: |
-          VERSION=$(python3 -c "import json; print(json.load(open('custom_components/openwrt_router/manifest.json'))['version'])")
-          echo "tag=v${VERSION}" >> $GITHUB_OUTPUT
-
-      - name: Check if release exists
-        id: check
-        run: |
-          if git ls-remote --tags origin "${{ steps.ver.outputs.tag }}" | grep -q .; then
-            echo "exists=true" >> $GITHUB_OUTPUT
-          else
-            echo "exists=false" >> $GITHUB_OUTPUT
-          fi
-
-      - name: Create release
-        if: steps.check.outputs.exists == 'false'
+      - name: Release the checked commit
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          TAG="${{ steps.ver.outputs.tag }}"
-          NOTES="$RUNNER_TEMP/release-notes.md"
-          # Release notes = the CHANGELOG.md section of this version: the lines
-          # after "## [x.y.z]" up to the next "## [" heading.
-          awk -v ver="${TAG#v}" '
-            { sub(/\r$/, "") }
-            index($0, "## [") == 1 {
-              if (found) exit
-              found = (index($0, "## [" ver "]") == 1)
-              next
-            }
-            found { print }
-          ' CHANGELOG.md > "$NOTES" || true
-          if ! grep -q '[^[:space:]]' "$NOTES"; then
-            echo "::warning::No CHANGELOG.md section for $TAG, using the default text"
-            echo "Version $TAG — siehe CHANGELOG.md" > "$NOTES"
-          fi
-          gh release create "$TAG" \
-            --title "$TAG" \
-            --notes-file "$NOTES" \
-            --target main
+          CHECKED_SHA: ${{ needs.gate.outputs.sha }}
+        run: python3 scripts/release_gate.py publish

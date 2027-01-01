@@ -20,6 +20,7 @@
  *  - The tab only reads; nothing here builds a write.
  */
 
+import { READ_LATE_TEXT } from '../../brand/readLimit.ts';
 import { num } from '../../utils/format.ts';
 import { durationText, scrub } from '../traffic/trafficLogic.ts';
 import { DASH, POLL_MIN_MS, pollDelay, routerLabel, shouldFetch } from '../wifi/wifiLogic.ts';
@@ -1200,6 +1201,8 @@ export function errorInfo(err: unknown, of: ErrorOf = 'timeline'): ErrorInfo {
     case 401:
     case 403:
       return { kind: 'forbidden', message: FORBIDDEN_OF[of], retry: false };
+    case 408: // the panel gave the read up (brand/readLimit.ts)
+      return { kind: 'failed', message: READ_LATE_TEXT, retry: true };
     case 410:
       return { kind: 'gone', message: 'Die Integration wurde entladen.', retry: false };
     case 503:

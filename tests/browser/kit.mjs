@@ -27,7 +27,10 @@ after(async () => { await browser?.close(); });
 /** Vite's own connection for live reloading; no part of the panel. */
 const DEV_SERVER = /^\[vite\]|WebSocket connection to 'ws:\/\/127\.0\.0\.1/;
 
-const ownApi = url => url.host === new URL(process.env.BASE).host && url.pathname.startsWith('/api/');
+/** The German panel and, where the run started one, the English one (`BASE_EN`, run.mjs). */
+const BASES = { de: process.env.BASE, en: process.env.BASE_EN };
+const ownHosts = Object.values(BASES).filter(Boolean).map(base => new URL(base).host);
+const ownApi = url => ownHosts.includes(url.host) && url.pathname.startsWith('/api/');
 /** Pages opened with openInHa: only there the answers of /api/ are made up. */
 const inHa = new WeakSet();
 
@@ -36,10 +39,11 @@ const inHa = new WeakSet();
  * logs an error, asks for anything outside this computer, or (on a phone)
  * can be pushed sideways at the end.
  */
-export function flow(name, { phone = false, view = phone ? 'simple' : 'expert' } = {}, steps) {
+export function flow(name, { phone = false, view = phone ? 'simple' : 'expert', width, lang = 'de' } = {}, steps) {
   test(name, { timeout: 90_000 }, async () => {
+    const size = phone ? PHONE : DESKTOP;
     const context = await browser.newContext({
-      ...(phone ? PHONE : DESKTOP), locale: 'de-DE', timezoneId: 'Europe/Berlin', reducedMotion: 'reduce', acceptDownloads: true,
+      ...size, ...(width ? { viewport: { ...size.viewport, width } } : {}), locale: lang === 'en' ? 'en-GB' : 'de-DE', timezoneId: 'Europe/Berlin', reducedMotion: 'reduce', acceptDownloads: true,
     });
     context.setDefaultTimeout(15_000);
     const wrong = [];
@@ -48,9 +52,8 @@ export function flow(name, { phone = false, view = phone ? 'simple' : 'expert' }
         if (v) localStorage.setItem('openwrt-topology-view', v);
       }, view);
       const page = await context.newPage();
-      const base = new URL(process.env.BASE);
       // on the window, not the page: a route of the page never takes its place
-      await context.route(url => url.protocol.startsWith('http') && url.host !== base.host, route => {
+      await context.route(url => url.protocol.startsWith('http') && !ownHosts.includes(url.host), route => {
         wrong.push(`request to ${new URL(route.request().url()).host}`);
         return route.abort();
       });
@@ -139,37 +142,50 @@ export async function download(page, click) {
 /**
  * Opens the real element the way Home Assistant does: with a login token and
  * the HTTP routes of the integration. `answers` maps a route below /api/ to a
- * body, to `{ status, body }`, or to a function of the URL and the request,
- * which may return a promise. A route that is not listed answers 404, like a
- * module that is not there.
+ * body, to `{ status, body }`, to `LOST`, or to a function of the URL and the
+ * request, which may return a promise. A key that ends in `/*` stands for all
+ * routes below it. A route that is not listed answers 404, like a
+ * module that is not there. `lang: 'en'` opens the English panel.
  */
-export async function openInHa(page, answers, { admin = true } = {}) {
+export async function openInHa(page, answers, { admin = true, lang = 'de' } = {}) {
+  assert.ok(BASES[lang], `no panel in "${lang}" was started`);
   inHa.add(page);
   await page.route('**/ha-example', route => route.fulfill({
     contentType: 'text/html',
-    body: `<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+    body: `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
       <body style="margin:0;height:100vh"><script type="module">
       import R from '/@react-refresh'; R.injectIntoGlobalHook(window);
       window.$RefreshReg$ = () => {}; window.$RefreshSig$ = () => t => t; window.__vite_plugin_react_preamble_installed__ = true;
       await import('/src/main.tsx');
-      const panel = document.createElement('openwrt-topology-panel-de');
-      panel.hass = { language: 'de', user: { is_admin: ${admin} }, auth: { data: { access_token: 'example' }, refreshAccessToken: async () => {} },
-        callApi: () => Promise.reject({ status_code: 404 }) };
+      const panel = document.createElement('openwrt-topology-panel-${lang}');
+      panel.hass = { language: '${lang}', user: { is_admin: ${admin} }, auth: { data: { access_token: 'example' }, refreshAccessToken: async () => {} },
+        // as Home Assistant does it: a request with the token, a refused one rejects with its status
+        callApi: async (method, path, body) => {
+          const answer = await fetch('/api/' + path, { method, headers: { Authorization: 'Bearer example' }, body: body === undefined ? undefined : JSON.stringify(body) });
+          if (!answer.ok) throw { error: 'Response error: ' + answer.status, status_code: answer.status, body: await answer.json().catch(() => null) };
+          return answer.json();
+        } };
       document.body.append(panel);
       </script></body></html>`,
   }));
   await page.route(ownApi, async route => {
     const url = new URL(route.request().url());
     const path = url.pathname.slice('/api/'.length);
-    let answer = answers[path];
+    // `some/route/*` answers every route below it that has no answer of its own
+    let answer = path in answers ? answers[path] : Object.entries(answers).find(([key]) => key.endsWith('/*') && path.startsWith(key.slice(0, -1)))?.[1];
     // a function may take its time (a promise): that is an answer that comes late, or never
     if (typeof answer === 'function') answer = await answer(url, route.request());
     if (answer === undefined) return route.fulfill({ status: 404, json: { message: 'not found' } });
+    // the connection breaks before an answer comes back
+    if (answer === LOST) return route.abort('connectionreset');
     const own = answer !== null && typeof answer === 'object' && typeof answer.status === 'number';
     return route.fulfill({ status: own ? answer.status : 200, json: own ? answer.body : answer });
   });
-  await page.goto(`${process.env.BASE}ha-example`);
+  await page.goto(`${BASES[lang]}ha-example`);
 }
+
+/** As an answer in `openInHa`: the request leaves, the connection breaks, nothing comes back. */
+export const LOST = Symbol('connection lost');
 
 export const SNAPSHOT = fixture('utils/gatewaySnapshot.json');
 

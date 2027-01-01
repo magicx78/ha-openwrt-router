@@ -287,6 +287,30 @@ flow('B12 Protokoll durchsuchen: Aufzeichnung ist ab Werk aus und lässt sich ei
   await page.getByRole('switch', { name: 'Router-Meldungen aufheben', checked: true }).waitFor();
 });
 
+flow('B12 Protokoll durchsuchen: ein Schalter, der sich nicht speichern lässt, wird nie als erledigt gezeigt', {}, async page => {
+  await open(page, 'logmock=full');
+  await tab(page, 'Protokoll');
+  // Ausschalten gilt sofort, und die Seite sagt, was ein Neustart daraus machen kann.
+  await page.getByRole('switch', { name: 'KI darf mitlesen', checked: true }).click();
+  await page.getByRole('switch', { name: 'KI darf mitlesen', checked: false }).waitFor();
+  await sees(view(page), /Jetzt ausgeschaltet, aber nicht gespeichert\. Nach einem Neustart von Home Assistant kann es wieder an sein\./,
+    /Ausgeschaltet, aber noch nicht gespeichert: KI darf mitlesen\./);
+  // Einschalten ohne Speichern findet nicht statt.
+  await page.getByRole('switch', { name: 'Auch Kommen und Gehen der Geräte', checked: false }).click();
+  await sees(view(page), /Nicht eingeschaltet: Home Assistant konnte die Einstellung nicht speichern/);
+  assert.equal(await page.getByRole('switch', { name: 'Auch Kommen und Gehen der Geräte' }).getAttribute('aria-checked'), 'false');
+  await sees(view(page), /Ausgeschaltet, aber noch nicht gespeichert: KI darf mitlesen\./);
+});
+
+flow('B12 Protokoll durchsuchen: nach verlorenen Einstellungen behauptet „Gerät löschen“ nicht mehr, als es weiß', {}, async page => {
+  await open(page, 'logmock=lost');
+  await tab(page, 'Protokoll');
+  await sees(view(page), /Einträge bis zum 20\.12\.2026 lassen sich keinem Gerät mehr zuordnen/);
+  await page.getByPlaceholder('MAC-Adresse').fill('02:00:00:00:00:01');
+  await press(view(page), 'Gerät löschen');
+  await sees(view(page), /Kein Eintrag gefunden\. Ob ältere Einträge zu diesem Gerät gehören, lässt sich nicht mehr prüfen\./);
+});
+
 flow('B12 Protokoll durchsuchen: ohne Administrator nur die Zeitreise', {}, async page => {
   await openInHa(page, PAST, { admin: false });
   await tab(page, 'Protokoll');

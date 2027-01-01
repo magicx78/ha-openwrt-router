@@ -153,6 +153,26 @@ test('the request', async () => {
   await assert.rejects(M.createInternetLogApi(() => null)(7));
 });
 
+test('a request without an answer is given up, a late answer changes nothing, the next one works', async () => {
+  let answer = () => new Promise(() => {});
+  let asked = 0;
+  const load = M.createInternetLogApi(() => ({ callApi: () => { asked += 1; return answer(); } }), 40);
+  await assert.rejects(load(30), err => err.status === 408 && err.code === 'timeout');
+  // just in time counts, after the limit it does not
+  const after = ms => () => new Promise(resolve => setTimeout(() => resolve(report()), ms));
+  answer = after(5);
+  assert.deepEqual(await load(30), report());
+  answer = after(150);
+  await assert.rejects(load(30), err => err.status === 408);
+  await new Promise(resolve => setTimeout(resolve, 200));
+  answer = async () => report();
+  assert.deepEqual(await load(30), report());
+  assert.equal(asked, 4, 'one request per call, none repeated by itself');
+  // an answer of Home Assistant with a status keeps its status
+  answer = () => Promise.reject({ status_code: 403, body: {} });
+  await assert.rejects(load(30), err => err.status === 403);
+});
+
 test('response time: a word for everybody, a row per day for experts, nothing invented', () => {
   const days = [{ day: '2026-12-02', avg_ms: 20, min_ms: 10, max_ms: 30, tests: 1000, missed: 5 }, { day: '2026-12-03', avg_ms: null, min_ms: null, max_ms: null, tests: 2, missed: 2 }];
   assert.equal(M.responseSummary({ avg_ms: 20, tests: 1002, missed: 7, days }), 'Antwortzeit im Schnitt 20 ms (schnell). Ohne Antwort: 0,7 % der Prüfungen.');

@@ -627,6 +627,8 @@ export function TimelineContainer({ api, active, viewSwitch, isAdmin = false, re
   activeRef.current = active;
   const seq = useRef(0);
   const lastMs = useRef<number | null>(null);
+  // first-page requests still without an answer: the 60 s check waits for them
+  const open = useRef(0);
 
   const adminRef = useRef(isAdmin);
   adminRef.current = isAdmin;
@@ -648,9 +650,10 @@ export function TimelineContainer({ api, active, viewSwitch, isAdmin = false, re
     const gen = s.gen;
     lastMs.current = Date.now();
     dispatch({ type: 'start', seq: n, more: false });
+    open.current += 1;
     api.timeline(q).then(
-      answer => dispatch({ type: 'first', gen, seq: n, answer, query: q }),
-      error => dispatch({ type: 'fail', gen, seq: n, more: false, error }),
+      answer => { open.current -= 1; dispatch({ type: 'first', gen, seq: n, answer, query: q }); },
+      error => { open.current -= 1; dispatch({ type: 'fail', gen, seq: n, more: false, error }); },
     );
   }, [api, asked]);
 
@@ -690,6 +693,9 @@ export function TimelineContainer({ api, active, viewSwitch, isAdmin = false, re
   useEffect(() => {
     const check = () => {
       if (!activeRef.current || filtersRef.current.window === CUSTOM_WINDOW) return;
+      // Never a second request beside an open one: it would drop the first one's
+      // error, and without an answer the list would say "wird geladen" for ever.
+      if (open.current > 0) return;
       if (shouldPoll({ visible: pageVisible(), lastMs: lastMs.current, nowMs: Date.now(), off: stateRef.current.head?.status === 'off' })) {
         loadFirst();
       }
@@ -772,6 +778,8 @@ export function SessionsContainer({ api, active, viewSwitch }: { api: TmApi; act
   activeRef.current = active;
   const seq = useRef(0);
   const lastMs = useRef<number | null>(null);
+  // first-page requests still without an answer: the 60 s check waits for them
+  const open = useRef(0);
 
   const loadFirst = useCallback(() => {
     const s = stateRef.current;
@@ -780,9 +788,10 @@ export function SessionsContainer({ api, active, viewSwitch }: { api: TmApi; act
     const gen = s.gen;
     lastMs.current = Date.now();
     dispatch({ type: 'start', seq: n, more: false });
+    open.current += 1;
     api.sessions(q).then(
-      answer => dispatch({ type: 'first', gen, seq: n, answer, query: q }),
-      error => dispatch({ type: 'fail', gen, seq: n, more: false, error }),
+      answer => { open.current -= 1; dispatch({ type: 'first', gen, seq: n, answer, query: q }); },
+      error => { open.current -= 1; dispatch({ type: 'fail', gen, seq: n, more: false, error }); },
     );
   }, [api]);
 
@@ -817,7 +826,7 @@ export function SessionsContainer({ api, active, viewSwitch }: { api: TmApi; act
   // At most every 60 s while visible and shown; nothing while off or clients_off.
   useEffect(() => {
     const check = () => {
-      if (!activeRef.current) return;
+      if (!activeRef.current || open.current > 0) return;
       if (shouldPollSessions({ visible: pageVisible(), lastMs: lastMs.current, nowMs: Date.now(), status: stateRef.current.head?.status ?? null })) {
         loadFirst();
       }

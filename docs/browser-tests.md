@@ -1,7 +1,7 @@
 # Abläufe im Browser prüfen
 
-29 Abläufe, elf für Laien (A1 bis A11), zwölf für Fachleute (B1 bis B12) und sechs zum Verhalten bei später oder fehlender
-Antwort und bei doppeltem Tippen (C1 bis C6), laufen bei jeder Änderung in einem echten
+39 Abläufe, elf für Laien (A1 bis A11), zwölf für Fachleute (B1 bis B12), dreizehn zum Verhalten bei später oder fehlender
+Antwort und bei doppeltem Tippen (C1 bis C13) und drei für jeden der sieben Lesewege (L1 bis L3), laufen bei jeder Änderung in einem echten
 Browser durch. Der Test bedient das Panel wie ein Mensch: antippen, lesen, bestätigen. Er nutzt nur erfundene Beispieldaten und
 spricht nie mit einem Router oder mit Home Assistant.
 
@@ -12,13 +12,13 @@ der Integration wirklich zu ist, prüfen die Python-Tests. Was zusätzlich an ec
 ## Starten
 
 ```bash
-scripts/test.sh browser            # alle Abläufe, etwa 40 Sekunden
+scripts/test.sh browser            # alle Abläufe, etwa zwei Minuten
 scripts/test.sh browser laien      # nur eine Datei
 ```
 
 Nötig sind Node und Playwright mit Chromium. In GitHub ist es der Lauf „browser“ in `.github/workflows/tests.yaml`. Er läuft bei
-jedem Pull-Request und soll vor dem Zusammenführen grün sein. Ein Release hält er nicht auf, weil er dafür erst einen Browser
-aus dem Internet laden müsste.
+jedem Pull-Request und soll vor dem Zusammenführen grün sein. Seit der Qualitätsphase Q13 wartet auch ein Release auf ihn,
+wie auf alle Läufe aus `tests.yaml` ([release-ablauf.md](release-ablauf.md)).
 
 ## Was jeder Ablauf nebenbei prüft
 
@@ -29,6 +29,7 @@ aus dem Internet laden müsste.
 ## Die Abläufe
 
 Laien: Ansicht „Einfach“, Handy (390 × 844), Fingertipp. Fachleute: Ansicht „Experte“, Computer (1280 × 900), nur B11 am Handy.
+C10 läuft viermal: deutsch und englisch, je 360 und 1280 Pixel breit.
 
 | Nr. | Ablauf | Was der Test tut | Zusätzlich an echten Geräten |
 | :--- | :--- | :--- | :--- |
@@ -54,17 +55,33 @@ Laien: Ansicht „Einfach“, Handy (390 × 844), Fingertipp. Fachleute: Ansicht
 | B9 | Plan der Selbstheilung prüfen | gesperrt nur Anzeige, ohne einen Knopf, der etwas auslöst; ohne bestandene Vorabprüfung keine Freigabe | Abnahme je Router |
 | B10 | Diagnose exportieren | Internet-Protokoll, Clients, Geräte und Alarme als Tabelle, so gefiltert und sortiert wie in der Liste; Zeitreise als Datei | Download in der App, Öffnen in Excel |
 | B11 | „Experte“ am Handy | Filter auf- und zuklappen, der Filter wirkt weiter; Fußleiste aufklappen | mit dem Daumen |
-| B12 | Protokoll durchsuchen | Suche über Sätze und Router, Filter, Einzelheiten, CSV; Aufzeichnung ab Werk aus; ohne Administrator nur die Zeitreise | Menge und Lücken über mehrere Tage |
+| B12 | Protokoll durchsuchen | Suche über Sätze und Router, Filter, Einzelheiten, CSV; Aufzeichnung ab Werk aus; ein Schalter, der sich nicht speichern lässt; „Gerät löschen“ nach verlorenen Einstellungen; ohne Administrator nur die Zeitreise | Menge und Lücken über mehrere Tage |
 | C1 | Beim Laden kommt keine Antwort | 90 Sekunden „wird geladen“, dann der Satz „braucht zu lange“; in der Zeit nur eine Anfrage; die nächste Abfrage kommt von selbst | Home Assistant unter Last |
 | C2 | Eine Karte bekommt keine Antwort | Liste der Kabelgeräte: nach 90 Sekunden ein Satz statt endlosem Warten, der Rest des Panels läuft weiter | – |
 | C3 | Ein Knopf wird zweimal getippt | „Aufwecken“: zwei Tipps im selben Augenblick ergeben einen Auftrag; nach 8 Sekunden „dauert länger“; kein Abbruch nach drei Minuten; nach der Antwort geht der nächste Tipp, ein Fehler bietet „Erneut versuchen“ | – |
 | C4 | Die Antwort kommt, wenn die Karte schon zu ist | kein Fehler, die nächste Aktion läuft normal | – |
 | C5 | „Raum löschen“ wird zweimal getippt | „Router richtig aufstellen“: zwei Tipps im selben Augenblick ergeben einen Auftrag, der nächste Tipp ist ein neuer | – |
 | C6 | Doppelklick auf „erlauben“ bei einem neuen Gerät | die Frage nach dem Namen bleibt stehen, entschieden ist nichts; ein Klick auf „Erlauben“ im Formular erlaubt dann | Doppeltipp am Handy (Safari meldet ihn anders) |
+| C7 | Eine alte Antwort kommt nach der neuen | Liste aller bekannten Geräte: nie zwei Abrufe zugleich, der neueste Stand bleibt stehen | – |
+| C8 | Die Liste bekommt keine Antwort | nach 90 Sekunden ein Satz und „Erneut versuchen“; der Knopf bringt die aktuelle Liste | – |
+| C9 | Liste zu, wieder auf, Ansicht gewechselt | kein Abruf bleibt offen, keine alte Antwort taucht auf | – |
+| C10 | „Aufwecken“ ohne Bestätigung (504) | ein Auftrag; „noch keine Bestätigung“ statt „gescheitert“, kein „Erneut versuchen“; deutsch und englisch, 360 und 1280 Pixel | hinter einem echten Proxy (Nabu Casa) |
+| C11 | Verbindung bricht ab, dann eine klare Ablehnung | erst „unklar“, dann der Grund (403, 500) mit „Erneut versuchen“; nie ein zweiter Auftrag von selbst | – |
+| C12 | Die Antwort 504 kommt, wenn die Liste schon zu ist | kein Hinweis in der neuen Ansicht, kein zweiter Auftrag | – |
+| C13 | Namen speichern ohne Bestätigung (504) | „noch nicht bestätigt“ statt „nicht gespeichert“, ein Auftrag | – |
+| L1 | Ein Leseweg bekommt keine Antwort | je Leseweg (Konfiguration, WiFi Intelligence, Zeitreise, Traffic Analytics, Netzwerkdiagnose, Security Center, Internet-Protokoll): bis 89 Sekunden kein weiterer Abruf daneben, nach 90 Sekunden der Satz und „Erneut versuchen“; der Knopf fragt neu, eine klare Antwort ersetzt den Satz | Home Assistant unter Last |
+| L2 | Die Antwort kommt kurz vor der Grenze | nach 85 Sekunden gilt sie, die Grenze meldet sich danach nicht mehr | – |
+| L3 | Der Bereich wird verlassen, während der Abruf offen ist | die späte Antwort zeigt nichts, der verlassene Bereich fragt nicht weiter | – |
 
 ## Einen Ablauf ergänzen
 
-- Dateien: `tests/browser/laien.test.mjs`, `fachleute.test.mjs`, `bedienung.test.mjs` (C1 bis C6), Helfer in `kit.mjs`, Start in `run.mjs`.
+- Dateien: `tests/browser/laien.test.mjs`, `fachleute.test.mjs`, `bedienung.test.mjs` (C1 bis C13), `lesewege.test.mjs`
+  (L1 bis L3), Helfer in `kit.mjs`, Start in `run.mjs`.
+- Englisch und Breite: `flow(name, { lang: 'en', width: 360 }, …)`. `run.mjs` startet dafür ein zweites, englisches Panel.
+- Abgebrochene Verbindung: Eine Antwort in `openInHa` darf `LOST` sein. Ein Schlüssel `irgend/eine/route/*` beantwortet
+  alles darunter.
+- Mit gestellter Uhr in Schritten von höchstens 10 Sekunden vorgehen und dazwischen kurz warten: Die Antworten des
+  eigenen Rechners brauchen echte Zeit, sonst meldet das Panel selbst „braucht zu lange“.
 - Späte Antworten: Eine Antwort in `openInHa` darf eine Funktion sein, die ein Promise liefert; `held()` hält sie fest, bis der Test
   sie losschickt. Die Uhr stellt der Test selbst (`page.clock`), so dauern 90 Sekunden keine 90 Sekunden. Auf eine Anfrage wartet
   `until()`.
@@ -73,3 +90,37 @@ Laien: Ansicht „Einfach“, Handy (390 × 844), Fingertipp. Fachleute: Ansicht
 - Knöpfe über ihren Namen suchen, nicht über CSS-Klassen. Ändert sich ein Text im Panel, ändert er sich hier mit.
 - Einen neuen Ablauf einmal gegenprüfen: Im Panel etwas kaputt machen und sehen, dass er rot wird.
 - Einen Ablauf nie überspringen, um grün zu werden: Entweder ist das Panel falsch oder der Test.
+
+## Abtippen: jeden Knopf in „Experte“
+
+`tests/browser/abtippen.mjs` gehört nicht zu den Abläufen oben und läuft nicht bei jeder Änderung, es dauert zu lange. Es
+geht die Ansicht „Experte“ Bereich für Bereich durch (neun Hauptbereiche und jeden Enterprise-Reiter) und nutzt nur die
+Beispieldaten des Panels.
+
+```bash
+node tests/browser/abtippen.mjs                        # deutsch, 1280 Pixel, alle Bereiche
+node tests/browser/abtippen.mjs --lang en --width 360  # englisch am Handy
+node tests/browser/abtippen.mjs --area Firewall        # nur Bereiche mit diesem Wort, immer neu
+node tests/browser/abtippen.mjs --report               # was im Zwischenstand steht
+```
+
+Für jeden Knopf, Schalter, Haken und jede Klappzeile:
+
+1. **ein Tipp:** welche Aufträge gehen ans Backend, was öffnet sich, wirft die Seite einen Fehler;
+2. **zwei Tipps** im Abstand von 120 ms: derselbe schreibende Auftrag geht nie doppelt hinaus;
+3. **Tastatur:** Enter oder Leertaste wirkt wie der Tipp. Was sich geöffnet hat, wird wieder geschlossen (Escape,
+   „Abbrechen“, „Schließen“), und das Schließen sendet nichts. Bei einem echten Dialog zählt auch, wo der Fokus liegt;
+4. **abgelehnt:** Das Backend lehnt den schreibenden Auftrag ab. Erwartet ist eine Meldung, kein Absturz.
+
+Was sich nach einem Tipp öffnet, wird genauso getippt, drei Ebenen tief. Von gleichnamigen Knöpfen (eine Zeile je Gerät)
+werden zwei geprüft, die übrigen stehen als Hinweis im Ergebnis.
+
+**Zwischenstand.** Nach jedem Bereich schreibt der Lauf eine Datei außerhalb des Repos
+(`~/.cache/ha-openwrt-router/abtippen/<Sprache>-<Breite>.json`, anders mit `--state`). Darin stehen Revision, Prüfsumme
+des Panel-Quelltexts, Sprache, Breite und je Bereich: Zahl der Knöpfe und Eingaben, jeder Dialog oder Aufklappbereich mit
+Ergebnis, die letzte Aktion, Befunde, Hinweise und offene Fälle mit ihrem Weg. Ein unterbrochener Lauf (Strg+C) macht beim
+nächsten Start beim ersten unfertigen Bereich weiter. Hat sich der Quelltext des Panels geändert, gelten alle Bereiche als
+ungeprüft. `--fresh` beginnt von vorn.
+
+**Grenzen.** Der Lauf sieht, was gesendet wird und was sich öffnet, nicht, ob ein Satz verständlich ist. „Hinweise“ muss ein
+Mensch ansehen. Ein Knopf, der nur die Anzeige ändert (Filter), hat keine messbare Wirkung und wird nur einmal getippt.

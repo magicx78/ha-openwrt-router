@@ -21,6 +21,7 @@ from unittest.mock import AsyncMock, MagicMock, patch
 
 import full_router_kit as kit
 import pytest
+from device_info_kit import info_dict
 from homeassistant.components.binary_sensor import BinarySensorEntity
 from homeassistant.components.sensor import SensorDeviceClass, SensorEntity
 from homeassistant.const import EntityCategory
@@ -514,7 +515,7 @@ async def test_entities_read_the_engine_and_are_unavailable_without_it(
     )
     assert binary.is_on is False
     assert router.native_value == "observe"
-    assert router.device_info == {"identifiers": {(DOMAIN, E1)}}
+    assert info_dict(router.device_info) == {"identifiers": {(DOMAIN, E1)}}
     assert router.unique_id == "e1_self_healing_mode"
     assert router.entity_category is EntityCategory.DIAGNOSTIC
     # an engine that has not finished loading is not read

@@ -1,4 +1,4 @@
-/** logMock.ts — DEV ONLY: an invented log (?logmock[=off|empty|fail]). */
+/** logMock.ts — DEV ONLY: an invented log (?logmock[=off|empty|fail|full|lost]). `full`: the disk stores no setting; `lost`: the settings were lost once. */
 
 import { TopologyFetchError } from '../api';
 import type { LogApi } from './logApi';
@@ -48,7 +48,12 @@ function pageOf(rows: readonly Raw[], recording: boolean, cursor: string | null,
 }
 
 export function createMockLogApi(scenario = 'default'): LogApi {
-  let settings = { enabled: scenario !== 'off', presence: false, assistant: false, since: null, bytes: scenario === 'default' ? 1_840_000 : 0, oldest_day: scenario === 'default' ? '2026-10-04' : null, problem: null, receiving: scenario === 'default' };
+  const filled = scenario === 'default' || scenario === 'full' || scenario === 'lost';
+  type Flags = { enabled: boolean; presence: boolean; assistant: boolean };
+  let settings: Flags & Record<string, unknown> = {
+    enabled: scenario !== 'off', presence: false, assistant: scenario === 'full', since: null, bytes: filled ? 1_840_000 : 0, oldest_day: filled ? '2026-10-04' : null, problem: null, receiving: scenario === 'default',
+    problems: scenario === 'lost' ? ['mapping_lost'] : [], not_stored: [] as string[], unmapped_until: scenario === 'lost' ? '2026-12-20' : null,
+  };
   let rows = scenario === 'empty' ? [] : ROWS;
   return {
     page: async (q, _now, _limit, cursor = null) => {
@@ -64,10 +69,20 @@ export function createMockLogApi(scenario = 'default'): LogApi {
       return pageOf(more ? (cursor ? found.slice(12) : found.slice(0, 12)) : found, settings.enabled, cursor, more);
     },
     settings: async () => parseSettings(settings),
-    change: async change => { settings = { ...settings, ...change }; return parseSettings(settings); },
+    change: async change => {
+      if (scenario === 'full') {
+        // Like the server: off holds and is named as not stored, on is not done.
+        const off = (Object.keys(change) as Array<keyof Flags>).filter(k => change[k] === false);
+        const notStored = [...new Set([...(settings.not_stored as string[]), ...off.filter(k => settings[k])])];
+        settings = { ...settings, ...Object.fromEntries(off.map(k => [k, false])), not_stored: notStored, problems: notStored.length ? ['settings_not_stored'] : [] };
+        throw new TopologyFetchError('HTTP 507: not stored', 507, 'not_stored');
+      }
+      settings = { ...settings, ...change };
+      return parseSettings(settings);
+    },
     forget: async mac => {
       if (mac === null) { rows = rows.filter(r => !r.source.endsWith('_log') || r.source === 'internet_log'); settings = { ...settings, bytes: 0, oldest_day: null }; return parseSettings(settings); }
-      return parseSettings({ ...settings, deleted: 1 });
+      return parseSettings({ ...settings, deleted: scenario === 'lost' ? 0 : 1, complete: scenario !== 'lost' });
     },
   };
 }

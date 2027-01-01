@@ -133,6 +133,8 @@ export function usePolled<T>(load: () => Promise<T>, key: unknown, enabled = tru
   const loadRef = useRef(load);
   loadRef.current = load;
   const lastRef = useRef<number | null>(null);
+  /** A request is on its way: the timer waits for its end (an answer, an error, or the limit for reads). */
+  const openRef = useRef(false);
 
   useEffect(() => {
     if (!enabled) return;
@@ -142,17 +144,21 @@ export function usePolled<T>(load: () => Promise<T>, key: unknown, enabled = tru
     }
     let cancelled = false;
     lastRef.current = Date.now();
+    openRef.current = true;
     setLoading(true);
     loadRef.current().then(
-      d => { if (!cancelled) { setData(d); setError(null); setLoading(false); } },
-      e => { if (!cancelled) { setError(e); setLoading(false); } },
+      d => { if (!cancelled) { openRef.current = false; setData(d); setError(null); setLoading(false); } },
+      e => { if (!cancelled) { openRef.current = false; setError(e); setLoading(false); } },
     );
-    return () => { cancelled = true; };
+    return () => { cancelled = true; openRef.current = false; };
   }, [enabled, key, tick]);
 
   useEffect(() => {
     if (!enabled) return;
     const check = () => {
+      // Never a second request beside an open one: it would drop the first, and with it the
+      // error of a request without an answer, so the tab would wait for ever and ask again and again.
+      if (openRef.current) return;
       if (shouldFetch({ visible: pageVisible(), lastMs: lastRef.current, nowMs: Date.now(), intervalMs })) setTick(t => t + 1);
     };
     const id = setInterval(check, pollDelay(intervalMs));

@@ -5,6 +5,11 @@ in UTC, readable by the owner only. A finished day is packed (``.gz``; late
 rows are added as a further gzip member, which every reader takes as one
 file). Retention is deleting a file. A line cut off by a crash is skipped.
 
+``<base>/<router>/position.json`` says how far the router's log was read when
+the rows were written. It is replaced in the same step as the rows are added,
+so the two cannot drift apart when the settings store loses a write: a
+position behind the rows would read the router's lines a second time.
+
 Everything here blocks: only call it in the executor, one call at a time
 (:class:`LogFiles` holds a lock; the engine and the readers share one).
 """
@@ -50,6 +55,17 @@ _ROUTER_RE = re.compile(r"[A-Za-z0-9_-]{1,64}")
 _PLAIN: Final = ".jsonl"
 _PACKED: Final = ".jsonl.gz"
 _CHUNK: Final = 1 << 16
+_POSITION: Final = "position.json"
+_POSITION_MAX: Final = 256 * 1024
+
+
+class PartWritten(OSError):
+    """The disk refused in the middle; ``done`` are the ``i`` of the rows on disk."""
+
+    def __init__(self, done: set[int]) -> None:
+        super().__init__("log rows written in part")
+        self.done = done
+
 
 type Test = Callable[[str, Row], bool]
 
@@ -117,27 +133,85 @@ class LogFiles:
 
     # --- writing -----------------------------------------------------------------
 
-    def append(self, router: str, rows: Iterable[Row], today: str) -> None:
-        """Add rows; raises OSError when the disk refuses."""
+    def append(
+        self,
+        router: str,
+        rows: Iterable[Row],
+        today: str,
+        position: dict[str, object] | None = None,
+    ) -> None:
+        """Add rows and say how far the router was read for them.
+
+        Raises OSError when the disk refuses before anything was added, and
+        :class:`PartWritten` when some rows got through; a file is never left
+        with half of what was meant for it. ``position`` only replaces the old
+        one once every row is on disk.
+        """
         parts: dict[tuple[str, str], list[bytes]] = {}
+        ids: dict[tuple[str, str], list[int]] = {}
         for row in rows:
             data = json.dumps(row, ensure_ascii=False, separators=(",", ":"))
-            parts.setdefault((day_of(row["t"]), row["c"]), []).append(data.encode())
+            part = (day_of(row["t"]), row["c"])
+            parts.setdefault(part, []).append(data.encode())
+            ids.setdefault(part, []).append(row["i"])
         if not parts:
             return
         with self._lock:
             folder = self._folder(router)
             self.base.mkdir(mode=0o700, parents=True, exist_ok=True)
             folder.mkdir(mode=0o700, exist_ok=True)
-            for (day, cls), lines in parts.items():
-                # The newline comes first, too: a line cut off by a crash must
-                # not swallow the next one.
-                blob = b"\n" + b"\n".join(lines) + b"\n"
-                packed = folder / f"{day}.{cls}{_PACKED}"
-                if day < today and packed.exists():
-                    _add(packed, gzip.compress(blob, 6))
-                else:
-                    _add(folder / f"{day}.{cls}{_PLAIN}", blob)
+            mark = folder / _POSITION
+            temp = mark.with_name(mark.name + ".tmp")
+            done: set[int] = set()
+            try:
+                if position is not None:
+                    # First, while nothing is added yet: the last step is then
+                    # only a rename, which needs no room.
+                    _write(temp, json.dumps(position, separators=(",", ":")).encode())
+                for part, lines in parts.items():
+                    day, cls = part
+                    # The newline comes first, too: a line cut off by a crash
+                    # must not swallow the next one.
+                    blob = b"\n" + b"\n".join(lines) + b"\n"
+                    packed = folder / f"{day}.{cls}{_PACKED}"
+                    if day < today and packed.exists():
+                        _add(packed, gzip.compress(blob, 6))
+                    else:
+                        _add(folder / f"{day}.{cls}{_PLAIN}", blob)
+                    done.update(ids[part])
+                if position is not None:
+                    os.replace(temp, mark)
+            except OSError as err:
+                temp.unlink(missing_ok=True)
+                if done:
+                    raise PartWritten(done) from err
+                raise
+
+    def positions(self) -> dict[str, dict[str, object]]:
+        """What every router's ``position.json`` says; a broken one says nothing."""
+        found: dict[str, dict[str, object]] = {}
+        with self._lock:
+            for router in self.routers():
+                path = self._folder(router) / _POSITION
+                try:
+                    if path.is_symlink() or path.stat().st_size > _POSITION_MAX:
+                        continue
+                    raw = json_loads(path.read_bytes())
+                except (OSError, ValueError):
+                    continue
+                if isinstance(raw, dict):
+                    found[router] = raw
+        return found
+
+    def count_rows(self, router: str, day: str) -> int:
+        """The rows of one router and day, every class (one day is read)."""
+        with self._lock:
+            return sum(
+                1
+                for file_day, _cls, path in self._files(router)
+                if file_day == day
+                for _row in _rows(path)
+            )
 
     def pack(self, today: str) -> None:
         """Pack finished days."""
@@ -171,6 +245,9 @@ class LogFiles:
                     size = path.stat().st_size
                     sizes[router] = sizes.get(router, 0) + size
                     left.append((_EVICT.index(cls), day, router, size, path))
+                if router not in sizes:
+                    # No row is left that it could belong to.
+                    (self._folder(router) / _POSITION).unlink(missing_ok=True)
             total = sum(sizes.values())
             if total > limit:
                 share = limit / max(1, len(sizes))
@@ -325,8 +402,29 @@ def _private(path: str, flags: int) -> int:
 
 
 def _add(path: Path, blob: bytes) -> None:
-    with open(path, "ab", opener=_private) as file:
+    """Append all of ``blob`` or nothing, and have it on the disk."""
+    with open(path, "ab", buffering=0, opener=_private) as file:
+        size = os.fstat(file.fileno()).st_size
+        try:
+            view = memoryview(blob)
+            while view:
+                view = view[file.write(view) :]
+            os.fsync(file.fileno())
+        except OSError:
+            # Whole lines of a half written part would come twice with the
+            # next try. Cutting needs no room.
+            try:
+                os.ftruncate(file.fileno(), size)
+            except OSError:
+                _LOGGER.debug("A log file kept a part that was refused")
+            raise
+
+
+def _write(path: Path, blob: bytes) -> None:
+    with open(path, "wb", opener=_private) as file:
         file.write(blob)
+        file.flush()
+        os.fsync(file.fileno())
 
 
 def _replace(path: Path, blob: bytes) -> None:

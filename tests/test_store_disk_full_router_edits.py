@@ -348,10 +348,37 @@ def _broken(*_args: Any, **_kwargs: Any) -> None:
     raise WriteError("disk full")
 
 
-async def test_the_real_store_decides_whether_an_end_can_be_refused(
+async def test_what_the_installed_home_assistant_does_with_a_failed_write(
     tmp_path: Any,
 ) -> None:
-    """From 2027.1 the failed write is seen and refused; before, nobody can know."""
+    """Only Home Assistant's own behaviour: from 2027.1 it raises, before it logs.
+
+    Nothing of the integration depends on which one it is; the test after
+    this one holds on both.
+    """
+    home = HomeAssistant(str(tmp_path))
+    try:
+        with (
+            patch("homeassistant.helpers.storage.write_utf8_file_atomic", _broken),
+            patch("homeassistant.helpers.storage.write_utf8_file", _broken),
+        ):
+            store: Any = Store(home, 1, "openwrt_router.probe")
+            try:
+                await store.async_save({})
+            except WriteError:
+                pass  # 2027.1 and later
+            assert not (tmp_path / ".storage" / "openwrt_router.probe").exists()
+    finally:
+        await home.async_stop(force=True)
+
+
+async def test_the_real_store_never_gives_an_end_that_is_not_on_disk(
+    tmp_path: Any,
+) -> None:
+    """The aim of the integration, the same on every Home Assistant version.
+
+    More cases with the real store: tests/test_timed_access_proven_q8.py.
+    """
     home = HomeAssistant(str(tmp_path))
     try:
         with (
@@ -359,19 +386,10 @@ async def test_the_real_store_decides_whether_an_end_can_be_refused(
             patch("homeassistant.helpers.storage.write_utf8_file", _broken),
             patch.object(rt, "Store", Store),
         ):
-            try:
-                await Store(home, 1, "openwrt_router.probe").async_save({})
-                tells = False
-            except WriteError:
-                tells = True
             timers = rt.RemoteTimers(home)
-            if tells:
-                with pytest.raises(store_guard.NotStoredError):
-                    await timers.async_set_end("uid", 3600)
-                assert timers.until("uid") is None
-            else:
+            with pytest.raises(store_guard.NotStoredError):
                 await timers.async_set_end("uid", 3600)
-                assert timers.until("uid") is not None
+            assert timers.until("uid") is None
             await timers.async_drop_end("uid")  # never raises
             assert timers.until("uid") is None
     finally:

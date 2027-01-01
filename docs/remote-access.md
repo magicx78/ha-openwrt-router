@@ -110,17 +110,26 @@ actions:
 
 - Der Schalter zeigt das Ende im Attribut `open_until`, das Panel in Worten.
 - Das Ende übersteht einen Neustart von Home Assistant. War es währenddessen, wird danach sofort ausgeschaltet.
-- Das Ende wird gespeichert, bevor etwas öffnet. Meldet Home Assistant dabei einen Schreibfehler (Speicher voll, ab 2027.1),
-  wird nicht geöffnet, und ein Ende von vorher gilt weiter. Vor 2027.1 erfährt die Integration von so einem Fehler nichts.
+- Das Ende wird gespeichert, bevor etwas öffnet. Home Assistant liest die Datei danach noch einmal: Nur wenn das Ende
+  wirklich darin steht, wird geöffnet. Sonst bleibt alles zu, der Schalter meldet „Home Assistant kann gerade nicht
+  speichern“, und ein Ende von vorher gilt weiter. Das gilt auf jeder Home-Assistant-Version, auch wenn Home Assistant den
+  Schreibfehler selbst nur ins Protokoll schreibt (bis 2026.12), und auch, während Home Assistant gerade herunterfährt.
+- Geht der Speicher später wieder, öffnet nichts von selbst. Es braucht einen neuen Auftrag.
+- Kommt nach dem Öffnen keine Antwort vom Router, bleibt das Ende stehen und es wird kein zweites Mal geöffnet. Zum Ende
+  wird ausgeschaltet, ob der Router geöffnet hatte oder nicht.
+- Aufträge für denselben Schalter laufen nacheinander: „für eine Zeit öffnen“, von Hand schalten und das Ende der Zeit
+  überholen sich nicht. So bleibt nichts offen, dessen Ende schon gelöscht ist.
 - Schaltest du von Hand oder ist die Zeit um, zählt der Schalter auch dann, wenn das gelöschte Ende gerade nicht gespeichert
-  werden kann. Home Assistant schreibt es eine Minute später noch einmal. Bliebe es doch stehen, würde nach einem Neustart
-  höchstens noch einmal ausgeschaltet.
+  werden kann. Home Assistant schreibt eine Minute später noch einmal, was dann gilt. Bliebe das Ende doch stehen, würde
+  nach einem Neustart höchstens noch einmal ausgeschaltet.
 - Am Ende wird immer ausgeschaltet, **auch wenn gerade jemand über das VPN verbunden ist.**
 - Schaltest du zwischendurch von Hand, gilt das Ende nicht mehr. Eine neue Zeit ersetzt die alte.
 - Antwortet der Router nicht, versucht Home Assistant es weiter (nach 1, 2, 5, dann alle 10 Minuten). Ab dem dritten
   Mal steht ein Hinweis unter „Einstellungen“ → „Reparaturen“. Ebenso, wenn es den Schalter nicht mehr gibt, weil die
   Option aus ist oder die Freigabe geändert wurde: Dann bitte selbst nachsehen, ob sie noch offen ist.
-- Das Ende kennt nur Home Assistant, nicht der Router. Läuft Home Assistant nicht, bleibt offen, was offen ist.
+- **Grenze:** Das Ende kennt nur Home Assistant, nicht der Router. Läuft Home Assistant zum Ende nicht (Absturz,
+  Stromausfall, langes Update), bleibt offen, was offen ist, bis Home Assistant wieder läuft; dann wird sofort
+  ausgeschaltet. Wer das nicht hinnehmen kann, schaltet vor einer längeren Pause von Hand aus.
 - Ein einzelner VPN-Zugang geht genauso für eine Zeit, zum Beispiel für einen Gast oder die Fernwartung.
 - Für DuckDNS gibt es keine Zeit, denn der Dienst öffnet nichts.
 

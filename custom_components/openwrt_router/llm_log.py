@@ -1,7 +1,9 @@
 """LLM connector: two read-only tools for the log page (docs/llm-connector.md).
 
 ``log_summary`` counts, ``log_search`` lists. Both only answer while an
-administrator has switched on "let the AI read along" on the log page.
+administrator has switched on "let the AI read along" on the log page. The
+switch is asked again before an answer leaves: one that was being read while
+the administrator took the yes back is not given out.
 
 Text in a log is partly written by strangers (a host name, a login name), so
 it could try to give an AI orders. At the address with actions
@@ -101,6 +103,7 @@ async def log_summary(
     until = round(ctx.wall * 1000) + 1
     since = until - args["hours"] * HOUR * 1000
     tally = await log.async_tally(since, until, wanted)
+    _open(hass)  # taken back meanwhile?
     if not tally.complete:
         answer.gaps.add("older_days_not_read")
     counted = log.counted(since, until)
@@ -191,6 +194,7 @@ async def log_search(
     visible = partial(_may_leave, wording=wording, words=query.words)
     query = replace(query, base=replace(query.base, keep=visible))
     body = await async_log_page(hass, query, now=ctx.wall)
+    _open(hass)  # taken back meanwhile?
     known = {r.router_id for r in routers}
     for state in body["sources"]:
         if state["state"] in ("ok", "empty"):

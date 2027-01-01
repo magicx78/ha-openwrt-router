@@ -6,7 +6,8 @@
 
 import React, { createContext, useContext, useEffect, useState } from 'react';
 import { isLocallyAdministered } from '../utils/clientName';
-import { saveErrorText, type DeviceRecord, type RecordApi } from './recordApi';
+import { isUnconfirmed } from '../brand/plainError';
+import { KNOWN_UNCLEAR_TEXT, saveErrorText, type DeviceRecord, type RecordApi } from './recordApi';
 import { inputOf, KINDS, LIMITS, trustLine } from './recordModel';
 
 const RecordContext = createContext<RecordApi | undefined>(undefined);
@@ -72,8 +73,10 @@ export function RecordForm({ api, mac, record, shownName, onClose }: FormProps) 
     try {
       if (known) await api.confirm(mac);
       onClose(true);
-    } catch {
-      setError('Name und Notiz sind gespeichert. „Ich kenne dieses Gerät“ ließ sich nicht speichern. Versuche es in einer Minute noch einmal.');
+    } catch (err) {
+      setError(isUnconfirmed(err)
+        ? KNOWN_UNCLEAR_TEXT
+        : 'Name und Notiz sind gespeichert. „Ich kenne dieses Gerät“ ließ sich nicht speichern. Versuche es in einer Minute noch einmal.');
       setBusy(false);
     }
   };

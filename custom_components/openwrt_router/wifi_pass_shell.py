@@ -3,7 +3,11 @@
 The change is made so that nobody can be locked out (docs/wifi-password.md):
 
 * ``arm`` writes the old and the new value to a private directory in memory
-  (``/tmp``); the Wi-Fi does not change.
+  (``/tmp``); the Wi-Fi does not change. It also notes which access points
+  send now: only those are looked at and, if need be, restarted afterwards.
+  One that is switched on but still starting is waited for (:data:`READY_S`);
+  if it does not get ready, ``arm`` refuses with ``wifi_starting`` and leaves
+  nothing behind. What is off on purpose stays off and is not waited for.
 * ``apply`` sets the new password **without saving it** and starts a watchdog
   on the router. Unless ``confirm`` arrives within :data:`WINDOW_S` seconds
   the router goes back to the old password by itself, also when Home
@@ -150,6 +154,29 @@ _STATUS_OF: Final = (
     "ifname_of() { ubus call network.wireless status 2>/dev/null | "
     'jsonfilter -q -e "@.*.interfaces[@.section=\\"$1\\"].ifname"; }; '
 )
+# How long ``arm`` waits for an access point that is still starting. The whole
+# command has to end well inside the 25 seconds of one SSH call.
+READY_S: Final = 12
+# Where an access point stands before the change: 0 it sends (or listens for
+# radar), 1 it is off on purpose, 2 it should send and does not yet. "Off on
+# purpose" is what netifd says: the section or the radio is disabled, the
+# radio was taken down by hand or gave up, or netifd left the interface out.
+# Everything else that is not ENABLED or DFS is a radio that still starts.
+_READY: Final = (
+    'is_on() { case "$1" in true|1) return 0;; esac; return 1; }; '
+    'ready() { case "$(uci -q get "wireless.$1.disabled")" in '
+    "1|on|yes|true|enabled) return 1;; esac; "
+    'd_=$(uci -q get "wireless.$1.device"); [ -n "$d_" ] || return 1; '
+    "r_=$(ubus call network.wireless status 2>/dev/null); "
+    'of() { echo "$r_" | jsonfilter -q -e "@.$d_.$1"; }; '
+    'u_=$(of up); [ -n "$u_" ] || return 1; '
+    'is_on "$(of disabled)" && return 1; '
+    'is_on "$(of retry_setup_failed)" && return 1; '
+    'case "$(of autostart)" in false|0) return 1;; esac; '
+    'is_on "$(of pending)" && return 2; is_on "$u_" || return 2; '
+    'i_=$(ifname_of "$1"); [ -n "$i_" ] || return 1; '
+    'case "$(status_of "$i_")" in ENABLED|DFS) return 0;; esac; return 2; }; '
+)
 # Restart a radio with a silent access point; a mesh on it is back in seconds.
 # Silent for a moment is normal while a radio starts, so it is seen twice.
 _CURE: Final = (
@@ -193,14 +220,16 @@ def arm_command(sections: Iterable[str]) -> str:
     """Prepare; standard input is :func:`secret_input`.
 
     Every section is checked once more: an access point of exactly this
-    network, not a link between routers.
+    network, not a link between routers. Every access point that should send
+    has to send before anything changes (``wifi_starting`` otherwise): the
+    watch after the change knows only those.
     """
     names = list(sections)
     if not names or not all(_SECTION.fullmatch(name) for name in names):
         raise ValueError("not a section name")
     listed = " ".join(shlex.quote(name) for name in names)
     return (
-        _HEAD + _STATUS_OF + "IFS= read -r SSID; IFS= read -r KEY; "
+        _HEAD + _STATUS_OF + _READY + "IFS= read -r SSID; IFS= read -r KEY; "
         f'[ "$(state)" != {STATE_APPLIED} ] || fail busy; '
         '[ -z "$(uci -q changes wireless)" ] || fail unsaved_changes; '
         'rm -rf "$W"; mkdir "$W" || fail not_written; '
@@ -218,9 +247,17 @@ def arm_command(sections: Iterable[str]) -> str:
         'echo "set wireless.$n.key=\'$(quoted "$o")\'" >>"$W/old"; '
         'echo "set wireless.$n.key=\'$(quoted "$KEY")\'" >>"$W/new"; '
         'printf "%s\\n" "$o" >>"$W/before"; echo "$n" >>"$W/sections"; '
-        'i=$(ifname_of "$n"); if [ -n "$i" ]; then '
-        'case "$(status_of "$i")" in ENABLED|DFS) echo "$n" >>"$W/up";; esac; fi; '
+        'ready "$n"; case $? in 0) echo "$n" >>"$W/up";; '
+        '2) echo "$n" >>"$W/wait";; esac; '
         "done; "
+        # An access point that still starts would not be watched afterwards:
+        # wait for it, or refuse before anything changes.
+        "t0=$(date +%s); "
+        f'while [ -s "$W/wait" ] && [ $(($(date +%s) - t0)) -lt {READY_S} ]; do '
+        'sleep 2; : >"$W/still"; while read -r n; do ready "$n"; case $? in '
+        '0) echo "$n" >>"$W/up";; 2) echo "$n" >>"$W/still";; esac; '
+        'done <"$W/wait"; mv "$W/still" "$W/wait"; done; '
+        '[ -s "$W/wait" ] && bad wifi_starting; rm -f "$W/wait"; '
         'printf "%s\\n" "$KEY" >"$W/key"; [ -s "$W/key" ] || bad not_written; '
         '[ -n "$D" ] && say changes yes || say changes no; say ok'
     )

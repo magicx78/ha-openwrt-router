@@ -3,7 +3,7 @@
 // The real panel element with invented answers of Home Assistant, the clock in
 // the test's hand.
 import assert from 'node:assert/strict';
-import { SNAPSHOT, flow, fold, held, open, openInHa, sees, until } from './kit.mjs';
+import { LOST, SNAPSHOT, flow, fold, held, open, openInHa, sees, until } from './kit.mjs';
 
 const phone = { phone: true };
 const NEVER = () => new Promise(() => {});
@@ -19,13 +19,56 @@ const DEVICES = {
   }],
 };
 
+const SHOW_OTHERS = { de: /Kabelgeräte und ausgeschaltete Geräte/, en: /wired and switched-off devices/i };
+
 /** Opens "Einfach" in the real element and shows the devices on a cable. */
-async function knownDevices(page, answers) {
+async function knownDevices(page, answers, { lang = 'de' } = {}) {
   await page.clock.install();
-  await openInHa(page, { 'openwrt_topology/snapshot': SNAPSHOT, ...answers });
+  await openInHa(page, { 'openwrt_topology/snapshot': SNAPSHOT, ...answers }, { lang });
   await page.clock.runFor(1_000);
-  await page.getByRole('button', { name: /Kabelgeräte und ausgeschaltete Geräte/ }).tap();
+  await page.getByRole('button', { name: SHOW_OTHERS[lang] }).click();
   await page.clock.runFor(500);
+}
+
+/** The list with one device of this name. */
+const named = hostname => ({ ...DEVICES, devices: [{ ...DEVICES.devices[0], hostname }] });
+
+/** A snapshot whose time moves on with every poll, as the real one does: that is what makes the cards load again. */
+function ticking() {
+  let polls = 0;
+  return () => ({ ...SNAPSHOT, generated_at: new Date(Date.UTC(2026, 0, 1) + (polls++) * 30_000).toISOString() });
+}
+
+/**
+ * Counts, inside the page, the requests for the list of devices that are open
+ * at the same time. A request the panel has ended (its signal) is over at that
+ * moment, as it is for the panel. Call it before the panel opens.
+ */
+async function openReads(page) {
+  await page.addInitScript(() => {
+    const open = new Set();
+    const live = () => [...open].filter(r => !r.signal?.aborted).length;
+    const reads = { most: 0, live };
+    window.__reads = reads;
+    const send = window.fetch.bind(window);
+    window.fetch = (url, init) => {
+      const answer = send(url, init);
+      if (new URL(String(url), location.href).pathname === '/api/openwrt_router/devices') {
+        const read = { signal: init?.signal };
+        open.add(read);
+        reads.most = Math.max(reads.most, live());
+        answer.catch(() => undefined).finally(() => open.delete(read));
+      }
+      return answer;
+    };
+  });
+  return {
+    now: () => page.evaluate(() => window.__reads.live()),
+    most: () => page.evaluate(() => window.__reads.most),
+    // Forgets what was counted so far: while developing React shows every card twice, so the
+    // first request is sent, ended and sent again. That is no second request of the panel.
+    calm: () => page.evaluate(() => { window.__reads.most = window.__reads.live(); }),
+  };
 }
 
 flow('C1 Keine Antwort beim Laden: nach 90 Sekunden ein Satz, nur eine Anfrage, dann von selbst', phone, async page => {
@@ -181,4 +224,231 @@ flow('C6 Neues Gerät, „erlauben“ doppelt geklickt: die Frage nach dem Namen
   await name.waitFor({ state: 'detached' });
   await allow.waitFor({ state: 'detached' });
   await card.getByText(/Schon entschieden \(4\)/).waitFor();
+});
+
+flow('C7 Die alte Antwort kommt nach dem nächsten Abruf: die neue Liste bleibt, nie zwei Anfragen zugleich', phone, async page => {
+  let asked = 0;
+  let waiting = true;
+  const first = held();
+  const reads = await openReads(page);
+  await knownDevices(page, {
+    'openwrt_topology/snapshot': ticking(),
+    'openwrt_router/devices': () => { asked += 1; return waiting ? first.answer() : named('Neuer-Stand'); },
+  });
+  await until(() => asked >= 1, 'the first request for the list');
+  await sees(page, 'Einen Moment');
+  assert.equal(await reads.now(), 1, 'one request is open');
+  await reads.calm();
+  waiting = false;
+  const before = asked;
+  // the next snapshot arrives and asks for the list again, the first answer is still open
+  await page.clock.runFor(32_000);
+  await page.waitForTimeout(500);
+  first.send(named('Alter-Stand'));
+  await page.clock.runFor(500);
+  // the wish of the snapshot is kept: the list is read again and that answer is the one on the screen
+  await until(() => asked > before, 'the list is read again after the open request');
+  await sees(page, 'Neuer-Stand');
+  await page.waitForTimeout(500);
+  assert.equal(await page.getByText('Alter-Stand').count(), 0, 'the older answer is not what stays');
+  assert.deepEqual(await page.getByRole('button', { name: 'Weitere Geräte ausblenden' }).locator('xpath=..').locator('.simple-device__name').allTextContents(), ['Neuer-Stand']);
+  assert.equal(await reads.most(), 1, 'never two requests for the list at the same time');
+  // and it goes on: the next snapshot brings the next list, again alone
+  const then = asked;
+  await page.clock.runFor(30_000);
+  await until(() => asked > then, 'the next refresh');
+  assert.equal(await reads.most(), 1);
+});
+
+flow('C8 Keine Antwort auf die Liste: „Erneut versuchen“ ist da und bringt die aktuelle Liste', phone, async page => {
+  let asked = 0;
+  let answer = NEVER;
+  const reads = await openReads(page);
+  await knownDevices(page, {
+    'openwrt_topology/snapshot': ticking(),
+    'openwrt_router/devices': () => { asked += 1; return answer(); },
+  });
+  await until(() => asked >= 1, 'the request for the list');
+  assert.equal(await reads.now(), 1, 'one request is open');
+  await reads.calm();
+  // three snapshots pass meanwhile: no further request joins the open one
+  await page.clock.runFor(89_000);
+  await page.waitForTimeout(300);
+  assert.equal(await reads.most(), 1, 'one open request while there is no answer');
+  assert.equal(await page.getByText(GONE).count(), 0);
+  await page.clock.runFor(2_000);
+  const alert = page.getByRole('alert').filter({ hasText: GONE });
+  await alert.waitFor();
+  const retry = alert.getByRole('button', { name: 'Erneut versuchen' });
+  await retry.waitFor();
+  const before = asked;
+  answer = () => named('Neuer-Stand');
+  await retry.tap();
+  await page.clock.runFor(500);
+  await sees(page, 'Neuer-Stand', /1 Gerät am Kabel oder gerade nicht gesehen/);
+  assert.equal(await page.getByText(GONE).count(), 0);
+  assert.ok(asked > before, 'the tap sent a new request');
+  assert.equal(await reads.most(), 1);
+});
+
+flow('C9 Liste zu, wieder auf, Ansicht gewechselt: kein Abruf bleibt offen, keine alte Antwort taucht auf', phone, async page => {
+  let asked = 0;
+  let waiting = true;
+  const first = held();
+  const reads = await openReads(page);
+  await knownDevices(page, {
+    'openwrt_topology/snapshot': ticking(),
+    'openwrt_router/devices': () => { asked += 1; return waiting ? first.answer() : named('Neuer-Stand'); },
+  });
+  await until(() => asked >= 1, 'the first request');
+  assert.equal(await reads.now(), 1, 'one request is open');
+  await reads.calm();
+  waiting = false;
+  // closed while the answer is open: the request is ended, not left behind
+  await page.getByRole('button', { name: 'Weitere Geräte ausblenden' }).tap();
+  assert.equal(await reads.now(), 0, 'the open request ends with the list');
+  await page.getByRole('button', { name: SHOW_OTHERS.de }).tap();
+  await page.clock.runFor(500);
+  await sees(page, 'Neuer-Stand');
+  // the answer nobody waits for any more changes nothing
+  first.send(named('Alter-Stand'));
+  await page.clock.runFor(500);
+  await page.waitForTimeout(300);
+  assert.equal(await page.getByText('Alter-Stand').count(), 0);
+  assert.equal(await reads.most(), 1);
+  // over to "Experte" and back: the list is gone with the view, and nothing is asked for it there
+  const sent = asked;
+  await page.getByRole('button', { name: 'Experte', exact: true }).first().tap();
+  await page.locator('.topo-view, .topo-app').first().waitFor();
+  await page.clock.runFor(61_000);
+  await page.waitForTimeout(300);
+  assert.equal(asked, sent, 'no request for a list that is not shown');
+  assert.equal(await reads.now(), 0);
+});
+
+// ── Ein Auftrag ohne Bestätigung (Q11.2) ─────────────────────────────────
+
+const WORDS = {
+  de: {
+    wake: 'Aufwecken', busy: 'Sendet …', retry: 'Erneut versuchen',
+    unclear: 'Home Assistant hat noch keine Bestätigung geliefert. Prüfe zuerst, ob das Gerät schon aufgewacht ist.',
+    failed: /ließ sich nicht senden|Versuche es|noch einmal/, sent: /Wecksignal gesendet/, admins: 'Aufwecken dürfen nur Administratoren.',
+  },
+  en: {
+    wake: 'Wake up', busy: 'Sending …', retry: 'Try again',
+    unclear: 'Home Assistant has not sent a confirmation yet. First check whether the device has already woken up.',
+    failed: /could not be sent|Try again|try again/, sent: /Wake-up signal sent/i, admins: 'Only administrators may wake up devices.',
+  },
+};
+const SIZES = [['Handy 360', { phone: true, width: 360 }], ['Computer 1280', { view: 'simple' }]];
+
+for (const lang of ['de', 'en']) {
+  for (const [size, options] of SIZES) {
+    flow(`C10 „Aufwecken“ ohne Bestätigung (504), ${lang}, ${size}: ein Auftrag, „unklar“ statt „gescheitert“, kein „Erneut versuchen“`, { ...options, lang }, async page => {
+      const w = WORDS[lang];
+      const sent = [];
+      let answer = () => ({ status: 504, body: {} });
+      await knownDevices(page, {
+        'openwrt_router/devices': DEVICES,
+        'openwrt_router/devices/wake': (_url, request) => { sent.push(request.postDataJSON()); return answer(); },
+      }, { lang });
+      await page.getByText('drucker-beispiel').click();
+      const area = page.locator('.record-wake');
+      const wake = area.getByRole('button', { name: w.wake, exact: true });
+      await wake.click();
+      await sees(area.getByRole('alert'), w.unclear);
+      assert.equal(await area.getByText(w.failed).count(), 0, 'nothing says "failed" or "send it again"');
+      assert.equal(await area.getByRole('button', { name: w.retry }).count(), 0);
+      assert.equal(await wake.isEnabled(), true, 'the person decides, after looking at the device');
+      // nothing is sent again by itself, also not minutes later
+      await page.clock.runFor(180_000);
+      await page.waitForTimeout(300);
+      assert.deepEqual(sent, [{ mac: '02:00:00:00:00:21' }]);
+      await sees(area.getByRole('alert'), w.unclear);
+      // the technical line is there on request, not in the sentence
+      assert.match(await area.locator('.tech-detail code').textContent(), /HTTP 504/);
+      // a tap after that is a new order of the person, and its confirmation only says "sent"
+      answer = () => ({ near: true });
+      await wake.click();
+      await sees(area, w.sent);
+      assert.equal(sent.length, 2);
+      assert.equal(await area.getByText(w.unclear).count(), 0);
+    });
+  }
+}
+
+flow('C11 „Aufwecken“: Verbindung bricht ab, dann eine klare Ablehnung: erst „unklar“, dann der Grund, nie ein zweiter Auftrag', phone, async page => {
+  const w = WORDS.de;
+  const sent = [];
+  let answer = () => LOST;
+  await knownDevices(page, {
+    'openwrt_router/devices': DEVICES,
+    'openwrt_router/devices/wake': (_url, request) => { sent.push(request.postDataJSON()); return answer(); },
+  });
+  await page.getByText('drucker-beispiel').tap();
+  const area = page.locator('.record-wake');
+  const wake = area.getByRole('button', { name: w.wake, exact: true });
+  // two taps in the same moment, and the connection is gone before an answer
+  await wake.evaluate(el => { el.click(); el.click(); });
+  await sees(area.getByRole('alert'), w.unclear);
+  assert.equal(await area.getByRole('button', { name: w.retry }).count(), 0);
+  await page.clock.runFor(120_000);
+  await page.waitForTimeout(300);
+  assert.equal(sent.length, 1);
+  // Home Assistant answers and refuses: that is a clear end with its reason, and trying again does not help
+  answer = () => ({ status: 403, body: {} });
+  await wake.tap();
+  await sees(area.getByRole('alert'), w.admins);
+  assert.equal(await area.getByRole('button', { name: w.retry }).count(), 0);
+  assert.equal(await area.getByText(w.unclear).count(), 0);
+  // an answer that says "failed" is a failure: only there "Erneut versuchen" is offered
+  answer = () => ({ status: 500, body: {} });
+  await wake.tap();
+  await sees(area.getByRole('alert'), /Das Wecksignal ließ sich nicht senden/);
+  await area.getByRole('button', { name: w.retry }).waitFor();
+  assert.equal(sent.length, 3);
+});
+
+flow('C12 Antwort 504 kommt, nachdem die Liste zu ist: kein Hinweis in der neuen Ansicht, kein zweiter Auftrag', phone, async page => {
+  const sent = [];
+  const late = held();
+  await knownDevices(page, {
+    'openwrt_router/devices': DEVICES,
+    'openwrt_router/devices/wake': (_url, request) => { sent.push(request.postDataJSON()); return late.answer(); },
+  });
+  await page.getByText('drucker-beispiel').tap();
+  await page.getByRole('button', { name: 'Aufwecken' }).tap();
+  await page.getByRole('button', { name: 'Sendet …' }).waitFor();
+  await page.getByRole('button', { name: 'Weitere Geräte ausblenden' }).tap();
+  await page.getByText('drucker-beispiel').waitFor({ state: 'detached' });
+  late.send({ status: 504, body: {} });
+  await page.clock.runFor(1_000);
+  await page.waitForTimeout(300);
+  assert.equal(await page.getByText(/noch keine Bestätigung|nicht senden|Wecksignal gesendet/).count(), 0);
+  // opened again: a fresh button without a result of the old order
+  await page.getByRole('button', { name: SHOW_OTHERS.de }).tap();
+  await page.getByText('drucker-beispiel').tap();
+  await page.getByRole('button', { name: 'Aufwecken' }).waitFor();
+  assert.equal(await page.locator('.record-wake .action-note').count(), 0);
+  assert.equal(sent.length, 1);
+});
+
+flow('C13 Name speichern ohne Bestätigung (504): „noch nicht bestätigt“ statt „nicht gespeichert“, ein Auftrag', phone, async page => {
+  const sent = [];
+  await knownDevices(page, {
+    'openwrt_router/devices': DEVICES,
+    'openwrt_router/devices/record': (_url, request) => { sent.push(request.postDataJSON()); return { status: 504, body: {} }; },
+  });
+  await page.getByText('drucker-beispiel').tap();
+  await page.getByRole('button', { name: 'Name und Notiz ändern' }).tap();
+  await page.getByLabel('Name', { exact: true }).fill('Drucker im Flur');
+  await page.getByRole('button', { name: 'Speichern', exact: true }).tap();
+  await sees(page.getByRole('alert'), /Home Assistant hat das Speichern noch nicht bestätigt/);
+  assert.equal(await page.getByText(/Nicht gespeichert/).count(), 0);
+  await page.clock.runFor(120_000);
+  await page.waitForTimeout(300);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].name, 'Drucker im Flur');
+  // the form is still there with what was typed
+  assert.equal(await page.getByLabel('Name', { exact: true }).inputValue(), 'Drucker im Flur');
 });

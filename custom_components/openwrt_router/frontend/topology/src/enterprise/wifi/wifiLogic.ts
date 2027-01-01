@@ -677,6 +677,8 @@ export interface ErrorInfo {
 }
 
 const NETWORK = 'WiFi Intelligence ist nicht erreichbar: keine Verbindung zu Home Assistant. Bitte erneut versuchen.';
+// The sentence of brand/readLimit.ts, written out: the Self-Healing tab imports this file and pins what it pulls in.
+const READ_LATE_TEXT = 'Home Assistant braucht zu lange für die Antwort. Versuche es in einer Minute noch einmal.';
 
 export function errorInfo(err: unknown): ErrorInfo {
   if (!(err instanceof WifiApiError)) {
@@ -701,6 +703,8 @@ export function errorInfo(err: unknown): ErrorInfo {
           : 'Admin nötig: Diese Ansicht ist Administratoren vorbehalten.',
         retry: false,
       };
+    case 408: // the panel gave the read up (brand/readLimit.ts)
+      return { kind: 'network', message: READ_LATE_TEXT, retry: true };
     case 410:
       return { kind: 'unavailable', message: 'WiFi Intelligence ist nicht verfügbar: die Integration ist nicht geladen.', retry: true };
     case 503:

@@ -49,7 +49,7 @@ ha-openwrt-router/
 │   ├── device_tracker.py       # WiFi Clients per MAC
 │   ├── button.py               # WiFi Reload, Update, etc.
 │   ├── retry_gate.py           # Wachsender Abstand für erneute Erkennung (WLAN-Weg, Dienste)
-│   ├── store_guard.py          # Speichern, wenn die Platte nicht schreibt (ab HA 2027.1 wirft Store.async_save): async_save_quietly = loggen und weiter (Läufe von fw_, wifi_pass_, dhcp_, firmware_, replace_engine und der letzte Schreibvorgang der Module ohne Router); async_save_surely = vor einer Router-Änderung, wirft NotStoredError, dann bleibt der Router unberührt; async_save_or_later = nach einer Router-Änderung, ein zweiter Versuch nach einer Minute (port_edit, vpn_devices, remote_timer). Neue Speicher wählen eine der drei
+│   ├── store_guard.py          # Speichern, wenn die Platte nicht schreibt (ab HA 2027.1 wirft Store.async_save): async_save_quietly = loggen und weiter (Läufe von fw_, wifi_pass_, dhcp_, firmware_, replace_engine und der letzte Schreibvorgang der Module ohne Router); async_save_surely = vor einer Router-Änderung, wirft NotStoredError, dann bleibt der Router unberührt; async_save_or_later = nach einer Router-Änderung, ein zweiter Versuch nach einer Minute (port_edit, vpn_devices, remote_timer). „Gespeichert“ heißt seit der Qualitätsphase Q8: die Datei wurde zurückgelesen und enthält den Stand (async_save_surely, async_save_or_later; Parameter in_force = was wirklich gilt, falls später nachgeschrieben wird; async_on_disk für andere Module). Neue Speicher wählen eine der drei
 │   ├── repairs.py              # Reparatur mit Knopf „… wird über SSH abgefragt“ (Rechte-Datei neu schreiben)
 │   ├── action_errors.py        # Sichtbare Fehler für Buttons und Schalter (nicht in heal_guard: das kennt die API nicht)
 │   ├── diagnostics.py           # Redacted diagnostics
@@ -62,7 +62,7 @@ ha-openwrt-router/
 │   ├── topology_card.py        # Dashboard-Karten (docs/dashboard-cards.md): meldet dist/router-cards-loader.js beim Frontend an (_CARDS_VERSION)
 │   │   # Enterprise-Module (je Option ein/aus):
 │   ├── enterprise_core.py, core_*.py     # Core: Router-Identität, Registry, Audit, Guard, Maskierung (core_masking)
-│   ├── config_*.py             # Config Manager: Backups, Diff, Restore (config_manager, config_provider, config_views); Archiv-Verschlüsselung: config_crypto (Format und Programm zum Öffnen, ohne HA-Import), config_vault (Schlüssel, Entsperren); config_fleet_compare (Vergleich zweier Router, reine Logik); core_drift = welche Änderungen am Router die Integration selbst gemacht hat (reine Logik, aus dem Audit)
+│   ├── config_*.py             # Config Manager: Backups, Diff, Restore (config_manager, config_provider, config_views); Archiv-Verschlüsselung: config_crypto (Format und Programm zum Öffnen, ohne HA-Import), config_vault (Schlüssel, Entsperren); config_fleet_compare (Vergleich zweier Router, reine Logik); core_drift = welche Änderungen am Router die Integration selbst gemacht hat (reine Logik, aus dem Audit); wird ein Eintrag entladen, ruft enterprise_core.forget_entry ConfigurationManager.release_router (config_api), neue Hintergrundaufgaben je Router dort abmelden und in tests/test_unload_counts_*_q12.py mitzählen
 │   ├── security_*.py           # Security Center (security_center, security_model, security_rules, security_views); security_polllog = eingebauter Collector aus dem Log des Polls, ohne Router-Aufruf (Vorgabe); Karte „Sicherheit“ in frontend/…/enterprise/security/SecurityCard.tsx
 │   ├── diag_*.py               # Netzwerkdiagnose (diag_runtime, diag_core, diag_chain, diag_views); diag_auto = automatische Prüfung von Home Assistant aus (Option auto_checks, an mit dem Modul; Selbstheilung wertet sie nicht aus); diag_router_tests = Tests vom Router aus (Regeln und Ablauf, Option router_tests, ab Werk aus), dauerhaft einziger Nutzer von api.async_diag_router_ping (dazu einmalig auf Knopfdruck internet_help); Karte in frontend/…/links
 │   ├── rf_*.py, wifi_rf_entities.py  # WiFi RF Intelligence (docs/wifi-rf.md; rf_center, rf_collector, rf_privacy, rf_views)
@@ -114,7 +114,7 @@ ha-openwrt-router/
 │   └── frontend/               # React/TS Topology Panel
 │       ├── dist/topology-bundle.js   # Built bundle (~1,5 MB), eingecheckt; topology-bundle.en.js = englisch, topology-panel.js = Lader, der nach der Sprache wählt (docs/panel-language.md)
 │       ├── dist/router-cards.js      # Bundle der vier Dashboard-Karten (ohne React), eingecheckt; dazu router-cards.en.js und router-cards-loader.js
-│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, brand/ = Farben und gemeinsame Knöpfe, Schalter, Listen und Fehlertexte (plainError.ts) und Zustand einer Aktion (actionState.ts, useActionState.ts) für alle Karten, docs/panel-look.md, neue Karten nur damit, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md (Fold = eine Zeile je Thema, neue Karten dort einhängen; FirstChoice = einmalige Frage „Einfach oder Experte?“), glossary/ = Fachbegriffe, docs/panel-glossary.md, internetlog/ = Internet-Protokoll, helpcheck/ = „Mein Internet geht nicht“, openings/ = Portfreigaben, portassist/ = Assistent und Formular für Portfreigaben, pause/ = Internet-Pause, remote/ = Knöpfe für VPN, DynDNS und Portfreigaben, log/ = Protokoll und „Was ist passiert?“, healing/ = Selbstheilung in „Einfach“ und „Experte“, weekly/ = Wochenbericht, usage/ = Internet-Nutzung, wifitune/ = WLAN-Abstimmung, nightrest/ = WLAN-Nachtruhe, newcomers/ = Neue Geräte, changes/ = Änderungen zurücknehmen, vacation/ = Urlaubsmodus, backups/ = Router-Sicherungen in „Einfach“, links/ = Verbindung der Router, placement/ = Hilfe beim Aufstellen, emergency/ = Notfallblatt, whatif/ = Was wäre, wenn ein Router ausfällt, wifipass/ = WLAN-Passwort, dhcp/ = Adressen im Netz, firewall/ = Firewall, replace/ = Router ersetzen, firmware/ = Router-Updates)
+│       └── topology/src/             # Vite project (App, components/, utils/, enterprise/, cards/ = Dashboard-Karten, switch/ = Switch-Karte + Adapter, routercard/ = Router-Karte + verschiebbare Positionen ab 1.59.0, brand/ = Farben und gemeinsame Knöpfe, Schalter, Listen und Fehlertexte (plainError.ts) und Zustand einer Aktion (actionState.ts, useActionState.ts; 502, 504 und abgebrochene Verbindung heißen „unklar“ ohne „Erneut versuchen“), Zeitgrenze beim Lesen (readLimit.ts, 90 s) und ein Abruf zur selben Zeit (latestRead.ts, useLatestRead.ts) für alle Karten, docs/panel-look.md, neue Karten nur damit, simple/ = Ansicht „Einfach“ + Umschalter, docs/panel-views.md (Fold = eine Zeile je Thema, neue Karten dort einhängen; FirstChoice = einmalige Frage „Einfach oder Experte?“), glossary/ = Fachbegriffe, docs/panel-glossary.md, internetlog/ = Internet-Protokoll, helpcheck/ = „Mein Internet geht nicht“, openings/ = Portfreigaben, portassist/ = Assistent und Formular für Portfreigaben, pause/ = Internet-Pause, remote/ = Knöpfe für VPN, DynDNS und Portfreigaben, log/ = Protokoll und „Was ist passiert?“, healing/ = Selbstheilung in „Einfach“ und „Experte“, weekly/ = Wochenbericht, usage/ = Internet-Nutzung, wifitune/ = WLAN-Abstimmung, nightrest/ = WLAN-Nachtruhe, newcomers/ = Neue Geräte, changes/ = Änderungen zurücknehmen, vacation/ = Urlaubsmodus, backups/ = Router-Sicherungen in „Einfach“, links/ = Verbindung der Router, placement/ = Hilfe beim Aufstellen, emergency/ = Notfallblatt, whatif/ = Was wäre, wenn ein Router ausfällt, wifipass/ = WLAN-Passwort, dhcp/ = Adressen im Netz, firewall/ = Firewall, replace/ = Router ersetzen, firmware/ = Router-Updates)
 ├── tests/
 │   ├── conftest.py
 │   ├── test_api.py             # ubus + SSH-Fallback
@@ -131,16 +131,17 @@ ha-openwrt-router/
 │   ├── test_wifi_switch_ids_v1492.py   # rpcd-getreues Router-Modell + Aufrufliste 1.47.1
 │   ├── test_unique_ids_snapshot_v1494.py  # 132 unique_ids eines Gateways (Grenzen im Docstring)
 │   ├── full_router_kit.py      # Gateway-Modell: volle ubus-Poll-Daten + rpcd-getreues WLAN
-│   ├── browser/                # 29 Abläufe im echten Browser, Node + Playwright (docs/browser-tests.md); neue Karten dort ergänzen
-│   └── …                       # über 14 000 Tests
-├── scripts/                    # mock_router.py, dev_start.py, ha_versions.py + check_ha_api.py (ha-compat), ux_audit.cjs (misst das Panel in fünf Größen, docs/panel-look.md „Messen“), …
+│   ├── browser/                # 39 Abläufe im echten Browser, Node + Playwright (docs/browser-tests.md); neue Karten dort ergänzen; abtippen.mjs tippt jeden Knopf der Ansicht „Experte“ und setzt nach einer Unterbrechung fort (läuft nicht bei jeder Änderung)
+│   └── …                       # über 17 000 Tests
+├── scripts/                    # mock_router.py, dev_start.py, ha_versions.py + check_ha_api.py (ha-compat, tests.yaml), release_gate.py (Entscheidungen des Release-Ablaufs, docs/release-ablauf.md, geprüft in tests/test_release_gate_q13.py), ux_audit.cjs (misst das Panel in fünf Größen, docs/panel-look.md „Messen“), …
+├── .github/actions/ha-tests/   # gemeinsame Schritte: genau eine HA-Version installieren, belegen, testen, Namen prüfen
 ├── .github/workflows/
 │   ├── hassfest.yaml           # HA manifest validation
 │   ├── hacs.yaml               # HACS validation
-│   ├── tests.yaml              # ruff check + ruff format + pytest (3.13, 3.14), Panel-Tests, Browser-Abläufe
+│   ├── tests.yaml              # ruff check + ruff format + pytest (3.13, 3.14), niedrigste HA-Version aus hacs.json (ha-floor), SNMP-Untergrenze, Panel-Tests, Browser-Abläufe, KI-Zugang mit MCP; auch von release.yaml aufgerufen. Kein Job darf dort bedingt sein
 │   ├── openwrt-vm.yaml         # rpcd-Plugin, Firmware-Update, Fernzugriff, WLAN-Passwort, DHCP, Firewall und Router ersetzen auf OpenWrt in QEMU, nur bei Änderungen daran
-│   ├── ha-compat.yaml          # neueste stabile HA-Version + Beta (docs/ha-update-check.md)
-│   └── release.yaml            # Auto release on main push (gated: tests + hassfest)
+│   ├── ha-compat.yaml          # neueste stabile HA-Version + Beta (docs/ha-update-check.md), legt bei Fehlern ein Issue an
+│   └── release.yaml            # Release bei Push auf main: wartet auf tests.yaml, hassfest, hacs, bei Bedarf OpenWrt-VM und HA-Beta; Tag auf den geprüften Commit (docs/release-ablauf.md)
 ├── brand/                      # Repo-Root brand assets (Original)
 │   ├── icon.png                # 256x256px
 │   └── icon.svg
@@ -214,7 +215,7 @@ scripts/test.sh                        # ruff check + ruff format --check + voll
 scripts/test.sh tests/test_api.py -k x # gezielt, Argumente gehen an pytest
 scripts/test.sh lint                   # nur ruff (wie CI)
 scripts/test.sh frontend               # tsc --noEmit + npm test, node_modules geteilt (Symlink)
-scripts/test.sh browser                # 29 Abläufe des Panels im echten Browser (docs/browser-tests.md)
+scripts/test.sh browser                # 39 Abläufe des Panels im echten Browser (docs/browser-tests.md)
 scripts/test.sh info                   # Pfade, Versionen, Alter der Umgebung
 HA_OPENWRT_TEST_PY=3.14 scripts/test.sh  # gegen Python 3.14 (CI prüft 3.13 und 3.14)
 HA_OPENWRT_TEST_WORKERS=8 scripts/test.sh  # weniger xdist-Worker, wenn mehrere Sitzungen testen
@@ -223,6 +224,8 @@ HA_OPENWRT_TEST_WORKERS=8 scripts/test.sh  # weniger xdist-Worker, wenn mehrere 
 - Versionen kommen aus derselben Zeile wie in der CI (`pip install homeassistant …` in
   `.github/workflows/tests.yaml`) plus `pytest-xdist`. Ändert sich die Zeile, baut das
   Skript automatisch eine neue Umgebung daneben; ein Neubau ist mit `flock` gesperrt.
+  Sie muss die erste solche Zeile der Datei bleiben und im Job `test` stehen
+  (`tests/test_release_gate_q13.py` prüft das).
 - Getestet wird immer der Code des Worktrees, in dem `scripts/test.sh` liegt
   (`tests/test_worktree_isolation.py` prüft das). `.pytest_cache` bleibt je Worktree.
 - Die CI installiert die neuesten Versionen; lokal hinterher → `scripts/test-env.sh rebuild`.

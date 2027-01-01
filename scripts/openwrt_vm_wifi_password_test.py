@@ -5,6 +5,8 @@ Boots the official x86-64 image in QEMU and adds the kernel's simulated radios
 (mac80211_hwsim) with the real hostapd and wpa_supplicant. One radio carries an
 access point and a mesh link to another radio, a third one is a phone. The
 commands are exactly those Home Assistant uses, over the router's SSH server.
+Also the case of an access point that still starts when the change is prepared
+(``starting``), with the seconds from the way back to working Wi-Fi.
 No real router and no real network is touched.
 
 Needs root, qemu-system-x86_64, /dev/net/tun and ``pip install pyroute2``:
@@ -316,7 +318,13 @@ class WifiChecks(vmt.Checks):
         time.sleep(max(0, WINDOW - (time.monotonic() - began)))
         state = self.state_until("reverted", began + WINDOW + SETTLE)
         self.expect("goes back by itself", state, "reverted")
+        # two different moments: the router's own word, and Wi-Fi that works
+        said = time.monotonic() - began
         self.passwords("the old password works again", OLD, NEW)
+        print(
+            f"      window {WINDOW} s; router says reverted {said:.0f} s after apply, "
+            f"a phone is on both again after {time.monotonic() - began:.0f} s"
+        )
         self.expect(
             "confirming is too late",
             self.ask(wp.confirm_command()).error,
@@ -398,6 +406,8 @@ class WifiChecks(vmt.Checks):
         self.expect("the watch ends and cleans up", left.strip(), "gone")
         vm.sh("wifi up; sleep 12")
 
+        self.starting()
+
         # power cut before the confirmation
         self.arm(new=OTHER)
         self.apply()
@@ -406,6 +416,93 @@ class WifiChecks(vmt.Checks):
         self.expect(
             "a power cut drops it", (self.state(), self.saved()), ("none", [OLD, OLD])
         )
+
+
+    def starting(self) -> None:
+        """Prepared while an access point beside the mesh still starts (Q10).
+
+        It used to be left out of the watch: nobody looked whether it sends with
+        the new password, and nobody restarted its radio when the way back left
+        it silent. Now the router waits for it, or refuses before any change.
+        """
+        vm, wp = self.vm, self.wp
+        vm.sh("wifi up radio0")
+        began = time.monotonic()
+        reply = self.arm(new=NEW)
+        print(f"      first answer after {time.monotonic() - began:.0f} s:", reply.values)
+        if reply.error is not None:
+            self.expect("still starting: refused", reply.error, "wifi_starting")
+            self.expect(
+                "a refusal leaves nothing behind",
+                (self.state(), vm.sh(f"ls {wp.WORK_DIR} 2>/dev/null"), self.saved()),
+                ("none", "", [OLD, OLD]),
+            )
+            until = time.monotonic() + 90
+            while (reply := self.arm(new=NEW)).error and time.monotonic() < until:
+                time.sleep(3)
+        self.expect("prepared once it sends", reply.error, None)
+        self.expect(
+            "both access points are watched",
+            vm.sh(f"sort {wp.WORK_DIR}/up").split(),
+            sorted(SECTIONS),
+        )
+        reply = self.apply()
+        self.expect(
+            "the started one is looked at, too",
+            (reply.on_air, len(reply.radios)),
+            (True, 2),
+        )
+        marks = {"applied": time.monotonic()}
+        self.expect("cancel", self.ask(wp.cancel_command()).ok, True)
+        marks["asked back"] = time.monotonic()
+        state = self.state_until("reverted", time.monotonic() + SETTLE)
+        marks["router says reverted"] = time.monotonic()
+        self.expect("taken back", (state, self.saved()), ("reverted", [OLD, OLD]))
+        self.passwords("after the way back both send with the old one", OLD, NEW)
+        marks["a phone is on both again"] = time.monotonic()
+        self.expect("the mesh link is back, too", self.mesh_age_within(60) >= 0, True)
+        first = marks["applied"]
+        print("      seconds:", {k: round(v - first) for k, v in marks.items()})
+
+        # off on purpose stays off, and is no reason to wait (switched off as
+        # api.set_wifi_state does it: with the watch for the one beside the mesh)
+        self.vm.put(wp.wake_command().encode(), "/tmp/command")
+        vm.sh('dbclient -y -y root@192.0.2.1 "$(cat /tmp/command)" </dev/null')
+        vm.sh(
+            "uci set wireless.home1.disabled=1; uci commit wireless; wifi reload; "
+            "sleep 45",
+            120,
+        )
+        began = time.monotonic()
+        reply = self.arm(new=NEW)
+        print(f"      answer after {time.monotonic() - began:.0f} s:", reply.values)
+        self.expect("one is off on purpose: no waiting", reply.error, None)
+        self.expect(
+            "only the running one is watched",
+            vm.sh(f"cat {wp.WORK_DIR}/up").split(),
+            ["home0"],
+        )
+        self.apply()
+        self.ask(wp.cancel_command())
+        self.state_until("reverted", time.monotonic() + SETTLE)
+        vm.sh("sleep 20")
+        self.expect(
+            "the way back does not switch it on",
+            (vm.sh("uci -q get wireless.home1.disabled"), vm.sh("ubus list hostapd.*").count("hostapd.")),
+            ("1", 2),
+        )
+        vm.sh("uci delete wireless.home1.disabled; uci commit wireless; wifi up; sleep 12")
+        # a radio taken down by hand counts as off, too
+        vm.sh("wifi down radio1; sleep 6")
+        reply = self.arm(new=NEW)
+        self.expect("a radio taken down by hand", reply.error, None)
+        self.expect(
+            "is not waited for",
+            vm.sh(f"cat {wp.WORK_DIR}/up").split(),
+            ["home0"],
+        )
+        self.ask(wp.cancel_command())
+        vm.sh("wifi up; sleep 12")
 
 
 def _phone_config(ssid: str, password: str, frequency: int) -> str:

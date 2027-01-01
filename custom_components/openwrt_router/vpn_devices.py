@@ -238,13 +238,14 @@ class DeviceList:
         NotStoredError. Otherwise the router's answer stays the answer and
         the write is tried again later.
         """
-        known = {e.entry_id for e in self.hass.config_entries.async_entries(DOMAIN)}
-        data = {k: v for k, v in (self._items or {}).items() if v and k in known}
         what = "The list of VPN devices"
-        if before_change:
-            await async_save_surely(self._store, data, what)
-        else:
-            await async_save_or_later(self._store, data, what)
+        save = async_save_surely if before_change else async_save_or_later
+        # A write that is not on disk is made up for with what holds then.
+        await save(self._store, self._data(), what, self._data)
+
+    def _data(self) -> dict[str, Any]:
+        known = {e.entry_id for e in self.hass.config_entries.async_entries(DOMAIN)}
+        return {k: v for k, v in (self._items or {}).items() if v and k in known}
 
 
 def device_list(hass: HomeAssistant) -> DeviceList:

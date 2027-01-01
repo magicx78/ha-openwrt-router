@@ -30,3 +30,7 @@
   .simple-device .record-edit { margin-left: 4px; }
   .simple-device .record-form, .record-wake .record-form__hint, .record-wake .record-form__error { padding-left: 4px; }
 }
+
+/* The list did not load: the sentence and "Erneut versuchen" side by side, below each other on a phone. */
+.known-retry { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
+.known-retry > span { flex: 1 1 220px; }

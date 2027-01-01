@@ -1,0 +1,64 @@
+name: Tests against one Home Assistant version
+description: >
+  Installs exactly the given Home Assistant, proves that this version is the
+  one installed, runs the full test suite and checks every Home Assistant name
+  the integration imports. No side effects (no issue, no release): callers add
+  their own. Used by tests.yaml (lowest supported version), ha-compat.yaml
+  (newest stable and beta) and release.yaml (beta before a release).
+
+inputs:
+  ha-version:
+    description: Exact Home Assistant version, e.g. 2026.2.0 or 2027.1.0b0
+    required: true
+  python-version:
+    description: Python for this Home Assistant version
+    required: false
+    default: "3.14"
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python ${{ inputs.python-version }}
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install Home Assistant ${{ inputs.ha-version }}
+      shell: bash
+      env:
+        HA_VERSION: ${{ inputs.ha-version }}
+      # The exact version: without it pip resolves an older one without a word
+      # when the Python is too old.
+      run: |
+        pip install "homeassistant==$HA_VERSION" \
+          pytest pytest-asyncio pytest-xdist aiohttp asyncssh "pysnmp>=7.1.22,<8"
+
+    - name: Prove the installed version
+      shell: bash
+      env:
+        HA_VERSION: ${{ inputs.ha-version }}
+      run: |
+        python - <<'PY'
+        import os
+        from importlib.metadata import version
+        from packaging.version import Version
+
+        wanted, got = os.environ["HA_VERSION"], version("homeassistant")
+        print(f"homeassistant {got} (wanted {wanted})")
+        if Version(got) != Version(wanted):
+            raise SystemExit(f"::error::Installed {got}, wanted {wanted}")
+        PY
+
+    - name: Run tests
+      shell: bash
+      run: |
+        pytest tests/ -n auto -q --tb=short \
+          -o log_file="$RUNNER_TEMP/ha.log" -o log_file_mode=a -o log_file_level=WARNING
+
+    - name: Missing and deprecated Home Assistant names
+      if: ${{ !cancelled() }}
+      shell: bash
+      run: |
+        set -o pipefail
+        python scripts/check_ha_api.py --log "$RUNNER_TEMP/ha.log" | tee "$RUNNER_TEMP/api.txt"
+        { echo '```'; cat "$RUNNER_TEMP/api.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

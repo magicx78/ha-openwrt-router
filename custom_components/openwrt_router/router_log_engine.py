@@ -12,7 +12,9 @@ forged, so it only fills a gap and is marked.
 from __future__ import annotations
 
 import asyncio
+import json
 import logging
+import os
 import re
 import secrets
 import time
@@ -26,9 +28,10 @@ from typing import TYPE_CHECKING, Any, Final
 
 from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import CALLBACK_TYPE, Event, HomeAssistant, callback
-from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.event import async_call_later, async_track_time_interval
 from homeassistant.helpers.storage import STORAGE_DIR, Store
 
+from . import store_guard
 from .const import (
     CONF_HOST,
     DOMAIN,
@@ -62,13 +65,14 @@ from .router_log_model import (
 from .router_log_store import (
     Found,
     LogFiles,
+    PartWritten,
     Tally,
     Test,
     add_to,
     day_of,
 )
 from .security_syslog import SyslogReceiver, async_resolve_host, sender_address
-from .store_guard import async_save_or_later, async_save_quietly
+from .store_guard import RETRY_S, async_save_or_later, async_save_quietly
 
 if TYPE_CHECKING:
     from homeassistant.config_entries import ConfigEntry
@@ -97,6 +101,15 @@ RECEIVED_MAX: Final = 3000
 RESTART_FILL_MAX: Final = 500  # lines before a crash; nobody knows how many
 COUNT_DAYS: Final = 90
 SETTINGS: Final = ("enabled", "presence", "assistant")
+_WHAT: Final = "The log's settings and position"
+
+# What can be wrong, each with its own sentence on the page (docs/log.md).
+PROBLEM_WRITE: Final = "write_failed"  # rows or the position are not on disk
+PROBLEM_SETTINGS: Final = "settings_not_stored"  # a switch is off only until a restart
+PROBLEM_MAPPING: Final = "mapping_lost"  # older rows cannot be matched to a device
+# Why a change of the switches was not (fully) done.
+REFUSED_ON: Final = "not_switched_on"
+REFUSED_OFF: Final = "off_not_stored"
 
 
 @dataclass(slots=True)
@@ -115,6 +128,22 @@ class _Router:
     day_rows: int = 0
     # The last row number at the last poll: how many rows it made.
     last_seq: int = 0
+    # Position and numbers that belong to the rows on disk. Only this is
+    # stored: the cursor itself is ahead of the rows not written yet, and a
+    # stored cursor that is ahead skips them after a restart.
+    kept: dict[str, Any] = field(default_factory=lambda: _position(Cursor(), 0, "", 0))
+    kept_counts: dict[str, dict[str, int]] = field(default_factory=dict)
+
+    def position(self) -> dict[str, Any]:
+        """Where it is now (true for the disk once every open row is written)."""
+        return _position(self.cursor, self.folder.seq, self.day, self.day_rows)
+
+
+def _position(cursor: Cursor, seq: int, day: str, day_rows: int) -> dict[str, Any]:
+    return {"cursor": cursor.dump(), "seq": seq, "day": day, "day_rows": day_rows}
+
+
+_NOWHERE: Final = _position(Cursor(), 0, "", 0)
 
 
 class _OwnHandler(logging.Handler):
@@ -148,8 +177,20 @@ class RouterLog:
         # day -> router -> counter -> number
         self.counts: dict[str, dict[str, dict[str, int]]] = {}
         self.since: float | None = None
-        self.problem: str | None = None
         self.loaded = False
+        # Rows, or the position that belongs to them, are not on disk.
+        self._write_problem = False
+        # Per switch: may the file say "on"? True after a proven write of "on"
+        # and after any write of "on" that was not proven to have failed.
+        self._disk_may_say_on: dict[str, bool] = dict.fromkeys(SETTINGS, False)
+        self._unsaved = False
+        self._retry: CALLBACK_TYPE | None = None
+        self._stopping = False
+        self._closed = False
+        # The day the key was made anew although rows were there: rows up to
+        # that day name devices with a key nobody has any more.
+        self.key_lost: str | None = None
+        self.unmapped = False
         self._routers: dict[str, _Router] = {}
         self._coordinators: dict[str, OpenWrtCoordinator] = {}
         self._store: Store[dict[str, Any]] = Store(
@@ -175,8 +216,11 @@ class RouterLog:
         except Exception as err:  # noqa: BLE001 - a new one beats none
             _LOGGER.warning("Router log settings unreadable (%s)", type(err).__name__)
             raw = None
-        if isinstance(raw, Mapping):
+        trusted = isinstance(raw, Mapping) and _key_of(raw) is not None
+        if trusted:
             self._restore(raw)
+        self._disk_may_say_on = dict(self.settings)
+        await self._async_meet_the_files(trusted)
         self.loaded = True
         self._unsub = [
             async_track_time_interval(
@@ -187,52 +231,158 @@ class RouterLog:
         self._sync_handler()
 
     def _restore(self, raw: Mapping[str, Any]) -> None:
+        """Take a store whose key is whole; without one nothing in it counts.
+
+        Switches and key are always written together. A file without a usable
+        key is therefore not what was written here, and no yes is taken from it.
+        """
+        key = _key_of(raw)
+        if key is None:
+            return
+        self.key = key
         settings = raw.get("settings")
         if isinstance(settings, Mapping):
             for name in SETTINGS:
                 self.settings[name] = settings.get(name) is True
-        try:
-            key = bytes.fromhex(raw["key"])
-        except (KeyError, TypeError, ValueError):
-            key = b""
-        if len(key) == 32:
-            self.key = key
         since = raw.get("since")
         self.since = float(since) if isinstance(since, int | float) else None
+        lost = raw.get("key_lost")
+        self.key_lost = (
+            lost if isinstance(lost, str) and _DAY_RE.fullmatch(lost) else None
+        )
         routers = raw.get("routers")
         for name, saved in routers.items() if isinstance(routers, Mapping) else ():
             if not isinstance(name, str) or not isinstance(saved, Mapping):
                 continue
-            router = self._router(name)
-            router.cursor = Cursor.load(saved.get("cursor"))
-            seq = saved.get("seq")
-            if isinstance(seq, int) and not isinstance(seq, bool) and seq > 0:
-                router.folder.seq = router.last_seq = seq
+            self._place(self._router(name), saved)
         counts = raw.get("counts")
         if isinstance(counts, Mapping):
             self.counts = {
                 day: {
                     r: {k: n for k, n in c.items() if isinstance(n, int)}
                     for r, c in rows.items()
-                    if isinstance(c, Mapping)
+                    if isinstance(r, str) and isinstance(c, Mapping)
                 }
                 for day, rows in counts.items()
                 if isinstance(day, str) and isinstance(rows, Mapping)
             }
+        for name, router in self._routers.items():
+            router.kept_counts = self._counts_of(name)
 
-    def _dump(self) -> dict[str, Any]:
+    @staticmethod
+    def _place(router: _Router, saved: Mapping[str, Any]) -> None:
+        """Put a router where a stored position says."""
+        router.cursor = Cursor.load(saved.get("cursor"))
+        seq = saved.get("seq")
+        if isinstance(seq, int) and not isinstance(seq, bool) and seq > 0:
+            router.folder.seq = router.last_seq = seq
+        # Stores up to 1.86.2 have no day; the files are counted then.
+        day, rows = saved.get("day"), saved.get("day_rows")
+        if (
+            isinstance(day, str)
+            and _DAY_RE.fullmatch(day)
+            and isinstance(rows, int)
+            and not isinstance(rows, bool)
+            and rows >= 0
+        ):
+            router.day, router.day_rows = day, rows
+        else:
+            router.day, router.day_rows = "", 0
+        router.kept = router.position()
+
+    async def _async_meet_the_files(self, trusted: bool) -> None:
+        """Bring what the store said in line with the rows that are on disk."""
+        today = day_of(int(time.time() * 1000))
+        try:
+            positions, oldest, rows_today = await self.hass.async_add_executor_job(
+                self._read_files, today
+            )
+        except OSError as err:
+            _LOGGER.warning("Router log files unreadable (%s)", type(err).__name__)
+            return
+        for name, found in positions.items():
+            router = self._routers.get(name)
+            seq, cursor = found.get("seq"), found.get("cursor")
+            if not isinstance(seq, int) or isinstance(seq, bool):
+                continue
+            if Cursor.load(cursor).dump() != cursor:
+                continue  # damaged: better the store's older one than none
+            if router is not None and seq <= router.folder.seq:
+                continue
+            # Written together with rows the store does not know: its last
+            # write was lost. Without this the router's lines came twice.
+            router = self._router(name)
+            self._place(router, found)
+            counts = found.get("counts")
+            for rows in self.counts.values():
+                rows.pop(name, None)
+            for day, row in counts.items() if isinstance(counts, Mapping) else ():
+                if isinstance(day, str) and isinstance(row, Mapping):
+                    self.counts.setdefault(day, {})[name] = {
+                        k: n for k, n in row.items() if isinstance(n, int)
+                    }
+            router.kept_counts = self._counts_of(name)
+        for name, router in self._routers.items():
+            if not router.day and name in rows_today:
+                router.day, router.day_rows = today, rows_today[name]
+                router.kept = router.position()
+        if not trusted and oldest is not None:
+            # The key is new, the rows are not: nobody can say any more which
+            # of them are about one device.
+            self.key_lost = today
+            _LOGGER.warning(
+                "The settings of the router log were lost. Older rows cannot be "
+                "matched to a device any more; they go after their time or with "
+                "'delete everything'"
+            )
+            self._unsaved = True
+        self.unmapped = self._unmapped(oldest)
+        if self._unsaved:
+            await self._async_store()
+
+    def _read_files(
+        self, today: str
+    ) -> tuple[dict[str, dict[str, Any]], str | None, dict[str, int]]:
+        positions = self.files.positions()
+        _size, oldest = self.files.usage()
+        need = [n for n in self.files.routers() if not self._router_day(n, positions)]
+        return positions, oldest, {n: self.files.count_rows(n, today) for n in need}
+
+    def _router_day(self, name: str, positions: Mapping[str, Any]) -> bool:
+        """Is the number of today's rows known without counting them?"""
+        router = self._routers.get(name)
+        if router is not None and router.day:
+            return True
+        return isinstance((positions.get(name) or {}).get("day"), str)
+
+    def _unmapped(self, oldest: str | None) -> bool:
+        return (
+            self.key_lost is not None and oldest is not None and oldest <= self.key_lost
+        )
+
+    def _counts_of(self, name: str) -> dict[str, dict[str, int]]:
         return {
-            "settings": dict(self.settings),
+            day: dict(rows[name]) for day, rows in self.counts.items() if name in rows
+        }
+
+    def _dump(self, settings: Mapping[str, bool] | None = None) -> dict[str, Any]:
+        """What goes to the store: only positions whose rows are on disk."""
+        counts: dict[str, dict[str, dict[str, int]]] = {}
+        for name, router in self._routers.items():
+            for day, row in router.kept_counts.items():
+                counts.setdefault(day, {})[name] = dict(row)
+        return {
+            "settings": dict(self.settings if settings is None else settings),
             "key": self.key.hex(),
             "since": self.since,
+            "key_lost": self.key_lost,
+            # A router nothing was read from yet has nothing to say.
             "routers": {
-                name: {"cursor": r.cursor.dump(), "seq": r.folder.seq}
+                name: dict(r.kept)
                 for name, r in self._routers.items()
+                if r.kept != _NOWHERE
             },
-            "counts": {
-                day: {r: dict(c) for r, c in rows.items()}
-                for day, rows in self.counts.items()
-            },
+            "counts": counts,
         }
 
     async def _on_timer(self, _now: Any) -> None:
@@ -241,6 +391,10 @@ class RouterLog:
 
     async def _on_stop(self, _event: Event) -> None:
         self._close_receiver()
+        # Home Assistant only notes a write now and does it last: nothing can
+        # be read back yet, so nothing is claimed either way.
+        self._stopping = True
+        self._cancel_retry()
         await self.async_flush()
 
     async def async_close(self) -> None:
@@ -248,27 +402,88 @@ class RouterLog:
         for unsub in self._unsub:
             unsub()
         self._unsub = []
+        self._closed = True
+        self._cancel_retry()
         self._remove_handler()
         self._close_receiver()
         await self.async_flush()
 
     # --- settings ----------------------------------------------------------------------
 
-    async def async_set(self, changes: Mapping[str, bool]) -> None:
-        """Change switches; what is stored already stays."""
-        before = dict(self.settings)
-        for name, value in changes.items():
-            if name in SETTINGS:
-                self.settings[name] = value
-        if self.settings["enabled"] and not before["enabled"]:
-            self.since = time.time()
-            # The cursors moved on while it was off: the log starts here. Only a
-            # router not read since the start still gives all it has.
-            for router in self._routers.values():
-                router.received.clear()
+    async def async_set(self, changes: Mapping[str, bool]) -> str | None:
+        """Change switches; what is stored already stays.
+
+        Off holds at once, whatever the disk says. On only counts once the
+        file says so: a yes that a restart would forget, or a no that a
+        restart would turn into a yes, is never claimed. Returns None when
+        everything asked for is in force and on disk, else ``REFUSED_ON``
+        (nothing was switched on) or ``REFUSED_OFF`` (off now, but the file
+        may still say on).
+        """
+        wanted = {n: v is True for n, v in changes.items() if n in SETTINGS}
+        offs = [n for n, v in wanted.items() if not v]
+        # Before the lock: a write that is under way must not delay a no.
+        self.settings.update(dict.fromkeys(offs, False))
         self._sync_handler()
-        await self.async_flush(force=True)
+        async with self._lock:
+            # Again: a yes that was being stored meanwhile is older than this no.
+            self.settings.update(dict.fromkeys(offs, False))
+            self._sync_handler()
+            ons = {n for n, v in wanted.items() if v and not self.settings[n]}
+            target = {**self.settings, **dict.fromkeys(ons, True)}
+            before = self.since
+            if "enabled" in ons:
+                self.since = time.time()
+            try:
+                stored = await self._async_flush(force=True, settings=target)
+            except BaseException:
+                self.since = before
+                raise
+            finally:
+                self._flushing = False
+            if ons and stored:
+                self.settings.update(target)
+                if "enabled" in ons:
+                    # The cursors moved on while it was off: the log starts
+                    # here. Only a router not read since the start still
+                    # gives all it has.
+                    for router in self._routers.values():
+                        router.received.clear()
+                self._sync_handler()
+            elif ons:
+                # Nothing was switched on. The file may say otherwise now; it
+                # is written again until it says what holds (_async_store).
+                self.since = before
         await self.async_sync_receiver()
+        if ons and not stored:
+            return REFUSED_ON
+        if any(not v and self._disk_may_say_on[n] for n, v in wanted.items()):
+            return REFUSED_OFF
+        return None
+
+    @property
+    def not_stored(self) -> list[str]:
+        """Switches that are off now but may be on again after a restart."""
+        return [
+            n for n in SETTINGS if not self.settings[n] and self._disk_may_say_on[n]
+        ]
+
+    @property
+    def problems(self) -> list[str]:
+        """Everything that is wrong right now, each its own matter."""
+        found = []
+        if self._write_problem:
+            found.append(PROBLEM_WRITE)
+        if self.not_stored:
+            found.append(PROBLEM_SETTINGS)
+        if self.unmapped:
+            found.append(PROBLEM_MAPPING)
+        return found
+
+    @property
+    def problem(self) -> str | None:
+        """The first of :attr:`problems`."""
+        return next(iter(self.problems), None)
 
     def _sync_handler(self) -> None:
         if not self.settings["enabled"]:
@@ -355,7 +570,8 @@ class RouterLog:
             self._count(entry_id, ts, line, 1)
             return
         day = day_of(ts)
-        if router.day != day:
+        # Only forward: a late line of yesterday must not open the day anew.
+        if day > router.day:
             router.day, router.day_rows = day, 0
         if line.cls == CLASS_NOTE and router.day_rows >= DAY_ROWS_MAX:
             self._count(entry_id, ts, COUNT_CAPPED, 1)
@@ -582,54 +798,148 @@ class RouterLog:
         )
 
     async def async_flush(self, *, force: bool = False) -> None:
-        """Write the open rows, then the cursors that belong to them."""
+        """Write the open rows, then the position that belongs to them."""
         async with self._lock:
             try:
                 await self._async_flush(force)
             finally:
                 self._flushing = False
 
-    async def _async_flush(self, force: bool) -> None:
+    async def _async_flush(
+        self, force: bool, settings: Mapping[str, bool] | None = None
+    ) -> bool:
+        """One round; whether the store was written and read back as meant."""
         now = int(time.time() * 1000)
+        self._trim_counts(now)
         work: dict[str, list[Row]] = {}
+        marks: dict[str, tuple[dict[str, Any], dict[str, dict[str, int]]]] = {}
+        # No await in this loop: rows, position and numbers of one moment.
         for name, router in self._routers.items():
             router.unwritten = (router.unwritten + router.folder.close())[
                 -UNWRITTEN_MAX:
             ]
+            marks[name] = (router.position(), self._counts_of(name))
             if router.unwritten:
-                work[name] = router.unwritten
-        self._trim_counts(now)
-        state = self._dump()
+                work[name] = list(router.unwritten)
         today = day_of(now)
+        failed: dict[str, set[int]] = {}
         if work:
-            failed = await self.hass.async_add_executor_job(self._write, work, today)
-            for name in work.keys() - failed:
-                if (router := self._routers.get(name)) is not None:
-                    router.unwritten = []
-            self.problem = "write_failed" if failed else None
-            if failed:
-                return  # the old cursors stay, so nothing is skipped
-        if work or force or self.settings["enabled"]:
-            if not await async_save_quietly(self._store, state, "The log's position"):
-                self.problem = "write_failed"
-            elif not work and self.problem == "write_failed":
-                self.problem = None
+            failed = await self.hass.async_add_executor_job(
+                self._write, work, marks, today
+            )
+        for name, (position, counts) in marks.items():
+            router = self._routers.get(name)
+            if router is None:
+                continue
+            done = failed.get(name)
+            if done is None:
+                # Nothing else adds to it while the lock is held.
+                router.unwritten = []
+                router.kept, router.kept_counts = position, counts
+            elif done:
+                # Part of it is on disk: it must not be written again. The
+                # position waits for the rest.
+                router.unwritten = [r for r in router.unwritten if r["i"] not in done]
+        if failed:
+            self._write_problem = True
+        stored = False
+        if work or force or self.settings["enabled"] or self._unsaved:
+            stored = await self._async_store(settings)
+            if not self._stopping:
+                self._write_problem = bool(failed) or not stored
         mono = time.monotonic()
         if self._tidied is None or mono - self._tidied >= TIDY_S:
             self._tidied = mono
-            await self.hass.async_add_executor_job(self._tidy, today, now)
+            oldest = await self.hass.async_add_executor_job(self._tidy, today, now)
+            self.unmapped = self._unmapped(oldest)
+        return stored
 
-    def _write(self, work: Mapping[str, list[Row]], today: str) -> set[str]:
-        failed = set()
+    async def _async_store(self, settings: Mapping[str, bool] | None = None) -> bool:
+        """Write the store and read it back; only what the file holds counts."""
+        state = self._dump(settings)
+        if self._stopping:
+            await async_save_quietly(self._store, state, _WHAT)
+            return False
+        wrote = await async_save_quietly(self._store, state, _WHAT)
+        # Whether the write was refused aloud, dropped without a word or went
+        # through: the file is asked. It also tells what a restart would read.
+        found = await self._async_file()
+        stored = found == json.loads(json.dumps(state))
+        said = found.get("settings") if isinstance(found, Mapping) else None
+        if isinstance(said, Mapping) and _key_of(found) is not None:
+            self._disk_may_say_on = {n: said.get(n) is True for n in SETTINGS}
+        elif found is None:
+            # Nobody knows what the file holds: the old state, or this one.
+            for name in SETTINGS:
+                if state["settings"][name]:
+                    self._disk_may_say_on[name] = True
+        else:
+            # A file without a whole key gives no yes when it is loaded.
+            self._disk_may_say_on = dict.fromkeys(SETTINGS, False)
+        self._unsaved = not stored
+        if stored:
+            self._cancel_retry()
+        else:
+            if wrote:  # a refusal was logged already
+                _LOGGER.warning("%s are not on disk after writing them", _WHAT)
+            if self.not_stored:
+                self._retry_soon()
+        return stored
+
+    async def _async_file(self) -> Any:
+        """What the store's file holds right now; None when nobody can tell."""
+        try:
+            found = await store_guard.async_on_disk(self._store)
+            if found is not store_guard.NOTHING:
+                return found
+            path = getattr(self._store, "path", None)
+            if isinstance(path, str) and not await self.hass.async_add_executor_job(
+                os.path.lexists, path
+            ):
+                return _NO_FILE  # a restart reads nothing, so no yes either
+        except Exception as err:  # noqa: BLE001 - unknown is not stored
+            _LOGGER.debug("The log's store was not read back (%s)", type(err).__name__)
+        return None
+
+    @callback
+    def _retry_soon(self) -> None:
+        """One more try in a minute; after that every flush tries."""
+        if self._retry is None and not self._stopping and not self._closed:
+            self._retry = async_call_later(self.hass, RETRY_S, self._on_retry)
+
+    def _cancel_retry(self) -> None:
+        retry, self._retry = self._retry, None
+        if retry is not None:
+            retry()
+
+    async def _on_retry(self, _now: Any) -> None:
+        self._retry = None
+        await self.async_flush()
+
+    def _write(
+        self,
+        work: Mapping[str, list[Row]],
+        marks: Mapping[str, tuple[dict[str, Any], dict[str, dict[str, int]]]],
+        today: str,
+    ) -> dict[str, set[int]]:
+        """Rows and their position, router by router; who failed and what got through."""
+        failed: dict[str, set[int]] = {}
         for name, rows in work.items():
+            position, counts = marks[name]
             try:
-                self.files.append(name, rows, today)
+                self.files.append(
+                    name, rows, today, position={**position, "counts": counts}
+                )
+            except PartWritten as err:
+                _LOGGER.warning("Router log not written (%s)", type(err).__name__)
+                failed[name] = set(err.done)
             except OSError as err:
                 _LOGGER.warning("Router log not written (%s)", type(err).__name__)
-                failed.add(name)
+                failed[name] = set()
         return failed
 
-    def _tidy(self, today: str, now: int) -> None:
+    def _tidy(self, today: str, now: int) -> str | None:
+        """Pack and expire; the oldest day that is left."""
         # Each on its own: a day that cannot be packed (disk full) must not
         # keep what is too old or too much.
         for step in (partial(self.files.pack, today), partial(self.files.expire, now)):
@@ -637,6 +947,10 @@ class RouterLog:
                 step()
             except OSError as err:
                 _LOGGER.warning("Router log not tidied (%s)", type(err).__name__)
+        try:
+            return self.files.usage()[1]
+        except OSError:
+            return None
 
     def _trim_counts(self, now: int) -> None:
         oldest = day_of(now - COUNT_DAYS * DAY_MS)
@@ -736,12 +1050,18 @@ class RouterLog:
         """Settings and size for the page."""
         size, oldest = await self.hass.async_add_executor_job(self.files.usage)
         now = int(time.time() * 1000)
+        self.unmapped = self._unmapped(oldest)
         return {
             **self.settings,
             "since": self.since,
             "bytes": size,
             "oldest_day": oldest,
             "problem": self.problem,
+            "problems": self.problems,
+            # off in this session, but the file may still say on
+            "not_stored": self.not_stored,
+            # rows up to this day cannot be matched to a device any more
+            "unmapped_until": self.key_lost if self.unmapped else None,
             "receiving": self.receiving,
             "retention_days": dict(RETENTION_DAYS),
             "today": self.counted(now, now + 1),
@@ -753,6 +1073,7 @@ class RouterLog:
         return {
             **self.settings,
             "problem": self.problem,
+            "problems": self.problems,
             "receiving": self.receiving,
             "listening": self._own_receiver is not None,
             "programs": router.programs.as_dict() if router else {},
@@ -766,7 +1087,11 @@ class RouterLog:
     # --- forgetting ------------------------------------------------------------------------------
 
     async def async_forget_device(self, mac: str) -> int:
-        """Delete every row about one device; rows deleted."""
+        """Delete every row about one device; rows deleted.
+
+        While :attr:`unmapped` is set, rows of before the key was lost are
+        not found: zero then does not mean that there was nothing.
+        """
         device = device_ref(mac, self.key)
         if device is None:
             return 0
@@ -793,7 +1118,7 @@ class RouterLog:
                 rows.pop(entry_id, None)
             await self.hass.async_add_executor_job(self.files.forget_router, entry_id)
             # What was deleted stays deleted; the numbers on disk follow.
-            await async_save_or_later(self._store, self._dump(), "The log's position")
+            await self._async_store_or_soon()
 
     async def async_clear(self) -> None:
         """Delete all rows and numbers; the switches stay."""
@@ -802,11 +1127,29 @@ class RouterLog:
                 router.folder.close()
                 router.unwritten = []
                 router.received.clear()
+                # Nothing is open any more: the position is where the router is.
+                router.kept, router.kept_counts = router.position(), {}
             self.counts = {}
             self.since = time.time() if self.settings["enabled"] else None
             await self.hass.async_add_executor_job(self.files.clear)
+            # No row is left that an older key could have named.
+            self.key_lost, self.unmapped = None, False
             # What was deleted stays deleted; the numbers on disk follow.
-            await async_save_or_later(self._store, self._dump(), "The log's position")
+            await self._async_store_or_soon()
+
+    async def _async_store_or_soon(self) -> None:
+        """After deleting: the store follows, now or in a minute."""
+        state = self._dump()
+        if self._stopping:
+            await async_save_quietly(self._store, state, _WHAT)
+        elif await async_save_or_later(self._store, state, _WHAT, self._dump):
+            self._disk_may_say_on = dict(state["settings"])
+            self._unsaved = False
+            self._cancel_retry()
+        else:
+            # Home Assistant writes what holds then in a minute; the next
+            # flush reads it back.
+            self._unsaved = self._write_problem = True
 
 
 def _said(entry: Mapping[str, Any]) -> str:
@@ -822,7 +1165,18 @@ def _drop_old(received: deque[tuple[float, str, int | None]], oldest: float) -> 
         received.popleft()
 
 
+_NO_FILE: Final[Mapping[str, Any]] = {}
 _MAC = re.compile(r"(?:[0-9A-Fa-f]{2}:){5}[0-9A-Fa-f]{2}")
+_DAY_RE = re.compile(r"\d{4}-\d{2}-\d{2}")
+
+
+def _key_of(raw: Mapping[str, Any]) -> bytes | None:
+    """The key of a store, when it is whole."""
+    try:
+        key = bytes.fromhex(raw["key"])
+    except (KeyError, TypeError, ValueError):
+        return None
+    return key if len(key) == 32 else None
 
 
 def _remember(

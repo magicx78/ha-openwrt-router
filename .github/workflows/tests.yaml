@@ -1,18 +1,25 @@
 name: Tests
 
+# Every check of the code, in one place.  Pull requests and pushes run it
+# directly; release.yaml calls it for the commit it is about to release, so a
+# release waits for exactly these jobs (docs/release-ablauf.md).  No job here
+# may be conditional or tolerate errors: the caller only sees one result.
 on:
   push:
     branches: [main]
   pull_request:
     branches: [main]
+  workflow_call:
 
 jobs:
   test:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        # 3.13 → pip resolves HA ~2026.2 (our hacs.json floor)
-        # 3.14 → pip resolves latest HA (2026.3+ requires Python >=3.14)
+        # 3.13 → pip resolves the last HA of the 2026.2 series (the exact
+        #        floor of hacs.json is the job "ha-floor")
+        # 3.14 → pip resolves the newest stable HA (2026.3+ requires Python
+        #        >=3.14); a step below proves that it really is the newest
         python-version: ["3.13", "3.14"]
     steps:
       - uses: actions/checkout@v4
@@ -26,13 +33,89 @@ jobs:
         run: |
           pip install homeassistant pytest pytest-asyncio aiohttp ruff==0.17.3 asyncssh "pysnmp>=7.1.22,<8"
 
+      - name: Installed Home Assistant
+        run: python -c "from importlib.metadata import version as v; print('homeassistant', v('homeassistant'))"
+
+      - name: Python 3.14 runs the newest stable Home Assistant
+        if: matrix.python-version == '3.14'
+        run: python scripts/ha_versions.py --installed-is-stable
+
       - name: Lint (ruff)
         run: |
           ruff check custom_components/
           ruff format --check custom_components/
 
       - name: Run tests
-        run: pytest tests/ -v --tb=short
+        run: |
+          pytest tests/ -v --tb=short \
+            -o log_file="$RUNNER_TEMP/ha.log" -o log_file_mode=a -o log_file_level=WARNING
+
+      - name: Missing and deprecated Home Assistant names
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          python scripts/check_ha_api.py --log "$RUNNER_TEMP/ha.log" | tee "$RUNNER_TEMP/api.txt"
+          { echo '```'; cat "$RUNNER_TEMP/api.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
+
+  # hacs.json promises a lowest Home Assistant version.  This job installs
+  # exactly that version and proves it before the tests run.
+  ha-floor:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Lowest supported version from hacs.json
+        id: floor
+        run: |
+          python3 - <<'PY' >> "$GITHUB_OUTPUT"
+          import json, re
+          version = json.load(open("hacs.json"))["homeassistant"]
+          if not re.fullmatch(r"\d{4}\.\d{1,2}\.\d+", version):
+              raise SystemExit(f"hacs.json: unexpected version {version!r}")
+          print(f"version={version}")
+          PY
+
+      - name: Tests against Home Assistant ${{ steps.floor.outputs.version }}
+        uses: ./.github/actions/ha-tests
+        with:
+          ha-version: ${{ steps.floor.outputs.version }}
+          python-version: "3.13"
+
+  # The optional AI access: with the MCP library of the installed Home
+  # Assistant, so that the test which formats every tool really runs.  The
+  # integration itself gets no new requirement.
+  mcp:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.14
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.14"
+
+      - name: Install dependencies (with the MCP library of Home Assistant)
+        run: |
+          pip install homeassistant pytest pytest-asyncio aiohttp asyncssh "pysnmp>=7.1.22,<8"
+          python - <<'PY' > "$RUNNER_TEMP/mcp-requirements.txt"
+          import json, pathlib
+          import homeassistant.components as components
+          # Not "import mcp_server": that already needs the library.
+          manifest = pathlib.Path(components.__file__).parent / "mcp_server" / "manifest.json"
+          print("\n".join(json.loads(manifest.read_text())["requirements"]))
+          PY
+          cat "$RUNNER_TEMP/mcp-requirements.txt"
+          pip install -r "$RUNNER_TEMP/mcp-requirements.txt"
+
+      - name: Run the AI access tests
+        run: |
+          pytest tests/test_llm_api.py tests/test_llm_actions.py -v -rs --tb=short \
+            --junitxml="$RUNNER_TEMP/mcp.xml"
+
+      - name: The MCP test really ran
+        run: |
+          python scripts/release_gate.py ran --junit "$RUNNER_TEMP/mcp.xml" \
+            --test test_the_mcp_server_formats_every_tool
 
   # The manifest allows pysnmp>=7.1.22 (the version HA core pins for its own
   # snmp integration). This job proves the client works on that floor.

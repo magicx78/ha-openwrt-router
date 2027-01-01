@@ -18,6 +18,7 @@
  *    errors map from status / code; unknown tokens are shown as unknown.
  */
 
+import { READ_LATE_TEXT } from '../../brand/readLimit.ts';
 import { routerLabel } from '../wifi/wifiLogic.ts';
 import { TEST_REASON_TEXT } from '../../links/linksModel.ts';
 import type {
@@ -296,6 +297,8 @@ export function errorInfo(err: unknown): ErrorInfo {
       return { kind: 'forbidden', message: known ?? ERROR_TEXT.authorization_denied, retry: false, ...base };
     case 404:
       return { kind: 'not_found', message: known ?? 'Nicht gefunden.', retry: false, ...base };
+    case 408: // the panel gave the read up (brand/readLimit.ts)
+      return { kind: 'network', message: READ_LATE_TEXT, retry: true, ...base };
     case 409:
       if (err.code === 'busy') return { kind: 'busy', message: ERROR_TEXT.busy, retry: true, ...base };
       if (err.code === 'disabled' || err.details.state === 'off') {

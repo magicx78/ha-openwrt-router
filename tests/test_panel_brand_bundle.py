@@ -228,6 +228,8 @@ BUNDLE_VERSIONS = {
     "317497f17f499b1e1be00538c2656d3a1396287fe5be8927385d46623a415bb7": "20261231-q6-taps-1",
     # "nicht gespeichert": plain words when the disk refuses a record (HA 2027.1)
     "150d23c371bdc9bed6c2788e3e9d871e369ac325d0ac772be9cfbd3c04c7958c": "20261231-notstored-1",
+    # quality phase Q8 to Q14: log consent, wifi_starting, latest read, "unclear", read limits
+    "9aac4a977c9b2af3bfa07bab2ff7dca05dca403938d72683f55a578f1775e43d": "20270101-q8q14-1",
 }
 
 CDN_HOSTS = (

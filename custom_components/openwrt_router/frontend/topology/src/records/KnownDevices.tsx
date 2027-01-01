@@ -4,7 +4,8 @@
  * list. Loaded on tap only; a query filters it like the list above.
  */
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useMemo } from 'react';
+import { useLatestRead } from '../brand/useLatestRead';
 import { manufacturerText } from '../utils/clientName';
 import { countLabel, valueOrDash } from '../utils/format';
 import type { KnownDevice, KnownDevices as Answer } from './recordApi';
@@ -65,28 +66,35 @@ export function KnownList({ answer, query, hidden, expert = false, onSaved }: Li
   );
 }
 
-/** `refreshKey` loads the list again with every new snapshot while it is open. */
+/**
+ * `refreshKey` loads the list again with every new snapshot while it is open:
+ * one request at a time, and the newest answer stays (brand/latestRead.ts).
+ */
 export function KnownDevices({ query, hidden, expert, refreshKey }: {
   query: string; hidden?: ReadonlySet<string>; expert?: boolean; refreshKey?: string;
 }) {
   const api = useRecordApi();
-  const [answer, setAnswer] = useState<Answer | null>(null);
-  const [failed, setFailed] = useState(false);
-  const alive = useRef(true);
+  const read = useMemo(() => (api ? (stop: AbortSignal) => api.list(stop) : undefined), [api]);
+  const { data: answer, error, reload } = useLatestRead<Answer>(read, refreshKey);
 
-  const load = useCallback(() => {
-    api?.list().then(
-      a => { if (alive.current) { setAnswer(a); setFailed(false); } },
-      () => { if (alive.current) setFailed(true); },
+  if (!answer) {
+    if (error === null) return <div className="simple-note" role="status">Einen Moment …</div>;
+    return (
+      <div className="simple-note known-retry" role="alert">
+        <span>Die Liste lässt sich gerade nicht laden.</span>
+        <button type="button" className="diag-btn error-note__retry" onClick={reload}>Erneut versuchen</button>
+      </div>
     );
-  }, [api]);
-  useEffect(() => {
-    alive.current = true;
-    load();
-    return () => { alive.current = false; };
-  }, [load, refreshKey]);
-
-  if (failed && !answer) return <div className="simple-note" role="alert">Die Liste lässt sich gerade nicht laden.</div>;
-  if (!answer) return <div className="simple-note" role="status">Einen Moment …</div>;
-  return <KnownList answer={answer} query={query} hidden={hidden} expert={expert} onSaved={load} />;
+  }
+  return (
+    <>
+      {error !== null && (
+        <div className="simple-note known-retry" role="status">
+          <span>Die Liste ließ sich gerade nicht neu laden. Du siehst den letzten Stand.</span>
+          <button type="button" className="diag-btn error-note__retry" onClick={reload}>Erneut versuchen</button>
+        </div>
+      )}
+      <KnownList answer={answer} query={query} hidden={hidden} expert={expert} onSaved={reload} />
+    </>
+  );
 }

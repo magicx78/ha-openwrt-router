@@ -19,7 +19,7 @@ before(async () => {
     stdin: {
       contents: [
         "export * from './actionState';",
-        "export { plainError } from './plainError';",
+        "export { plainError, isUnconfirmed } from './plainError';",
         "export { ActionNote } from './Controls';",
         "export { TopologyFetchError, withReadLimit, panelRequest, READ_LIMIT_MS } from '../api';",
       ].join('\n'),
@@ -36,7 +36,7 @@ const fetchError = (status, detail) => new M.TopologyFetchError(detail ? `HTTP $
 const note = state => renderToStaticMarkup(React.createElement(M.ActionNote, { state, onRetry: () => {} }));
 
 test('every phase has a sentence, and none carries a code', () => {
-  for (const phase of ['checking', 'waiting', 'running', 'done', 'failed', 'unavailable', 'denied']) {
+  for (const phase of ['checking', 'waiting', 'running', 'done', 'failed', 'unclear', 'unavailable', 'denied']) {
     assert.ok(M.PHASE_TEXT[phase].length > 5, phase);
     assert.doesNotMatch(M.PHASE_TEXT[phase], /HTTP|\d{3}/);
   }
@@ -68,6 +68,34 @@ test('missing rights and "not there" are told apart from a failure', () => {
   const own = M.failed(fetchError(404), 'Das Gerät ist nicht mehr bekannt.');
   assert.equal(own.text, 'Das Gerät ist nicht mehr bekannt.', 'the card may say it in its own words');
   assert.equal(own.error.detail, 'HTTP 404');
+});
+
+test('a write without a confirmation is unclear: not failed, no advice to send it again', () => {
+  const again = /noch einmal|erneut|try again/i;
+  for (const err of [fetchError(504), fetchError(502), new TypeError('Failed to fetch'), new TypeError('Load failed')]) {
+    const state = M.writeFailed(err, 'Das Wecksignal ließ sich nicht senden. Versuche es in einer Minute noch einmal.');
+    assert.equal(state.phase, 'unclear', String(err));
+    assert.match(state.text, /noch keine Bestätigung/);
+    assert.match(state.text, /Prüfe zuerst/);
+    assert.doesNotMatch(state.text, again, 'the card\'s sentence for a failure is not used');
+    assert.equal(M.isBusy(state), false, 'the person may decide to tap again');
+    const line = note(state);
+    assert.match(line, /role="alert"/);
+    assert.doesNotMatch(line, /<button/, 'no "Erneut versuchen"');
+    assert.match(line, /<details class="tech-detail">/);
+  }
+  assert.equal(M.writeFailed(fetchError(504), undefined, 'Prüfe zuerst, ob das Gerät schon aufgewacht ist.').text, 'Prüfe zuerst, ob das Gerät schon aufgewacht ist.');
+  // an answer of Home Assistant is a clear end, whatever it says
+  assert.equal(M.writeFailed(fetchError(500, 'boom')).phase, 'failed');
+  assert.equal(M.writeFailed(fetchError(403)).phase, 'denied');
+  assert.equal(M.writeFailed(fetchError(404), 'Nicht mehr bekannt.').text, 'Nicht mehr bekannt.');
+  assert.equal(M.writeFailed(fetchError(400)).phase, 'failed');
+  // never sent: no connection object at all, or a bug in the panel
+  assert.equal(M.writeFailed(new M.TopologyFetchError('Home Assistant not connected', null)).phase, 'failed');
+  assert.equal(M.writeFailed(new TypeError('x is not a function')).phase, 'failed');
+  // a read that was given up is "too slow", and reading again is right
+  assert.equal(M.isUnconfirmed(fetchError(408)), false);
+  assert.equal(M.failed(fetchError(504)).phase, 'failed', 'a read or a check may simply be repeated');
 });
 
 test('the line on the screen: quiet while it runs, an alert with the technical line when it failed', () => {

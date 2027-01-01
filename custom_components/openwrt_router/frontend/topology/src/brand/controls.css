@@ -318,6 +318,7 @@
 .owl-scope .action-note__slow { flex: 1 1 100%; }
 .owl-scope .action-note--done { color: var(--text-strong); }
 .owl-scope .action-note--failed,
+.owl-scope .action-note--unclear,
 .owl-scope .action-note--unavailable,
 .owl-scope .action-note--denied {
   padding: 10px 12px;

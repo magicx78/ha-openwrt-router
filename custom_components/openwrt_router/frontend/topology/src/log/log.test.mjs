@@ -137,6 +137,49 @@ test('the settings: three switches, size, and nobody without rights gets the lis
   assert.equal(html(M.LogTab, { api: null, past, start: 'messages' }), '<p>Zeitleiste</p>');
 });
 
+test('a switch that was not stored is never shown as done, and each thing that is wrong has its own sentence', async () => {
+  const refused = Object.assign(new Error('HTTP 507: not stored'), { status: 507, code: 'not_stored' });
+  assert.match(M.changeFailedText(refused, false), /^Jetzt ausgeschaltet, aber nicht gespeichert\. Nach einem Neustart/);
+  assert.match(M.changeFailedText(refused, true), /^Nicht eingeschaltet: /);
+  assert.equal(M.changeFailedText(Object.assign(new Error('HTTP 500'), { status: 500 }), false), undefined);
+  // off in this session, on in the file: the switch shows off and the page says what a restart may do
+  const unsaved = M.parseSettings({ enabled: true, assistant: false, not_stored: ['assistant', 'nonsense'], problems: ['settings_not_stored'], problem: 'settings_not_stored' });
+  assert.deepEqual(unsaved.notStored, ['assistant']);
+  const page = html(M.LogSettingsPanel, { api: {}, onChanged() {}, initial: unsaved });
+  assert.match(page, /Ausgeschaltet, aber noch nicht gespeichert: KI darf mitlesen\. Nach einem Neustart von Home Assistant kann das wieder an sein\./);
+  assert.doesNotMatch(page, /Die letzten Meldungen ließen sich nicht speichern/, 'rows that were not written are another matter');
+  // rows not written: only that sentence, also from a server that knows `problem` alone
+  for (const raw of [{ problems: ['write_failed'], problem: 'write_failed' }, { problem: 'write_failed' }]) {
+    const rows = html(M.LogSettingsPanel, { api: {}, onChanged() {}, initial: M.parseSettings(raw) });
+    assert.match(rows, /Die letzten Meldungen ließen sich nicht speichern/);
+    assert.doesNotMatch(rows, /noch nicht gespeichert:/);
+  }
+  const fine = html(M.LogSettingsPanel, { api: {}, onChanged() {}, initial: M.parseSettings({ enabled: true }) });
+  assert.doesNotMatch(fine, /role="alert"/);
+  // the invented server of the browser test behaves the same
+  const api = M.createMockLogApi('full');
+  await assert.rejects(api.change({ assistant: false }), { code: 'not_stored', status: 507 });
+  const now = await api.settings();
+  assert.deepEqual([now.assistant, now.notStored, now.problems], [false, ['assistant'], ['settings_not_stored']]);
+  await assert.rejects(api.change({ presence: true }), { code: 'not_stored' });
+  assert.equal((await api.settings()).presence, false);
+});
+
+test('when nobody can say any more which entries are about a device, deleting says so', async () => {
+  assert.equal(M.deletedText(0), 'Zu diesem Gerät stand nichts im Protokoll.');
+  assert.equal(M.deletedText(2), '2 Einträge gelöscht.');
+  assert.match(M.deletedText(0, false), /^Kein Eintrag gefunden\. Ob ältere Einträge zu diesem Gerät gehören, lässt sich nicht mehr prüfen\.$/);
+  assert.match(M.deletedText(1, false), /^1 Eintrag gelöscht\. Ob ältere/);
+  const lost = M.parseSettings({ enabled: true, unmapped_until: '2026-12-20', problems: ['mapping_lost'], problem: 'mapping_lost' });
+  const page = html(M.LogSettingsPanel, { api: {}, onChanged() {}, initial: lost });
+  assert.match(page, /Einträge bis zum 20\.12\.2026 lassen sich keinem Gerät mehr zuordnen/);
+  assert.doesNotMatch(page, /Die letzten Meldungen ließen sich nicht speichern/);
+  assert.equal(M.parseSettings({ deleted: 0, complete: false }).complete, false);
+  assert.equal(M.parseSettings({ deleted: 0 }).complete, true);
+  const answer = await M.createMockLogApi('lost').forget('02:00:00:00:00:01');
+  assert.deepEqual([answer.deleted, answer.complete, answer.unmappedUntil], [0, false, '2026-12-20']);
+});
+
 test('the invented log answers like the server', async () => {
   const api = M.createMockLogApi();
   const first = await api.page(question({ days: 90 }), NOW, 50);

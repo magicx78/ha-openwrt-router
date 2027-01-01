@@ -6,6 +6,7 @@
  */
 
 import { apiRequest, TopologyFetchError, type HassLike } from '../api';
+import { isUnconfirmed } from '../brand/plainError';
 
 export interface DeviceRecord {
   name: string | null;
@@ -45,7 +46,8 @@ export interface WakeAnswer { near: boolean | null }
 
 export interface RecordApi {
   isAdmin(): boolean;
-  list(): Promise<KnownDevices>;
+  /** `stop` ends the read when nobody waits for it any more (a list that closes). */
+  list(stop?: AbortSignal): Promise<KnownDevices>;
   save(mac: string, input: RecordInput): Promise<void>;
   /** "I know this device" for the Security Center. */
   confirm(mac: string): Promise<void>;
@@ -57,7 +59,7 @@ export interface RecordApi {
 export function createRecordApi(getHass: () => HassLike | null, onSaved: () => void): RecordApi {
   return {
     isAdmin: () => getHass()?.user?.is_admin === true,
-    list: () => apiRequest(getHass, 'GET', 'openwrt_router/devices'),
+    list: stop => apiRequest(getHass, 'GET', 'openwrt_router/devices', undefined, stop),
     save: async (mac, input) => {
       await apiRequest(getHass, 'POST', 'openwrt_router/devices/record', { mac, ...input });
       onSaved();
@@ -69,10 +71,17 @@ export function createRecordApi(getHass: () => HassLike | null, onSaved: () => v
   };
 }
 
+export const SAVE_UNCLEAR_TEXT = 'Home Assistant hat das Speichern noch nicht bestätigt. Sieh in einer Minute nach, ob die Angaben schon da sind, bevor du noch einmal speicherst.';
+export const KNOWN_UNCLEAR_TEXT = 'Name und Notiz sind gespeichert. Ob „Ich kenne dieses Gerät“ gespeichert ist, hat Home Assistant noch nicht bestätigt. Sieh in einer Minute nach.';
+/** Nothing tells whether the signal left Home Assistant: first look at the device, then decide. */
+export const WAKE_UNCLEAR_TEXT = 'Home Assistant hat noch keine Bestätigung geliefert. Prüfe zuerst, ob das Gerät schon aufgewacht ist.';
+
 export function saveErrorText(err: unknown): string {
   const status = err instanceof TopologyFetchError ? err.status : null;
   if (status === 403) return 'Ändern dürfen das nur Administratoren.';
   if (status === 400) return 'Das lässt sich so nicht speichern. Kürze den Text oder entferne Sonderzeichen.';
+  // no answer came back: it may be saved all the same
+  if (isUnconfirmed(err)) return SAVE_UNCLEAR_TEXT;
   return 'Nicht gespeichert. Versuche es in einer Minute noch einmal.';
 }
 

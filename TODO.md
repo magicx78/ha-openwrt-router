@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2026-12-31 · Version: v1.86.2
+Stand: 2027-01-01 · Version: v1.86.2
 
 Hier steht nur, was noch offen ist. Was fertig ist, steht im [Änderungsprotokoll](CHANGELOG.md), Hintergrund und
 abgehakte Punkte im [Archiv](docs/TODO-ARCHIV.md), Wünsche ohne Termin und bekannte Grenzen in [Ideen](docs/IDEEN.md).
@@ -94,6 +94,10 @@ Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe 
   (Ideen aus dem Vergleich mit ähnlicher Software)
 - [ ] **WLAN-Passwort: erster echter Lauf mit dem Gäste-WLAN.** Freigeschaltet mit Ja des Nutzers (28.12.2026); das neue
   Passwort gibt er selbst ein. Danach ansehen: Dauer, Mesh auf 2,4 GHz, Liste der fehlenden Geräte. (WLAN-Passwort)
+- [ ] **WLAN-Passwort: beim ersten Lauf an echten Routern auch den Rückweg stoppen.** Zeit vom Zurücknehmen bis zur
+  Meldung „zurück“ und bis sich ein Gerät wieder anmelden kann, je Router. In der virtuellen Maschine lagen dazwischen
+  rund 35 Sekunden, weil das Funkmodul neben dem Mesh ein zweites Mal starten musste. Dazu: Ein WLAN auf einem
+  Radarkanal meldet „DFS“ und gilt als in Ordnung, obwohl es noch eine Minute nur zuhört. (WLAN-Passwort)
 
 ## Braucht die echte Anlage
 
@@ -197,13 +201,16 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 - [ ] **Beta 2027.1: Lauf auf GitHub mit der Korrektur ansehen, dann Issue 361 schließen.** Der erste Lauf vom 2026-12-31 war rot
   (ein Test der Selbstheilung, Ursache war eine überholte Testannahme, lokal mit 2027.1.0b0 behoben).
   (Prüfung vor Home-Assistant-Updates)
+- [ ] **Doppelte Läufe auf `main` behalten oder sparen?** Seit dem neuen Release-Ablauf laufen Tests, hassfest und HACS bei
+  einem Push auf `main` zweimal (für sich und im Release-Ablauf). Sparen heißt: `push` aus `tests.yaml`, `hassfest.yaml`,
+  `hacs.yaml` nehmen und das Abzeichen „TESTS“ in README.md und docs/REFERENZ.md auf `release.yaml` zeigen lassen.
+  Entscheidung des Nutzers. (Qualitätsphase Q13)
 - [ ] **Doppeltipp am iPhone bei „Neue Geräte“ ansehen.** Der Schutz gegen den zweiten Klick stützt sich auf die Zählung
   des Browsers; Safari am iPhone zählt Tipps anders. Am echten Handy zweimal schnell auf „Anderes Gerät, erlauben“ tippen:
   Die Frage nach dem Namen muss stehen bleiben. (Qualitätsphase Q6)
-- [ ] **Praxisplan der Qualitätsphase** ([docs/plans/2026-12-31-qualitaetsphase-abschluss.md](docs/plans/2026-12-31-qualitaetsphase-abschluss.md),
-  Teil B): 24 Stunden Speicher von rpcd, Protokoll nach einem und nach sieben Tagen, Bedienung am Handy, Rücknahme von
-  Firewall und WLAN-Passwort an einem Access Point. Jeder Schritt mit Erwartung, Abbruch und Rückweg; nur mit Ja des
-  Nutzers. (Qualitätsphase)
+- [ ] **Praxisabnahme der Qualitätsphase** ([docs/plans/2027-01-01-praxisabnahme.md](docs/plans/2027-01-01-praxisabnahme.md)):
+  sieben Fälle P1 bis P7, je mit Voraussetzung, Art des Eingriffs, Abbruch und Rückweg. Noch keiner ist ausgeführt; jeder
+  nur mit Ja des Nutzers. (Qualitätsphase Q14)
 - [ ] **Nach dem Neuladen eines Routers nachsehen, dass nichts übrig bleibt:** im Diagnose-Download
   `configuration_api.probes_running` gleich 0, im Log kein „Task was destroyed but it is pending“. (Qualitätsphase Q2)
 - [ ] **Selbstheilung: Abnahme je Router.** Freigeben nur einzeln und mit Ja des Nutzers, zuletzt beide Riegel
@@ -293,38 +300,49 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   (Ideen aus dem Vergleich mit ähnlicher Software)
 - [ ] **Protokoll an der echten Anlage** ([docs/log.md](docs/log.md)): „Router-Meldungen aufheben“ einschalten, nach einem Tag und nach
   einer Woche ansehen: Wie viele Einträge und MB, füllt der UDP-Weg die Lücken am Gateway, welche häufigen Zeilen sind belanglos,
-  steht irgendwo ein Name oder eine Adresse, die dort nicht hingehört? Danach „KI darf mitlesen“ über den Zugang prüfen. (Protokoll)
+  steht irgendwo ein Name oder eine Adresse, die dort nicht hingehört? Danach „KI darf mitlesen“ über den Zugang prüfen.
+  Dabei auch einmal ausschalten und wieder einschalten und in den Einstellungen des Protokolls nachsehen, ob ein Hinweis
+  stehen bleibt. (Protokoll)
 
 ## Machbar ohne echte Hardware
 
-- [ ] **WLAN-Passwort: Ein WLAN, das beim Vorbereiten gerade erst startet, wird danach nicht überwacht** (Qualitätsphase Q3).
-  In der virtuellen Maschine blieb so ein WLAN neben einem Mesh nach dem Rückweg stumm, weil der Router nur die WLANs
-  neu anstößt, die beim Vorbereiten gesendet haben. Fertig, wenn die Prüfung vor der Änderung wartet, bis jedes
-  eingeschaltete WLAN sendet, oder ablehnt; geprüft mit `scripts/openwrt_vm_wifi_password_test.py`. (WLAN-Passwort)
-- [ ] **Python-3.13-Lauf prüft ein altes Home Assistant.** Unter Python 3.13 löst pip Home Assistant 2026.2.3 auf, neuere
-  Versionen verlangen Python 3.14. Klären, ob der 3.13-Lauf in tests.yaml noch etwas aussagt. Der Release-Lauf prüft mit
-  Python 3.14, wartet aber nicht auf die Browser-Abläufe und nicht auf die Prüfung gegen die Beta. (Qualitätsphase)
-- [ ] **Probe eines einzeln entladenen Routers abbrechen** (Configuration Manager, Qualitätsphase Q2): wird einer von
-  mehreren Routern entladen, während seine Probe läuft, endet dieser eine lesende Aufruf erst von selbst oder nach
-  60 Sekunden. Kein zweiter Aufruf folgt. Festgehalten in `tests/test_background_leftovers_q2.py`.
-- [ ] **Reste nach dem Entladen auch bei den anderen Modulen zählen** (Selbstheilung, Protokoll, WLAN-Automatik,
-  Nachtruhe und weitere mit eigenen Hintergrundaufgaben), nach dem Muster von `tests/test_background_leftovers_q2.py`.
-  (Qualitätsphase Q2)
-- [ ] **Liste „Kabelgeräte und ausgeschaltete Geräte“ ohne Antwort.** Solange Home Assistant nicht antwortet, startet
-  die Liste bei jeder neuen Abfrage des Panels einen weiteren Abruf, und nach der Zeitgrenze fehlt ein Knopf „Erneut
-  versuchen“. Fertig, wenn höchstens ein Abruf offen ist und die Meldung einen Knopf hat. (Qualitätsphase Q6)
-- [ ] **Rat nach einer Zeitüberschreitung beim Schreiben.** Antwortet Home Assistant auf einen Auftrag mit 504, rät das
-  Panel „versuche es noch einmal“, obwohl der Auftrag vielleicht schon ausgeführt ist. Fertig, wenn der Satz für
-  Aufträge sagt, dass man erst den Stand ansehen soll. (Qualitätsphase Q6)
-- [ ] **Abtippen der Ansicht „Experte“ zu Ende führen.** Der Lauf mit einem und zwei Tipps je Knopf brach nach zwei
-  Stunden ab; ausgewertet sind 711 Tipps in allen 31 Bereichen, die Dialoge dahinter nicht. Fertig, wenn das Skript
-  Zwischenstände schreibt und einmal ganz durchläuft. (Qualitätsphase Q6)
-- [ ] **Protokoll: drei kleine Grenzen aus der Qualitätsprüfung** ([docs/log.md](docs/log.md)). Aus dem Code gelesen, noch nicht
-  nachgestellt: (1) Geht die Einstellungsdatei des Protokolls verloren, entsteht ein neuer Schlüssel, und „Ein Gerät löschen“
-  findet ältere Einträge des Geräts nicht mehr; dann hilft nur „Alles löschen“. (2) Die Grenze von 10 000 Einträgen je Router
-  und Tag beginnt nach einem Neustart von Home Assistant neu. (3) Bricht Home Assistant genau zwischen dem Schreiben der
-  Einträge und dem Merken der Lesestelle ab, stehen die letzten Zeilen doppelt. Fertig, wenn jeder Fall einen Test hat und
-  entweder behoben oder in docs/log.md als Grenze genannt ist. (Protokoll)
+- [ ] **Neuen Release-Ablauf in GitHub belegen** (Qualitätsphase Q13). Lokal sind die Entscheidungen getestet, in GitHub
+  ist er noch nie gelaufen. Erster Push auf `main` ohne neue Versionsnummer: alle Schritte müssen laufen, `release`
+  meldet „Keine neue Version“. Fertig, wenn ein Lauf mit und einer ohne neue Version in GitHub grün belegt sind und
+  `vm` und `beta` je einmal gelaufen und einmal übersprungen waren. (docs/release-ablauf.md)
+- [ ] **Home Assistant 2027.1.0 prüfen, sobald es erschienen ist** (Qualitätsphase Q13). Am 31.12.2026 gab es nur
+  2027.1.0b0; die Beta besteht. Fertig, wenn `ha-compat.yaml` oder der Lauf `test (3.14)` mit 2027.1.0 grün ist.
+- [ ] **Reste nach dem Entladen bei den übrigen Modulen zählen** (Urlaubsmodus, Neue Geräte, Wochenbericht,
+  Internet-Protokoll, Master-Router), nach dem Muster von `tests/test_unload_counts_engines_q12.py`. (Qualitätsphase Q12)
+- [ ] **Router-Protokoll: UDP-Empfänger nach dem letzten Router.** Ist das Protokoll eingeschaltet und der letzte Router
+  entladen, bleiben Timer, Log-Handler und der UDP-Empfänger bis zum Ende von Home Assistant. Der Empfänger nimmt dann von
+  keinem Router mehr etwas an, aber erst nach dem nächsten Timerlauf (bis zu 10 Minuten). Entscheiden, ob der Port mit
+  dem letzten Router freigegeben werden soll. Festgehalten in `tests/test_unload_counts_engines_q12.py`. (Qualitätsphase Q12)
+- [ ] **Kanalwahl: Nacht ohne geladenen Router.** Ist die automatische Kanalwahl eingeschaltet und kein Router geladen,
+  schreibt jede Nacht einen Eintrag „unvollständig“ und speichert. Die Liste ist bei 20 gedeckelt, kein Router wird
+  gefragt. Fertig, wenn eine Nacht ohne Router nichts speichert. (Qualitätsphase Q12)
+- [ ] **Nachtruhe: Schreibbefehl beim Entladen.** Ein Schaltbefehl, der beim Entladen schon am Router ist, läuft zu Ende
+  (höchstens 45 Sekunden), danach folgt eine Poll-Anfrage an den alten Coordinator. Kein zweiter Befehl. Prüfen, ob die
+  Poll-Anfrage entfallen kann. (Qualitätsphase Q12)
+- [ ] **Weitere Listen an den gemeinsamen Abruf anschließen.** Internet-Pause, Änderungen, WLAN-Nachtruhe, Urlaubsmodus und
+  Neue Geräte laden bei jeder Aktualisierung des Panels neu und prüfen nicht, ob eine ältere Antwort eine neuere überholt.
+  Fertig, wenn sie `useLatestRead()` aus `brand/useLatestRead.ts` nutzen und je ein Ablauf wie C7 grün ist.
+  (Qualitätsphase Q11)
+- [ ] **„Unklar“ auch in den Karten mit eigenem Zustand.** Änderungen, Portfreigaben und weitere Karten mit eigenem
+  `busy` raten nach 504 noch „versuche es noch einmal“. Fertig, wenn jede schreibende Karte bei
+  502, 504 und abgebrochener Verbindung „noch keine Bestätigung“ zeigt (`writeFailed()` in `brand/actionState.ts`).
+  (Qualitätsphase Q11)
+- [ ] **Dialoge in „Experte“ mit der Tastatur.** Der Abtipp-Lauf meldet: Escape schließt die Dialoge „Verschlüsselung
+  einrichten“ (Konfiguration), „Automatische Kanalwahl einschalten“ und „Nachbar-WLANs suchen“ (WLAN-Abstimmung) nicht, bei
+  den beiden letzten liegt der Fokus nach dem Öffnen nicht im Dialog, und in „Einst.“ liegt er nach dem Schließen nicht
+  wieder auf dem Knopf, der geöffnet hat. Fertig, wenn der Lauf dazu keinen Hinweis mehr meldet
+  (`node tests/browser/abtippen.mjs --report`). (Qualitätsphase Q11)
+- [ ] **Abgelehnter Auftrag ohne sichtbare Meldung ansehen.** In der WLAN-Abstimmung („Einschalten“, „Jetzt suchen“,
+  „Jetzt einen Schritt ausführen“, „Ausschalten“, Haken „breite Kanäle schmaler machen“) fand der Abtipp-Lauf nach einer
+  Ablehnung keinen Text in einem Hinweisfeld. Von Hand ansehen, ob die Meldung nur anders ausgezeichnet ist.
+  (Qualitätsphase Q11)
+- [ ] **Abtippen auf Englisch und am Handy.** Der Lauf ist auf Deutsch bei 1280 Pixeln ganz durch. Offen:
+  `node tests/browser/abtippen.mjs --lang en` und `--width 360`. (Qualitätsphase Q11)
 - [ ] **Gemeinsame Störung in „Einfach“ als eine Meldung.** Network Intelligence fasst Vorfälle mit gemeinsamer Ursache schon
   zusammen. „Einfach“ und die Dashboard-Karten nennen bei einem ausgefallenen Router oder Switch trotzdem jedes Problem
   einzeln. Fertig, wenn dort ein Satz mit der gemeinsamen Stelle steht und die einzelnen Meldungen darunter eingeklappt
@@ -337,15 +355,19 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   Tarif mit 100 Mbit/s an einer Gigabit-Buchse meldet sie sich nie. Fertig, wenn der Nutzer seinen Tarif eintragen kann und
   die Warnung dann damit rechnet; ohne Eintrag bleibt es wie jetzt. (Zustandsmeldungen)
 - [ ] **Bedienung für Laien und Fachleute, Rest von Schritt 6:** Die übrigen Karten an den gemeinsamen Zustand für Aktionen
-  anschließen (`brand/useActionState.ts`, bisher nur „Aufwecken“ und Notfallblatt), am besten, wenn eine Karte ohnehin
-  angefasst wird. Zeitgrenze beim Lesen auch für die Enterprise-Module mit eigenem Abruf (Config, WiFi, Zeitreise, Traffic,
-  Diagnose, Security, dazu das Internet-Protokoll). Stand: [docs/panel-look.md](docs/panel-look.md), „Zustand einer Aktion“.
+  anschließen (`brand/useActionState.ts`, bisher nur „Aufwecken“, Notfallblatt und Aufzeichnung im Protokoll), am besten,
+  wenn eine Karte ohnehin angefasst wird. Stand: [docs/panel-look.md](docs/panel-look.md), „Zustand einer Aktion“.
   (Bedienung für Laien und Fachleute)
 
 ## In einem eigenen Thread oder Pull-Request
 
 Dort in Arbeit oder eingeplant.
 
+- [ ] **Protokoll: Widerruf, der auch eine Platte übersteht, die nie mehr schreibt** ([docs/log.md](docs/log.md), Abschnitt
+  „Grenzen beim Speichern“). Ein Nein gilt sofort und so lange Home Assistant läuft. Schreibt die Platte aber bis zum Ende
+  nie, steht in der alten Datei noch das alte Ja, und nach dem Neustart ist die Funktion wieder an. Das Panel sagt es
+  vorher. Möglicher Weg: die Zustimmung als eigene Datei, die ein Widerruf löscht (Löschen geht meist auch auf einer vollen
+  Platte). Das ist ein neues Speicherformat mit Umzug alter Stände. Erst entscheiden, ob es das wert ist. (Qualitätsphase Q9)
 - [ ] **3. Internet-Pause je Gerät** (groß, vor allem Laien, etwa Familien). Ein Schalter je
   ausgewähltem Gerät am Gateway, Zeitpläne über HA-Automationen. Schreibt am Router, deshalb erst Plan
   und Prüfung mit simuliertem Router. Vorher klären: Rechte so eng wie möglich, laufende Verbindungen

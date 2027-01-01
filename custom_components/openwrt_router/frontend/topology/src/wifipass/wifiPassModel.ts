@@ -85,6 +85,7 @@ const REASON: Record<string, string> = {
   no_tools: 'Ist kein OpenWrt, wie es hier erwartet wird.',
   unsaved_changes: 'Dort liegen WLAN-Änderungen, die noch nicht gespeichert sind. Speichere oder verwirf sie zuerst.',
   config_changed: 'Die WLAN-Einstellungen haben sich gerade geändert. Versuche es noch einmal.',
+  wifi_starting: 'Dort startet ein WLAN gerade oder sendet nicht. Warte eine Minute und versuche es noch einmal. Bleibt es so, schalte dieses WLAN aus und wieder ein.',
   not_written: 'Der Speicher des Routers ist voll.',
   revert_failed: 'Das alte Passwort ließ sich nicht zurückholen. Sieh in LuCI unter „Netzwerk“, „WLAN“ nach.',
   link: 'Ein Router ist über dieses WLAN mit einem anderen verbunden. Die Verbindung würde abreißen, deshalb geht es hier nicht.',

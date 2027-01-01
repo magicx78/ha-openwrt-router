@@ -12,6 +12,7 @@ on:
   pull_request:
     paths:
       - .github/workflows/ha-compat.yaml
+      - .github/actions/ha-tests/**
       - scripts/check_ha_api.py
       - scripts/ha_versions.py
 
@@ -36,6 +37,8 @@ jobs:
         run: |
           set -euo pipefail
           pip install packaging
+          # Scheitert die Abfrage, endet der Lauf hier rot: „nicht ermittelt“
+          # ist nie „keine Beta“.
           LIST=$(python scripts/ha_versions.py)
           echo "$LIST"
           echo "list=$LIST" >> "$GITHUB_OUTPUT"
@@ -54,30 +57,13 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
-      - name: Python einrichten
-        uses: actions/setup-python@v5
+      # Installieren, installierte Version belegen, Tests, Namensprüfung:
+      # dieselben Schritte wie vor einem Release und für die Untergrenze.
+      - name: Tests gegen Home Assistant ${{ matrix.ha.version }}
+        uses: ./.github/actions/ha-tests
         with:
+          ha-version: ${{ matrix.ha.version }}
           python-version: "3.14"
-
-      - name: Abhängigkeiten installieren
-        # Exakt die ermittelte Version: ohne Vorgabe löst pip unter einem zu
-        # alten Python still eine ältere auf.
-        run: |
-          pip install "homeassistant==${{ matrix.ha.version }}" \
-            pytest pytest-asyncio pytest-xdist aiohttp asyncssh "pysnmp>=7.1.22,<8"
-
-      - name: Tests ausführen
-        id: tests
-        run: |
-          pytest tests/ -n auto -q --tb=short \
-            -o log_file="$RUNNER_TEMP/ha.log" -o log_file_mode=a -o log_file_level=WARNING
-
-      - name: Fehlende und veraltete HA-Funktionen
-        if: ${{ !cancelled() }}
-        run: |
-          set -o pipefail
-          python scripts/check_ha_api.py --log "$RUNNER_TEMP/ha.log" | tee "$RUNNER_TEMP/api.txt"
-          { echo '```'; cat "$RUNNER_TEMP/api.txt"; echo '```'; } >> "$GITHUB_STEP_SUMMARY"
 
       # Auch bei einem Fehler vor den Tests (z. B. Installation), aber nicht für
       # Pull-Requests: dort reicht der rote Lauf.

@@ -342,15 +342,20 @@ class _TimedSwitch(_RemoteSwitch):
     async def async_open_for(self, seconds: float) -> None:
         """Switch on now and off again after ``seconds``."""
         await _async_check_user(self.hass, self._context)
-        # The end first: what is open must have one, whatever happens next.
-        await async_timers(self.hass).async_set_end(str(self.unique_id), seconds)
-        with visible_action_errors(self._entry.title):
-            await self._async_set(True)
+        timers, uid = async_timers(self.hass), str(self.unique_id)
+        async with timers.order(uid):
+            # The end first: what is open must have one, whatever happens
+            # next. It is on disk when this returns, or nothing is opened.
+            await timers.async_set_end(uid, seconds)
+            with visible_action_errors(self._entry.title):
+                await self._async_set(True)
 
     async def _async_switch(self, on: bool) -> None:
-        await super()._async_switch(on)
-        # Switched by hand: this now counts, no end any more.
-        await async_timers(self.hass).async_drop_end(str(self.unique_id))
+        timers, uid = async_timers(self.hass), str(self.unique_id)
+        async with timers.order(uid):
+            await super()._async_switch(on)
+            # Switched by hand: this now counts, no end any more.
+            await timers.async_drop_end(uid)
 
     async def _async_time_is_over(self) -> None:
         self.async_set_context(Context())

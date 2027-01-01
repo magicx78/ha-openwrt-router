@@ -100,8 +100,6 @@ async def assert_nothing_left(env: CmEnv, handed: Handed) -> None:
     assert handed.unfinished() == []
 
 
-
-
 async def test_unload_at_once_cancels_the_running_probe(disks, tmp_path):
     """The probe waits for the router; the unload must not wait for it."""
     env, handed = await tracked_env(disks, tmp_path)
@@ -175,9 +173,10 @@ async def test_two_entries_first_unload_keeps_only_the_other(disks, tmp_path):
 async def test_unload_of_one_entry_while_its_probe_runs(disks, tmp_path):
     """Two routers, the probe of the first is in the air when it unloads.
 
-    Pins what happens today: the one call that is already on its way is not
-    cancelled (only the last unload cancels probes). It ends by itself or
-    with the probe timeout, and no second call to that router follows.
+    Since Q12 the unload ends the call that is on its way (before, only
+    the last unload cancelled probes and this one stayed until the router
+    answered or the probe timeout). No second call to that router follows.
+    More cases: ``test_unload_one_router_q12.py``.
     """
     env, handed = await tracked_env(disks, tmp_path, routers=2)
     for entry in env.entries:
@@ -193,8 +192,9 @@ async def test_unload_of_one_entry_while_its_probe_runs(disks, tmp_path):
     calls = list(env.provider.calls)
     await unload_entry_without_drain(env, first)
     await settle()
-    assert env.provider.active == 1  # still on its way, not cancelled
-    assert handed.unfinished() == ["ConfigurationManager._async_probe_loop"]
+    assert env.provider.active == 0  # cancelled with the unload
+    assert handed.unfinished() == []
+    assert manager.summary()["probes_running"] == 0
     env.provider.gates.pop("probe").set()
     await drain(env.hass)
     assert handed.unfinished() == []
@@ -267,6 +267,17 @@ async def test_real_home_assistant_starts_the_probe_at_once(disks, tmp_path):
         )
         assert env.provider.active == 2
         unregister()
+        await settle()
+        assert env.provider.active == 0
+        assert handed.unfinished() == []
+        # the same for one router alone (Q12): its started probe is stopped
+        env.core.manager.register_provider(env.provider)
+        assert env.provider.active == 2
+        env.core.forget_entry(env.entries[0].entry_id)
+        await settle()
+        assert env.provider.active == 1
+        assert handed.unfinished() == ["ConfigurationManager._async_probe_loop"]
+        env.core.forget_entry(env.entries[1].entry_id)
         await settle()
         assert env.provider.active == 0
         assert handed.unfinished() == []
