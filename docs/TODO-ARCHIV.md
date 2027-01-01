@@ -135,6 +135,15 @@ Geprüft mit nachgestellten Routern, nicht an der echten Anlage.
   die Pseudonyme sind dieselben wie vorher (`tests/test_core_module_key_caller.py`, `tests/test_module_key_binding.py`).
   Plan mit Ergebnis: `docs/plans/2026-12-30-modulschluessel-bindung.md`.
 
+### WLAN-Passwort: seltener roter Test (2027-01-01, Qualitätsphase Q10)
+
+- [x] `test_confirm_and_cancel_at_the_same_moment_end_one_way` war in GitHub viermal rot, lokal nie. Ursache: der
+  nachgestellte Router, nicht `wifi_pass_shell.py`. Die Spur des Laufs an PR 367 zeigt, dass `mkdir` für dasselbe
+  Verzeichnis zweimal Erfolg meldete („decided 0“ von zwei Shells). Das kann der Systemaufruf nicht; die Läufe in GitHub
+  nutzen Ubuntu 26.04 mit dem `mkdir` der Rust-coreutils, lokal GNU. Auf dem Router entscheidet BusyBox mit dem
+  Systemaufruf. Der nachgestellte Router hat jetzt ein eigenes `mkdir`, das genau das tut (`tests/wifi_shell_router.py`);
+  der Test und seine Erwartungen sind unverändert.
+
 ### Zustandsmeldungen, drei Erweiterungen (2027-01-01, docs/status-claims.md)
 
 Alles mit nachgestellten Routern geprüft, nichts an der echten Anlage.
