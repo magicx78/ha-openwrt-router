@@ -146,7 +146,8 @@ Keiner wurde ausgeführt. Alle brauchen echte Geräte und eine eigene Freigabe. 
 
 Alle offenen Punkte stehen in [TODO.md](../../TODO.md).
 
-## Vor einer Veröffentlichung
+## Veröffentlichung
 
-Die Einträge im CHANGELOG stehen unter `[Unreleased]`. Weil 1.87.0 nie erschienen ist, gehören sie vor dem Release in den Abschnitt 1.87.0 oder
-in den einer neuen Version. Das ist eine Entscheidung zur Version und wurde hier nicht getroffen.
+Am 1. Januar 2027, 21:05 Uhr Ortszeit, hat der Nutzer das Veröffentlichen erlaubt. Weil 1.87.0 nie erschienen ist, erscheinen die
+Korrekturen unter dieser Nummer, und ihre Einträge stehen im CHANGELOG im Abschnitt 1.87.0. Voraussetzung bleibt, dass alle Prüfungen
+in GitHub grün sind. Das Einspielen in ein echtes Home Assistant gehört nicht dazu.

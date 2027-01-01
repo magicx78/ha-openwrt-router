@@ -4,6 +4,43 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.87.0] - 2027-01-01
+
+### Added
+
+- **„Einfach“ sagt, wie alt die Geräteliste ist.** Über der Liste steht, wann die Router zuletzt gefragt wurden. Mit dem
+  Modul Client-Stabilität steht bei einem Gerät außerdem, wie oft es seit der vorigen vollen Stunde kurz weg war. Dafür
+  wird kein Router zusätzlich gefragt. Beschreibung: [docs/status-claims.md](docs/status-claims.md).
+- **Die Warnung „Anschluss fast voll“ rechnet mit deinem Tarif.** In den Optionen des Hauptrouters gibt es zwei neue
+  Felder für Download und Upload in Mbit/s. Ohne Eintrag bleibt alles wie bisher: Dann zählt die Geschwindigkeit der
+  WAN-Buchse. Beschreibung: [docs/router-options.md](docs/router-options.md).
+- **Eine gemeinsame Störung ist eine Meldung.** Antworten mehrere Router nicht und hängen sie hintereinander oder an
+  einem Switch, nennen „Einfach“ und die Dashboard-Karten die gemeinsame Stelle in einem Satz. Die einzelnen Meldungen
+  stehen eingeklappt darunter. Das geht auch ohne Network Intelligence.
+
+### Changed
+
+- **WLAN-Passwort: „Aus“ braucht einen Beleg.** Ausgelassen wird nur, was in den Einstellungen ausgeschaltet, von Hand
+  angehalten oder dessen Netz abgeschaltet ist. Ein Funkmodul, das nach mehreren Versuchen aufgegeben hat, ein WLAN ohne
+  vorhandenes Funkmodul und ein WLAN über mehrere Funkmodule (Wi-Fi 7 MLO) verhindern die Änderung jetzt. Bisher blieben
+  sie unbemerkt unbeobachtet.
+- **Der Firmware-Test auf echtem OpenWrt fragt beim Lesen von Paketlisten und Paketen bis zu dreimal nach,** wenn ein
+  Server von OpenWrt stolpert. Hält der Fehler an, bleibt der Lauf rot und das Release zu. Aufträge, Abbilder und
+  Installationen werden nie wiederholt. Beschreibung: [docs/release-ablauf.md](docs/release-ablauf.md).
+- **Ein Release wartet jetzt auf alle Prüfungen genau des Stands, der veröffentlicht wird** (Qualitätsphase Q13). Bisher
+  wartete es nur auf drei eigene Läufe; v1.86.2 war schon veröffentlicht, als der Lauf mit Python 3.13 noch lief. Jetzt
+  zählen beide Python-Läufe, die niedrigste unterstützte Home-Assistant-Version, SNMP-Untergrenze, Panel,
+  Browser-Abläufe, KI-Zugang mit MCP, hassfest und HACS, dazu die OpenWrt-VM und die Home-Assistant-Beta, wenn die
+  Änderungen seit dem letzten Release sie betreffen. Der Tag zeigt auf den geprüften Commit, nicht mehr auf den Namen
+  `main`; ein vorhandener Tag wird nie verschoben. Für Nutzer ändert sich nichts an der Integration.
+  Beschreibung: [docs/release-ablauf.md](docs/release-ablauf.md).
+- **Die niedrigste unterstützte Home-Assistant-Version (2026.2.0 aus `hacs.json`) wird jetzt genau geprüft**, nicht nur
+  die letzte Version derselben Reihe. Sie besteht die volle Testsuite.
+
+- **WLAN-Passwort: Ein eingeschaltetes WLAN, das dauerhaft nicht sendet, verhindert die Änderung.** Früher lief sie
+  durch und ließ dieses WLAN unbeobachtet. Abhilfe steht in der Meldung und in
+  [docs/wifi-password.md](docs/wifi-password.md): das WLAN aus- und wieder einschalten.
+
 ### Fixed
 
 - **Eine abgelehnte Verlängerung gilt auch nach einem Absturz nicht.** Konnte Home Assistant beim Verlängern eines
@@ -41,49 +78,6 @@ All notable changes to the OpenWrt Router integration will be documented in this
   Internetprüfung, und ihr Ergebnis floss in das Protokoll ein. Auch ein Ausfall oder ein Reparaturhinweis konnte so
   noch im Namen des neuen Eintrags gemeldet werden. Jetzt zählt nur die aktuelle Anmeldung.
   Beschreibung: [docs/internet-log.md](docs/internet-log.md).
-
-### Changed
-
-- **WLAN-Passwort: „Aus“ braucht einen Beleg.** Ausgelassen wird nur, was in den Einstellungen ausgeschaltet, von Hand
-  angehalten oder dessen Netz abgeschaltet ist. Ein Funkmodul, das nach mehreren Versuchen aufgegeben hat, ein WLAN ohne
-  vorhandenes Funkmodul und ein WLAN über mehrere Funkmodule (Wi-Fi 7 MLO) verhindern die Änderung jetzt. Bisher blieben
-  sie unbemerkt unbeobachtet.
-- **Der Firmware-Test auf echtem OpenWrt fragt beim Lesen von Paketlisten und Paketen bis zu dreimal nach,** wenn ein
-  Server von OpenWrt stolpert. Hält der Fehler an, bleibt der Lauf rot und das Release zu. Aufträge, Abbilder und
-  Installationen werden nie wiederholt. Beschreibung: [docs/release-ablauf.md](docs/release-ablauf.md).
-
-## [1.87.0] - 2027-01-01
-
-### Added
-
-- **„Einfach“ sagt, wie alt die Geräteliste ist.** Über der Liste steht, wann die Router zuletzt gefragt wurden. Mit dem
-  Modul Client-Stabilität steht bei einem Gerät außerdem, wie oft es seit der vorigen vollen Stunde kurz weg war. Dafür
-  wird kein Router zusätzlich gefragt. Beschreibung: [docs/status-claims.md](docs/status-claims.md).
-- **Die Warnung „Anschluss fast voll“ rechnet mit deinem Tarif.** In den Optionen des Hauptrouters gibt es zwei neue
-  Felder für Download und Upload in Mbit/s. Ohne Eintrag bleibt alles wie bisher: Dann zählt die Geschwindigkeit der
-  WAN-Buchse. Beschreibung: [docs/router-options.md](docs/router-options.md).
-- **Eine gemeinsame Störung ist eine Meldung.** Antworten mehrere Router nicht und hängen sie hintereinander oder an
-  einem Switch, nennen „Einfach“ und die Dashboard-Karten die gemeinsame Stelle in einem Satz. Die einzelnen Meldungen
-  stehen eingeklappt darunter. Das geht auch ohne Network Intelligence.
-
-### Changed
-
-- **Ein Release wartet jetzt auf alle Prüfungen genau des Stands, der veröffentlicht wird** (Qualitätsphase Q13). Bisher
-  wartete es nur auf drei eigene Läufe; v1.86.2 war schon veröffentlicht, als der Lauf mit Python 3.13 noch lief. Jetzt
-  zählen beide Python-Läufe, die niedrigste unterstützte Home-Assistant-Version, SNMP-Untergrenze, Panel,
-  Browser-Abläufe, KI-Zugang mit MCP, hassfest und HACS, dazu die OpenWrt-VM und die Home-Assistant-Beta, wenn die
-  Änderungen seit dem letzten Release sie betreffen. Der Tag zeigt auf den geprüften Commit, nicht mehr auf den Namen
-  `main`; ein vorhandener Tag wird nie verschoben. Für Nutzer ändert sich nichts an der Integration.
-  Beschreibung: [docs/release-ablauf.md](docs/release-ablauf.md).
-- **Die niedrigste unterstützte Home-Assistant-Version (2026.2.0 aus `hacs.json`) wird jetzt genau geprüft**, nicht nur
-  die letzte Version derselben Reihe. Sie besteht die volle Testsuite.
-
-- **WLAN-Passwort: Ein eingeschaltetes WLAN, das dauerhaft nicht sendet, verhindert die Änderung.** Früher lief sie
-  durch und ließ dieses WLAN unbeobachtet. Abhilfe steht in der Meldung und in
-  [docs/wifi-password.md](docs/wifi-password.md): das WLAN aus- und wieder einschalten.
-
-### Fixed
-
 - **Internet-Protokoll: Ein gerade entladener Router zählt nicht mehr mit.** Endete eine Abfrage erst nach dem Entladen
   oder Neuladen eines Routers, galt er im Internet-Protokoll wieder als Hauptrouter, und Home Assistant startete für
   ihn einen eigenen Internet-Test. Solche späten Ergebnisse werden jetzt verworfen.
