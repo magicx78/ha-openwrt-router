@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useReadOrder } from '../brand/useLatestRead';
 import { TopologyFetchError } from '../api';
 import type { VpnApi, VpnData } from './vpnApi';
 
@@ -16,17 +17,20 @@ export function useVpn(api: VpnApi, initial: VpnData | null = null) {
   const [data, setData] = useState<VpnData | null>(initial);
   const [error, setError] = useState<string | null>(null);
   const alive = useRef(true);
+  // reloaded after a change: the answer asked before it must not come last
+  const order = useReadOrder();
 
   const load = useCallback(async () => {
+    const turn = order.ask();
     try {
       const next = await api.load();
-      if (!alive.current) return;
+      if (!alive.current || !turn.take()) return;
       setData(next);
       setError(null);
     } catch (err) {
-      if (alive.current) setError(vpnError(err));
+      if (alive.current && !turn.overtaken()) setError(vpnError(err));
     }
-  }, [api]);
+  }, [api, order]);
 
   useEffect(() => {
     alive.current = true;

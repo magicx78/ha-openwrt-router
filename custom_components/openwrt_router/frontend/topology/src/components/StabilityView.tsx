@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useReadOrder } from '../brand/useLatestRead';
 import type { IntelApi, IntelQuery } from '../api';
 import type {
   StabilityApView,
@@ -526,27 +527,30 @@ export function StabilityView({ api, refreshKey, routers, onOpenIncident }: Prop
   const [settings, setSettings] = useState<StabilitySettingsResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // an answer asked before a change must not undo it
+  const order = useReadOrder();
   useEffect(() => {
     let alive = true;
+    const turn = order.ask();
     api.clientSettings().then(
-      s => { if (alive) { setSettings(s); setError(null); } },
-      e => { if (alive) setError(errorMessage(e)); },
+      s => { if (alive && turn.take()) { setSettings(s); setError(null); } },
+      e => { if (alive && !turn.overtaken()) setError(errorMessage(e)); },
     );
     return () => { alive = false; };
-  }, [api, tick]);
+  }, [api, tick, order]);
 
   const names = new Map(routers.map(r => [r.id, r.name]));
   const nameOf = (id: string) => names.get(id) ?? id;
 
   const save = useCallback(async (patch: Record<string, unknown>) => {
-    setSettings(await api.saveClientSettings(patch));
-  }, [api]);
+    setSettings(await api.saveClientSettings(patch).finally(() => order.written()));
+  }, [api, order]);
 
   const toggle = useCallback(async (list: 'entity_macs' | 'sleepy_macs', mac: string, on: boolean) => {
     const current = (await api.clientSettings()).settings[list];
     const next = on ? [...current.filter(m => m !== mac), mac] : current.filter(m => m !== mac);
-    setSettings(await api.saveClientSettings({ [list]: next }));
-  }, [api]);
+    setSettings(await api.saveClientSettings({ [list]: next }).finally(() => order.written()));
+  }, [api, order]);
 
   if (openMac) {
     return (

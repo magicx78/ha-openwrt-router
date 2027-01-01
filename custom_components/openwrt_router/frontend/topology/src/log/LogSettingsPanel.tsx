@@ -4,8 +4,9 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { ActionNote, BigSwitch, ErrorNote } from '../brand/Controls';
 import { plainError } from '../brand/plainError';
 import { useActionState } from '../brand/useActionState';
+import { useReadOrder } from '../brand/useLatestRead';
 import type { LogApi } from './logApi';
-import { changeFailedText, deletedText, sizeText, type LogSettings, type LogSwitch } from './logModel';
+import { changeFailedText, deletedText, deleteFailedText, sizeText, type LogSettings, type LogSwitch } from './logModel';
 
 /** What a switch is called, on its row and in a hint. */
 const SWITCH_TITLE: Record<LogSwitch, string> = {
@@ -39,11 +40,20 @@ export function LogSettingsPanel({ api, onChanged, initial = null }: { api: LogA
   const action = useActionState();
   const busy = action.busy;
 
-  const load = useCallback(() => api.settings().then(s => { setState(s); setError(null); }, setError), [api]);
+  // an answer asked before a change must not undo it
+  const order = useReadOrder();
+
+  const load = useCallback(() => {
+    const turn = order.ask();
+    return api.settings().then(
+      s => { if (turn.take()) { setState(s); setError(null); } },
+      err => { if (!turn.overtaken()) setError(err); },
+    );
+  }, [api, order]);
   useEffect(() => { void load(); }, [load]);
 
   const run = async (work: () => Promise<LogSettings>, done: (s: LogSettings) => string | null, errorText?: (err: unknown) => string | undefined) => {
-    const now = await action.run(work, { done, errorText });
+    const now = await action.run(() => work().finally(() => order.written()), { done, errorText });
     if (!now) {
       // A refused change may still have done a part (off holds, on does not): show what is in force, never what was asked for.
       await load();
@@ -71,7 +81,9 @@ export function LogSettingsPanel({ api, onChanged, initial = null }: { api: LogA
             ))}
           </ul>
           <p className="log-hint">
-            {state.bytes > 0
+            {state.bytes === null
+              ? 'Wie viel gespeichert ist, lässt sich gerade nicht feststellen.'
+              : state.bytes > 0
               ? `Belegt: ${sizeText(state.bytes)} von höchstens 50 MB${state.oldestDay ? `, das Älteste ist vom ${day(state.oldestDay)}` : ''}.`
               : 'Noch nichts gespeichert. Neue Meldungen werden alle zehn Minuten gesichert.'}
           </p>
@@ -81,6 +93,16 @@ export function LogSettingsPanel({ api, onChanged, initial = null }: { api: LogA
             </p>
           )}
           {state.problems.includes('write_failed') && <p className="log-hint log-hint--off" role="alert">Die letzten Meldungen ließen sich nicht speichern. Prüfe, ob auf dem Speicher von Home Assistant noch Platz ist.</p>}
+          {state.problems.includes('not_deleted') && (
+            <p className="log-hint log-hint--off" role="alert">
+              Nicht alles, was gelöscht werden sollte, ließ sich löschen. Ein Teil liegt noch auf dem Speicher von Home Assistant. Versuche es noch einmal. Die Meldungen eines entfernten Routers versucht Home Assistant von selbst weiter zu löschen.
+            </p>
+          )}
+          {state.problems.includes('router_gone') && (
+            <p className="log-hint log-hint--off" role="alert">
+              Im Protokoll liegen noch Meldungen von Routern, die nicht mehr eingerichtet sind. Die Liste zeigt sie nicht. Sie verschwinden nach ihrer Frist, spätestens nach 90 Tagen, oder sofort mit „Alles löschen“.
+            </p>
+          )}
           {state.unmappedUntil && (
             <p className="log-hint log-hint--off" role="alert">
               Die Einstellungen des Protokolls sind verloren gegangen. Einträge bis zum {day(state.unmappedUntil)} lassen sich keinem Gerät mehr zuordnen, „Gerät löschen“ findet sie nicht. Sie verschwinden nach ihrer Frist, spätestens nach 90 Tagen, oder sofort mit „Alles löschen“.
@@ -92,13 +114,13 @@ export function LogSettingsPanel({ api, onChanged, initial = null }: { api: LogA
               <input type="text" value={mac} placeholder="MAC-Adresse" autoComplete="off" spellCheck={false} maxLength={17} onChange={e => setMac(e.target.value)} />
             </label>
             <button type="button" className="diag-btn" disabled={busy || !/^([0-9a-f]{2}[:-]){5}[0-9a-f]{2}$/i.test(mac.trim())}
-              onClick={() => void run(() => api.forget(mac.trim()), s => deletedText(s.deleted ?? 0, s.complete))}>Gerät löschen</button>
+              onClick={() => void run(() => api.forget(mac.trim()), s => deletedText(s.deleted ?? 0, s.complete), deleteFailedText)}>Gerät löschen</button>
           </div>
           {!ask && <button type="button" className="diag-btn btn-danger" disabled={busy} onClick={() => setAsk(true)}>Alles löschen</button>}
           {ask && (
             <div className="change-ask" role="group" aria-label="Wirklich alles löschen?">
               <p>Alle gespeicherten Meldungen der Router und der Integration werden gelöscht. Das lässt sich nicht zurückholen. Änderungen und Internet-Protokoll bleiben.</p>
-              <button type="button" className="diag-btn btn-danger" autoFocus disabled={busy} onClick={() => void run(() => api.forget(null), () => 'Alles gelöscht.')}>Ja, alles löschen</button>
+              <button type="button" className="diag-btn btn-danger" autoFocus disabled={busy} onClick={() => void run(() => api.forget(null), () => 'Alles gelöscht.', deleteFailedText)}>Ja, alles löschen</button>
               <button type="button" className="diag-btn" disabled={busy} onClick={() => setAsk(false)}>Abbrechen</button>
             </div>
           )}

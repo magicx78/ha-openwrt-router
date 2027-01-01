@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useReadOrder } from '../brand/useLatestRead';
 import type { Detail } from '../enterprise/selfhealing/shTypes';
 import type { Automation, Choice, HealApi } from './healApi';
 import { CHECKING, healError } from './healModel';
@@ -13,15 +14,18 @@ export function useHeal(api: HealApi, initial: Automation | null = null) {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const alive = useRef(true);
+  // an answer asked before a change must not undo it
+  const order = useReadOrder();
 
   const load = useCallback(async () => {
+    const turn = order.ask();
     try {
       const next = await api.load();
-      if (alive.current) { setData(next); setError(null); }
+      if (alive.current && turn.take()) { setData(next); setError(null); }
     } catch (err) {
-      if (alive.current) setError(healError(err));
+      if (alive.current && !turn.overtaken()) setError(healError(err));
     }
-  }, [api]);
+  }, [api, order]);
 
   useEffect(() => {
     alive.current = true;
@@ -34,7 +38,7 @@ export function useHeal(api: HealApi, initial: Automation | null = null) {
   const choose = useCallback(async (choice: Choice, consent = false, routerId?: string): Promise<boolean> => {
     setBusy(true);
     try {
-      await api.choose(choice, consent, routerId);
+      await api.choose(choice, consent, routerId).finally(() => order.written());
       await load();
       return true;
     } catch (err) {
@@ -43,7 +47,7 @@ export function useHeal(api: HealApi, initial: Automation | null = null) {
     } finally {
       if (alive.current) setBusy(false);
     }
-  }, [api, load]);
+  }, [api, load, order]);
 
   return { data, error, busy, load, choose };
 }

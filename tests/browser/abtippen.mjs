@@ -10,6 +10,7 @@
 //   --state <file>   default ~/.cache/ha-openwrt-router/abtippen/<lang>-<width>.json
 //   --workers <n>    pages at the same time (default 4)
 //   --fresh          forget the state file and start again
+//   --most <a,b,c>   controls per level before the rest is written down as open (default 80,8,4)
 //   --budget <n>     inputs per area before the rest is written down as open (default 400)
 //
 // For every button, switch, checkbox and fold of an area:
@@ -22,7 +23,9 @@
 //
 // After each area the state file is written: revision, language, width, every
 // dialog with its last action and result, and the cases still open. An area
-// counts as done only for the same revision of the panel's source.
+// counts as done only for the same revision of the panel's source. "fertig"
+// means tapped through, not faultless: findings and open cases are named in the
+// report and at the end of the run, which then ends with code 1.
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
@@ -49,7 +52,7 @@ const STATE = value('state', join(homedir(), '.cache', 'ha-openwrt-router', 'abt
 const MOCKS = 'changesmock&choicemock&configmock&dhcpmock&diagmock&diagnosemock&firewallmock&firmwaremock&healmock=locked&layoutmock&linksmock&newmock&nightmock&openingsmock&pausemock&placementmock&replacemock&securitymock&selfhealingmock&sheetmock&switchmock&troublemock&usagemock&vacationmock&vpnmock&weeklymock&whatifmock&wifipassmock&helpmock&logmock';
 const DELAY = 150, SETTLE = 900;
 /** How many controls per level; more of the same name than two are one kind. */
-const MOST = [80, 8, 4];
+const MOST = value('most', '80,8,4').split(',').map(Number);
 const READ = ['load', 'list', 'get', 'status', 'overview', 'summary', 'page', 'settings', 'info', 'read', 'current', 'fetch', 'versions', 'router', 'drift', 'approvals', 'events', 'incidents', 'clients', 'detail', 'plans', 'actions', 'trouble', 'show', 'check', 'compare', 'preview', 'look', 'state', 'report', 'history', 'timeline', 'diff', 'sessions', 'marks', 'neighbours', 'tuning', 'choice', 'week', 'usage', 'peers', 'forwards', 'openings'];
 /** Reads whose name says nothing (config: the state of the encryption). */
 const READ_ONLY = ['encryption'];
@@ -90,6 +93,14 @@ function writeState(state) {
   renameSync(`${STATE}.tmp`, STATE);
 }
 
+/** "fertig" says that an area was tapped through; what it found is said here. */
+function verdict(areas) {
+  const sum = key => areas.reduce((n, a) => n + a[key].length, 0);
+  const marked = areas.filter(a => a.findings.length + a.open.length > 0);
+  if (!marked.length) return 'Kein Befund und kein offener Fall in den getippten Bereichen.';
+  return `${sum('findings')} Befunde und ${sum('open')} offene Fälle, nicht abgeschlossen: ${marked.map(a => `${a.name} (${a.findings.length} Befunde, ${a.open.length} offen)`).join(', ')}`;
+}
+
 // ── report ───────────────────────────────────────────────────────────────
 function report(state) {
   const areas = Object.values(state.areas);
@@ -98,7 +109,8 @@ function report(state) {
   const done = areas.filter(a => a.status === 'fertig');
   out.push(`${done.length} von ${state.order?.length ?? areas.length} Bereichen fertig, ${done.reduce((n, a) => n + a.inputs, 0)} Eingaben, ${done.reduce((n, a) => n + a.dialogs.length, 0)} Dialoge oder Aufklappbereiche`);
   const waiting = (state.order ?? []).filter(n => state.areas[n]?.status !== 'fertig');
-  if (waiting.length) out.push(`Noch offen: ${waiting.join(', ')}`);
+  if (waiting.length) out.push(`Noch nicht getippt: ${waiting.join(', ')}`);
+  out.push(verdict(done));
   out.push('', '| Bereich | Knöpfe | Eingaben | Dialoge | Befunde | Hinweise | Offen | Letzte Aktion |', '|---|---|---|---|---|---|---|---|');
   for (const a of done) out.push(`| ${a.name} | ${a.controls} | ${a.inputs} | ${a.dialogs.length} | ${a.findings.length} | ${a.notes.length} | ${a.open.length} | ${a.lastAction} |`);
   for (const [title, key] of [['Befunde', 'findings'], ['Hinweise', 'notes'], ['Offene Fälle', 'open']]) {
@@ -507,7 +519,10 @@ try {
     console.error(`fertig: ${area.name} (${result.controls} Knöpfe, ${result.inputs} Eingaben, ${result.dialogs.length} Dialoge, ${result.findings.length} Befunde, ${result.open.length} offen, ${Math.round((Date.now() - began) / 1000)} s)`);
   }
   const left = state.order.filter(n => state.areas[n]?.status !== 'fertig');
-  console.error(left.length ? `Noch offen: ${left.join(', ')}` : 'Alle Bereiche sind fertig.');
+  const tapped = state.order.map(n => state.areas[n]).filter(a => a?.status === 'fertig');
+  console.error(left.length ? `Noch nicht getippt: ${left.join(', ')}` : 'Alle Bereiche sind durchgetippt.');
+  console.error(verdict(tapped));
+  if (tapped.some(a => a.findings.length + a.open.length > 0)) code = 1;
   if (stop) code = 130;
 } finally {
   await browser.close();

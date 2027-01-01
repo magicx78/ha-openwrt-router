@@ -22,6 +22,7 @@ import logging
 import os
 import re
 import shutil
+import stat
 import threading
 import time
 import zlib
@@ -30,7 +31,7 @@ from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import Final
+from typing import Any, Final
 
 from homeassistant.util.json import json_loads
 
@@ -65,6 +66,15 @@ class PartWritten(OSError):
     def __init__(self, done: set[int]) -> None:
         super().__init__("log rows written in part")
         self.done = done
+
+
+class NotDeleted(OSError):
+    """Something that had to go is still there; ``gone`` rows did go."""
+
+    def __init__(self, left: int, gone: int = 0) -> None:
+        super().__init__("log files left")
+        self.left = left
+        self.gone = gone
 
 
 type Test = Callable[[str, Row], bool]
@@ -120,6 +130,19 @@ class LogFiles:
             p.name
             for p in self.base.iterdir()
             if p.is_dir() and not p.is_symlink() and _ROUTER_RE.fullmatch(p.name)
+        )
+
+    def folders(self) -> list[str]:
+        """Like :meth:`routers`, but raises OSError when nobody can look."""
+        try:
+            names = os.listdir(self.base)
+        except FileNotFoundError:
+            return []
+        return sorted(
+            name
+            for name in names
+            if _ROUTER_RE.fullmatch(name)
+            and stat.S_ISDIR(os.lstat(self.base / name).st_mode)
         )
 
     def _files(self, router: str) -> Iterator[tuple[str, str, Path]]:
@@ -270,43 +293,54 @@ class LogFiles:
         return gone
 
     def forget_device(self, device: str) -> int:
-        """Rewrite every file that names a device; rows deleted."""
-        gone = 0
+        """Rewrite every file that names a device; rows deleted.
+
+        Goes on after a file that refuses, and raises :class:`NotDeleted` at
+        the end: a file that cannot be read or rewritten may name the device.
+        """
+        gone = left = 0
         needle = f'"d":"{device}"'.encode()
         with self._lock:
-            for router in self.routers():
-                for _day, _cls, path in list(self._files(router)):
-                    blob = _read(path)
-                    if needle not in blob:
+            try:
+                routers = self.folders()
+            except OSError as err:
+                raise NotDeleted(1) from err
+            for router in routers:
+                folder = self._folder(router)
+                try:
+                    names = os.listdir(folder)
+                except OSError:
+                    left += 1
+                    continue
+                for name in names:
+                    path = folder / name
+                    if not _FILE_RE.fullmatch(name) or path.is_symlink():
                         continue
-                    lines = blob.split(b"\n")
-                    keep = [line for line in lines if needle not in line]
-                    gone += len(lines) - len(keep)
-                    data = b"\n".join(keep)
-                    if not data.strip():
-                        path.unlink()
-                        continue
-                    packed = path.suffix == ".gz"
-                    _replace(path, gzip.compress(data, 6) if packed else data)
+                    try:
+                        gone += _without(path, needle)
+                    except OSError:
+                        left += 1
+        if left:
+            raise NotDeleted(left, gone)
         return gone
 
     def forget_router(self, router: str) -> None:
-        """Delete one router's folder."""
+        """Delete one router's folder, or raise :class:`NotDeleted`."""
         with self._lock:
-            shutil.rmtree(self._folder(router), ignore_errors=True)
+            _wipe(self._folder(router))
 
     def clear(self) -> None:
-        """Delete everything."""
+        """Delete everything, or as much as goes and raise :class:`NotDeleted`."""
         with self._lock:
-            shutil.rmtree(self.base, ignore_errors=True)
+            _wipe(self.base)
 
     # --- reading -------------------------------------------------------------------
 
     def usage(self) -> tuple[int, str | None]:
-        """Bytes and the oldest day."""
+        """Bytes and the oldest day; OSError when nobody can look."""
         size, oldest = 0, None
         with self._lock:
-            for router in self.routers():
+            for router in self.folders():
                 for day, _cls, path in self._files(router):
                     size += path.stat().st_size
                     oldest = day if oldest is None else min(oldest, day)
@@ -369,11 +403,22 @@ class LogFiles:
         return out
 
     def tally(
-        self, routers: Iterable[str], since: int, until: int, *, budget: float = 1.5
+        self,
+        routers: Iterable[str],
+        since: int,
+        until: int,
+        *,
+        waiting: Iterable[tuple[str, Row]] = (),
+        budget: float = 1.5,
     ) -> Tally:
-        """Messages per router, class, severity and code (or program)."""
+        """Messages per router, class, severity and code (or program).
+
+        ``waiting`` are rows that were not written when the caller looked.
+        One that is in a file by now counts once, as the file has it.
+        """
         started = time.monotonic()
         out = Tally()
+        still = {same_row(router, row): (router, row) for router, row in waiting}
         with self._lock:
             days = self._days(routers, tuple(RETENTION_DAYS), since, until)
             for index, (_day, files) in enumerate(days):
@@ -381,10 +426,19 @@ class LogFiles:
                     for row in _rows(path):
                         if since <= row["t"] < until:
                             add_to(out, router, row)
+                            if still:
+                                still.pop(same_row(router, row), None)
                 if index + 1 < len(days) and time.monotonic() - started > budget:
                     out.complete = False
                     break
+        for router, row in still.values():
+            add_to(out, router, row)
         return out
+
+
+def same_row(router: str, row: Row) -> tuple[Any, ...]:
+    """What a row keeps from memory to file; its number and times may grow."""
+    return (router, row["i"], day_of(row["t"]), *(row.get(k) for k in "cpkx"))
 
 
 def add_to(tally: Tally, router: str, row: Row) -> None:
@@ -437,6 +491,41 @@ def _replace(path: Path, blob: bytes) -> None:
         os.replace(temp, path)
     finally:
         temp.unlink(missing_ok=True)
+
+
+def _without(path: Path, needle: bytes) -> int:
+    """Take the lines with ``needle`` out of a file; how many."""
+    blob = _read(path)
+    if needle not in blob:
+        return 0
+    lines = blob.split(b"\n")
+    keep = [line for line in lines if needle not in line]
+    data = b"\n".join(keep)
+    if data.strip():
+        packed = path.suffix == ".gz"
+        _replace(path, gzip.compress(data, 6) if packed else data)
+    else:
+        path.unlink()
+    return len(lines) - len(keep)
+
+
+def _wipe(folder: Path) -> None:
+    """Delete a folder with all that can go; only an empty look proves it."""
+    shutil.rmtree(folder, onexc=lambda *_: None)
+    if left := _left_below(folder):
+        raise NotDeleted(left)
+
+
+def _left_below(path: Path) -> int:
+    """Files at or below ``path``; what nobody can look into counts as one."""
+    try:
+        if not stat.S_ISDIR(os.lstat(path).st_mode):
+            return 1
+        return sum(_left_below(path / name) for name in os.listdir(path))
+    except FileNotFoundError:
+        return 0
+    except OSError:
+        return 1
 
 
 def _drop_empty(folder: Path) -> None:

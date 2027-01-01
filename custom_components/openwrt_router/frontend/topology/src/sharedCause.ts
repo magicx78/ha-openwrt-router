@@ -1,9 +1,9 @@
 // One spot behind several routers that do not answer (docs/status-claims.md,
 // "Gemeinsame Störung"). Pure logic over the snapshot, no module needed: a
 // router, the main router or a switch that is down itself, and the routers
-// that hang on it and do not answer either. The uplinks are the last known
-// ones; that the spot is the cause is likely, never proven, and the texts
-// say so.
+// that hang on it and do not answer either. Only an uplink with evidence
+// counts (`uplinkGuess`), and it is the last known one. That the spot is the
+// cause is likely, never proven, and the texts say so.
 import type { AccessPoint, TopologyData } from './types';
 
 export interface SharedCause {
@@ -39,7 +39,7 @@ export function sharedCauses(data: TopologyData): SharedCause[] {
     if (ap.status !== 'offline') continue;
     let root: SharedCause = { id: ap.id, name: ap.name, kind: 'router', behind: [] };
     const seen = new Set([ap.id]);
-    for (let cur = ap; !seen.has(cur.uplinkTo);) {
+    for (let cur = ap; !cur.uplinkGuess && !seen.has(cur.uplinkTo);) {
       const up = cur.uplinkTo;
       seen.add(up);
       if (up === gw.id) {

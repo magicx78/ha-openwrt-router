@@ -6,6 +6,7 @@
  */
 
 import { useCallback, useEffect, useRef, useState } from 'react';
+import { useReadOrder } from '../brand/useLatestRead';
 import { TopologyFetchError } from '../api';
 import type { Found, Overview, PlacementApi, Sample, Tempo } from './placementApi';
 import { addressError, placementError } from './placementModel';
@@ -51,21 +52,24 @@ export function useWalk(api: PlacementApi, initial: Overview | null, tempoSince:
   const alive = useRef(true);
   const writing = useRef(false);
 
-  const change = useCallback(async (work: () => Promise<Overview>, reason?: 'keep') => {
+  // an answer asked before a change must not undo it
+  const order = useReadOrder();
+  const change = useCallback(async (work: () => Promise<Overview>, reason?: 'keep' | 'load') => {
+    const turn = reason === 'load' ? order.ask() : null;
     try {
-      const next = await work();
-      if (!alive.current) return false;
+      const next = await work().finally(() => { if (!turn) order.written(); });
+      if (!alive.current || (turn && !turn.take())) return false;
       setData(next);
       setError(null);
       setStatus(null);
       return true;
     } catch (err) {
-      if (!alive.current) return false;
+      if (!alive.current || turn?.overtaken()) return false;
       setStatus(statusOf(err));
-      setError(placementError(statusOf(err), reason));
+      setError(placementError(statusOf(err), reason === 'load' ? undefined : reason));
       return false;
     }
-  }, []);
+  }, [order]);
 
   /** A change of the list: a second tap while the first is on its way does nothing. */
   const write = useCallback(async (work: () => Promise<Overview>) => {
@@ -80,7 +84,7 @@ export function useWalk(api: PlacementApi, initial: Overview | null, tempoSince:
 
   useEffect(() => {
     alive.current = true;
-    void change(() => api.load());
+    void change(() => api.load(), 'load');
     return () => { alive.current = false; };
   }, [api, change]);
 
@@ -88,7 +92,7 @@ export function useWalk(api: PlacementApi, initial: Overview | null, tempoSince:
   const empty = data === null && walking && status !== 403;
   useEffect(() => {
     if (!empty) return undefined;
-    const timer = setInterval(() => void change(() => api.load()), 5000);
+    const timer = setInterval(() => void change(() => api.load(), 'load'), 5000);
     return () => clearInterval(timer);
   }, [api, change, empty]);
 
@@ -156,6 +160,7 @@ export function useWalk(api: PlacementApi, initial: Overview | null, tempoSince:
       if (room === undefined) return true;
       try {
         const next = await api.unsteady(device, room);
+        order.written();
         if (!alive.current) return false;
         setData(next);
         setError(null);
@@ -220,14 +225,14 @@ export function useWalk(api: PlacementApi, initial: Overview | null, tempoSince:
     };
     void step();
     return () => { stopped = true; clearTimeout(timer); };
-  }, [api, change, device, finish, keptRoom, wait, waiting, walking]);
+  }, [api, change, device, finish, keptRoom, order, wait, waiting, walking]);
 
   return {
     data, status, error, device, walking, sample, measuring, slow, kept, pending, found, finding,
     enter,
     find: () => void find(),
     choose: (next: string) => { setSample(null); setFound(null); setMac(next); },
-    forget: () => { setSample(null); setFound(null); setMac(''); void change(() => api.load()); },
+    forget: () => { setSample(null); setFound(null); setMac(''); void change(() => api.load(), 'load'); },
     start: () => {
       until.current = Date.now() + MAX_WALK_MS;
       setSample(null);

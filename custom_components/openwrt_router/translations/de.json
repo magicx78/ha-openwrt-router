@@ -1134,6 +1134,9 @@
     "not_stored": {
       "message": "Home Assistant kann gerade nicht speichern, vielleicht ist der Speicher voll. Am Router wurde nichts geändert."
     },
+    "end_not_proven": {
+      "message": "Die längere Zeit gilt, aber Home Assistant konnte nicht bestätigen, dass sie gespeichert ist. Startet Home Assistant jetzt neu, endet der Zugang vielleicht schon zur früheren Zeit. In einer Minute wird noch einmal gespeichert."
+    },
     "no_time_limit": {
       "message": "{entity_id} lässt sich nicht für eine begrenzte Zeit einschalten. Das geht nur bei WireGuard und Portfreigaben."
     },

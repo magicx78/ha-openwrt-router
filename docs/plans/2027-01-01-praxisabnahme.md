@@ -118,9 +118,37 @@ läuft über einen Weg, den der Test nicht anfasst.
 | Vorschau ansehen (ändert nichts) | Genau die freigegebenen Router und WLANs. Ein gemeinsamer WLAN-Name betrifft alle Router, die ihn ausstrahlen | **Unerwartete weitere Ziele: schon hier abbrechen** | – |
 | Firewall-Regel auf Probe, nicht bestätigen | Wächter löst nach 180 Sekunden aus; alte Regeln zurück; `uci changes firewall` leer. Getrennt notieren: Auslösen des Wächters, Rückkehr der Regeln, Rückkehr des Dienstes, erste funktionierende Verbindung | Router nach vier Minuten nicht erreichbar | Der vorher geprüfte lokale Weg (Kabel); Neustart des Routers, nichts war gespeichert |
 | Dieselbe Regel behalten, dann „Rückgängig“ | „gespeichert“, Eintrag in „Änderungen“, danach wieder weg | Ein Router „unklar“ | Regel in LuCI löschen oder Datei aus der Sicherung |
-| WLAN-Passwort im Test-WLAN, nicht bestätigen (Passwort gibt der Nutzer ein) | Wächter nach 240 Sekunden; altes Passwort gilt; das WLAN **sendet** wieder (mit einem Gerät prüfen, nicht nur am Status) | WLAN bleibt stumm | Lokaler Weg, `wifi reload` oder Neustart |
-| Dasselbe mit einem WLAN, das beim Start noch hochfährt | Die Integration wartet oder bricht vor der Änderung mit Grund ab (Q10) | Änderung ohne überwachtes Netz | wie oben |
-| Bewusst behalten | Alle freigegebenen Router „gespeichert“, Liste der Geräte, die das neue Passwort brauchen | „gemischt“: je Gerät den Zustand prüfen | **Kein automatischer zweiter Versuch.** Je Router den vorher geprüften Weg |
+| WLAN-Passwort im Test-WLAN, **Bestätigung unterbrochen** (Ablauf unten; Passwort gibt der Nutzer ein) | Wächter frühestens 242 Sekunden nach dem Umstellen; altes Passwort gilt; das WLAN **sendet** wieder (mit einem Gerät prüfen, nicht nur am Status) | WLAN bleibt stumm. Oder Home Assistant meldet „gespeichert“: Die Unterbrechung kam zu spät, der Fall gilt als **nicht geprüft** | Lokaler Weg: `wifi up` oder Neustart. Ist schon gespeichert: Passwort auf demselben Weg zurückstellen |
+| Vorbereiten, während das WLAN noch hochfährt | Die Integration wartet höchstens zwölf Sekunden oder bricht vor der Änderung mit Grund ab: „startet gerade oder sendet nicht“ oder „sagt gerade nicht vollständig, welche WLANs dort senden“ (Q10) | Änderung, obwohl ein WLAN nicht beobachtet wird | wie oben |
+| WLAN-Passwort ohne Unterbrechung: **Home Assistant behält es von selbst** | Alle freigegebenen Router „gespeichert“, Liste der Geräte, die das neue Passwort brauchen | „gemischt“: je Gerät den Zustand prüfen | **Kein automatischer zweiter Versuch.** Je Router den vorher geprüften Weg |
+
+### WLAN-Passwort: So bleibt die Bestätigung wirklich aus
+
+Berichtigt am 2027-01-01. Anders als bei der Firewall gibt es beim WLAN-Passwort **keinen Knopf zum Behalten.** Home
+Assistant bestätigt selbst, sobald alle Router zweimal nacheinander mit dem neuen Passwort senden, frühestens rund 18
+Sekunden nach dem Umstellen. **Das Panel oder die App zu schließen verhindert das nicht,** der Ablauf läuft in Home
+Assistant weiter. Wer nur das Panel schließt, hat danach das neue Passwort gespeichert und den Rückweg nicht geprüft.
+
+Der Rückweg des Routers wird nur geprüft, wenn Home Assistant ihn nach dem Umstellen nicht mehr erreicht:
+
+1. Vorher am Test-Access-Point über den lokalen Weg (zum Beispiel ein Rechner direkt am Kabel) anmelden und den Stand
+   ansehen: `cat /tmp/ha-wifi-password/result` gibt es noch nicht oder es steht ein altes Ergebnis darin.
+2. Ändern starten. Sobald das Panel „Nachsehen, ob alle Router damit senden“ zeigt, **die Verbindung zwischen Home Assistant und dem
+   Test-Access-Point trennen** (dessen Netzwerkkabel ziehen), innerhalb von zehn Sekunden. Nur dieses Kabel, kein
+   anderes Gerät. Der lokale Weg bleibt.
+3. Über den lokalen Weg warten, bis in `/tmp/ha-wifi-password/result` das Wort `reverted` steht. Steht dort `confirmed`,
+   war es zu spät: abbrechen, Passwort zurückstellen, als nicht geprüft eintragen.
+4. Mit einem Gerät im Test-WLAN anmelden, mit dem **alten** Passwort. Steht das Kabel noch offen, hat das Gerät dabei
+   kein Internet; es zählt nur die Anmeldung.
+5. Kabel wieder einstecken. Erreicht Home Assistant den Router bis 285 Sekunden nach dem Umstellen, steht er mit dem
+   alten Passwort da, sonst als „unklar“. Beides ist in diesem Fall richtig.
+
+Getrennt davon ist der Rückweg, den Home Assistant **selbst anstößt,** weil ein Router nicht mit dem neuen Passwort
+sendet. Er kommt nach etwa 150 Sekunden und prüft den Wächter nicht. In der Notiz beide Fälle auseinanderhalten.
+
+Die automatischen Tests ersetzen diesen Schritt nicht: Die virtuelle Maschine benutzt im regulären Lauf ein Fenster von
+75 Sekunden (einmal, in Q3, lief sie mit 240), das Modell zählt die Zeit nur. An einem echten Gerät ist das Fenster von
+240 Sekunden noch nie gelaufen.
 
 Die früher gemessenen 198 und 252 Sekunden „bis zur Rückkehr“ enthalten die Zeit nach dem Auslösen des Wächters
 (Dienst startet, Funk kommt hoch). Deshalb die vier Zeitpunkte getrennt notieren, das Zeitlimit wird nicht angepasst.
@@ -146,7 +174,7 @@ Diese Punkte kommen zu den Fällen oben dazu. Sie ändern nichts an Voraussetzun
 |---|---|---|
 | P2, P3 | Aufzeichnung einmal ausschalten und wieder einschalten. In den Einstellungen des Protokolls darf danach kein Hinweis „nicht gespeichert“ stehen bleiben. Bei „Ein Gerät löschen“ auf den Hinweis achten, dass ältere Einträge nicht geprüft werden konnten | Q9 |
 | P5 | „Aufwecken“ und das Speichern eines Gerätenamens bei schlechter Verbindung: Es muss „noch keine Bestätigung“ stehen, ohne Knopf zum Wiederholen. Ein Enterprise-Reiter ohne Antwort zeigt nach 90 Sekunden einen Satz mit „Erneut versuchen“ | Q11 |
-| P6 | Beim WLAN-Passwort zwei Zeiten je Router stoppen: vom Zurücknehmen bis zur Meldung „zurück“ und bis sich ein Gerät wieder anmelden kann (in der virtuellen Maschine rund 35 Sekunden Abstand). Lehnt der Router mit „Dort startet ein WLAN gerade oder sendet nicht“ ab, ist das ein Ergebnis und kein Fehler des Tests: nichts wurde geändert. Ein WLAN auf einem Radarkanal meldet „DFS“ und gilt als in Ordnung, obwohl es noch nur zuhört | Q10 |
+| P6 | Beim WLAN-Passwort zwei Zeiten je Router stoppen: vom Zurücknehmen bis zur Meldung „zurück“ und bis sich ein Gerät wieder anmelden kann (in der virtuellen Maschine rund 35 Sekunden Abstand). Lehnt der Router mit „Dort startet ein WLAN gerade oder sendet nicht“ ab, ist das ein Ergebnis und kein Fehler des Tests: nichts wurde geändert. Dasselbe gilt für „Sagt gerade nicht vollständig, welche WLANs dort senden“. Ein WLAN auf einem Radarkanal gibt in der Minute des Zuhörens keine Auskunft und wird so lange abgelehnt | Q10, Korrektur vom 2027-01-01 |
 | P7 | Nach dem Neuladen eines einzelnen Routers im Diagnose-Download nachsehen: `configuration_api.probes_running` gleich 0; `probes_void` darf größer als 0 sein (verworfene späte Antworten) | Q12 |
 
 ## Was dieser Plan nicht abdeckt

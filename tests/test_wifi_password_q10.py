@@ -8,6 +8,7 @@ the router itself does with a starting access point is in
 from __future__ import annotations
 
 
+import pytest
 from homeassistant.config_entries import ConfigEntryState
 from test_wifi_password import (  # noqa: F401 - world is a fixture
     NEW_KEY,
@@ -49,6 +50,28 @@ async def test_a_network_that_still_starts_stops_it_before_anything_changes(
     assert "not changed" in world.note.call_args.args[1]
     stored = world.store.all[-1]
     assert NEW_KEY not in stored and OLD_KEY not in stored
+
+
+async def test_a_router_that_does_not_say_what_sends_stops_it_too(world: World) -> None:
+    world.routers["e2"].refuse["arm"] = "wifi_unclear"
+    run = await world.change()
+    assert (run.state, run.phase, run.reason) == ("failed", "preparing", "router_check")
+    assert world.states()["e2"] == ("error", "wifi_unclear")
+    assert per_router(world, "arm", "apply") == {"e1": [1, 0], "e2": [1, 0]}
+    assert world.keys() == UNTOUCHED
+
+
+@pytest.mark.parametrize("watched", [0, 2])
+async def test_an_answer_about_other_access_points_than_prepared_is_no_proof(
+    world: World, watched: int
+) -> None:
+    """"All of them send" says nothing when one is missing from the list."""
+    world.routers["e2"].watched = watched
+    world.hurry(verify=0.05)
+    run = await world.change()
+    assert run.state == "reverted"
+    assert per_router(world, "confirm") == {"e1": [0], "e2": [0]}
+    assert world.keys() == UNTOUCHED
 
 
 async def test_it_is_not_tried_again_by_itself_but_works_when_asked_again(

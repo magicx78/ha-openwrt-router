@@ -52,10 +52,11 @@ export interface LogSettings {
   presence: boolean;
   assistant: boolean;
   since: number | null;
-  bytes: number;
+  /** null: nobody can look right now, which is not the same as nothing. */
+  bytes: number | null;
   oldestDay: string | null;
   problem: string | null;
-  /** Everything that is wrong, each with its own sentence: write_failed, settings_not_stored, mapping_lost. */
+  /** Everything that is wrong, each with its own sentence: write_failed, settings_not_stored, mapping_lost, not_deleted, router_gone. */
   problems: string[];
   /** Switches that are off now but not stored as off: a restart may switch them on again. */
   notStored: LogSwitch[];
@@ -144,7 +145,7 @@ export function parseSettings(raw: unknown): LogSettings {
   const b = obj(raw);
   return {
     enabled: b.enabled === true, presence: b.presence === true, assistant: b.assistant === true, since: number(b.since),
-    bytes: number(b.bytes) ?? 0, oldestDay: text(b.oldest_day), problem: text(b.problem), receiving: b.receiving === true,
+    bytes: b.bytes === null ? null : number(b.bytes) ?? 0, oldestDay: text(b.oldest_day), problem: text(b.problem), receiving: b.receiving === true,
     // An older server only says `problem`, and means the rows by it.
     problems: Array.isArray(b.problems) ? list(b.problems).filter((p): p is string => typeof p === 'string') : b.problem ? ['write_failed'] : [],
     notStored: list(b.not_stored).filter((n): n is LogSwitch => n === 'enabled' || n === 'presence' || n === 'assistant'),
@@ -163,6 +164,16 @@ export function changeFailedText(err: unknown, on: boolean): string | undefined 
   return on
     ? 'Nicht eingeschaltet: Home Assistant konnte die Einstellung nicht speichern. Prüfe, ob auf dem Speicher von Home Assistant noch Platz ist.'
     : 'Jetzt ausgeschaltet, aber nicht gespeichert. Nach einem Neustart von Home Assistant kann es wieder an sein.';
+}
+
+/** The sentence for a deletion the server did not confirm (codes `files_left`, `may_return`), else undefined. */
+export function deleteFailedText(err: unknown): string | undefined {
+  const code = err && typeof err === 'object' ? (err as { code?: unknown }).code : undefined;
+  if (code === 'files_left') return 'Nicht alles gelöscht: Ein Teil der Meldungen ließ sich nicht löschen und ist noch da. Versuche es noch einmal.';
+  if (code === 'may_return') {
+    return 'Gelöscht, aber noch nicht gespeichert. Nach einem Neustart von Home Assistant kann ein Teil wieder erscheinen. Prüfe, ob auf dem Speicher von Home Assistant noch Platz ist.';
+  }
+  return undefined;
 }
 
 // ── Words ────────────────────────────────────────────────────────────────

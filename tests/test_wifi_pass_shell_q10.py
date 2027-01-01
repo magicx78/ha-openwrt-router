@@ -95,6 +95,10 @@ def test_a_radio_that_still_starts_is_waited_for(tmp_path: Path) -> None:
         {"radios": {"radio0": {"ready_at": 600}}},
         # hostapd says ENABLED, the radio has no channel (OpenWrt beside a mesh)
         {"ifaces": {"home0": {"silent": True}}},
+        # the radio gave up: the reload of the change would start it again
+        {"radios": {"radio0": {"off": True, "failed": True}}},
+        # switched on and saved, but netifd has not loaded it yet
+        {"radios": {"radio0": {"off": True, "loaded_off": True}}},
     ],
 )
 def test_one_that_does_not_get_ready_stops_it_before_any_change(
@@ -119,8 +123,11 @@ def test_one_that_does_not_get_ready_stops_it_before_any_change(
         ({"radio1": radio(disabled="1")}, {"radios": {"radio1": {"off": True}}}),
         # taken down by hand: "wifi down radio1"
         ({}, {"radios": {"radio1": {"off": True, "autostart": False}}}),
-        # the radio gave up (no hardware, bad setting)
-        ({}, {"radios": {"radio1": {"off": True, "failed": True}}}),
+        # its only network was taken down: netifd leaves the interface out
+        (
+            {"home1": ap("radio1", network="guest")},
+            {"nets": ["lan", "guest"], "nets_down": ["guest"]},
+        ),
     ],
 )
 def test_what_is_off_on_purpose_stays_off_and_is_not_waited_for(
@@ -131,6 +138,7 @@ def test_what_is_off_on_purpose_stays_off_and_is_not_waited_for(
     reply = box.arm("home0", "home1")
     assert reply.error is None and box.clock == 0
     assert watched(box) == ["home0"]
+    assert (reply.values["watched"], reply.values["off"]) == ("1", "1")
     # it gets the new password all the same, and nobody switches it on
     assert box.run(ws.apply_command(30)).ok
     box.slow(0)
@@ -142,6 +150,159 @@ def test_what_is_off_on_purpose_stays_off_and_is_not_waited_for(
     assert not [c for c in box.calls("wifi") if "radio1" in c]
     assert box.sending()["home1"] is False
     assert (box.key("home0"), box.key("home1")) == (OLD, OLD)
+
+
+# --- what the router does not say (independent review of 1.87.0, 2027-01-01) ----------
+
+FOR_GOOD = 10**6
+
+
+def unnamed(until: float, *sections: str) -> dict[str, Any]:
+    """These interfaces run, but the answer of netifd lacks their names."""
+    return {"ifaces": {s: {"unnamed_until": until} for s in sections}}
+
+
+@pytest.mark.parametrize(
+    "gap",
+    [
+        unnamed(FOR_GOOD, "home0"),
+        unnamed(FOR_GOOD, "home0", "home1"),
+        {"mute_until": FOR_GOOD},  # no answer at all
+    ],
+)
+def test_a_gap_in_the_answer_is_not_taken_for_switched_off(
+    tmp_path: Path, gap: dict[str, Any]
+) -> None:
+    """It used to be prepared with a list that lacked a sending access point."""
+    box = router(tmp_path)
+    box.change(**gap, silent_after_reload=["home0"])
+    assert all(box.sending().values())
+    reply = box.arm("home0", "home1")
+    assert (reply.ok, reply.error) == (False, "wifi_unclear")
+    assert ws.READY_S <= box.clock < 23  # one SSH call may take 25 seconds
+    untouched(box)
+    assert box.run(ws.apply_command(5)).error == "not_armed"
+    untouched(box)
+    assert all(box.sending().values())
+
+
+@pytest.mark.parametrize("gap", [unnamed(6, "home0"), {"mute_until": 5}])
+def test_a_gap_that_closes_is_waited_for_and_the_way_back_works(
+    tmp_path: Path, gap: dict[str, Any]
+) -> None:
+    box = router(tmp_path)
+    box.change(**gap, silent_after_reload=["home0"])
+    reply = box.arm("home0", "home1")
+    assert reply.error is None and box.clock <= 12
+    assert watched(box) == ["home0", "home1"]
+    assert (reply.values["watched"], reply.values["off"]) == ("2", "0")
+    assert box.run(ws.apply_command(60)).ok
+    box.settle()
+    assert box.result() == ws.STATE_REVERTED
+    assert set(box.calls("wifi up")) == {"wifi up radio0"}
+    assert box.sending() == {"home0": True, "home1": True, "mesh0": True}
+    assert (box.key("home0"), box.key("home1")) == (OLD, OLD)
+
+
+@pytest.mark.parametrize(
+    ("config", "state"),
+    [
+        ({"home0": ap("radio0", disabled="1"), "home1": ap("radio1", disabled="1")}, {}),
+        ({"radio0": radio(disabled="1"), "radio1": radio(disabled="1")}, {}),
+        (
+            {},
+            {
+                "radios": {
+                    r: {"off": True, "autostart": False} for r in ("radio0", "radio1")
+                }
+            },
+        ),
+        (
+            {"home0": ap(network="guest"), "home1": ap("radio1", network="guest")},
+            {"nets": ["guest"], "nets_down": ["guest"]},
+        ),
+    ],
+)
+def test_an_empty_list_only_when_everything_is_proven_to_be_off(
+    tmp_path: Path, config: dict[str, Any], state: dict[str, Any]
+) -> None:
+    box = router(tmp_path, **config)
+    box.change(ifaces={"home0": {"on": False}, "home1": {"on": False}}, **state)
+    reply = box.arm("home0", "home1")
+    assert reply.error is None and box.clock == 0
+    assert watched(box) == []
+    assert (reply.values["watched"], reply.values["off"]) == ("0", "2")
+
+
+@pytest.mark.parametrize(
+    "state",
+    [
+        # one network is down, the other one is not
+        {"nets": ["lan", "guest"], "nets_down": ["guest"]},
+        # one network is down, netifd does not know the other one
+        {"nets": ["guest"], "nets_down": ["guest"]},
+    ],
+)
+def test_half_a_proof_is_none(tmp_path: Path, state: dict[str, Any]) -> None:
+    box = router(tmp_path, home1=ap("radio1", network="guest lan"))
+    box.change(**state, **unnamed(FOR_GOOD, "home1"))
+    assert box.arm("home0", "home1").error == "wifi_unclear"
+    untouched(box)
+
+
+@pytest.mark.parametrize("device", ["radio9", ""])
+def test_a_network_on_a_radio_the_router_does_not_know(
+    tmp_path: Path, device: str
+) -> None:
+    box = router(tmp_path, home1=ap(device))
+    assert box.arm("home0", "home1").error == "wifi_unclear"
+    untouched(box)
+
+
+def test_a_radio_may_have_a_name_that_starts_with_a_digit(tmp_path: Path) -> None:
+    """``@.5g`` is no path for jsonfilter, ``@["5g"]`` is."""
+    config = {"5g": radio(), "home0": ap("5g")}
+    box = ShellRouter(tmp_path, config)
+    assert box.arm("home0").error is None
+    assert watched(box) == ["home0"]
+
+
+def test_a_mesh_without_a_name_holds_nothing_up(tmp_path: Path) -> None:
+    """The link keeps its password; what counts is the access point beside it."""
+    box = router(tmp_path)
+    box.change(**unnamed(FOR_GOOD, "mesh0"))
+    assert box.arm("home0", "home1").error is None
+    assert watched(box) == ["home0", "home1"] and box.clock == 0
+
+
+def test_radar_on_one_radio_does_not_hide_a_gap_on_the_other(tmp_path: Path) -> None:
+    box = router(tmp_path)
+    box.change(radar=["home1"], **unnamed(FOR_GOOD, "home0"))
+    assert box.arm("home0", "home1").error == "wifi_unclear"
+    untouched(box)
+
+
+def test_a_hostapd_that_hangs_does_not_outlast_the_ssh_call(tmp_path: Path) -> None:
+    """Otherwise the command goes on while Home Assistant already gave up."""
+    more = {f"home{n}": ap("radio1") for n in range(2, 6)}
+    box = router(tmp_path, **more)
+    box.change(hostapd_mute=True)
+    reply = box.arm("home0", "home1", *more)
+    assert reply.error in ("wifi_starting", "wifi_unclear")
+    assert box.clock < 23
+    untouched(box)
+
+
+def test_a_list_that_cannot_be_written_stops_it(tmp_path: Path) -> None:
+    box = router(tmp_path)
+    (box.root / "bin" / "mv").write_text("#!/bin/sh\nrm -f \"$2\"\n")
+    (box.root / "bin" / "mv").chmod(0o755)
+    (box.root / "bin" / "grep").write_text("#!/bin/sh\necho 0\n")
+    (box.root / "bin" / "grep").chmod(0o755)
+    assert box.arm("home0", "home1").error == "not_written"
+    (box.root / "bin" / "mv").unlink()
+    (box.root / "bin" / "grep").unlink()
+    untouched(box)
 
 
 def test_a_radar_channel_counts_as_started_but_is_named(tmp_path: Path) -> None:

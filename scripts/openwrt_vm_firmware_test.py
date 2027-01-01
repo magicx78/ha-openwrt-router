@@ -17,6 +17,7 @@ Exit code 0 when every check passed.
 from __future__ import annotations
 
 import argparse
+import http.client
 import http.server
 import importlib.util
 import os
@@ -27,7 +28,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import openwrt_vm_test as vmt
 from pyroute2 import netns
@@ -37,6 +38,12 @@ ASU = "https://sysupgrade.openwrt.org"
 UPSTREAM = "https://downloads.openwrt.org"
 HOST, PORT = "198.51.100.2", 8080
 RELAY = f"http://{HOST}:{PORT}"
+# What the relay asks for again when a server of OpenWrt stumbles: package lists
+# and package files, nothing else. Never an order to build (POST), its progress
+# or the finished image: those go through once, as on a real router.
+READS = ("/up/", "/json/v1/")
+PAUSES = (1, 3, 8)
+PATIENCE = 30  # seconds; the router's own programs do not wait longer
 ACL = "/usr/share/rpcd/acl.d/ha-openwrt-router.json"
 SHELL_MODULE = (
     Path(__file__).resolve().parent.parent
@@ -52,10 +59,51 @@ def _shell() -> Any:
     return module
 
 
+def _once(request: urllib.request.Request) -> tuple[int, bytes, Any]:
+    """One request; a server that breaks off or is not there counts as 502."""
+    try:
+        with urllib.request.urlopen(request, timeout=120) as reply:
+            return reply.status, reply.read(), reply.headers
+    except urllib.error.HTTPError as err:
+        return err.code, err.read(), err.headers
+    except (OSError, http.client.HTTPException) as err:
+        return 502, f"relay: {type(err).__name__}".encode(), {}
+
+
+def fetch(request: urllib.request.Request, path: str) -> tuple[int, bytes, Any]:
+    """Ask the servers of OpenWrt; a read may be repeated, see ``READS``.
+
+    The last answer is handed on as it is: an outage that lasts stays an error
+    for the router, and the check that needed it fails.
+    """
+    repeat = (
+        request.get_method() in ("GET", "HEAD")
+        and request.data is None
+        and path.startswith(READS)
+    )
+    began = time.monotonic()
+    for pause in (*PAUSES, None):
+        answer = _once(request)
+        if answer[0] < 500:
+            return answer
+        print(
+            f"     server of OpenWrt: {answer[0]} for {request.get_method()} {path}",
+            flush=True,
+        )
+        if not repeat or pause is None:
+            break
+        if time.monotonic() - began + pause > PATIENCE:
+            break
+        time.sleep(pause)
+    Relay.outages.append(f"{request.get_method()} {path}: {answer[0]}")
+    return answer
+
+
 class Relay(http.server.BaseHTTPRequestHandler):
     """Passes requests on: ``/up/…`` to downloads, the rest to the builder."""
 
     damage = False  # flip one byte of the next image
+    outages: ClassVar[list[str]] = []  # what the servers of OpenWrt never answered
 
     def log_message(self, *_: object) -> None:
         """Quiet."""
@@ -80,11 +128,7 @@ class Relay(http.server.BaseHTTPRequestHandler):
         request.add_header("User-Agent", "openwrt-vm-test")
         if body:
             request.add_header("Content-Type", "application/json")
-        try:
-            with urllib.request.urlopen(request, timeout=120) as reply:
-                status, data, headers = reply.status, reply.read(), reply.headers
-        except urllib.error.HTTPError as err:
-            status, data, headers = err.code, err.read(), err.headers
+        status, data, headers = fetch(request, self.path)
         if self.path.endswith("/overview.json"):
             data = data.replace(UPSTREAM.encode(), f"{RELAY}/up".encode())
         if Relay.damage and "/store/" in self.path:
@@ -113,6 +157,22 @@ def _relay() -> None:
         os.setns(own, 0x40000000)
         os.close(own)
     threading.Thread(target=server.serve_forever, daemon=True).start()
+
+
+def add_packages(vm: Any, packages: str) -> None:
+    """Install what a test needs, once, or stop right there.
+
+    ``/etc/apk/world`` names a package even when its download failed, and every
+    check after that would blame our own commands.
+    """
+    # without the progress bar "OK" starts the last line
+    add = f"apk add --no-progress {packages} 2>&1"
+    out = vm.sh(f"apk update --no-progress 2>&1 | tail -2; {add}", 300).strip()
+    if not out.rpartition("\n")[2].startswith("OK"):
+        raise vmt.VmError(
+            f"packages not installed: {out[-400:]!r}, "
+            f"servers of OpenWrt without an answer: {Relay.outages}"
+        )
 
 
 class FirmwareChecks(vmt.Checks):
@@ -232,11 +292,20 @@ class FirmwareChecks(vmt.Checks):
         Relay.damage = True
         reply = self.download()
         self.expect("a damaged download fails", reply.values.get("state"), "failed")
+        # A build server that answers 500 makes it fail just as well.
+        self.expect(
+            "because of the checksum",
+            "sha256 doesn't match" in " ".join(reply.log.split()),
+            True,
+        )
         self.expect(
             "nothing to install", self.ask(fw.install_command(OLD)).error, "no_image"
         )
         Relay.damage = False
-        self.expect("a new download works", self.download().values.get("state"), "done")
+        state = self.download().values.get("state")
+        self.expect("a new download works", state, "done")
+        if state != "done":
+            raise vmt.VmError("no image: the rest of the checks needs one")
         self.change_image()
         bad = self.ask(fw.install_command(OLD))
         self.expect("an image changed on the router is refused", bad.error, "bad_image")
@@ -250,7 +319,11 @@ class FirmwareChecks(vmt.Checks):
             self.ask(fw.install_command("25.12.5")).error,
             "version_changed",
         )
-        self.expect("install starts", self.ask(fw.install_command(OLD)).error, None)
+        started = self.ask(fw.install_command(OLD)).error
+        self.expect("install starts", started, None)
+        if started:
+            # Nothing was installed: there is no restart to wait for.
+            raise vmt.VmError(f"the install did not start: {started}")
         vm.wait_restart(180)
         vm.sh("sleep 25")
         after = self.ask(fw.state_command())
@@ -303,6 +376,12 @@ def main() -> int:
         checks.run()
     finally:
         vm.close()
+        if Relay.outages:
+            # Says where to look first. It excuses nothing: a check that failed
+            # because of it stays failed.
+            print(
+                "servers of OpenWrt without an answer:", *Relay.outages, sep="\n     "
+            )
     print(f"{checks.failed} failed" if checks.failed else "all passed")
     return 1 if checks.failed else 0
 

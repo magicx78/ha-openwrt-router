@@ -1006,7 +1006,8 @@ weggelassen werden. Die Marken aus `tm_clients` zählen dort nicht.
   oder Router-Wechsel; trennt er sich vorher, entsteht nur die Trennungsmarke.
 - „Client vergessen“ löscht nur im Verlauf der Time Machine, nicht in Client-Stabilität,
   Network Intelligence, Security Center, Traffic, WiFi RF oder im HA-Recorder (die Antwort
-  nennt sie in `not_deleted_in`).
+  nennt sie in `not_deleted_in`). Die Meldungen im Protokoll löscht sie mit; `router_log` steht nur dann in der Liste, wenn dort
+  etwas liegen blieb oder nach einem Neustart wiederkommen kann ([log.md](log.md)).
 - Der Hostname kommt allein aus der Client-Stabilität; kennt sie den Client nicht mehr, ist
   `client_name` `null`.
 

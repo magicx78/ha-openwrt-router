@@ -208,6 +208,12 @@ export interface AccessPoint {
   ip: string;
   uplinkType: UplinkType;
   uplinkTo: string; // gateway id or parent AP id
+  /**
+   * Nobody has measured what this router hangs on; absent = there is evidence.
+   * 'none': `uplinkTo` is only a place to draw it. 'subnet': guessed from the
+   * address. No text may name `uplinkTo` as a fact then.
+   */
+  uplinkGuess?: 'none' | 'subnet';
   /** Devices the router confirms in its current poll. */
   clientCount: number;
   /** Devices from its last answer while it does not answer now; absent = none. */

@@ -46,8 +46,14 @@ weiter; verbinde dich mit dem neuen Passwort und öffne das Panel wieder.
   Router etwas. Der Grund: Nach dem Umstellen und nach dem Rückweg sieht der Router nur nach den WLANs, die beim
   Vorbereiten gesendet haben. Ein startendes WLAN wäre sonst unbeobachtet geblieben. Von selbst wiederholt Home Assistant
   nichts; versuche es nach einer Minute noch einmal.
-- **Was mit Absicht aus ist, bleibt aus** und hält nichts auf: ein ausgeschaltetes WLAN, ein ausgeschaltetes oder von Hand
-  angehaltenes Funkmodul. Der Rückweg schaltet nichts davon ein.
+- **Was der Router nicht sagt, gilt nie als „aus“.** Fehlt in seiner Auskunft ein WLAN oder kommt sie gar nicht, wird
+  ebenfalls höchstens zwölf Sekunden gewartet. Danach lehnt er ab („Sagt gerade nicht vollständig, welche WLANs dort
+  senden“), und es ändert sich nichts. Wie viele WLANs er beobachtet, sagt jeder Router beim Vorbereiten. Home Assistant
+  speichert nur, wenn danach genau so viele mit dem neuen Passwort senden.
+- **Was mit Absicht aus ist, bleibt aus** und hält nichts auf. Dafür braucht es einen Beleg: Das WLAN oder sein Funkmodul
+  ist in den Einstellungen ausgeschaltet, das Funkmodul wurde von Hand angehalten (`wifi down`), oder alle Netze dieses
+  WLANs wurden abgeschaltet (`ifdown`). Der Rückweg schaltet nichts davon ein. Ein Funkmodul, das nach mehreren
+  Versuchen aufgegeben hat, zählt nicht dazu: Die Änderung würde es wieder starten.
 - **Die WLAN-Nachtruhe wartet,** bis die Änderung vorbei ist. Ein WLAN, das gerade ausgeschaltet ist, bekommt das neue
   Passwort trotzdem und hat es nach dem Einschalten.
 - **Verschwindet ein Router genau beim Speichern,** kann er das alte Passwort behalten, während die anderen das
@@ -75,7 +81,11 @@ weiter; verbinde dich mit dem neuen Passwort und öffne das Panel wieder.
   speichern, die Rechte der Integration über ubus erlauben es nicht.
 - Gerade arbeitet ein Router-Update, die automatische Kanalwahl oder die Selbstheilung.
 - Auf einem Router ist ein WLAN dieses Namens eingeschaltet, sendet aber nach zwölf Sekunden Warten noch nicht (es startet
-  gerade, oder es hängt). Warte eine Minute. Bleibt es so, schalte dieses WLAN aus und wieder ein.
+  gerade, hört auf einem Radarkanal noch zu, oder es hängt). Warte eine Minute. Bleibt es so, schalte dieses WLAN aus und
+  wieder ein.
+- Ein Router sagt nicht vollständig, welche WLANs senden. Warte eine Minute. Bleibt es so, sieh in LuCI unter „Netzwerk“,
+  „WLAN“ nach: Oft gehört das WLAN zu einem Funkmodul, das es nicht mehr gibt. Auch ein WLAN, das über mehrere Funkmodule
+  zugleich läuft (Wi-Fi 7 MLO), wird so abgelehnt.
 
 Antwortet ein Router nicht, kannst du ihn ausdrücklich auslassen. Er behält das alte Passwort, bis du es noch
 einmal änderst. Tu das nicht, wenn er nur per Funk an einem anderen hängt.
@@ -116,8 +126,11 @@ Einstellen. Das sind 2 Sekunden Vorlauf, 240 Runden, die dort zusammen etwa 248 
 nächsten Abfrage. Bei der Firewall ist es dasselbe Bild: 180 Runden, gemessen 198 Sekunden.
 
 Eine gespeicherte Einstellung und das Wort „ENABLED“ des Routers belegen noch kein sendendes WLAN. Deshalb prüft der Router
-zusätzlich, ob das Funkmodul einen Kanal hat (sonst „silent“). Auf einem Radarkanal meldet er „DFS“: Das WLAN hört dann
-vorgeschrieben eine Minute zu, bevor es sendet. Das gilt nicht als Fehler, ist aber auch kein Beleg, dass es schon sendet.
+zusätzlich, ob das Funkmodul einen Kanal hat (sonst „silent“). Auf einem Radarkanal hört das WLAN nach
+dem Start vorgeschrieben eine Minute zu, bevor es sendet. OpenWrt 25.12.7 gibt in dieser Minute gar keine Auskunft über
+dieses WLAN. Beim Vorbereiten heißt das: abgelehnt, in einer Minute noch einmal. Nach dem Umstellen sieht Home Assistant
+so lange weiter nach. Meldet ein Router stattdessen „DFS“, gilt das nicht als Fehler, ist aber auch kein Beleg, dass das
+WLAN schon sendet.
 Ob Geräte wirklich überall Empfang haben, zeigt nur die echte Anlage.
 
 ## Schnittstelle und Tests
@@ -138,9 +151,10 @@ Eine Ablehnung ist ein 409 mit festem `code` (z. B. `not_released`, `busy`, `bad
 
 - `tests/test_wifi_password.py`: Ablauf mit simulierten Routern, auch mit Ausfällen in jedem Schritt.
 - `tests/test_wifi_pass_shell_q10.py`: die unveränderten Befehle in einer Shell gegen einen Router aus Dateien
-  (`tests/wifi_shell_router.py`): welche WLANs überwacht werden, startendes und ausgeschaltetes WLAN, Radarkanal,
-  Rückweg, Bestätigen und Zurücknehmen im selben Augenblick. `tests/test_wifi_password_q10.py`: dasselbe aus Sicht von
+  (`tests/wifi_shell_router.py`): welche WLANs überwacht werden, startendes und ausgeschaltetes WLAN, lückenhafte
+  oder fehlende Auskunft, Radarkanal, Rückweg, Bestätigen und Zurücknehmen im selben Augenblick. `tests/test_wifi_password_q10.py`: dasselbe aus Sicht von
   Home Assistant, dazu verlorene Antworten.
 - `scripts/openwrt_vm_wifi_password_test.py`: dieselben Befehle auf echtem OpenWrt in einer virtuellen Maschine
-  mit simulierten Funkmodulen (Workflow `openwrt-vm.yaml`), auch das WLAN, das beim Vorbereiten gerade startet.
+  mit simulierten Funkmodulen (Workflow `openwrt-vm.yaml`), auch das WLAN, das beim Vorbereiten gerade startet,
+  und der Router, der nicht vollständig sagt, was sendet (`unobserved`).
 - Beispieldaten im Dev-Modus: `npm run dev`, dann `?wifipassmock`, auch `=locked`, `=silent`, `=fail`, `=mixed`, `=differ`.

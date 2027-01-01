@@ -794,6 +794,8 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
         self._poll_observer: Callable[[OpenWrtCoordinatorData | None], None] | None = (
             None
         )
+        # Set by detach(): the config entry of this coordinator was unloaded.
+        self._detached = False
         # CPU history: deque of {ts, cpu, mem} — 1h at 30s resolution
         self._cpu_history: deque[dict[str, Any]] = deque(maxlen=CPU_HISTORY_MAX_POINTS)
         # Event timeline tracking
@@ -1581,7 +1583,7 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
     def _sync_ssh_fallback_issue(self) -> None:
         """Open the fixable issue while polls need SSH, clear it afterwards."""
         active = bool(self.api.uses_ssh_fallback)
-        if active == self._ssh_fallback_notified:
+        if self._detached or active == self._ssh_fallback_notified:
             return
         self._ssh_fallback_notified = active
         if active:
@@ -1715,6 +1717,17 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
     ) -> None:
         """Hand on every line of a log read (wired in __init__)."""
         self._log_observer = observer
+
+    def detach(self) -> None:
+        """The entry was unloaded: a poll still on its way tells nobody.
+
+        After a reload the same ``entry_id`` belongs to a new coordinator; a
+        late answer of this one must not speak for it (wired in __init__).
+        """
+        self._detached = True
+        self._outage_tracker = None
+        self._poll_observer = None
+        self._log_observer = None
 
     def _notify_log(self, entries: list[dict[str, Any]]) -> None:
         """Tell the observer; its failure never reaches the poll."""
@@ -2176,7 +2189,7 @@ class OpenWrtCoordinator(DataUpdateCoordinator[OpenWrtCoordinatorData]):
         restarts the hold time.
         """
         pressure = data.memory_pressure
-        if not pressure:
+        if self._detached or not pressure:
             return
         last_check, self._mem_last_check = self._mem_last_check, now
         interval = self.update_interval or timedelta(seconds=SCAN_INTERVAL_SECONDS)

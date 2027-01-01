@@ -17,6 +17,47 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
   vier Wochen, Abnahme der Selbstheilung.
 - [x] Eigene Seite für die WLAN-Funkanalyse: [docs/wifi-rf.md](wifi-rf.md).
 
+### Korrekturrunde nach der unabhängigen Abschlussprüfung (2027-01-01, docs/plans/2027-01-01-korrekturrunde-1.87.0.md)
+
+Stand der Prüfung: 7a80721, Manifest 1.87.0, nicht veröffentlicht.
+
+- [x] **Befristete Zugänge: eine abgelehnte Verlängerung überlebt keinen Absturz** (Q8, Nachtrag 2027-01-01). Ein späteres
+  Ende wird erst neben dem alten gespeichert (`asked`), nach dem Beleg an seiner Stelle; neue Meldung `end_not_proven`.
+  Geprüft in `tests/test_timed_access_proven_q8.py`.
+- [x] **Widerruf und Löschen nur mit Beleg bestätigen** (Korrekturrunde nach der unabhängigen Prüfung von 1.87.0, 2027-01-01): nicht
+  erreichbare Einstellungsdatei ergibt 507, Reste beim Löschen werden gesagt (`files_left`, `may_return`, Hinweise `not_deleted` und `router_gone`),
+  gelöschte Einträge kommen nach einem Absturz nicht wieder, Zusammenfassung und Suche zählen einmal
+  (`tests/test_log_proven_delete_q9.py`).
+- [x] **WLAN-Passwort: fehlende Angaben zum Funkstatus gelten nicht mehr als „aus“** (01.01.2027, Abschlussprüfung, Befund
+  D). Beleg: die vier Gegenproben der Prüfung (vorher 3 rot, nachher 4 grün), `tests/test_wifi_pass_shell_q10.py` und
+  `tests/test_wifi_password_q10.py` (59 Tests, am alten Stand 25 rot), `scripts/openwrt_vm_wifi_password_test.py`, Fall
+  „unobserved“. Mit den alten Befehlen blieb ein WLAN auch auf echtem OpenWrt 25.12.7 nach dem Rückweg stumm.
+- [x] **Praxisplan P6 berichtigt** (01.01.2027): Home Assistant bestätigt das WLAN-Passwort selbst, das Panel zu schließen
+  verhindert es nicht.
+- [x] **Alte Antwort nach dem Umschalten** (Korrekturrunde 1.87.0, Punkt 5). Beleg: `LatestRead.hold` und `ReadOrder` in
+  `brand/latestRead.ts`, `src/brand/latestRead.test.mjs`, Abläufe C15 (deutsch und englisch, 360 und 1280 Pixel) und C16
+  (sieben Karten) in `tests/browser/bedienung.test.mjs`; am Stand 7a80721 alle elf rot.
+- [x] **Gemeinsame Störung nur mit belegter Richtung** (Korrekturrunde 1.87.0, Punkt 5). Beleg: `uplinkGuess`,
+  `sharedCause.ts`, Tests „shared spot: only an uplink with evidence …“ und „map lines“.
+- [x] **Auslastung: Grenze 90 % eingeschlossen, keine Warnung bei getrennter Leitung** (Korrekturrunde 1.87.0, Punkt 5).
+  Beleg: `lineFull` in `useAlerts.ts`, zwei Tests in `src/simple/status.test.mjs`.
+- [x] **Dieselbe Lücke in den Schaltern des Protokolls** (beim Zusammenführen gefunden): Nach einer Ablehnung fragt die Karte neu;
+  ein zweiter Tipp in dieser Zeit konnte von der alten Antwort überdeckt werden. Beleg: `useReadOrder` in
+  `log/LogSettingsPanel.tsx`, Ablauf C17, ohne den Schutz rot.
+- [x] Später Rückruf nach Neuanmeldung mit derselben `entry_id`: `InternetLogEngine` vergleicht den Coordinator, nicht
+  nur die ID; eine laufende eigene Internetprüfung endet mit ihrem Router; `OpenWrtCoordinator.detach` löst beim Entladen
+  Ausfall-Meldung, Internet-Protokoll, Protokoll und Reparaturhinweise. Tests: `tests/test_late_callbacks_q12.py`.
+- [x] Firmware-Test: HTTP 500 des Paketindexes von OpenWrt. Begrenztes Nachfragen nur beim Lesen, dauerhafter Fehler
+  bleibt rot. Nebenfund: „a damaged download fails“ war auch grün, wenn der Server 500 meldete; jetzt muss die
+  Prüfsumme der Grund sein. Tests: `tests/test_vm_scripts_q13.py`.
+- [x] OpenWrt-Tests zu WLAN-Passwort und „Router ersetzen“: Kam ein Paket für den Test selbst nicht an, liefen sie weiter
+  und meldeten bis zu 19 Folgefehler. `/etc/apk/world` nennt ein Paket auch, wenn sein Download scheiterte. Jetzt brechen
+  sie mit `packages not installed` und dem Namen des Servers ab, weiter rot (`add_packages`).
+- [x] „no shell on the serial console“: Ging beim Hochfahren ein Anführungszeichen unserer eigenen Zeile verloren,
+  wartete die Shell auf das Ende des Textes. Jetzt beendet Strg+C das. Auf echtem OpenWrt in QEMU nachgestellt.
+- [x] `KeyError: 'confirm'`: lokal nachgestellt mit dem `mkdir` der Rust-coreutils 0.8.0 (182 von 3000 Wettläufen mit zwei
+  Gewinnern, GNU 0, BusyBox auf OpenWrt 0 von 1000). Die Änderung aus PR 367 behebt die Ursache; neuer Test hält sie fest.
+
 ### Qualitätsphase Q8 bis Q14 (2027-01-01, docs/plans/qualitaet-q8-q14/Fortschritt.md)
 
 - [x] **Befristete Zugänge: ein Ende gilt erst, wenn es auf der Platte steht** (Q8). `store_guard.async_save_surely` und

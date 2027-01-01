@@ -4,6 +4,54 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+### Fixed
+
+- **Eine abgelehnte Verlängerung gilt auch nach einem Absturz nicht.** Konnte Home Assistant beim Verlängern eines
+  befristeten Zugangs die gespeicherte Zeit nicht zurücklesen, lehnte es ab, die längere Zeit stand aber bis zu einer
+  Minute in der Datei. Nach einem Absturz in dieser Minute blieb der Zugang länger offen. Jetzt zählt dann immer das
+  bisherige Ende. Ist die längere Zeit angenommen, aber noch nicht sicher gespeichert, sagt der Schalter das.
+  Beschreibung: [docs/remote-access.md](docs/remote-access.md).
+- **WLAN-Passwort: Sagt ein Router nicht vollständig, welche WLANs senden, ändert sich nichts mehr.** Fehlte in seiner
+  Auskunft ein WLAN oder kam sie gar nicht, galt dieses WLAN als ausgeschaltet und wurde nicht beobachtet. Neben einem
+  Mesh konnte es nach dem Rückweg stumm bleiben, obwohl „zurückgesetzt“ gemeldet wurde. Jetzt wartet der Router bis zu
+  zwölf Sekunden und lehnt dann ab. Home Assistant speichert nur, wenn nach dem Umstellen genau so viele WLANs senden,
+  wie vorher beobachtet wurden. Beschreibung: [docs/wifi-password.md](docs/wifi-password.md).
+- **Protokoll: Ausschalten wird nicht mehr bestätigt, solange Home Assistant die Einstellungsdatei nicht erreicht**
+  ([docs/log.md](docs/log.md)). War der Speicher in diesem Moment nicht zugänglich, meldete das Panel Erfolg, und nach einem Neustart
+  konnte „KI darf mitlesen“ wieder an sein. Jetzt ist der Schalter sofort aus, das Panel sagt, dass es noch nicht gespeichert ist, und
+  Home Assistant holt es nach. Das gilt für alle drei Schalter.
+- **Protokoll: „Gelöscht“ steht nur noch da, wenn es stimmt.** Ließ sich eine Datei nicht entfernen, sagt das Panel jetzt „Nicht alles
+  gelöscht“. Bleibt etwas von einem entfernten Router liegen, versucht Home Assistant es weiter, bis es neu startet. Danach
+  nennt das Panel den Rest, und „Alles löschen“ entfernt ihn.
+- **Protokoll: Gelöschte Einträge kommen nach einem Absturz nicht wieder.** Ein Eintrag, der gelöscht wurde, bevor er gespeichert war,
+  wurde nach einem Absturz noch einmal vom Router gelesen.
+- **Protokoll: Die Zusammenfassung für die KI zählt nichts doppelt,** wenn gerade gespeichert wird.
+- **Protokoll: keine doppelten Einträge nach dem Neuladen eines Routers,** wenn eine alte Abfrage erst danach fertig wurde.
+- **Ausgeschaltet bleibt ausgeschaltet.** Kam nach dem Ausschalten der WLAN-Nachtruhe noch eine Antwort von vorher an, zeigte
+  die Karte sie wieder als eingeschaltet, obwohl sie aus war. Solche Antworten zählen jetzt nicht mehr. Dasselbe gilt für alle
+  Karten, die lesen und schalten, zum Beispiel Internet-Pause, Urlaubsmodus, Protokoll, Änderungen, Neue Geräte, Internet-Nutzung,
+  Wochenbericht und Verbindung der Router.
+- **„hängt an ihm“ steht nur noch da, wenn es belegt ist.** Antworteten Hauptrouter und ein weiterer Router nicht, nannte das
+  Panel den Hauptrouter auch dann als gemeinsame Stelle, wenn niemand wusste, woran der andere hängt. Jetzt sind es zwei
+  Meldungen. Die Dashboard-Karten sagen in dem Fall „Verbindungsweg unbekannt“.
+- **Keine Warnung „Anschluss fast voll“ bei getrennter Leitung.** Der Wert stammte aus der Zeit davor. Außerdem warnt das Panel
+  jetzt wie beschrieben ab genau 90 %, nicht erst darüber.
+- **Ein neu geladener Router wird nicht mehr von der verspäteten Antwort seiner alten Anmeldung gestört.** Endete eine
+  alte Abfrage erst nach dem Neuladen mit einem Fehler, startete das Internet-Protokoll eine überflüssige
+  Internetprüfung, und ihr Ergebnis floss in das Protokoll ein. Auch ein Ausfall oder ein Reparaturhinweis konnte so
+  noch im Namen des neuen Eintrags gemeldet werden. Jetzt zählt nur die aktuelle Anmeldung.
+  Beschreibung: [docs/internet-log.md](docs/internet-log.md).
+
+### Changed
+
+- **WLAN-Passwort: „Aus“ braucht einen Beleg.** Ausgelassen wird nur, was in den Einstellungen ausgeschaltet, von Hand
+  angehalten oder dessen Netz abgeschaltet ist. Ein Funkmodul, das nach mehreren Versuchen aufgegeben hat, ein WLAN ohne
+  vorhandenes Funkmodul und ein WLAN über mehrere Funkmodule (Wi-Fi 7 MLO) verhindern die Änderung jetzt. Bisher blieben
+  sie unbemerkt unbeobachtet.
+- **Der Firmware-Test auf echtem OpenWrt fragt beim Lesen von Paketlisten und Paketen bis zu dreimal nach,** wenn ein
+  Server von OpenWrt stolpert. Hält der Fehler an, bleibt der Lauf rot und das Release zu. Aufträge, Abbilder und
+  Installationen werden nie wiederholt. Beschreibung: [docs/release-ablauf.md](docs/release-ablauf.md).
+
 ## [1.87.0] - 2027-01-01
 
 ### Added

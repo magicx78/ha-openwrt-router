@@ -167,7 +167,7 @@ export function PauseCard({ api, refreshKey }: { api: PauseApi; refreshKey: stri
   // time, the newest answer stays (brand/latestRead.ts).
   const [tick, setTick] = useState(0);
   const load = useMemo(() => () => api.overview(), [api]);
-  useFreshLoad(load, `${refreshKey}|${tick}`, o => { if (alive.current && !working.current) setOverview(o); });
+  const hold = useFreshLoad(load, `${refreshKey}|${tick}`, o => { if (alive.current) setOverview(o); });
 
   // After a saved choice the router is loaded again: ask until it is back.
   const loading = overview?.gateways.some(g => g.error === 'not_ready') === true;
@@ -179,6 +179,7 @@ export function PauseCard({ api, refreshKey }: { api: PauseApi; refreshKey: stri
 
   const run = useCallback(async (work: () => Promise<void>) => {
     working.current = true;
+    const release = hold();
     setBusy(true);
     setError(null);
     try {
@@ -192,9 +193,10 @@ export function PauseCard({ api, refreshKey }: { api: PauseApi; refreshKey: stri
       await api.overview().then(o => { if (alive.current) setOverview(o); }, () => {});
     } finally {
       working.current = false;
+      release();
       if (alive.current) setBusy(false);
     }
-  }, [api]);
+  }, [api, hold]);
 
   const ask = (gateway: string, remove: boolean) => run(async () => {
     const question = await api.ask(gateway, remove);

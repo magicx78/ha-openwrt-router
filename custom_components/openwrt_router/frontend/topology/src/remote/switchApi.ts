@@ -29,6 +29,7 @@ const TEXT: Record<string, string> = {
   vpn_access_same_address: 'Nicht eingeschaltet: Ein anderer Zugang, der gerade zugelassen ist, hat dieselbe Adresse und würde sie verlieren. Gib diesem auf dem Router eine eigene Adresse oder schalte zuerst den anderen aus.',
   repair_running: 'Auf dem Router läuft gerade eine Reparatur. Versuche es in ein paar Minuten noch einmal.',
   not_stored: NOT_STORED_TEXT,
+  end_not_proven: 'Die längere Zeit gilt, aber Home Assistant konnte nicht bestätigen, dass sie gespeichert ist. Startet Home Assistant jetzt neu, endet der Zugang vielleicht schon zur früheren Zeit. In einer Minute wird noch einmal gespeichert.',
 };
 
 /** The reason Home Assistant names; '' when it names none. */

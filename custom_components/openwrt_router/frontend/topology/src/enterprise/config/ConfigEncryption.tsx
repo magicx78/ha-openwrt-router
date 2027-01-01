@@ -6,6 +6,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useReadOrder } from '../../brand/useLatestRead';
 import type { ConfigApi, ConvertResult, EncryptionStatus } from './configTypes';
 import { errorInfo, formatTime } from './configLogic.ts';
 import { convertAgain, encryptionMode, encryptionSummary, passphraseProblem } from './configArchive.ts';
@@ -302,14 +303,20 @@ export function ConfigEncryption({ api, readOnly = false }: { api: ConfigApi; re
   const [dialog, setDialog] = useState<'setup' | 'change' | 'disable' | null>(null);
   const [unlocking, setUnlocking] = useState<'open' | 'change' | null>(null);
 
+  // an answer asked before a change must not undo it
+  const order = useReadOrder();
+  const accept = useCallback((s: EncryptionStatus) => { order.written(); setStatus(s); }, [order]);
   const load = useCallback(async () => {
+    const turn = order.ask();
     try {
-      setStatus(await api.encryption());
+      const next = await api.encryption();
+      if (!turn.take()) return;
+      setStatus(next);
       setError(null);
     } catch (e) {
-      setError(e);
+      if (!turn.overtaken()) setError(e);
     }
-  }, [api]);
+  }, [api, order]);
   useEffect(() => { void load(); }, [load]);
 
   // The keys close by themselves: show it when that moment has passed.
@@ -334,7 +341,7 @@ export function ConfigEncryption({ api, readOnly = false }: { api: ConfigApi; re
   const lock = async () => {
     setActionError(null);
     try {
-      setStatus(await api.encryptionLock());
+      accept(await api.encryptionLock());
     } catch (e) {
       setActionError(e);
     }
@@ -382,10 +389,10 @@ export function ConfigEncryption({ api, readOnly = false }: { api: ConfigApi; re
       {unlocking !== null && !status.unlocked && (
         <>
           {unlocking === 'change' && <div className="cfg-hint">Zum Ändern zuerst mit der bisherigen Passphrase oder dem Notfall-Code entsperren.</div>}
-          <UnlockForm api={api} onUnlocked={s => { setStatus(s); if (unlocking === 'change') setDialog('change'); setUnlocking(null); }} />
+          <UnlockForm api={api} onUnlocked={s => { accept(s); if (unlocking === 'change') setDialog('change'); setUnlocking(null); }} />
         </>
       )}
-      {mode !== 'damaged' && dialog !== 'setup' && dialog !== 'change' && <Convert api={api} status={status} onStatus={setStatus} readOnly={readOnly} />}
+      {mode !== 'damaged' && dialog !== 'setup' && dialog !== 'change' && <Convert api={api} status={status} onStatus={accept} readOnly={readOnly} />}
 
       {(sealed || status.active) && (
         <details className="cfg-group">
@@ -398,8 +405,8 @@ export function ConfigEncryption({ api, readOnly = false }: { api: ConfigApi; re
         </details>
       )}
 
-      {(dialog === 'setup' || dialog === 'change') && <SetupDialog api={api} status={status} change={dialog === 'change'} onStatus={setStatus} onClose={() => { setDialog(null); void load(); }} />}
-      {dialog === 'disable' && <DisableDialog api={api} onStatus={setStatus} onClose={() => setDialog(null)} />}
+      {(dialog === 'setup' || dialog === 'change') && <SetupDialog api={api} status={status} change={dialog === 'change'} onStatus={accept} onClose={() => { setDialog(null); void load(); }} />}
+      {dialog === 'disable' && <DisableDialog api={api} onStatus={accept} onClose={() => setDialog(null)} />}
     </div>
   );
 }

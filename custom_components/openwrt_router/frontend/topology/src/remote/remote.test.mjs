@@ -40,6 +40,8 @@ test('a press is one Home Assistant action on that entity', async () => {
 test('a refusal is said in plain words, anything unknown never as a success', () => {
   assert.match(M.switchErrorText({ translation_key: 'remote_not_allowed' }), /nur Administratoren/);
   assert.match(M.switchErrorText({ translation_key: 'port_forward_gone' }), /nicht mehr/);
+  // It is open and the longer time holds: never "did not work".
+  assert.match(M.switchErrorText({ translation_key: 'end_not_proven' }), /^Die längere Zeit gilt/);
   assert.equal(M.switchErrorKey({ translation_key: 'tunnel_in_use' }), 'tunnel_in_use');
   for (const err of [null, 'x', new Error('raw text'), { translation_key: 7 }]) {
     assert.equal(M.switchErrorText(err), 'Das hat nicht geklappt. Der Router hat die Änderung nicht bestätigt.');

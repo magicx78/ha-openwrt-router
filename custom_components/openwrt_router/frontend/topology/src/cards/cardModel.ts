@@ -140,12 +140,15 @@ export interface RouterRow {
   ram?: number;
   cpuHistory: number[];
   ports: PortStat[];
-  /** "Kabel" / "WLAN", and where it hangs; undefined for the main router. */
+  /** "Kabel an …"; absent for the main router and where nobody has measured the way (`uplinkGuess`). */
   uplink?: string;
   uplinkSignal?: number;
 }
 
 const ports = (list?: PortStat[]): PortStat[] => (list ?? []).filter(p => p.jack !== false);
+
+/** Said instead of a cable or a router nobody has measured. */
+export const UPLINK_UNKNOWN = 'Verbindungsweg unbekannt';
 
 export function routerRows(data: TopologyData, entryIds: ReadonlySet<string> | null = null): RouterRow[] {
   if (data.noRouters) return [];
@@ -166,7 +169,7 @@ export function routerRows(data: TopologyData, entryIds: ReadonlySet<string> | n
       const wireless = ap.uplinkType === 'repeater' || ap.uplinkType === 'mesh';
       return {
         ...base(ap),
-        uplink: `${wireless ? 'WLAN' : 'Kabel'} an ${names.get(ap.uplinkTo) ?? 'unbekannt'}`,
+        uplink: ap.uplinkGuess ? undefined : `${wireless ? 'WLAN' : 'Kabel'} an ${names.get(ap.uplinkTo) ?? 'unbekannt'}`,
         uplinkSignal: wireless && ap.backhaulSignalKnown ? ap.backhaulSignal : undefined,
       };
     }),
@@ -335,7 +338,7 @@ export function saveListChoice(choice: ListChoice, store: ChoiceStore | null = b
 
 export const routerAsDevice = (r: RouterRow): DeviceRow => ({
   id: r.id, kind: 'router', name: r.name, hostname: '', ip: r.ip, mac: '', manufacturer: r.model, routerId: r.id,
-  where: r.uplink ?? 'Hauptrouter', link: 'unknown', band: '', status: r.status, stale: false,
+  where: r.main ? 'Hauptrouter' : r.uplink ?? UPLINK_UNKNOWN, link: 'unknown', band: '', status: r.status, stale: false,
 });
 
 /** Entry ids behind the configured HA devices; null = no filter. */

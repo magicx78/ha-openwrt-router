@@ -66,6 +66,7 @@
   "Dort liegen WLAN-Änderungen, die noch nicht gespeichert sind. Speichere oder verwirf sie zuerst.": "There are Wi-Fi changes that are not saved yet. Save or discard them first.",
   "Die WLAN-Einstellungen haben sich gerade geändert. Versuche es noch einmal.": "The Wi-Fi settings have just changed. Try again.",
   "Dort startet ein WLAN gerade oder sendet nicht. Warte eine Minute und versuche es noch einmal. Bleibt es so, schalte dieses WLAN aus und wieder ein.": "A Wi-Fi network is just starting there, or it does not send. Wait a minute and try again. If it stays like that, switch this network off and on again.",
+  "Sagt gerade nicht vollständig, welche WLANs dort senden. Geändert wurde nichts. Versuche es in einer Minute noch einmal. Bleibt es so, sieh in LuCI unter „Netzwerk“, „WLAN“ nach.": "Does not fully say right now which Wi-Fi networks send there. Nothing was changed. Try again in a minute. If it stays like that, look in LuCI under “Network”, “Wireless”.",
   "Der Speicher des Routers ist voll.": "The storage of the router is full.",
   "Das alte Passwort ließ sich nicht zurückholen. Sieh in LuCI unter „Netzwerk“, „WLAN“ nach.": "The old password could not be restored. Check in LuCI under “Network”, “Wireless”.",
   "Ein Router ist über dieses WLAN mit einem anderen verbunden. Die Verbindung würde abreißen, deshalb geht es hier nicht.": "A router is connected to another one through this Wi-Fi. The link would break, so it is not possible here.",

@@ -58,6 +58,24 @@ Sie stehen als Programm in `scripts/release_gate.py`. Im Zweifel gibt es kein Re
 
 Die Integration selbst bekommt durch den MCP-Lauf keine neue Abhängigkeit.
 
+## Wenn ein Server von OpenWrt stolpert
+
+Der Firmware-Lauf und die Läufe „Router ersetzen“, WLAN-Passwort und Fernzugriff holen Paketlisten, Pakete und Abbilder von den echten Servern
+von OpenWrt. Antworten die nicht, ist der Lauf rot, und das Release bleibt zu. Das ist gewollt.
+
+- **Wiederholt wird nur Lesen:** Paketlisten und Paketdateien (`/json/v1/…`, `downloads.openwrt.org`), bei einer
+  Antwort ab 500 oder einer abgerissenen Verbindung, höchstens dreimal nach 1, 3 und 8 Sekunden und höchstens
+  30 Sekunden lang. Das macht allein die Weiterleitung im Testskript (`fetch` in
+  `scripts/openwrt_vm_firmware_test.py`), nicht die Integration.
+- **Nie wiederholt** werden der Bauauftrag, sein Fortschritt, das fertige Abbild und jede Installation.
+- **Im Protokoll** steht jede Störung als `server of OpenWrt: 500 for GET …`, am Ende unter
+  `servers of OpenWrt without an answer:`, was offen blieb. Steht dort etwas, zuerst bei OpenWrt nachsehen. Eine
+  Entschuldigung ist es nicht: Der Lauf bleibt rot.
+- **Fehlt ein Paket, das der Test selbst braucht,** brechen die Läufe WLAN-Passwort und „Router ersetzen“ sofort mit
+  `packages not installed` ab (`add_packages`). Vorher liefen sie weiter, und die Folgefehler sahen aus wie Fehler an
+  unseren Befehlen.
+- **Nicht zum Ausprobieren neu starten:** Ein neuer Lauf auf `main` kann bei Erfolg veröffentlichen.
+
 ## Welche Home-Assistant-Versionen geprüft werden
 
 | Lauf | Python | Home Assistant |
@@ -88,9 +106,9 @@ eigenem „origin“ und einem nachgestellten `gh`, ohne Token, ohne Netz und oh
 
 ## Grenzen
 
-- Die Tests belegen die Entscheidungen und den Aufbau der Dateien. Wie GitHub die Läufe wirklich startet,
-  zeigt erst ein echter Lauf. Der erste Push auf `main` mit diesem Ablauf sollte deshalb **keine neue
-  Versionsnummer** tragen: Dann laufen alle Schritte, und `release` meldet nur „Keine neue Version“.
+- Die Tests belegen die Entscheidungen und den Aufbau der Dateien. In GitHub belegt ist bisher nur der
+  Negativfall: Die drei Läufe auf `main` vom 1. Januar 2027 hatten je eine rote Pflichtprüfung, `gate` hielt
+  an, `release` wurde übersprungen. Ein grüner Lauf bis zum Release und der Fall „Keine neue Version“ fehlen noch.
 - Bei einem Push auf `main` laufen `tests.yaml`, `hassfest.yaml` und `hacs.yaml` zweimal: einmal für sich
   (davon hängt das Abzeichen in der README ab) und einmal als Teil des Release-Ablaufs.
 - Schutzregeln für `main` (Pflichtprüfungen vor dem Zusammenführen) sind eine Einstellung des Repos und

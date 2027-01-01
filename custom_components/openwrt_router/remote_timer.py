@@ -6,6 +6,11 @@ restart of Home Assistant does not forget it: an end that passed meanwhile is
 made up for as soon as the switch is there again. Closing is tried until the
 router confirms it; after some failures a repair hint says so. The router
 itself knows nothing of the time.
+
+A refused write may still have reached the file. An end that comes too early
+only closes; one that comes too late leaves something open. A later end is
+therefore written in two steps: first next to the end that holds (``asked``,
+which a start ignores), and only once that is proven in its place.
 """
 
 from __future__ import annotations
@@ -81,13 +86,12 @@ class RemoteTimers:
                     self._names[uid] = str(item.get("name"))
             self._loaded = True
 
-    def _stored(
-        self, ends: dict[str, float] | None = None
-    ) -> dict[str, dict[str, Any]]:
-        return {
-            uid: {"until": until, "name": self._names.get(uid, "")}
-            for uid, until in (self._until if ends is None else ends).items()
-        }
+    def _stored(self) -> dict[str, dict[str, Any]]:
+        """What holds, as it is stored."""
+        return {uid: self._item(uid, until) for uid, until in self._until.items()}
+
+    def _item(self, uid: str, until: float) -> dict[str, Any]:
+        return {"until": until, "name": self._names.get(uid, "")}
 
     def order(self, uid: str) -> asyncio.Lock:
         """One order for a switch at a time: open for a time, by hand, the end.
@@ -123,12 +127,18 @@ class RemoteTimers:
         self._close.pop(uid, None)
         self._stop(uid)
 
-    async def async_set_end(self, uid: str, seconds: float) -> None:
-        """Set the end; it is on disk before this returns.
+    async def async_set_end(self, uid: str, seconds: float) -> bool:
+        """Set the end; an end is on disk before this returns.
 
         NotStoredError: the end is not proven to be on disk (refused, lost
         without a word, or not readable again). The end before still counts,
         here and for the plan to close, and the caller must not open anything.
+        A restart then never finds a later end than that one.
+
+        False: a later end holds here, but only the one before is proven to
+        be on disk; a restart right now may close at that one. Nothing can
+        refuse the later end any more at that point, as the file may hold it.
+
         The lock is held for the disk only, never for a router.
         """
         await self._load()
@@ -136,13 +146,27 @@ class RemoteTimers:
             # Nothing in memory changes before the file holds it: no end is
             # shown that a restart would not know, and an end that falls due
             # meanwhile still finds itself.
-            wanted = {**self._until, uid: time.time() + seconds}
-            await async_save_surely(
-                self._store, self._stored(wanted), "The end of a time", self._stored
+            until, before = time.time() + seconds, self._until.get(uid)
+            later = before is not None and until > before
+            item = (
+                {**self._item(uid, before), "asked": until}
+                if later
+                else self._item(uid, until)
             )
-            self._until[uid] = wanted[uid]
-        self._fails.pop(uid, None)
-        self._plan(uid)
+            await async_save_surely(
+                self._store,
+                {**self._stored(), uid: item},
+                "The end of a time",
+                self._stored,
+            )
+            # Decided. Both before the second write, so whatever ends this
+            # call there leaves an end that closes.
+            self._until[uid] = until
+            self._fails.pop(uid, None)
+            self._plan(uid)
+            return not later or await async_save_or_later(
+                self._store, self._stored(), "The end of a time", self._stored
+            )
 
     async def async_drop_end(self, uid: str) -> None:
         """No end any more: somebody switched by hand, or it is closed."""

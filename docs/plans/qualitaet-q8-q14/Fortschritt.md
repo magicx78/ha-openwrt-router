@@ -19,6 +19,26 @@ Diese Datei wird während der Umsetzung fortgeschrieben. Der leere Ausgangsstand
 
 Verwende **offen**, **in Arbeit**, **belegt**, **teilweise**, **blockiert** oder **entfällt**. Bei „belegt“ immer die Quelle und den Stand angeben. Bei „entfällt“ den fachlichen Grund nennen. „Blockiert“ braucht eine konkrete fehlende Voraussetzung. Auf dem aktuellen Stand bereits erfüllte Anforderungen ebenfalls mit Beleg kennzeichnen.
 
+## Nachtrag 1. Januar 2027 · Korrekturrunde nach der unabhängigen Abschlussprüfung
+
+Die Tabellen unten zeigen den Stand vom 1. Januar, 02:05 Uhr, und bleiben als Geschichte stehen. Danach kamen die PRs 365, 366
+und 367 auf `main` (7a80721, Manifest 1.87.0, nicht veröffentlicht). „Noch nie in GitHub gelaufen“ gilt seitdem nicht mehr: Tests,
+genaue HA-Untergrenze, MCP, Beta, Browser, hassfest und HACS sind dort grün belegt, das Freigabetor hielt in allen drei Läufen
+wegen einer roten VM-Prüfung an. Eine unabhängige Prüfung dieses Stands fand neun rote Gegenproben und fünf falsche Anzeigen.
+Alle sind nachgestellt und lokal behoben. Ganzer Bericht: [2027-01-01-korrekturrunde-1.87.0.md](../2027-01-01-korrekturrunde-1.87.0.md).
+
+| Paket | Was „belegt“ nicht abdeckte | Jetzt | Test |
+|---|---|---|---|
+| Q8 | Abgelehnte Verlängerung stand bis zu 60 Sekunden in der Datei und galt nach einem Abbruch | lokal behoben | `test_timed_access_proven_q8.py`, 80 Fälle |
+| Q9 | Widerruf bei nicht prüfbarer Datei, Löschen mit Resten, Löschen vor dem Schreiben, doppeltes Zählen | lokal behoben | `test_log_proven_delete_q9.py`, 42 Fälle |
+| Q10 | „Nicht gesagt“ galt als „absichtlich aus“ | lokal behoben, Praxisplan P6 berichtigt | `test_wifi_pass_shell_q10.py`, `test_wifi_password_q10.py`, VM-Fall `unobserved` |
+| Q11 | Alte Antwort nach dem Umschalten, gemeinsame Störung aus einem Ersatzwert, Tarifwarnung ohne Leitung und erst über 90 % | lokal behoben | Abläufe C15 bis C17, `status.test.mjs`, `cards.test.mjs` |
+| Q12 | Später Rückruf nach Neuanmeldung mit derselben ID | lokal behoben | `test_late_callbacks_q12.py` |
+| Q13 | Externe Störung ließ den Firmware-Test scheitern, VM-Läufe liefen ohne ihre Pakete weiter | Lesen wird begrenzt wiederholt, Fehler bleibt rot; in GitHub noch nicht gelaufen | `test_vm_scripts_q13.py` |
+
+Zu Q11.4: „31 von 31 Bereichen, kein Befund“ hieß durchgetippt, nicht lückenlos. Das Skript nennt jetzt offene Fälle und
+Befunde und endet dann mit Code 1. P1 bis P7 und Home Assistant 2027.1.0 final bleiben offen.
+
 ## Teilaufträge
 
 | ID | Schritt | Status | Nachweis oder nächster Schritt |

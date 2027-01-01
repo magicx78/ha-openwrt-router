@@ -6,7 +6,8 @@ Boots the official x86-64 image in QEMU and adds the kernel's simulated radios
 access point and a mesh link to another radio, a third one is a phone. The
 commands are exactly those Home Assistant uses, over the router's SSH server.
 Also the case of an access point that still starts when the change is prepared
-(``starting``), with the seconds from the way back to working Wi-Fi.
+(``starting``), with the seconds from the way back to working Wi-Fi, and of a
+router that does not fully say what sends (``unobserved``).
 No real router and no real network is touched.
 
 Needs root, qemu-system-x86_64, /dev/net/tun and ``pip install pyroute2``:
@@ -112,6 +113,19 @@ config wifi-iface 'mesh3'
 	option encryption 'sae'
 	option key 'mesh-password'
 """
+# In front of the real ubus on the PATH of an SSH command: the answers named in
+# /tmp/gaps (a number) lack the interface name of home0 ("name") or never come
+# ("all"); everything else is passed on.
+GAPPY_UBUS = r"""#!/bin/sh
+case "$*" in *"network.wireless status"*)
+	n=$(cat /tmp/gaps); [ "$n" -gt 0 ] && {
+		echo $((n-1)) >/tmp/gaps
+		[ "$(cat /tmp/gap)" = all ] && exit 7
+		/bin/ubus "$@" | sed '/"ifname": "phy0-ap0"/d'; exit 0
+	};;
+esac
+exec /bin/ubus "$@"
+"""
 PACKAGES = "kmod-mac80211-hwsim wpad-mbedtls iw"
 
 
@@ -138,9 +152,7 @@ class WifiChecks(vmt.Checks):
             f"sed -i 's#{fwt.UPSTREAM}#{fwt.RELAY}/up#' "
             "/etc/apk/repositories.d/distfeeds.list"
         )
-        out = self.vm.sh(f"apk update >/dev/null 2>&1; apk add {PACKAGES} 2>&1", 300)
-        if "wpad-mbedtls" not in self.vm.sh("cat /etc/apk/world"):
-            raise vmt.VmError(out[-400:])
+        fwt.add_packages(self.vm, PACKAGES)
         self.vm.sh("rm -f /etc/modules.d/*hwsim*")
         # netifd looks for the Wi-Fi scripts only when it starts
         self.vm.power_cycle()
@@ -208,6 +220,14 @@ class WifiChecks(vmt.Checks):
         got.append(self.phone(bad, 1))
         if got != [True, True, False]:
             print(self.vm.sh("logread | grep -e hostapd -e netifd | tail -40"))
+            # a simulated radio that never started is not a fault of the commands
+            print(
+                self.vm.sh(
+                    "ubus call network.wireless status | grep -e '\"radio' -e '\"up' "
+                    "-e pending -e retry_setup_failed -e ifname; "
+                    "logread | grep radio0 | head -30"
+                )
+            )
         self.expect(name, got, [True, True, False])
 
     def saved(self) -> list[str]:
@@ -407,6 +427,7 @@ class WifiChecks(vmt.Checks):
         vm.sh("wifi up; sleep 12")
 
         self.starting()
+        self.unobserved()
 
         # power cut before the confirmation
         self.arm(new=OTHER)
@@ -503,6 +524,132 @@ class WifiChecks(vmt.Checks):
         )
         self.ask(wp.cancel_command())
         vm.sh("wifi up; sleep 12")
+
+    def sends(self, name: str, within: float = 0) -> bool:
+        """The radio of this interface is on a channel, or gets there in time."""
+        until = time.monotonic() + within
+        while not (on := "channel" in self.vm.sh(f"iw dev {name} info")):
+            if time.monotonic() > until:
+                break
+            time.sleep(2)
+        return on
+
+    def refused(self, name: str, error: str) -> None:
+        """Preparing is refused in time and leaves the router as it was."""
+        began = time.monotonic()
+        reply = self.arm(new=NEW)
+        took = time.monotonic() - began
+        print(f"      answer after {took:.0f} s:", reply.values)
+        self.expect(name, reply.error, error)
+        self.expect(
+            "nothing is set, saved or left behind",
+            (
+                self.state(),
+                self.vm.sh(f"ls {self.wp.WORK_DIR} 2>/dev/null"),
+                self.vm.sh("uci changes wireless"),
+                self.saved(),
+                self.ask(self.wp.apply_command(WINDOW)).error,
+            ),
+            ("none", "", "", [OLD, OLD], "not_armed"),
+        )
+
+    def watched(self, name: str, want: list[str]) -> None:
+        """Preparing works and this is the list it looks after."""
+        reply = self.arm(new=NEW)
+        off = len(SECTIONS) - len(want)
+        self.expect(
+            name,
+            (
+                reply.error,
+                reply.watched,
+                reply.values.get("off"),
+                sorted(self.vm.sh(f"cat {self.wp.WORK_DIR}/up").split()),
+            ),
+            (None, len(want), str(off), want),
+        )
+
+    def unobserved(self) -> None:
+        """What the router does not say is never taken for "off on purpose".
+
+        An access point that sends used to fall out of the watch when one field
+        was missing, and all of them when the answer was missing.
+        """
+        vm, wp = self.vm, self.wp
+        vm.put(GAPPY_UBUS.encode(), "/usr/sbin/ubus")
+        vm.sh("chmod +x /usr/sbin/ubus")
+        for gap, name in (("name", "one name"), ("all", "the whole answer")):
+            vm.sh(f"echo {gap} >/tmp/gap; echo 999 >/tmp/gaps")
+            self.expect("home0 sends", self.sends("phy0-ap0", 60), True)
+            self.refused(f"{name} is missing: refused", "wifi_unclear")
+            self.expect("home0 still sends", self.sends("phy0-ap0"), True)
+        # the gap closes while the router looks: both are in the list, and the
+        # way back leaves no access point silent
+        vm.sh("echo name >/tmp/gap; echo 2 >/tmp/gaps")
+        self.watched("a gap that closes: both are watched", sorted(SECTIONS))
+        self.expect("the gap was there", vm.sh("cat /tmp/gaps"), "0")
+        vm.sh("rm /usr/sbin/ubus /tmp/gap /tmp/gaps")
+        reply = self.apply()
+        self.expect("both are looked at", (reply.on_air, len(reply.radios)), (True, 2))
+        self.ask(wp.cancel_command())
+        state = self.state_until("reverted", time.monotonic() + SETTLE)
+        self.expect("taken back", (state, self.saved()), ("reverted", [OLD, OLD]))
+        self.passwords("both send with the old one again", OLD, NEW)
+
+        # proven to be off: its only network was taken down
+        vm.sh(
+            "uci set network.idle=interface; uci set network.idle.proto=none; "
+            "uci set network.idlebr=device; uci set network.idlebr.type=bridge; "
+            "uci set network.idlebr.name=br-idle; "
+            "uci set network.idle.device=br-idle; uci commit network; "
+            "uci set wireless.home1.network=idle; uci commit wireless; "
+            "wifi reload; sleep 10; ifdown idle; sleep 6"
+        )
+        self.watched("its network is down: left out", ["home0"])
+        self.ask(wp.cancel_command())
+        vm.sh(
+            "uci set wireless.home1.network=lan; uci commit wireless; "
+            "uci delete network.idle; uci delete network.idlebr; "
+            "uci commit network; wifi reload; sleep 10"
+        )
+
+        # a radio that gave up is not off: a reload starts it again
+        script = "/lib/netifd/wireless/mac80211.sh"
+        vm.sh(
+            f"mv {script} /tmp/; wifi down radio1; sleep 2; "
+            "ubus call network.wireless up '{\"device\":\"radio1\"}'; sleep 8"
+        )
+        gave_up = (
+            "ubus call network.wireless status | "
+            "jsonfilter -e @.radio1.retry_setup_failed"
+        )
+        self.expect("the radio gave up", vm.sh(gave_up), "true")
+        self.refused("a radio that gave up: refused", "wifi_starting")
+        vm.sh(f"mv /tmp/mac80211.sh {script}; wifi reload; sleep 10")
+        self.expect("a reload starts it again", self.sends("phy1-ap0"), True)
+
+        # radar: for a minute the access point only listens, and hostapd does
+        # not answer for it at all
+        vm.sh(
+            "uci set wireless.radio1.band=5g; uci set wireless.radio1.channel=52; "
+            "uci commit wireless; wifi reload; sleep 4"
+        )
+        listens = "logread | grep -c 'phy1-ap0: DFS-CAC-START'"
+        self.expect("it listens for radar", vm.sh(listens) != "0", True)
+        self.refused("while it listens: refused", "wifi_starting")
+        vm.sh("sleep 55")
+        until = time.monotonic() + 60
+        while (reply := self.arm(new=NEW)).error and time.monotonic() < until:
+            time.sleep(3)
+        self.expect("afterwards: both", (reply.error, reply.watched), (None, 2))
+        reply = self.apply()
+        self.expect("on air on the radar channel", reply.on_air, True)
+        self.ask(wp.cancel_command())
+        state = self.state_until("reverted", time.monotonic() + SETTLE)
+        self.expect("taken back", (state, self.saved()), ("reverted", [OLD, OLD]))
+        vm.sh(
+            "uci set wireless.radio1.band=2g; uci set wireless.radio1.channel=6; "
+            "uci commit wireless; wifi reload; sleep 12"
+        )
 
 
 def _phone_config(ssid: str, password: str, frequency: int) -> str:

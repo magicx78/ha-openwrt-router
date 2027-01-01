@@ -16,6 +16,7 @@
  */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useReadOrder } from '../../brand/useLatestRead';
 import type { ClientList, CollectorUsers, SettingsDraft, SettingsView, TrafficApi } from './trafficTypes';
 import {
   buildSettingsUpdate, clientLabel, routerName, settingsDraft, settingsErrorText, toggleClientSensor, userLabel,
@@ -39,11 +40,14 @@ const PROFILE_TEXT: Record<string, string> = {
 function useSettingsData(api: TrafficApi, rev: number): Loaded & { reload: () => void; setView: (v: SettingsView) => void; setUsers: (u: CollectorUsers) => void } {
   const [state, setState] = useState<Loaded>({ view: null, users: null, clients: null, error: null, usersError: null, clientsError: null });
   const [tick, setTick] = useState(0);
+  // an answer asked before a change must not undo it
+  const order = useReadOrder();
   useEffect(() => {
     let cancelled = false;
+    const turn = order.ask();
     const settle = <T,>(p: Promise<T>) => p.then(v => ({ ok: true as const, v }), (e: unknown) => ({ ok: false as const, e }));
     void Promise.all([settle(api.settings()), settle(api.collectorUsers()), settle(api.clients())]).then(([s, u, c]) => {
-      if (cancelled) return;
+      if (cancelled || !turn.take()) return;
       setState(prev => ({
         view: s.ok ? s.v : prev.view,
         users: u.ok ? u.v : prev.users,
@@ -54,10 +58,10 @@ function useSettingsData(api: TrafficApi, rev: number): Loaded & { reload: () =>
       }));
     });
     return () => { cancelled = true; };
-  }, [api, rev, tick]);
+  }, [api, rev, tick, order]);
   const reload = useCallback(() => setTick(t => t + 1), []);
-  const setView = useCallback((v: SettingsView) => setState(prev => ({ ...prev, view: v, error: null })), []);
-  const setUsers = useCallback((u: CollectorUsers) => setState(prev => ({ ...prev, users: u, usersError: null })), []);
+  const setView = useCallback((v: SettingsView) => { order.written(); setState(prev => ({ ...prev, view: v, error: null })); }, [order]);
+  const setUsers = useCallback((u: CollectorUsers) => { order.written(); setState(prev => ({ ...prev, users: u, usersError: null })); }, [order]);
   return { ...state, reload, setView, setUsers };
 }
 

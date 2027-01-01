@@ -246,6 +246,7 @@ class SimRouter:
         self.refuse: dict[str, str] = {}  # command -> error
         self.on: dict[str, Callable[[], None]] = {}
         self.radio = "ENABLED yes"
+        self.watched = 1  # access points that sent when it was prepared
         self.inputs: list[bytes | None] = []
         self.commands: list[str] = []
 
@@ -281,7 +282,11 @@ class SimRouter:
         ssid, self.new, _end = data.decode().split("\n")
         assert ssid == NET
         self.state = ws.STATE_ARMED
-        return [f"changes {'no' if self.new == self.saved else 'yes'}", "ok"]
+        return [
+            f"changes {'no' if self.new == self.saved else 'yes'}",
+            f"watched {self.watched if self.radio else 0}",
+            "ok",
+        ]
 
     def _apply(self, _data: Any) -> list[str]:
         if self.state != ws.STATE_ARMED:

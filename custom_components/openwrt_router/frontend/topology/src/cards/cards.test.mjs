@@ -366,6 +366,12 @@ test('map lines: only what was measured is stated', () => {
   const vague = { unknownDirectionLinks: [{ id: 'x', a: 'a', b: 'z' }] };
   assert.deepEqual(link({ gatewayPort: undefined }, vague), ['unknown', false, 'unknown', 'Verbindungsweg unbekannt']);
   assert.deepEqual(link({}, vague), ['kabel', true, 'ok', 'Kabel']);
+  // no link known at all: the place at the main router is only where it is drawn
+  assert.deepEqual(link({ gatewayPort: undefined, uplinkGuess: 'none' }), ['unknown', false, 'unknown', 'Verbindungsweg unbekannt']);
+  const place = over => M.routerAsDevice(M.routerRows(net([ap('a', 'gw', over)])).find(r => r.id === 'a')).where;
+  assert.match(place({}), /^Kabel an /);
+  assert.equal(place({ uplinkGuess: 'none' }), 'Verbindungsweg unbekannt');
+  assert.equal(M.routerAsDevice(M.routerRows(net([])).find(r => r.main)).where, 'Hauptrouter');
   const sw = over => M.buildTree(net([], { switchNodes: [{ ...SWITCH, ...over }] }), null, false).children[0].children[0].link.text;
   assert.deepEqual([sw({}), sw({ uplink: { ...SWITCH.uplink, provenance: 'inferred' } }), sw({ uplink: undefined })],
     ['Kabel', 'Kabel (vermutet)', 'Anschluss unbekannt']);

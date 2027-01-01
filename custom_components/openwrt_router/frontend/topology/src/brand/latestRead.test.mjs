@@ -151,6 +151,89 @@ test('shown again after closing (React mounts twice while developing): one open 
   assert.equal(last().data, 'list');
 });
 
+test('a write on its way: the older answer is given up, one new request when the write is over', async () => {
+  const src = source();
+  const { of, last } = reader(src);
+  of.show('t1');
+  await src.send(0, 'on');
+  of.ask('t2');
+  const release = of.hold();
+  assert.equal(src.calls[1].signal.aborted, true, 'asked before the write, so it is out of date');
+  // wishes and retries during the write wait for its end
+  of.ask('t3');
+  of.ask('t4');
+  of.restart();
+  assert.equal(src.calls.length, 2, 'no request beside the write');
+  await src.send(1, 'on (before the write)');
+  assert.equal(last().data, 'on');
+  const told = last();
+  await src.fail(1, new Error('late'));
+  assert.equal(last(), told, 'a late error says nothing either');
+  release();
+  release();
+  assert.equal(src.calls.length, 3, 'one request for everything that waited, also when released twice');
+  await src.send(2, 'off');
+  assert.deepEqual(last(), { data: 'off', error: null, loading: false });
+});
+
+test('a write while nothing is open asks nothing by itself', async () => {
+  const src = source();
+  const { of } = reader(src);
+  of.show('t1');
+  await src.send(0, 'on');
+  of.hold()();
+  assert.equal(src.calls.length, 1);
+  of.ask('t2');
+  assert.equal(src.calls.length, 2, 'and the next wish is asked as always');
+});
+
+test('two writes at once: the request waits for the last one', () => {
+  const src = source();
+  const { of } = reader(src);
+  of.show('t1');
+  const [first, second] = [of.hold(), of.hold()];
+  first();
+  first();
+  assert.equal(src.calls.length, 1, 'the second write is still on its way');
+  second();
+  assert.equal(src.calls.length, 2);
+});
+
+test('closed during a write: no request afterwards; shown again it waits for the write', () => {
+  const src = source();
+  const { of } = reader(src);
+  of.show('t1');
+  const gone = of.hold();
+  of.close();
+  gone();
+  assert.equal(src.calls.length, 1, 'a card that is gone asks nothing');
+  const write = of.hold();
+  of.show('t2');
+  assert.equal(src.calls.length, 1);
+  write();
+  assert.equal(src.calls.length, 2);
+});
+
+test('read order: an answer counts only when nothing newer is shown and no write has ended since', () => {
+  const order = new M.ReadOrder();
+  const [a, b] = [order.ask(), order.ask()];
+  assert.equal(a.overtaken(), false);
+  assert.equal(b.take(), true);
+  assert.equal(a.overtaken(), true, 'its error says nothing any more');
+  assert.equal(a.take(), false);
+  // asked before the write, answered after it
+  const before = order.ask();
+  order.written();
+  assert.equal(before.overtaken(), true);
+  assert.equal(before.take(), false);
+  const after = order.ask();
+  assert.equal(after.overtaken(), false);
+  assert.equal(after.take(), true);
+  // in the order they were asked, every answer counts
+  const [c, d] = [order.ask(), order.ask()];
+  assert.deepEqual([c.take(), d.take()], [true, true]);
+});
+
 test('a read that throws at once is an error, not a crash', async () => {
   const told = [];
   const of = new M.LatestRead(() => { throw new Error('no client'); }, s => told.push(s));

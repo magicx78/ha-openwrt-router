@@ -114,6 +114,14 @@ actions:
   wirklich darin steht, wird geöffnet. Sonst bleibt alles zu, der Schalter meldet „Home Assistant kann gerade nicht
   speichern“, und ein Ende von vorher gilt weiter. Das gilt auf jeder Home-Assistant-Version, auch wenn Home Assistant den
   Schreibfehler selbst nur ins Protokoll schreibt (bis 2026.12), und auch, während Home Assistant gerade herunterfährt.
+- Eine längere Zeit für etwas, das schon offen ist, wird in zwei Schritten gespeichert: erst neben dem bisherigen Ende,
+  dann an seiner Stelle. Lehnt Home Assistant die längere Zeit ab, gilt das bisherige Ende auch dann, wenn Home Assistant
+  gleich danach abstürzt. Scheitert erst der zweite Schritt, gilt die längere Zeit, und der Schalter meldet, dass sie noch
+  nicht sicher gespeichert ist: Bei einem Neustart in diesem Moment endet der Zugang vielleicht schon zur früheren Zeit.
+- **Grenze:** Eine abgelehnte kürzere Zeit, oder eine abgelehnte Zeit für etwas, das ohne Ende offen ist, kann trotzdem in
+  der Datei stehen. Stürzt Home Assistant ab, bevor es eine Minute später die Datei berichtigt, wird dann früher
+  ausgeschaltet als angezeigt, nie später. Zerstört ein Fehler die ganze Datei, sind alle Enden verloren: Dann bitte
+  selbst nachsehen, was offen ist.
 - Geht der Speicher später wieder, öffnet nichts von selbst. Es braucht einen neuen Auftrag.
 - Kommt nach dem Öffnen keine Antwort vom Router, bleibt das Ende stehen und es wird kein zweites Mal geöffnet. Zum Ende
   wird ausgeschaltet, ob der Router geöffnet hatte oder nicht.

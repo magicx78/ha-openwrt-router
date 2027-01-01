@@ -97,9 +97,9 @@ const join = (...parts: Array<string | false | undefined>): string => parts.filt
 function apLink(ap: AccessPoint, data: TopologyData, expert: boolean): MapLink {
   const offline = ap.status === 'offline';
   const old = (ap.uplinkStale || offline) && 'alte Daten';
-  // Seen by a neighbour, but nobody can say who feeds whom: no cable is claimed.
-  const vague = ap.uplinkType === 'wired' && !ap.gatewayPort && !ap.apPort && ap.uplinkTo === data.gateway.id
-    && (data.unknownDirectionLinks ?? []).some(l => l.a === ap.id || l.b === ap.id);
+  // Nobody can say who feeds this router (no link known, or a neighbour sees it without a direction): no cable is claimed.
+  const vague = ap.uplinkGuess === 'none' || (ap.uplinkType === 'wired' && !ap.gatewayPort && !ap.apPort && ap.uplinkTo === data.gateway.id
+    && (data.unknownDirectionLinks ?? []).some(l => l.a === ap.id || l.b === ap.id));
   if (vague) return { kind: 'unknown', sure: false, level: offline ? 'bad' : 'unknown', text: 'Verbindungsweg unbekannt' };
   if (ap.uplinkType === 'repeater' || ap.uplinkType === 'mesh') {
     const s = ap.backhaulSignalKnown ? signalWord(ap.backhaulSignal) : null;

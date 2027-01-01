@@ -23,6 +23,9 @@ Eine Ausnahme: Scheitert die Abfrage eines Hauptrouters, hat sie auch das Intern
 Assistant dieselbe Prüfung einmal selbst, ohne einen Router zu fragen. So steht ein stummer Hauptrouter nicht als
 „kein Internet“ da, solange das niemand gemessen hat. Das Ergebnis gilt 330 Sekunden.
 
+Wird ein Router neu geladen, zählt nur noch seine neue Anmeldung. Eine Antwort oder ein Fehler der alten, der erst
+danach eintrifft, ändert nichts und löst keine Prüfung aus.
+
 | Zustand | Wann | Zählt als |
 |---|---|---|
 | Internet lief | Antwort erhalten | verfügbar |

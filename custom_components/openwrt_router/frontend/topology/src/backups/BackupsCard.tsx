@@ -6,6 +6,7 @@
  */
 
 import React, { useCallback, useEffect, useState } from 'react';
+import { useReadOrder } from '../brand/useLatestRead';
 import configCSS from '../enterprise/config/config.css?inline';
 import type { ConfigApi, Overview, RouterSummary, Version } from '../enterprise/config/configTypes';
 import { REASON_LABEL, errorInfo, formatRelative, formatTime, label } from '../enterprise/config/configLogic';
@@ -28,14 +29,19 @@ function Backups({ api, router, onChanged }: { api: ConfigApi; router: RouterSum
   const [error, setError] = useState<unknown>(null);
   const [all, setAll] = useState(false);
   const [dialog, setDialog] = useState<{ kind: 'note' | 'delete'; version: Version } | null>(null);
+  // an answer asked before a change must not undo it
+  const order = useReadOrder();
   const load = useCallback(async () => {
+    const turn = order.ask();
     try {
-      setVersions(await api.versions(router.routerId, { limit: LIMIT }));
+      const next = await api.versions(router.routerId, { limit: LIMIT });
+      if (!turn.take()) return;
+      setVersions(next);
       setError(null);
     } catch (e) {
-      setError(e);
+      if (!turn.overtaken()) setError(e);
     }
-  }, [api, router.routerId]);
+  }, [api, router.routerId, order]);
   useEffect(() => { void load(); }, [load, router.versions, router.lastBackupAt]);
 
   const shown = all ? versions ?? [] : (versions ?? []).slice(0, SHOWN);
@@ -74,6 +80,7 @@ function Backups({ api, router, onChanged }: { api: ConfigApi; router: RouterSum
       {dialog?.kind === 'note' && (
         <ConfigNoteDialog api={api} version={dialog.version} routerName={router.name} onClose={() => setDialog(null)}
           onSaved={nv => {
+            order.written();
             setVersions(prev => (prev ?? []).map(x => (x.backupId === nv.backupId ? nv : x)));
             setDialog(null);
           }} />
@@ -148,14 +155,19 @@ function Fold({ className, summary, children }: { className: string; summary: Re
 export function BackupsCard({ api, initial = null }: { api: ConfigApi; initial?: Overview | null }) {
   const [overview, setOverview] = useState<Overview | null>(initial);
   const [error, setError] = useState<unknown>(null);
+  // reloaded after a change: the answer asked before it must not come last
+  const order = useReadOrder();
   const load = useCallback(async () => {
+    const turn = order.ask();
     try {
-      setOverview(await api.overview());
+      const next = await api.overview();
+      if (!turn.take()) return;
+      setOverview(next);
       setError(null);
     } catch (e) {
-      setError(e);
+      if (!turn.overtaken()) setError(e);
     }
-  }, [api]);
+  }, [api, order]);
   useEffect(() => { void load(); }, [load]);
 
   const info = error !== null ? errorInfo(error) : null;

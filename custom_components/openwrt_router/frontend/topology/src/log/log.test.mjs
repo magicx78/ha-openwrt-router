@@ -180,6 +180,26 @@ test('when nobody can say any more which entries are about a device, deleting sa
   assert.deepEqual([answer.deleted, answer.complete, answer.unmappedUntil], [0, false, '2026-12-20']);
 });
 
+test('a deletion that was not confirmed is never shown as done', () => {
+  const refused = code => Object.assign(new Error(`HTTP 507: ${code}`), { status: 507, code });
+  assert.match(M.deleteFailedText(refused('files_left')), /^Nicht alles gelöscht: /);
+  assert.match(M.deleteFailedText(refused('may_return')), /^Gelöscht, aber noch nicht gespeichert\. Nach einem Neustart/);
+  assert.equal(M.deleteFailedText(Object.assign(new Error('HTTP 500'), { status: 500 })), undefined);
+  const show = raw => html(M.LogSettingsPanel, { api: {}, onChanged() {}, initial: M.parseSettings(raw) });
+  const left = show({ enabled: true, bytes: 59, problems: ['not_deleted'], problem: 'not_deleted' });
+  assert.match(left, /role="alert"[^>]*>\s*Nicht alles, was gelöscht werden sollte, ließ sich löschen/);
+  assert.match(left, /Belegt: 1 KB/);
+  assert.doesNotMatch(left, /nicht mehr eingerichtet/);
+  const gone = show({ enabled: true, bytes: 59, problems: ['router_gone'], problem: 'router_gone' });
+  assert.match(gone, /role="alert"[^>]*>\s*Im Protokoll liegen noch Meldungen von Routern, die nicht mehr eingerichtet sind/);
+  assert.doesNotMatch(gone, /ließ sich löschen/);
+  // unknown is not "nothing stored"
+  const unknown = show({ enabled: true, bytes: null });
+  assert.match(unknown, /lässt sich gerade nicht feststellen/);
+  assert.doesNotMatch(unknown, /Noch nichts gespeichert/);
+  assert.match(show({ enabled: true, bytes: 0 }), /Noch nichts gespeichert/);
+});
+
 test('the invented log answers like the server', async () => {
   const api = M.createMockLogApi();
   const first = await api.page(question({ days: 90 }), NOW, 50);

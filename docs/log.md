@@ -44,17 +44,31 @@ einmal und glaubt nur, was darin steht.
 | Was passiert ist | Was die Seite zeigt | Nach einem Neustart |
 | :--- | :--- | :--- |
 | ausgeschaltet und gespeichert | Schalter aus | bleibt aus |
-| ausgeschaltet, Speichern gescheitert | Schalter aus, dazu „Jetzt ausgeschaltet, aber nicht gespeichert“ und ein Hinweis, der bleibt, bis es gespeichert ist | kann wieder an sein, siehe „Grenzen beim Speichern“ |
+| ausgeschaltet, Speichern gescheitert oder die Datei ist gerade nicht erreichbar | Schalter aus, dazu „Jetzt ausgeschaltet, aber nicht gespeichert“ und ein Hinweis, der bleibt, bis es gespeichert ist | kann wieder an sein, siehe „Grenzen beim Speichern“ |
 | einschalten, Speichern gescheitert | Schalter bleibt aus, „Nicht eingeschaltet“ | bleibt aus |
 | Speicher geht wieder | der Hinweis verschwindet, sobald die Datei gelesen und richtig ist | wie gezeigt |
 
 Home Assistant versucht es nach einer Minute noch einmal und danach alle zehn Minuten. Gespeichert wird immer der Stand, der
 gerade gilt, nie ein älterer Wunsch. Die KI bekommt auch keine Antwort mehr, die gerade unterwegs war, als du ausgeschaltet hast.
 
+Kann Home Assistant gar nicht nachsehen, was in der Datei steht (fehlende Rechte, Speicher kurz weg), gilt das als „nicht
+gespeichert“, nie als „es gibt keine Datei“.
+
 „Ein Gerät aus dem Protokoll löschen“ entfernt alle Einträge zu einer MAC-Adresse, „Alles löschen“ alle gespeicherten
 Meldungen. Beides lässt sich nicht zurückholen. Beim Löschen eines Geräts verwirft Home Assistant auch die über UDP empfangenen
 Zeilen, die noch keine Lücke gefüllt haben; fehlt danach etwas, steht es als „Lücke“ in der Liste. Ausschalten löscht nichts, das Alte läuft nach seiner Zeit ab. Wird ein Router
 aus Home Assistant entfernt, verschwinden seine Meldungen mit.
+
+**Gelöscht heißt: nachgesehen, und auch nach einem Absturz noch weg.** Sonst sagt die Seite, was los ist:
+
+| Was die Seite zeigt | Was das heißt | Was hilft |
+| :--- | :--- | :--- |
+| „Nicht alles gelöscht: Ein Teil der Meldungen ließ sich nicht löschen und ist noch da“ | eine Datei ließ sich nicht entfernen, oder Home Assistant konnte nicht nachsehen; der Rest ist gelöscht | noch einmal löschen; ein Hinweis bleibt stehen, bis es geklappt hat, die letzte Meldung abgelaufen ist oder Home Assistant neu startet |
+| „Gelöscht, aber noch nicht gespeichert“ | alles ist weg, aber der Lesestand steht nicht in der Datei: Nach einem Absturz läse Home Assistant gelöschte Zeilen noch einmal vom Router | nichts tun, Home Assistant speichert von selbst nach; „Die letzten Meldungen ließen sich nicht speichern“ bleibt bis dahin stehen |
+
+Bleibt beim Entfernen eines Routers etwas liegen, versucht Home Assistant es alle zehn Minuten wieder, bis es neu startet. Findet
+es beim Start Meldungen eines Routers, der nicht mehr eingerichtet ist, löscht es nichts von selbst: Die Seite sagt es, die
+Meldungen laufen nach ihrer Frist ab oder gehen mit „Alles löschen“.
 
 ## Wie lange etwas bleibt
 
@@ -87,19 +101,21 @@ kann eines von deinen sein, dessen MAC-Adresse darin steckt.
 
 ## Grenzen beim Speichern
 
-Drei Meldungen auf der Seite haben nichts miteinander zu tun und stehen deshalb einzeln da:
+Fünf Meldungen auf der Seite haben nichts miteinander zu tun und stehen deshalb einzeln da:
 
 - **„Die letzten Meldungen ließen sich nicht speichern“:** Zeilen der Router oder der Lesestand sind noch nicht in der Datei.
   Bis zu 10 000 Zeilen je Router warten im Arbeitsspeicher auf den nächsten Versuch.
 - **„Ausgeschaltet, aber noch nicht gespeichert“:** ein Schalter ist aus, in der Datei steht aber noch „an“.
 - **„Die Einstellungen des Protokolls sind verloren gegangen“:** siehe unten.
+- **„Nicht alles, was gelöscht werden sollte, ließ sich löschen“:** siehe oben bei „Gelöscht heißt“.
+- **„Im Protokoll liegen noch Meldungen von Routern, die nicht mehr eingerichtet sind“:** ebenso.
 
 **Was sich nicht verhindern lässt:** Nimmt der Speicher bis zum Ende von Home Assistant gar nichts mehr an (voll, kaputt, nur
 lesbar), steht in der Datei der alte Stand, und nach dem Neustart gilt er wieder. Ein zurückgenommenes Ja kann dann wieder ein Ja
 sein. Die Seite hat das beim Ausschalten gesagt, nach dem Neustart weiß Home Assistant davon nichts mehr. Wer sichergehen will,
-schaut nach einem solchen Hinweis nach dem nächsten Neustart auf die Schalter. Dasselbe gilt für „Alles löschen“: die Dateien sind
+schaut nach einem solchen Hinweis nach dem nächsten Neustart auf die Schalter. Dasselbe gilt fürs Löschen: die Dateien sind
 sofort weg, aber ein Router, dessen Lesestand nicht gespeichert wurde, liefert nach dem Neustart noch einmal, was er im eigenen
-Speicher hat.
+Speicher hat. Auch das sagt die Seite beim Löschen („Gelöscht, aber noch nicht gespeichert“).
 
 **Verlorene Einstellungen.** Welche Einträge zu einem Gerät gehören, erkennt Home Assistant an einer Kennung, die es mit einem
 eigenen Schlüssel aus der MAC-Adresse bildet. Geht die Datei mit den Einstellungen verloren oder ist sie beschädigt, gibt es einen
@@ -167,8 +183,16 @@ nichts auslösen können.
 - Ein Speicher ohne ganzen Schlüssel gibt kein Ja: Schalter und Schlüssel werden immer zusammen geschrieben.
 - `POST …/log/settings` antwortet mit 507 und `code: not_stored`, wenn die Änderung nicht in der Datei steht:
   `details.reason` ist `off_not_stored` (aus, aber nicht gespeichert) oder `not_switched_on`, `state` ist der Stand, der gilt.
-  `GET …/log/settings` nennt `problems` (`write_failed`, `settings_not_stored`, `mapping_lost`), `not_stored` (Schalter, die aus
-  sind und in der Datei noch an sein können) und `unmapped_until`. `POST …/log/delete` nennt `complete`.
+  `GET …/log/settings` nennt `problems` (`write_failed`, `settings_not_stored`, `mapping_lost`, `not_deleted`, `router_gone`), `not_stored` (Schalter, die aus
+  sind und in der Datei noch an sein können) und `unmapped_until`; `bytes` ist `null`, wenn niemand nachsehen kann. `POST …/log/delete` nennt `complete`.
+- `POST …/log/delete` antwortet mit 507, wenn das Löschen nicht belegt ist: `code: files_left` (etwas ist noch da) oder
+  `may_return` (weg, aber der Lesestand ist nicht gespeichert), dazu `deleted`, `complete: false` und `state`. Die Aktion
+  `time_machine_forget_client` nennt dann `router_log` in `not_deleted_in`.
+- Nur `FileNotFoundError` heißt „keine Datei“, und auch das nur, solange in dieser Laufzeit nie eine da war (`_file_seen`).
+- Beim Löschen eines Geräts wird der Lesestand mitgeschrieben, sonst kämen Zeilen wieder, die nur im Arbeitsspeicher lagen.
+- Suche und Summe zählen eine Zeile, die gerade geschrieben wird, einmal (`same_row`): erst den Arbeitsspeicher ansehen, dann die
+  Dateien.
+- Eine späte Antwort eines entfernten oder inzwischen neu geladenen Routers wird verworfen (`RouterLog.attach`).
 - Ältere Speicher (bis 1.86.2) werden unverändert gelesen. Fehlt darin die Zahl der Zeilen des Tages, zählt Home Assistant beim
   Start einmal die Dateien von heute. Zurück auf eine ältere Version geht ohne Umbau: sie liest dieselbe Datei und übergeht
   `position.json`.
@@ -181,6 +205,8 @@ Löschen, beide KI-Adressen; am 2026-12-30). Am 2026-12-31 mit gestellter Uhr un
 der Dateien, Löschen über einen Neustart, Fristen, die echten 50 MB, CSV (`tests/test_log_privacy_q5.py`). Ebenfalls am
 2026-12-31 mit erfundenen Daten und nachgestellten Schreibfehlern: Widerruf und Einschalten bei stillem und lautem Fehler und
 mit dem Speicher von Home Assistant selbst, gleichzeitige Änderungen, verlorene Einstellungen, Tagesgrenze über Neustarts,
-kein doppeltes Einlesen (`tests/test_log_durable_q9.py`, Browser-Ablauf B12). Nicht geprüft: echte Router über mehrere Tage, ein
+kein doppeltes Einlesen (`tests/test_log_durable_q9.py`, Browser-Ablauf B12). Am 2027-01-01 nach der unabhängigen Prüfung von
+1.87.0: nicht erreichbare Einstellungsdatei, Dateien, die sich nicht löschen lassen, Löschen vor dem ersten Schreiben mit
+Absturz, Zählen während des Schreibens (`tests/test_log_proven_delete_q9.py`). Nicht geprüft: echte Router über mehrere Tage, ein
 wirklich voller Datenträger.
 Plan: [plans/2026-12-30-protokoll.md](plans/2026-12-30-protokoll.md).

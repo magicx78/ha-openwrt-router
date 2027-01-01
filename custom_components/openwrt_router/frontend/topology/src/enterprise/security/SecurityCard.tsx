@@ -1,6 +1,7 @@
 /** SecurityCard — view "Einfach": is everything fine, and if not, what should I do? */
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { useReadOrder } from '../../brand/useLatestRead';
 import type { Overview, SecurityApi, SettingsUpdate } from './securityTypes';
 import { errorInfo } from './securityLogic.ts';
 import {
@@ -44,16 +45,19 @@ export function SecurityCard({ client, initial = null }: { client: SecurityCardA
   const [busy, setBusy] = useState(false);
   const [all, setAll] = useState(false);
   const alive = useRef(true);
+  // an answer asked before a change must not undo it
+  const order = useReadOrder();
   const admin = client.isAdmin();
 
   const load = useCallback(async () => {
+    const turn = order.ask();
     try {
       const next = await client.api().overview();
-      if (alive.current) { setData(next); setError(null); }
+      if (alive.current && turn.take()) { setData(next); setError(null); }
     } catch (err) {
-      if (alive.current) setError(errorInfo(err));
+      if (alive.current && !turn.overtaken()) setError(errorInfo(err));
     }
-  }, [client]);
+  }, [client, order]);
 
   useEffect(() => {
     alive.current = true;
@@ -65,7 +69,7 @@ export function SecurityCard({ client, initial = null }: { client: SecurityCardA
   const act = async (action: () => Promise<unknown>) => {
     setBusy(true);
     try {
-      await action();
+      await action().finally(() => order.written());
       await load();
     } catch (err) {
       if (alive.current) setError(errorInfo(err));

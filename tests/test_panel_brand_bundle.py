@@ -235,6 +235,8 @@ BUNDLE_VERSIONS = {
     # a refused order in the Wi-Fi tuning view is an alert (read out, not only shown)
     "52f012b8431fb35b0f275e05b66585de908409b59f4019868fa198ef6e11d313": "20270101-q12-rest-1",
     "8583a4da11a774c09d3fc103e5beea9d01add9b61f395ee77add8ed29001eeca": "20270101-erweiterungen-1",
+    # corrections after the independent check of 1.87.0: old answers after a switch, shared outage only with evidence, line from 90 %
+    "52f342b561fbd758a7fc8897f7585186a3af57e73b367449d725cb8afa0594e5": "20270101-korrektur-1",
 }
 
 CDN_HOSTS = (

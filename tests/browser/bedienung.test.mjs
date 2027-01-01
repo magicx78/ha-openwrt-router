@@ -1,9 +1,9 @@
 // What the panel does when an answer comes late, never, or a button is tapped
-// twice (docs/browser-tests.md, C1 to C14; docs/panel-look.md, "Zustand einer Aktion").
+// twice (docs/browser-tests.md, C1 to C17; docs/panel-look.md, "Zustand einer Aktion").
 // The real panel element with invented answers of Home Assistant, the clock in
 // the test's hand.
 import assert from 'node:assert/strict';
-import { LOST, SNAPSHOT, flow, fold, held, open, openInHa, sees, until } from './kit.mjs';
+import { LOST, SNAPSHOT, flow, fold, held, open, openInHa, sees, tab, until } from './kit.mjs';
 
 const phone = { phone: true };
 const NEVER = () => new Promise(() => {});
@@ -491,4 +491,175 @@ flow('C14 Fünf Karten ohne Antwort: kein weiterer Abruf neben dem offenen, dana
   for (const [card, route] of Object.entries(OWN_LISTS)) await until(() => asked[route] > before[route], `${card} asks again after the open request`);
   await page.waitForTimeout(500);
   for (const [card, route] of Object.entries(OWN_LISTS)) assert.equal(asked[route], before[route] + 1, `${card}: one request for the wishes that waited`);
+});
+
+// ── Eine Antwort, die vor dem Umschalten gefragt wurde (Korrekturrunde 1.87.0) ──
+
+/**
+ * Opens one card of "Einfach", keeps back the next answer after the card is
+ * shown, switches with one confirmed order, then delivers the old answer. The
+ * card has to stay as the order left it, and no second order may leave.
+ */
+async function oldAnswerAfterSwitch(page, { title, read, write, before, after, answer = after, was, tap, now }, lang = 'de') {
+  let asked = 0;
+  let state = before;
+  let late = null;
+  const sent = [];
+  await page.clock.install();
+  await openInHa(page, {
+    'openwrt_topology/snapshot': ticking(),
+    [read]: () => {
+      asked += 1;
+      if (!late || late.route) return state;
+      late.route = asked;
+      return late.answer();
+    },
+    [write]: (_url, request) => { sent.push(request.postDataJSON()); state = after; return answer; },
+  }, { lang });
+  await page.clock.runFor(1_000);
+  const card = await fold(page, title);
+  await was(card).waitFor();
+  // from now on: the next request of the card goes out and its answer waits
+  const old = held();
+  late = old;
+  for (let i = 0; i < 40 && !late.route; i++) {
+    await page.clock.runFor(10_000);
+    await page.waitForTimeout(50);
+  }
+  assert.ok(late.route, 'a request was on its way before the order');
+  await tap(card);
+  await page.clock.runFor(500);
+  await now(card).waitFor();
+  assert.equal(await was(card).count(), 0);
+  // the answer from before the order arrives after it
+  old.send(before);
+  await page.waitForTimeout(300);
+  await page.clock.runFor(500);
+  await page.waitForTimeout(300);
+  assert.equal(await was(card).count(), 0, 'the old answer does not come back');
+  await now(card).waitFor();
+  assert.equal(sent.length, 1, 'one order, none of its own accord');
+  return sent[0];
+}
+
+const NIGHT = enabled => ({
+  state: enabled ? 'waiting' : 'off', enabled, start: '23:00', end: '06:00', days: [0, 1, 2, 3, 4, 5, 6], can_manage: true,
+  networks: [{ ssid: 'Beispiel-Gast', selected: true, guest: true, on: true, routers: 3, blocked: null, not_switchable: [], devices: 1, night_devices: [], own_device: false }],
+  until: null, skipped: false, next_start: enabled ? '2026-12-29T23:00:00+01:00' : null, waking: [],
+});
+
+const NIGHT_WORDS = {
+  de: { title: 'WLAN-Nachtruhe', off: 'Nachtruhe ausschalten', setUp: 'Einrichten' },
+  en: { title: 'Wi-Fi night rest', off: 'Turn off night rest', setUp: 'Set up' },
+};
+
+for (const lang of ['de', 'en']) for (const width of [360, 1280]) {
+  const w = NIGHT_WORDS[lang];
+  flow(`C15 Nachtruhe ausgeschaltet, dann kommt die alte Antwort: sie bleibt aus, ein Auftrag (${lang}, ${width} px)`, { view: 'simple', lang, width }, async page => {
+    const button = name => card => card.getByRole('button', { name, exact: true });
+    const order = await oldAnswerAfterSwitch(page, {
+      title: w.title, read: 'openwrt_router/night_rest', write: 'openwrt_router/night_rest/settings',
+      before: NIGHT(true), after: NIGHT(false), was: button(w.off), tap: card => button(w.off)(card).click(), now: button(w.setUp),
+    }, lang);
+    assert.equal(order.enabled, false);
+  });
+}
+
+const PAUSE = state => ({ can_manage: false, gateways: [{ id: 'gw', name: 'Beispiel-Gateway', enabled: true, can_switch: true, error: null, devices: [{ id: 'a', name: 'Kinder-Tablet', state }] }] });
+const AWAY = active => ({
+  active, since: active ? '2026-12-31T08:00:00+01:00' : null, until: active ? '2027-01-10T18:00:00+01:00' : null, waking: false, can_manage: true, set_up: true,
+  networks: [], ports: [], ports_option: false, targets: [], chosen: { networks: [], ports: [], notify: [] }, vpn: 'running', cloud: false, external_url: false,
+  security: true, auto_channel: false, night_rest: false, off: { networks: [], ports: [] }, late: [], news: [], last: null,
+});
+const CHANGED = (status, more = {}) => ({
+  id: 'a', ts: 1767200000, action: 'wifi.disable', kind: 'wifi', name: 'Beispiel-Gast', before: true, after: false, detail: {}, bands: [], routers: ['Gateway'],
+  refs: ['ref_a'], origin: 'user', user: 'Erika', ok: true, status, confirm: false, undo_of: null, undone_at: null, redo: null, redo_confirm: false, ...more,
+});
+const KNOCKS = state => ({
+  enabled: true, strict: false, phones: [], can_block: false,
+  devices: [{
+    id: 'd1', state, name: 'Beispiel-Tablet', named: false, vendor: null, mac: '02:00:00:00:00:01', ip: '192.0.2.40', private: true, link: 'wifi', router: 'AP Wohnzimmer',
+    ssid: 'Beispiel-Heim', first: 1767200000, last: 1767200000, decided: state === 'open' ? null : 1767200100, here: true, own: false, like_blocked: false, guess: 'Annas Tablet', internet_off: false,
+  }],
+});
+const USED = on => ({
+  generated_at: 1767200000, verdict: { state: 'unmeasured', reason: null, directions: [] }, now: { down_bps: null, up_bps: null, cause: null }, day: null,
+  devices: { state: on ? 'starting' : 'off', routers_on: on ? 2 : 0, routers: 2, all_wifi: on, measured_s: 0, rows: [] },
+});
+const WEEK = notify => ({
+  generated_at: 1767200000, time_zone: 'Europe/Berlin', settings: { notify }, reports: [],
+  current: {
+    start: '2025-12-29', end: '2026-01-04', final: false, recorded_from: null, coverage: { ratio: 0.99, incidents: 0.99 }, days: [], routers: [],
+    devices_peak: 3, new_devices: { count: 0, items: [] }, incidents: { info: 0, warning: 0, critical: 0, groups: [], items: [], items_total: 0 },
+  },
+});
+const TESTED = on => ({ state: on ? 'ready' : 'off', router_tests: on, interval_s: 900, packets_per_test: 6, can_change: true, routers: [] });
+
+const button = name => card => card.getByRole('button', { name });
+const LIKE_NIGHT = {
+  'Internet-Pause': {
+    title: 'Internet-Pause', read: 'openwrt_topology/internet_pause', write: 'openwrt_topology/internet_pause/switch', before: PAUSE('online'), after: PAUSE('paused'),
+    was: button('Internet für Kinder-Tablet pausieren'), now: button('Internet für Kinder-Tablet freigeben'),
+  },
+  'Urlaubsmodus': {
+    title: 'Urlaubsmodus', read: 'openwrt_router/vacation', write: 'openwrt_router/vacation/stop', before: AWAY(true), after: AWAY(false),
+    was: button('Wir sind wieder da'), now: button('Urlaub vorbereiten'),
+  },
+  'Änderungen': {
+    title: 'Änderungen', read: 'openwrt_router/changes', write: 'openwrt_router/changes/undo',
+    before: { changes: [CHANGED('undoable')] }, after: { changes: [CHANGED('back', { undone_at: 1767200100 })] },
+    was: button(/^Rückgängig/), now: card => card.getByText(/^Zurückgenommen um/),
+  },
+  'Neue Geräte': {
+    title: 'Neue Geräte', read: 'openwrt_router/new_devices', write: 'openwrt_router/new_devices/decide', before: KNOCKS('open'), after: KNOCKS('allowed'),
+    was: button('Ja, das ist es'), now: card => card.getByText(/Schon entschieden \(1\)/),
+  },
+  'Internet-Nutzung': {
+    title: 'Internet-Nutzung', read: 'openwrt_router/usage', write: 'openwrt_router/usage/enable', before: USED(false), after: USED(true),
+    was: button('Verbrauch je Gerät messen'), now: card => card.getByText(/Die Messung je Gerät läuft an/).first(),
+  },
+  'Wochenbericht': {
+    title: 'Wochenbericht', read: 'openwrt_router/weekly', write: 'openwrt_router/weekly/settings', before: WEEK(false), after: WEEK(true), answer: { notify: true },
+    was: card => card.getByRole('checkbox', { checked: false }), now: card => card.getByRole('checkbox', { checked: true }),
+  },
+  'Verbindung der Router': {
+    title: 'Verbindung der Router', read: 'openwrt_topology/diagnostics/links', write: 'openwrt_topology/diagnostics/settings', before: TESTED(true), after: TESTED(false), answer: {},
+    was: button('Prüfung ausschalten'), now: button('Prüfung einschalten'),
+  },
+};
+
+for (const [name, steps] of Object.entries(LIKE_NIGHT)) {
+  flow(`C16 ${name}: die alte Antwort kommt nach dem Auftrag und ändert nichts mehr`, { view: 'simple' }, async page => {
+    await oldAnswerAfterSwitch(page, { ...steps, tap: card => steps.was(card).click() });
+  });
+}
+
+flow('C17 Protokoll: eine alte Antwort schaltet „Kommen und Gehen“ nicht wieder an', {}, async page => {
+  const settings = (assistant, presence) => ({ enabled: true, presence, assistant, since: 1767200000, bytes: 0, oldest_day: null, problems: [], not_stored: [] });
+  const old = held();
+  const sent = [];
+  let waiting = false;
+  await openInHa(page, {
+    'openwrt_topology/snapshot': SNAPSHOT,
+    'openwrt_router/log/settings': (_url, request) => {
+      if (request.method() === 'GET') {
+        if (sent.length === 0) return settings(true, true);
+        waiting = true;
+        return old.answer();
+      }
+      sent.push(request.postDataJSON());
+      // the first order is refused, so the card asks what is in force now
+      return sent.length === 1 ? { status: 507, body: { code: 'not_stored' } } : settings(false, false);
+    },
+  });
+  await tab(page, 'Protokoll');
+  const row = (name, checked) => page.getByRole('switch', { name, checked });
+  await row('KI darf mitlesen', true).click();
+  await until(() => waiting, 'the settings are asked again after the refusal');
+  await row('Auch Kommen und Gehen der Geräte', true).click();
+  await row('Auch Kommen und Gehen der Geräte', false).waitFor();
+  old.send(settings(false, true));
+  await page.waitForTimeout(500);
+  await row('Auch Kommen und Gehen der Geräte', false).waitFor();
+  assert.deepEqual(sent, [{ assistant: false }, { presence: false }]);
 });
