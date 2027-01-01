@@ -16,6 +16,7 @@ import shutil
 import socket
 import subprocess
 import sys
+import tempfile
 import threading
 import urllib.error
 import urllib.request
@@ -209,7 +210,11 @@ def test_a_lasting_500_ends_in_a_red_run_and_a_closed_gate(
 
 
 class Console:
-    """A real shell behind a serial line that swallows one chosen character."""
+    """A real shell behind a serial line that swallows one chosen character.
+
+    The router's shell runs as root, where ``dmesg -n 1`` is silent. Whoever runs
+    the tests may not be root, and its complaint would read as a garbled answer.
+    """
 
     def __init__(self, swallow: bytes, nth: int) -> None:
         shell = shutil.which("dash") or "/bin/sh"
@@ -218,13 +223,20 @@ class Console:
         # Ctrl-C reaches it as on a real console.
         self._shell = subprocess.Popen(
             [shell, "-c", f'exec {shell} -i <>"$0" >&0 2>&1', os.ttyname(other)],
-            env={"PS1": "root@vm:~# ", "PATH": os.defpath},
+            env={"PS1": "root@vm:~# ", "PATH": f"{self._as_root()}:{os.defpath}"},
             start_new_session=True,
         )
         self.ours, self._theirs = socket.socketpair()
         self._swallow, self._left = swallow, nth
         for work in (self._to_shell, self._from_shell):
             threading.Thread(target=work, daemon=True).start()
+
+    def _as_root(self) -> str:
+        self._bin = tempfile.TemporaryDirectory()
+        quiet = Path(self._bin.name, "dmesg")
+        quiet.write_text('#!/bin/sh\n[ "$*" = "-n 1" ]\n')
+        quiet.chmod(0o755)
+        return self._bin.name
 
     def _to_shell(self) -> None:
         try:
@@ -252,6 +264,7 @@ class Console:
         self._shell.wait()
         for end in (self.ours, self._theirs):
             end.close()
+        self._bin.cleanup()
 
 
 @pytest.mark.parametrize(
