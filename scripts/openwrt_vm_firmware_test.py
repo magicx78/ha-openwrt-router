@@ -212,6 +212,9 @@ class FirmwareChecks(vmt.Checks):
         vm.sh("rm /lib/apk/packages/nano.list; echo '# own' >>/sbin/fw4")
         check = self.ask(fw.check_command(NEW))
         self.expect("the check passes", check.error, None)
+        if check.error:
+            # owut asks the build server of OpenWrt: its own words say whether it was the server
+            print("     owut:", check.log, flush=True)
         print(
             "     memory", check.values.get("memory"), "free", check.values.get("free")
         )
