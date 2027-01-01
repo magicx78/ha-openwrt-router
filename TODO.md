@@ -312,6 +312,12 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   `vm` und `beta` je einmal gelaufen und einmal übersprungen waren. (docs/release-ablauf.md)
 - [ ] **Home Assistant 2027.1.0 prüfen, sobald es erschienen ist** (Qualitätsphase Q13). Am 31.12.2026 gab es nur
   2027.1.0b0; die Beta besteht. Fertig, wenn `ha-compat.yaml` oder der Lauf `test (3.14)` mit 2027.1.0 grün ist.
+- [ ] **WLAN-Passwort: seltener roter Test klären.** `test_confirm_and_cancel_at_the_same_moment_end_one_way` in
+  `tests/test_wifi_pass_shell_q10.py` war in GitHub zweimal rot (01.01.2027, je einmal in `test (3.14)` und `ha-floor`),
+  lokal in über 1700 Durchläufen nie. Bestätigen und Zurücknehmen zur selben Zeit: Am Ende gilt das alte Passwort, aber
+  die Spur zeigt zwei Rücknahmen und eine Fehlerzeile der Shell. Das dürfte es nach dem Ablauf nicht geben. Der
+  nachgestellte Router schreibt seitdem mit, welche Shell was geändert hat (`tests/wifi_shell_router.py`). Fertig, wenn
+  die Ursache feststeht: Fehler im Test-Router oder in `wifi_pass_shell.py`. (Qualitätsphase Q10)
 - [ ] **Gemeinsame Störung in „Einfach“ als eine Meldung.** Network Intelligence fasst Vorfälle mit gemeinsamer Ursache schon
   zusammen. „Einfach“ und die Dashboard-Karten nennen bei einem ausgefallenen Router oder Switch trotzdem jedes Problem
   einzeln. Fertig, wenn dort ein Satz mit der gemeinsamen Stelle steht und die einzelnen Meldungen darunter eingeklappt
