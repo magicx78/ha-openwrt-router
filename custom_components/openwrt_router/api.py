@@ -77,6 +77,7 @@ from .const import (
     MESH_PEERS_REFRESH_INTERVAL,
     NON_AP_RADIO_MODES,
     PROTOCOL_HTTP,
+    PROTOCOL_HTTPS,
     PROTOCOL_HTTPS_INSECURE,
     RADIO_BAND_5GHZ_KEYWORDS,
     RADIO_BAND_6GHZ_KEYWORDS,
@@ -498,6 +499,13 @@ class OpenWrtRpcdSetupError(OpenWrtAuthError):
 
 class OpenWrtConnectionError(Exception):
     """Raised when the router cannot be reached."""
+
+
+class OpenWrtCertificateError(OpenWrtConnectionError):
+    """HTTPS with certificate check: the router's certificate was refused.
+
+    Raised while connecting, so neither user name nor password was sent.
+    """
 
 
 class OpenWrtTimeoutError(Exception):
@@ -7026,6 +7034,8 @@ class OpenWrtAPI:
             The 'result[1]' dict from the ubus response (actual data).
 
         Raises:
+            OpenWrtCertificateError: The certificate check refused the router
+                (a kind of OpenWrtConnectionError).
             OpenWrtConnectionError: Network error / router unreachable.
             OpenWrtTimeoutError: Request timed out.
             OpenWrtAuthError: ubus returned PERMISSION_DENIED.
@@ -7058,9 +7068,14 @@ class OpenWrtAPI:
                     ) from parse_err
 
         except aiohttp.ClientConnectorError as err:
-            raise OpenWrtConnectionError(
-                f"Cannot connect to {self._ubus_url}: {err}"
-            ) from err
+            message = f"Cannot connect to {self._ubus_url}: {err}"
+            # Only with the check chosen: over HTTP a redirect can end at a
+            # refused certificate after the login has already been sent.
+            if self._protocol == PROTOCOL_HTTPS and isinstance(
+                err, aiohttp.ClientConnectorCertificateError
+            ):
+                raise OpenWrtCertificateError(message) from err
+            raise OpenWrtConnectionError(message) from err
         except TimeoutError as err:
             raise OpenWrtTimeoutError(
                 f"Request to {self._ubus_url} timed out after {self._timeout.total}s"

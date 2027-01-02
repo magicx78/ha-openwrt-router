@@ -267,12 +267,14 @@
       },
       "guide_login": {
         "title": "Step 2 of 3: Log in",
-        "description": "OpenWrt found at **{address}**.\n\nLog in with the same details as on the web interface of the router. If the router has no password yet, leave the field empty: Home Assistant helps you set one in the next step.\n\nHome Assistant stores the password and sends it only to this router. If the address starts with `http://`, it travels unencrypted through your home network. With this login Home Assistant also connects over SSH, for example to read the cabling between routers.",
+        "description": "OpenWrt found.\n\n**Login goes to:** `{address}` (port {port})\n\nCheck the connection below first. Then log in with the same details as on the web interface of the router. If the router has no password yet, leave the field empty: Home Assistant helps you set one in the next step.\n\nHome Assistant stores the password and sends it only to this router. With this login Home Assistant also connects over SSH, for example to read the cabling between routers.",
         "data": {
+          "connection": "Connection",
           "username": "Username",
           "password": "Password"
         },
         "data_description": {
+          "connection": "The second choice opens a form for address, port and protocol, preset to HTTPS with certificate check. Leave the password empty here in that case, it is not sent. With the check, the password only leaves Home Assistant if it trusts the router's certificate.",
           "username": "Almost always \"root\" on OpenWrt",
           "password": "The password of the router interface, not the Wi-Fi password"
         }
@@ -431,7 +433,7 @@
           "password": "Password"
         },
         "data_description": {
-          "connection": "The second choice opens a form for address, port and protocol, preset to HTTPS with certificate check. Leave the password empty here in that case, it is not sent.",
+          "connection": "The second choice opens a form for address, port and protocol, preset to HTTPS with certificate check. Leave the password empty here in that case, it is not sent. With the check, the password only leaves Home Assistant if it trusts the router's certificate.",
           "username": "Usually 'root'",
           "password": "The router's password, the same as for its web interface"
         }
@@ -474,6 +476,7 @@
       "snmp_bad_community": "The community must have 1 to 255 characters.",
       "snmp_other_device": "Another device answers at this address (its system object ID or bridge MAC differs from the stored switch, or it no longer reports them). Add it as a new switch instead.",
       "name_unknown": "Your network does not know this name. Check the spelling or enter the IP address.",
+      "certificate_rejected": "Home Assistant does not trust the certificate of the router. The login was stopped before the password was sent. Usually the certificate is self-signed (OpenWrt comes like that), has expired or is not valid for this address. Install a matching certificate on the router. In a network you trust, you can also choose \"HTTPS without certificate check\" yourself when you add the router.",
       "router_service": "The router answers, but its login service (rpcd) does not work properly. Restart the router and try again after two minutes.",
       "password_short": "The password is too short. It needs at least 10 characters.",
       "password_mismatch": "The two entries differ. Type the same password twice.",

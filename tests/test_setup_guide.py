@@ -119,7 +119,9 @@ async def test_discovered_router_goes_on_in_the_guide(guide, monkeypatch) -> Non
         assert router.acl_text is not None
 
 
-def _self_signed(folder: Path) -> ssl.SSLContext:
+def _self_signed(
+    folder: Path, *, address: str = HOST, valid_days: int = 1
+) -> ssl.SSLContext:
     """A certificate for HOST as OpenWrt makes its own: nobody vouches for it."""
     key = ec.generate_private_key(ec.SECP256R1())
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "OpenWrt")])
@@ -130,10 +132,10 @@ def _self_signed(folder: Path) -> ssl.SSLContext:
         .issuer_name(name)
         .public_key(key.public_key())
         .serial_number(1)
-        .not_valid_before(now - timedelta(days=1))
-        .not_valid_after(now + timedelta(days=1))
+        .not_valid_before(now - timedelta(days=9))
+        .not_valid_after(now + timedelta(days=valid_days))
         .add_extension(
-            x509.SubjectAlternativeName([x509.IPAddress(ip_address(HOST))]), False
+            x509.SubjectAlternativeName([x509.IPAddress(ip_address(address))]), False
         )
         .sign(key, hashes.SHA256())
     )
@@ -175,7 +177,7 @@ async def test_certificate_check_keeps_the_password_back(
         assert form["step_id"] == "router"
         by_hand = {**_LOGIN, "host": HOST, "port": router.port, "protocol": "https"}
         refused = await flow.async_step_router(by_hand)
-        assert refused["errors"] == {"base": "cannot_connect"}
+        assert refused["errors"] == {"base": "certificate_rejected"}
         assert router.logins == []
         # the same router without the check: the login arrives
         menu = await flow.async_step_router({**by_hand, "protocol": "https-insecure"})
@@ -183,7 +185,187 @@ async def test_certificate_check_keeps_the_password_back(
         assert router.logins != []
 
 
-@pytest.mark.parametrize("name", ["strings", "translations/en", "translations/de"])
+_TEXTS = ["strings", "translations/en", "translations/de"]
+
+
+def _texts(name: str) -> dict[str, Any]:
+    root = Path(cf.__file__).parent
+    return json.loads((root / f"{name}.json").read_text(encoding="utf-8"))
+
+
+def _fields(form: Any) -> dict[str, Any]:
+    return {str(key): key for key in form["data_schema"].schema}
+
+
+async def _to_login(flow: cf.OpenWrtConfigFlow) -> Any:
+    form = await flow.async_step_guide_address({"host": HOST})
+    assert form["step_id"] == "guide_login"
+    return form
+
+
+def _by_hand(router: SimRouter, protocol: str = "https") -> dict[str, Any]:
+    return {**_LOGIN, "host": HOST, "port": router.port, "protocol": protocol}
+
+
+@pytest.mark.parametrize("tls", [False, True])
+async def test_login_step_names_the_connection_first(
+    guide, monkeypatch, tmp_path, tls
+) -> None:
+    """Target, port and protection are on the form before anything is sent."""
+    context = _self_signed(tmp_path) if tls else None
+    async with running_router(SimRouter(), context) as router:
+        flow = guide(router.port)
+        protocol = "https-insecure" if tls else "http"
+        monkeypatch.setattr(api_module, "_PROBE_ATTEMPTS", ((protocol, router.port),))
+        form = await _to_login(flow)
+        assert router.logins == []
+        scheme, found = ("https", "found_https") if tls else ("http", "found_http")
+
+        def check(shown: Any) -> None:
+            assert shown["step_id"] == "guide_login"
+            assert shown["description_placeholders"] == {
+                "address": f"{scheme}://{HOST}:{router.port}",
+                "port": str(router.port),
+            }
+            fields = _fields(shown)
+            assert list(fields) == ["connection", "username", "password"]
+            assert fields["connection"].default() == found
+            config = shown["data_schema"].schema[fields["connection"]].config
+            assert config["options"] == [found, "manual"]
+            assert fields["password"].default() == ""
+
+        check(form)
+        # said again after every kind of failure, and never another connection
+        wrong = await flow.async_step_guide_login({"username": "root", "password": "x"})
+        assert wrong["errors"] == {"base": "invalid_auth"}
+        check(wrong)
+        with patch.object(
+            api_module.OpenWrtAPI,
+            "test_connection",
+            AsyncMock(side_effect=api_module.OpenWrtTimeoutError("slow")),
+        ):
+            slow = await flow.async_step_guide_login(dict(_LOGIN))
+        assert slow["errors"] == {"base": "timeout"}
+        check(slow)
+        menu = await flow.async_step_guide_login({**_LOGIN, "connection": found})
+        assert menu["type"] == "menu"
+        assert flow._user_data["protocol"] == protocol
+
+
+async def test_login_step_leads_to_the_full_form(guide) -> None:
+    """ "Set it yourself": the certificate check is preset, nothing is sent."""
+    async with running_router(SimRouter()) as router:
+        flow = guide(router.port)
+        await _to_login(flow)
+        form = await flow.async_step_guide_login(
+            {"connection": "manual", "username": "admin", "password": "typed"}
+        )
+        assert form["step_id"] == "router"
+        assert not form["errors"]
+        fields = _fields(form)
+        assert {
+            key: fields[key].default()
+            for key in ("host", "port", "protocol", "username")
+        } == {"host": HOST, "port": 443, "protocol": "https", "username": "admin"}
+        assert "typed" not in repr((form, flow._guide))
+        assert router.logins == []
+
+
+@pytest.mark.parametrize("name", _TEXTS)
+def test_login_step_texts(name) -> None:
+    texts = _texts(name)
+    step = texts["config"]["step"]["guide_login"]
+    assert "{address}" in step["description"]
+    assert "{port}" in step["description"]
+    assert set(step["data"]) == {"connection", "username", "password"}
+    assert set(step["data_description"]) == set(step["data"])
+    assert set(texts["selector"]["connection"]["options"]) == {
+        "found_http",
+        "found_https",
+        "manual",
+    }
+    errors = texts["config"]["error"]
+    assert errors["certificate_rejected"] != errors["cannot_connect"]
+
+
+@pytest.mark.parametrize(
+    ("trusted", "certificate"),
+    [
+        (False, {}),
+        (True, {"valid_days": -1}),
+        (True, {"address": "192.0.2.1"}),
+    ],
+    ids=["unknown issuer", "expired", "other address"],
+)
+async def test_rejected_certificate_is_named(
+    guide, monkeypatch, tmp_path, trusted, certificate
+) -> None:
+    """Its own message, no login, and no way around the check by itself."""
+    context = _self_signed(tmp_path, **certificate)
+    if trusted:
+        trust = ssl.create_default_context(cafile=tmp_path / "router.pem")
+        monkeypatch.setattr(cf, "ssl_context_for_protocol", lambda _protocol: trust)
+    async with running_router(SimRouter(), context) as router:
+        flow = guide(router.port)
+        for _attempt in range(2):
+            refused = await flow.async_step_router(_by_hand(router))
+            assert refused["step_id"] == "router"
+            assert refused["errors"] == {"base": "certificate_rejected"}
+            fields = _fields(refused)
+            assert fields["protocol"].default() == "https"
+            assert PASSWORD not in repr(
+                [str(key.default) for key in fields.values()]
+            )  # typed again, never filled in
+        assert router.logins == []
+        assert router.calls == []
+
+
+async def test_trusted_certificate_lets_the_login_through(
+    guide, monkeypatch, tmp_path
+) -> None:
+    context = _self_signed(tmp_path)
+    trust = ssl.create_default_context(cafile=tmp_path / "router.pem")
+    monkeypatch.setattr(cf, "ssl_context_for_protocol", lambda _protocol: trust)
+    async with running_router(SimRouter(), context) as router:
+        flow = guide(router.port)
+        menu = await flow.async_step_router(_by_hand(router))
+        assert menu["type"] == "menu"
+        assert flow._user_data["protocol"] == "https"
+
+
+async def test_other_failures_do_not_blame_the_certificate(guide) -> None:
+    """HTTPS to a plain HTTP port, and nobody listening."""
+    async with running_router(SimRouter()) as router:
+        flow = guide(router.port)
+        no_tls = await flow.async_step_router(_by_hand(router))
+        assert no_tls["errors"] == {"base": "cannot_connect"}
+        assert router.logins == []
+    gone = await flow.async_step_router(_by_hand(router))
+    assert gone["errors"] == {"base": "cannot_connect"}
+
+
+@pytest.mark.parametrize("protocol", ["https", "http"])
+async def test_certificate_error_only_when_it_stopped_the_login(protocol) -> None:
+    """Over HTTP a redirect can end at a bad certificate: by then the
+    password is out, so the message that says otherwise must not come."""
+    rejected = aiohttp.ClientConnectorCertificateError(
+        MagicMock(), ssl.SSLCertVerificationError("self-signed certificate")
+    )
+    api = api_module.OpenWrtAPI(
+        host="router.lan",
+        port=443,
+        username="root",
+        password=PASSWORD,
+        session=_failing_session(rejected),
+        protocol=protocol,
+    )
+    # still a connection error for everybody who does not ask for more
+    with pytest.raises(api_module.OpenWrtConnectionError) as caught:
+        await api.test_connection()
+    assert (caught.type is api_module.OpenWrtCertificateError) is (protocol == "https")
+
+
+@pytest.mark.parametrize("name", _TEXTS)
 async def test_the_full_form_names_every_protocol(guide, name) -> None:
     """In the language of the user, not German for everybody."""
     form = await guide(1).async_step_router()
@@ -191,9 +373,7 @@ async def test_the_full_form_names_every_protocol(guide, name) -> None:
     config = form["data_schema"].schema[keys["protocol"]].config
     assert config["options"] == ["https", "https-insecure", "http"]
     assert keys["protocol"].default() == "https-insecure"
-    root = Path(cf.__file__).parent
-    texts = json.loads((root / f"{name}.json").read_text(encoding="utf-8"))
-    labels = texts["selector"][config["translation_key"]]["options"]
+    labels = _texts(name)["selector"][config["translation_key"]]["options"]
     assert set(labels) == set(config["options"])
     assert ("nicht verschlüsselt" if name.endswith("de") else "not encrypted") in (
         labels["http"]
@@ -271,7 +451,9 @@ async def test_async_setup_entry_passes_the_option(stored) -> None:
     base = "custom_components.openwrt_router"
     with (
         patch(f"{base}.async_get_clientsession"),
-        patch(f"{base}.OpenWrtAPI", return_value=AsyncMock(reset_acl_blocked=MagicMock())),
+        patch(
+            f"{base}.OpenWrtAPI", return_value=AsyncMock(reset_acl_blocked=MagicMock())
+        ),
         patch(f"{base}.OpenWrtCoordinator", return_value=coordinator),
         patch.object(acl_provisioning, "ensure_acl_respecting_offer", ensure),
     ):
@@ -338,7 +520,9 @@ async def test_wrong_password(guide) -> None:
         flow = guide(router.port)
         await flow.async_step_guide_address({"host": HOST})
         assert router.logins == []  # finding the router sends no credentials
-        again = await flow.async_step_guide_login({"username": "admin", "password": "x"})
+        again = await flow.async_step_guide_login(
+            {"username": "admin", "password": "x"}
+        )
     assert again["step_id"] == "guide_login"
     assert again["errors"] == {"base": "invalid_auth"}
     keys = {str(k): k for k in flat_schema(again["data_schema"])}
@@ -377,7 +561,9 @@ async def test_nothing_listens(guide) -> None:
     assert menu["step_id"] == "guide_closed"
     # by hand: the address is kept
     form = await _choose(flow, menu, "router")
-    assert {str(k): k for k in flat_schema(form["data_schema"])}["host"].default() == HOST
+    assert {str(k): k for k in flat_schema(form["data_schema"])}[
+        "host"
+    ].default() == HOST
 
 
 def _failing_session(error: Exception) -> MagicMock:
@@ -432,7 +618,9 @@ async def test_unusual_port_opens_the_full_form(guide) -> None:
     form = await guide(1).async_step_guide_address({"host": "http://router.lan:8080/"})
     assert form["step_id"] == "router"
     defaults = {
-        str(k): k.default() for k in flat_schema(form["data_schema"]) if str(k) != "password"
+        str(k): k.default()
+        for k in flat_schema(form["data_schema"])
+        if str(k) != "password"
     }
     assert defaults == {
         "host": "router.lan",
@@ -501,8 +689,18 @@ _MENUS = {
     "guide_no_ubus": {"guide_check", "guide_address", "router"},
     "guide_other_device": {"guide_check", "guide_address", "router"},
     "rights_ok": {"rights_setup", "finish_unchanged"},
-    "rights_partial": {"rights_setup", "finish_unchanged", "checklist", "rights_manual"},
-    "rights_missing": {"rights_setup", "finish_unchanged", "checklist", "rights_manual"},
+    "rights_partial": {
+        "rights_setup",
+        "finish_unchanged",
+        "checklist",
+        "rights_manual",
+    },
+    "rights_missing": {
+        "rights_setup",
+        "finish_unchanged",
+        "checklist",
+        "rights_manual",
+    },
     "rights_unreachable": {"checklist", "rights_setup", "finish", "finish_unchanged"},
     "rights_failed": {"rights_setup", "rights_manual", "finish_unchanged"},
     "rights_unchanged": {"finish", "checklist", "rights_manual"},
@@ -525,7 +723,7 @@ def test_every_step_has_texts(name) -> None:
     for step in _MENUS.keys() | _FORMS:
         text = config["step"][step]
         assert text["title"] and text["description"]
-        known = {"host", "example", "packages", "commands", "address"}
+        known = {"host", "example", "packages", "commands", "address", "port"}
         known |= {"name", "model", "system", "features", "acl_path"}
         known |= {"source", "settings"}
         used = set(re.findall(r"{(\w+)}", text["title"] + text["description"]))
@@ -605,7 +803,7 @@ async def test_password_the_router_did_not_keep(guide) -> None:
 
 
 async def test_password_set_in_the_browser(guide) -> None:
-    """"I did it myself": refused while the router is open, fine afterwards."""
+    """ "I did it myself": refused while the router is open, fine afterwards."""
     async with running_router(SimRouter(password=None)) as router:
         flow = guide(router.port)
         await flow.async_step_user({"device_kind": "router_guided"})

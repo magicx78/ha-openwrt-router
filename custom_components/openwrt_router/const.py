@@ -553,6 +553,8 @@ ERROR_RPCD_SETUP = "rpcd_setup_required"
 # login service (rpcd) does not work properly.
 ERROR_NAME_UNKNOWN = "name_unknown"
 ERROR_ROUTER_SERVICE = "router_service"
+# HTTPS with certificate check: refused before the login was sent.
+ERROR_CERTIFICATE_REJECTED = "certificate_rejected"
 # Managed switch (1.54.0): SNMP v2c cannot tell "unreachable", "SNMP off"
 # and "wrong community" apart, so they share one message.
 ERROR_SNMP_NO_ANSWER = "snmp_no_answer"

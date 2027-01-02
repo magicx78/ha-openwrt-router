@@ -267,12 +267,14 @@
       },
       "guide_login": {
         "title": "Schritt 2 von 3: Anmelden",
-        "description": "OpenWrt gefunden unter **{address}**.\n\nMelde dich mit denselben Daten an wie auf der Weboberfläche des Routers. Hat der Router noch kein Passwort, lass das Feld leer: Home Assistant hilft dir im nächsten Schritt, eines zu vergeben.\n\nHome Assistant speichert das Passwort bei sich und schickt es nur an diesen Router. Beginnt die Adresse mit `http://`, geht es unverschlüsselt durch dein Heimnetz. Mit diesen Zugangsdaten meldet sich Home Assistant auch per SSH an, zum Beispiel um die Verkabelung zwischen Routern zu lesen.",
+        "description": "OpenWrt gefunden.\n\n**Ziel der Anmeldung:** `{address}` (Port {port})\n\nPrüfe unten zuerst die Verbindung. Melde dich dann mit denselben Daten an wie auf der Weboberfläche des Routers. Hat der Router noch kein Passwort, lass das Feld leer: Home Assistant hilft dir im nächsten Schritt, eines zu vergeben.\n\nHome Assistant speichert das Passwort bei sich und schickt es nur an diesen Router. Mit diesen Zugangsdaten meldet sich Home Assistant auch per SSH an, zum Beispiel um die Verkabelung zwischen Routern zu lesen.",
         "data": {
+          "connection": "Verbindung",
           "username": "Benutzername",
           "password": "Passwort"
         },
         "data_description": {
+          "connection": "Die zweite Auswahl öffnet ein Formular für Adresse, Port und Protokoll, voreingestellt auf HTTPS mit Zertifikatsprüfung. Lass das Passwort hier dann leer, es wird nicht gesendet. Mit Prüfung geht das Passwort nur hinaus, wenn Home Assistant dem Zertifikat des Routers vertraut.",
           "username": "Bei OpenWrt fast immer „root“",
           "password": "Das Passwort der Router-Oberfläche, nicht das WLAN-Passwort"
         }
@@ -431,7 +433,7 @@
           "password": "Passwort"
         },
         "data_description": {
-          "connection": "Die zweite Auswahl öffnet ein Formular für Adresse, Port und Protokoll, voreingestellt auf HTTPS mit Zertifikatsprüfung. Lass das Passwort hier dann leer, es wird nicht gesendet.",
+          "connection": "Die zweite Auswahl öffnet ein Formular für Adresse, Port und Protokoll, voreingestellt auf HTTPS mit Zertifikatsprüfung. Lass das Passwort hier dann leer, es wird nicht gesendet. Mit Prüfung geht das Passwort nur hinaus, wenn Home Assistant dem Zertifikat des Routers vertraut.",
           "username": "Meist 'root'",
           "password": "Das Passwort des Routers, dasselbe wie für seine Weboberfläche"
         }
@@ -474,6 +476,7 @@
       "snmp_bad_community": "Die Community muss 1 bis 255 Zeichen lang sein.",
       "snmp_other_device": "Unter dieser Adresse antwortet ein anderes Gerät (System-Objekt-ID oder Bridge-MAC weichen vom gespeicherten Switch ab, oder es meldet sie nicht mehr). Füge es stattdessen als neuen Switch hinzu.",
       "name_unknown": "Diesen Namen kennt dein Netz nicht. Prüfe die Schreibweise oder gib die IP-Adresse ein.",
+      "certificate_rejected": "Home Assistant vertraut dem Zertifikat des Routers nicht. Die Anmeldung wurde abgebrochen, bevor das Passwort gesendet wurde. Meist ist das Zertifikat selbst ausgestellt (so ist es ab Werk bei OpenWrt), abgelaufen oder gilt nicht für diese Adresse. Hinterlege am Router ein passendes Zertifikat. In einem Netz, dem du vertraust, kannst du beim Hinzufügen des Routers auch selbst „HTTPS ohne Zertifikatsprüfung“ wählen.",
       "router_service": "Der Router antwortet, aber sein Anmeldedienst (rpcd) arbeitet nicht richtig. Starte den Router neu und versuche es nach zwei Minuten noch einmal.",
       "password_short": "Das Passwort ist zu kurz. Es braucht mindestens 10 Zeichen.",
       "password_mismatch": "Die beiden Eingaben sind verschieden. Tippe das Passwort zweimal gleich ein.",

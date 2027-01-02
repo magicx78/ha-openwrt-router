@@ -10,7 +10,10 @@ die Adresse und das Passwort.
    (`http://192.168.1.1/cgi-bin/luci/`). Home Assistant probiert HTTPS (443) und HTTP (80) ohne
    Passwort. Eine Adresse mit eigenem Port (`192.168.1.1:8080`) öffnet das volle Formular mit den
    schon bekannten Angaben.
-2. **Anmelden.** Benutzername (meist `root`) und Passwort der Router-Oberfläche. Mit denselben Zugangsdaten meldet
+2. **Anmelden.** Vor dem Passwort stehen Ziel, Port und Schutz der Verbindung: HTTP (nicht verschlüsselt) oder HTTPS ohne
+   Zertifikatsprüfung. Mit „Verbindung selbst festlegen“ öffnet sich das volle Formular, voreingestellt auf HTTPS mit
+   Zertifikatsprüfung ([was die Verbindungsarten bedeuten](discovery.md#was-vor-dem-passwort-zu-sehen-ist)).
+   Dann folgen Benutzername (meist `root`) und Passwort der Router-Oberfläche. Mit denselben Zugangsdaten meldet
    sich Home Assistant auch per SSH an (siehe „Anmeldung per SSH“).
    Hat der Router noch kein Passwort, bleibt das Feld leer (siehe „Router ohne Passwort“).
 3. **Rechte.** Eine Liste zeigt, was funktioniert. Danach entscheidest du:
@@ -25,8 +28,7 @@ die Adresse und das Passwort.
    übernehmen lassen (siehe unten). Vorgabe: nichts übernehmen.
 
 Der Weg **„alle Angaben selbst eintragen“** und die Karte **„Entdeckt“** enden in denselben
-letzten Schritten. Die Karte nennt vor dem Passwort Ziel, Port und Art der Verbindung; dort lässt sich die
-Verbindung auch selbst festlegen ([Einzelheiten](discovery.md#was-vor-dem-passwort-zu-sehen-ist)).
+letzten Schritten. Auch die Karte nennt vor dem Passwort Ziel, Port und Schutz der Verbindung.
 
 ## Router ohne Passwort
 
@@ -109,6 +111,7 @@ nicht ändern. Bei einem Switch steht die Verbindung in seinen Optionen („Verb
 | Dem Router fehlt ein Baustein | OpenWrt ohne ubus über HTTP | Paketbefehle für `apk` und `opkg` |
 | Wohl kein OpenWrt-Router | andere Weboberfläche | Adresse prüfen |
 | Benutzername oder Passwort stimmt nicht | Anmeldung abgelehnt | Hinweis, welches Passwort gemeint ist |
+| Home Assistant vertraut dem Zertifikat des Routers nicht | nur bei „HTTPS mit Zertifikatsprüfung“: selbst ausgestellt, abgelaufen oder für eine andere Adresse. Das Passwort wurde nicht gesendet | passendes Zertifikat hinterlegen oder selbst ein anderes Protokoll wählen; von allein wechselt Home Assistant nie |
 | Anmeldedienst arbeitet nicht richtig | `rpcd` antwortet mit Fehlern | Router neu starten |
 | Der Anmeldedienst von … antwortet nicht (schon eingerichteter Router) | dasselbe, oder seit einem Update fehlt ein Paket | Router neu starten, sonst Paketbefehle für `apk` und `opkg` |
 | Dieser Router hat noch kein Passwort | Anmeldung klappt mit jeder Eingabe | Passwort im Dialog vergeben |
@@ -143,8 +146,8 @@ Ein im Enterprise Core freigegebenes, gestuftes Rechte-Paket wird nie überschri
 ## Grenzen
 
 - Nur Adressen über IPv4 oder Namen, kein IPv6.
-- Bei HTTPS wird das Zertifikat nicht geprüft (OpenWrt nutzt ab Werk ein selbst signiertes). Wer
-  ein gültiges Zertifikat prüfen lassen will, wählt „alle Angaben selbst eintragen“.
+- Findet der Assistent den Router über HTTPS, prüft er das Zertifikat nicht (OpenWrt nutzt ab Werk ein selbst signiertes). Wer
+  ein gültiges Zertifikat prüfen lassen will, wählt beim Anmelden „Verbindung selbst festlegen“.
 - Die Dialoge folgen der Sprache des Nutzers, die Namen in der Funktionsliste der Sprache des
   Home-Assistant-Servers (Deutsch, sonst Englisch).
 - An einem echten Router geprüft ist der Weg über „Entdeckt“ mit „Rechte einrichten“ (2026-12-30, Version 1.84.0). Das Vergeben
