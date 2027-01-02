@@ -116,6 +116,10 @@ Ein Knopf, der etwas tut, sagt in denselben Worten, wie weit er ist. Die Worte s
   sie beim Schreiben `hold()` auf und am Ende die Funktion, die sie dafür bekommt: Der offene Abruf wird aufgegeben, danach
   wird neu gelesen. Hat die Karte einen eigenen Takt, zieht jeder Abruf eine Nummer aus `useReadOrder()` (`ask`, `take`,
   `overtaken`), und nach dem Schreiben folgt `written()`, auch wenn es scheiterte. Beides steht in `brand/latestRead.ts`.
+- **Ein zweiter schneller Tipp zählt nicht für das, was eben erst erschienen ist.** Macht ein Tipp Platz für einen anderen
+  Knopf an derselben Stelle, bekommt der Behälter, der stehen bleibt, `onClickCapture={useSecondTap()}` (`brand/useSecondTap.ts`:
+  eine halbe Sekunde, 24 Pixel, anderes Element). Angeschlossen: „Neue Geräte“ und „Konfiguration“ (Abläufe C18 und C19).
+- **In `ConfigModal` bleibt der Fokus im Dialog,** auch wenn ein Schritt den Knopf mit dem Fokus entfernt oder sperrt (Ablauf C20).
 
 Angeschlossen: „Aufwecken“, das Notfallblatt und die Aufzeichnung im [Protokoll](log.md). Der Hook hat einen Test im Browser (zweiter Tipp, „dauert länger“, kein Abbruch, späte Antwort): Abläufe C3 und C4 in
 [browser-tests.md](browser-tests.md); C1 und C2 prüfen die Zeitgrenze beim Lesen, C7 bis C9 die Liste der bekannten Geräte, C10 bis C13 „unklar“, C14 fünf weitere Listen ohne doppelten Abruf, C15 und C16 die alte Antwort nach dem Umschalten, L1 bis L3 die Zeitgrenze der sieben Lesewege. Alle anderen Karten haben noch ihr eigenes `busy` und kommen Karte für Karte

@@ -151,3 +151,11 @@ Alle offenen Punkte stehen in [TODO.md](../../TODO.md).
 Am 1. Januar 2027, 21:05 Uhr Ortszeit, hat der Nutzer das Veröffentlichen erlaubt. Weil 1.87.0 nie erschienen ist, erscheinen die
 Korrekturen unter dieser Nummer, und ihre Einträge stehen im CHANGELOG im Abschnitt 1.87.0. Voraussetzung bleibt, dass alle Prüfungen
 in GitHub grün sind. Das Einspielen in ein echtes Home Assistant gehört nicht dazu.
+
+**Ergebnis am selben Tag:** PR 368 ist übernommen, 16 von 16 Prüfungen waren grün. Der Release-Lauf 53195595092 auf `main` war als
+erster vollständig grün (20 von 20 Jobs, dabei OpenWrt-VM und Home-Assistant-Beta), danach erschien v1.87.0. Der erste GitHub-Lauf
+hatte sieben rote Tests der nachgestellten Router-Konsole: Sie setzten root voraus. Das ist im Test behoben, das Produkt war nicht betroffen.
+
+**Danach, noch in keinem Release:** Die drei kleinen Mängel der Bedienung aus „Offen“ sind behoben (Abläufe C18 bis C20). Zum einmal
+roten WLAN-Test ist belegt, dass er die Funkmodule lud, bevor der Router fertig gestartet war. In 24 weiteren Starts ohne und mit Last trat
+der Fehler selbst nicht wieder auf; der Test wartet jetzt das Ende des Starts ab.

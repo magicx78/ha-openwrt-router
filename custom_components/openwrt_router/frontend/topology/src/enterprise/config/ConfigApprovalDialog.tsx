@@ -274,6 +274,24 @@ export function ConfigModal({ title, onClose, children, sticky = false, escape =
       leaving.current = setTimeout(() => { if (back?.isConnected) back.focus(); }, 0);
     };
   }, []);
+  // A step took the button with the focus away, or locked it: the focus goes to
+  // the dialog. Else Escape and the Tab key would work on the page behind it.
+  useEffect(() => {
+    const box = ref.current;
+    if (!box || typeof MutationObserver === 'undefined') return undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const look = () => {
+      clearTimeout(timer);
+      // the browser drops the focus of a locked button with the next picture
+      timer = setTimeout(() => {
+        const at = focusedElement();
+        if (!at || at === document.body) box.focus();
+      }, 50);
+    };
+    const watch = new MutationObserver(look);
+    watch.observe(box, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
+    return () => { watch.disconnect(); clearTimeout(timer); };
+  }, []);
   return (
     <div className="cfg-modal" role="presentation" onMouseDown={e => { if (!sticky && e.target === e.currentTarget) onClose(); }}>
       <div className="cfg-modal__box" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}

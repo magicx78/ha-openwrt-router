@@ -308,10 +308,9 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 
 ## Machbar ohne echte Hardware
 
-- [ ] **Neuen Release-Ablauf in GitHub belegen** (Qualitätsphase Q13). Belegt ist nur der Negativfall: Die Läufe
-  53131450365, 53142182789 und 53147744138 vom 01.01.2027 hatten je eine rote Pflichtprüfung, `gate` hielt an, `release`
-  wurde übersprungen. Es fehlen ein grüner Lauf bis zum Release, der Fall „Keine neue Version“ und je ein Lauf, in dem
-  `vm` und `beta` übersprungen werden. (docs/release-ablauf.md)
+- [ ] **Neuen Release-Ablauf in GitHub belegen, Rest** (Qualitätsphase Q13). Belegt sind der Negativfall (drei Läufe vom 01.01.2027
+  mit je einer roten Pflichtprüfung, kein Release) und der grüne Weg: Lauf 53195595092, 20 von 20 Jobs grün, danach v1.87.0. Es
+  fehlen der Fall „Keine neue Version“ und je ein Lauf, in dem `vm` und `beta` übersprungen werden. (docs/release-ablauf.md)
 - [ ] **Home Assistant 2027.1.0 prüfen, sobald es erschienen ist** (Qualitätsphase Q13). Am 01.01.2027 gab es auf PyPI
   weiter nur 2027.1.0b0; die Beta besteht. Fertig, wenn `ha-compat.yaml` oder der Lauf `test (3.14)` mit 2027.1.0 grün ist.
 - [ ] **WLAN-Passwort: nach dem Rückweg auch sagen, ob das WLAN wieder sendet.** „Zurückgesetzt“ heißt heute: Das alte
@@ -323,14 +322,12 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   Hinweis, dass das nur ein Platz im Bild ist (Marke `uplinkGuess` in `types.ts`). (Korrekturrunde 1.87.0)
 - [ ] **Sorgenkinder, „Geräte am besten Router“ und „Was wäre, wenn“** lesen nur und haben keinen Schutz gegen vertauschte
   Antworten. Praktisch kaum möglich: Der Takt ist 60 bis 300 Sekunden. (Korrekturrunde 1.87.0)
-- [ ] **Konfiguration in „Experte“:** In „Export beantragen“ und „Version prüfen“ liegt der Fokus nach dem Schritt nicht mehr im Dialog,
-  Escape schließt dann nicht. Zwei schnelle Tipps auf einen Router starten bei 360 Pixeln eine Sicherung. (Korrekturrunde 1.87.0)
-- [ ] **Neue Geräte:** Zwei schnelle einzelne Tipps auf „Anderes Gerät, erlauben“ überspringen die Namensfrage. (Korrekturrunde 1.87.0)
 - [ ] **Abtippen in zwei weiteren Größen:** `abtippen.mjs` auf Englisch bei 1280 Pixeln und auf Deutsch bei 360 Pixeln, Listen
   `open` und `findings` ansehen. Am Stand der Korrekturrunde liefen nur Deutsch 1280 und Englisch 360. (Korrekturrunde 1.87.0)
-- [ ] **WLAN-Test auf echtem OpenWrt: das erste simulierte Funkmodul startete einmal nicht** (01.01.2027, lokal, einer von drei Läufen). Der
-  Lauf war dadurch von Anfang an rot; unsere Befehle lehnten mit `wifi_unclear` ab und änderten nichts. Nicht nachgestellt,
-  der Test schreibt jetzt mit, was das Funkmodul meldet. Beim nächsten Mal dort nachsehen. (Korrekturrunde 1.87.0)
+- [ ] **WLAN-Test auf echtem OpenWrt: das erste simulierte Funkmodul startete einmal nicht** (01.01.2027, lokal, ein Lauf). Belegt ist
+  eine Schwäche des Tests: Er lud die Funkmodule mitten im Start des Routers, bevor dieser fertig war. Jetzt wartet er das Ende
+  des Starts ab. Der Fehler selbst ließ sich nicht nachstellen; der Test schreibt mit, was das Funkmodul meldet. Fertig, wenn die
+  nächsten fünf Läufe in GitHub ohne diesen Fehler sind. (Korrekturrunde 1.87.0)
 - [ ] **Bedienung für Laien und Fachleute, Rest von Schritt 6:** Die übrigen Karten an den gemeinsamen Zustand für Aktionen
   anschließen (`brand/useActionState.ts`, bisher nur „Aufwecken“, Notfallblatt und Aufzeichnung im Protokoll), am besten,
   wenn eine Karte ohnehin angefasst wird. Stand: [docs/panel-look.md](docs/panel-look.md), „Zustand einer Aktion“.

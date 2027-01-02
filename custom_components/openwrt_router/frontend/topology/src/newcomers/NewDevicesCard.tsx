@@ -7,6 +7,7 @@
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useFreshLoad } from '../brand/useLatestRead';
+import { useSecondTap } from '../brand/useSecondTap';
 import { GuestWifiCard } from '../simple/GuestWifiCard';
 import type { GuestApi } from '../simple/guestApi';
 import { LIMITS } from '../records/recordModel';
@@ -119,8 +120,9 @@ interface RowProps {
 export function OpenRow({ d, data, busy, guest, step, askMine, onStep, decide }: RowProps) {
   const cancel = () => onStep(null);
   // The row gives way to the step under the pointer: the second click of a
-  // double click must not answer a question nobody has read yet.
-  const once = (e: React.MouseEvent) => { if (e.detail > 1) { e.preventDefault(); e.stopPropagation(); } };
+  // double click, or a second quick tap, must not answer a question nobody has read yet.
+  const secondTap = useSecondTap();
+  const once = (e: React.MouseEvent) => { if (e.detail > 1) { e.preventDefault(); e.stopPropagation(); } else secondTap(e); };
   return (
     <li className="new-row" data-device={d.id} onClickCapture={once}>
       <div className="new-row__name">{deviceName(d)}</div>

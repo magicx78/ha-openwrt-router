@@ -272,7 +272,7 @@ class Vm:
         raise VmError(f"{path} was not copied: {answer[-300:]!r}, {address!r}")
 
     def _booted(self) -> None:
-        """Wait for the end of the first start: the shell answers long before."""
+        """Wait for the end of a start: the shell answers long before."""
         for _ in range(120):
             try:
                 count = self.sh(
@@ -285,7 +285,7 @@ class Vm:
             if count not in ("", "0"):
                 return
             self.sh("sleep 1")
-        raise VmError("the first start did not finish")
+        raise VmError("the start did not finish")
 
     def setup(self) -> None:
         self._booted()

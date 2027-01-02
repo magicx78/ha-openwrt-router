@@ -1,5 +1,5 @@
 // What the panel does when an answer comes late, never, or a button is tapped
-// twice (docs/browser-tests.md, C1 to C17; docs/panel-look.md, "Zustand einer Aktion").
+// twice (docs/browser-tests.md, C1 to C20; docs/panel-look.md, "Zustand einer Aktion").
 // The real panel element with invented answers of Home Assistant, the clock in
 // the test's hand.
 import assert from 'node:assert/strict';
@@ -663,3 +663,96 @@ flow('C17 Protokoll: eine alte Antwort schaltet „Kommen und Gehen“ nicht wie
   await row('Auch Kommen und Gehen der Geräte', false).waitFor();
   assert.deepEqual(sent, [{ assistant: false }, { presence: false }]);
 });
+
+flow('C18 Neues Gerät, zwei schnelle einzelne Tipps auf „erlauben“: die Frage nach dem Namen bleibt, nichts ist entschieden', { view: 'simple' }, async page => {
+  await open(page, 'newmock');
+  const card = await fold(page, 'Neue Geräte');
+  const allow = card.getByRole('button', { name: 'Anderes Gerät, erlauben' });
+  await allow.scrollIntoViewIfNeeded();
+  const before = await allow.boundingBox();
+  // the worst place: where the button of the form will lie
+  await allow.click();
+  const send = card.locator('form').getByRole('button', { name: 'Erlauben' });
+  const after = await send.boundingBox();
+  await page.waitForTimeout(700);
+  await card.locator('form').getByRole('button', { name: 'Abbrechen' }).click();
+  await allow.waitFor();
+  await page.waitForTimeout(700);
+  const x = Math.max(before.x, after.x) + 8;
+  const y = (Math.max(before.y, after.y) + Math.min(before.y + before.height, after.y + after.height)) / 2;
+  assert.ok(y > before.y && y < before.y + before.height && y > after.y && y < after.y + after.height, 'both buttons lie at this place');
+  await page.mouse.click(x, y);
+  await page.mouse.click(x, y); // a click of its own, not the second half of a double click
+  await card.getByRole('textbox').waitFor();
+  await page.waitForTimeout(700);
+  assert.equal(await card.getByRole('textbox').count(), 1);
+  // a tap after reading allows
+  await send.click();
+  await card.getByText(/Schon entschieden \(4\)/).waitFor();
+});
+
+flow('C19 Router in der Konfiguration zweimal schnell angetippt: er geht auf, keine Sicherung startet', { view: 'expert', phone: true, width: 360 }, async page => {
+  await open(page, 'configmock');
+  await tab(page, 'Konfiguration');
+  await page.locator('.cfg-rrow__name').first().waitFor();
+  const names = await page.locator('.cfg-rrow__name').allInnerTexts();
+  assert.ok(names.length > 1);
+  const save = page.getByRole('button', { name: 'Jetzt sichern' });
+  const back = page.getByRole('button', { name: /Alle Router/ });
+  let met = 0;
+  for (const name of names) {
+    const row = page.locator('.cfg-rrow--open').filter({ has: page.locator('.cfg-rrow__name', { hasText: name }) });
+    // where "Jetzt sichern" will lie once this router is open
+    await row.locator('.cfg-rrow__name').click();
+    await save.first().waitFor();
+    await page.waitForTimeout(700);
+    const target = await save.first().boundingBox();
+    const open = await save.first().isEnabled();
+    await back.click();
+    await row.waitFor();
+    await page.waitForTimeout(700);
+    const box = await row.boundingBox();
+    const x = target.x + target.width / 2;
+    const y = target.y + target.height / 2;
+    if (!open || y < box.y || y > box.y + box.height) continue;
+    met += 1;
+    await page.mouse.click(x, y);
+    await page.mouse.click(x, y);
+    await back.waitFor();
+    const started = await page.getByText(/Backup wird erstellt|Backup läuft/).first().waitFor({ timeout: 1_500 }).then(() => true, () => false);
+    assert.equal(started, false, name);
+    await back.click();
+    await row.waitFor();
+    await page.waitForTimeout(700);
+  }
+  assert.ok(met > 0, 'one row lies where "Jetzt sichern" will be');
+});
+
+for (const [name, opener, title, steps] of [
+  ['Version exportieren', 'Export', 'Version exportieren', ['Export beantragen']],
+  ['Wiederherstellung', /Wiederherstell/, /^Wiederherstellung vorbereiten/, ['Version prüfen', 'Weiter', 'Weiter']],
+]) {
+  flow(`C20 ${name} mit der Tastatur: der Fokus bleibt nach jedem Schritt im Dialog, Escape schließt`, {}, async page => {
+    await open(page, 'configmock');
+    await tab(page, 'Konfiguration');
+    await page.locator('.cfg-rrow__name').first().click();
+    const box = page.getByRole('dialog', { name: title });
+    const button = page.getByRole('button', { name: opener, exact: true }).first();
+    await button.waitFor();
+    for (let done = 1; done <= steps.length; done += 1) {
+      await button.focus();
+      await page.keyboard.press('Enter');
+      await box.waitFor();
+      for (const step of steps.slice(0, done)) {
+        const go = box.getByRole('button', { name: step, exact: true });
+        await until(() => go.isEnabled(), step);
+        await go.focus();
+        await page.keyboard.press('Enter');
+        await page.waitForTimeout(900);
+        assert.ok(await box.evaluate(el => el.contains(el.getRootNode().activeElement)), `Fokus im Dialog nach „${step}“`);
+      }
+      await page.keyboard.press('Escape');
+      await box.waitFor({ state: 'detached' });
+    }
+  });
+}

@@ -21,6 +21,9 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
 
 Stand der Prüfung: 7a80721, Manifest 1.87.0, nicht veröffentlicht.
 
+- [x] **Schnelle Doppeltipps und Fokus** (Reste der Korrekturrunde, 2027-01-01): „Neue Geräte“ und „Konfiguration“ übergehen einen
+  zweiten schnellen Tipp auf eben Erschienenes; in den Dialogen der Konfiguration bleibt der Fokus. Beleg: `brand/useSecondTap.ts`,
+  `ConfigModal`, Abläufe C18 bis C20 (vorher rot).
 - [x] **Befristete Zugänge: eine abgelehnte Verlängerung überlebt keinen Absturz** (Q8, Nachtrag 2027-01-01). Ein späteres
   Ende wird erst neben dem alten gespeichert (`asked`), nach dem Beleg an seiner Stelle; neue Meldung `end_not_proven`.
   Geprüft in `tests/test_timed_access_proven_q8.py`.
