@@ -18,10 +18,14 @@ import { ConfigManagerView } from './ConfigManagerView';
 let getHass: () => ConfigHass | null = () => null;
 let client: ConfigApi | null = null;
 
-/** Called once by the panel with a getter of its current hass object. */
-export function bindConfigHass(getter: () => ConfigHass | null): void {
+/**
+ * Called once by the panel with a getter of its current hass object and the
+ * client its card in "Einfach" uses: the wait after a 429 belongs to the
+ * client (backupLock.ts), so both views have to share one.
+ */
+export function bindConfigHass(getter: () => ConfigHass | null, shared: ConfigApi = createConfigApi(getter)): void {
   getHass = getter;
-  client = createConfigApi(getter);
+  client = shared;
 }
 
 /** Dev only: replace hass and client by the mock (see configMock.ts). */

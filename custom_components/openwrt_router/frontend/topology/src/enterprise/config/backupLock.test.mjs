@@ -1,7 +1,7 @@
 // The wait after a 429 on "Jetzt sichern" (backupLock.ts).
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { backupLockedUntil, lockBackup } from './backupLock.ts';
+import { backupLockedUntil, backupLockVersion, lockBackup, nextBackupUnlock, onBackupLock } from './backupLock.ts';
 
 test('a router stays locked for the whole wait and is free exactly at its end', () => {
   const api = {};
@@ -24,4 +24,20 @@ test('a later answer counts', () => {
   lockBackup(api, 'r1', 30, 0);
   lockBackup(api, 'r1', 30, 31_000);
   assert.equal(backupLockedUntil(api, 'r1', 40_000), 61_000);
+});
+
+test('every view of the client hears of a wait, and the next end is the earliest', () => {
+  const api = {};
+  let heard = 0;
+  const stop = onBackupLock(api, () => { heard += 1; });
+  assert.equal(nextBackupUnlock(api, 0), null);
+  lockBackup(api, 'r1', 30, 0);
+  lockBackup(api, 'r2', 10, 0);
+  assert.deepEqual([heard, backupLockVersion(api)], [2, 2]);
+  assert.equal(nextBackupUnlock(api, 0), 10_000);
+  assert.equal(nextBackupUnlock(api, 10_000), 30_000);
+  assert.equal(nextBackupUnlock(api, 30_000), null);
+  stop();
+  lockBackup(api, 'r1', 30, 40_000);
+  assert.equal(heard, 2);
 });

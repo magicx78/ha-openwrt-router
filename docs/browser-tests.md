@@ -82,6 +82,7 @@ C10 und C15 laufen viermal: deutsch und englisch, je 360 und 1280 Pixel breit. C
 | D1 | „Alle Router jetzt sichern“ in „Einfach“, für einen Router kommt HTML oder `{}` zurück | nicht bestätigt statt gesichert, der andere Router zählt, kein zweiter Auftrag; „Versionsliste ansehen“ öffnet die Liste | – |
 | D2 | Die Übersicht der Sicherungen lädt einmal und beim zweiten Mal nicht, in beiden Ansichten | der alte Stand bleibt und ist gekennzeichnet, „Neu laden“ holt den neuen | – |
 | D3 | „Jetzt sichern“ in „Experte“ mit vier Antworten | bestätigt, unvollständig, fehlgeschlagen und nicht bestätigt sind vier verschiedene Sätze, je Klick ein Auftrag | echte Sicherung |
+| D4 | Sicherung zu früh (429, 30 Sekunden), Wechsel von „Einfach“ nach „Experte“ und zurück | derselbe Router wartet in beiden Ansichten, der andere bleibt frei; nach Ablauf frei, kein Auftrag von selbst | – |
 | L1 | Ein Leseweg bekommt keine Antwort | je Leseweg (Konfiguration, WiFi Intelligence, Zeitreise, Traffic Analytics, Netzwerkdiagnose, Security Center, Internet-Protokoll): bis 89 Sekunden kein weiterer Abruf daneben, nach 90 Sekunden der Satz und „Erneut versuchen“; der Knopf fragt neu, eine klare Antwort ersetzt den Satz | Home Assistant unter Last |
 | L2 | Die Antwort kommt kurz vor der Grenze | nach 85 Sekunden gilt sie, die Grenze meldet sich danach nicht mehr | – |
 | L3 | Der Bereich wird verlassen, während der Abruf offen ist | die späte Antwort zeigt nichts, der verlassene Bereich fragt nicht weiter | – |

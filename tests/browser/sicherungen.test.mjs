@@ -1,13 +1,14 @@
-// Backups by hand in both views (docs/browser-tests.md, D1 to D3): what the
-// answer confirms and what a failed reload looks like.
+// Backups by hand in both views (docs/browser-tests.md, D1 to D4): what the
+// answer confirms, what a failed reload looks like, and the wait after a 429.
 // The real panel element; every order that leaves the page is counted.
 import assert from 'node:assert/strict';
-import { SNAPSHOT, flow, fold, openInHa, sees, tab, until } from './kit.mjs';
+import { SNAPSHOT, flow, fold, nav, openInHa, sees, tab, until } from './kit.mjs';
 
 const CONFIG = 'openwrt_topology/config';
 const RID = { A: `rtr_${'a1'.repeat(16)}`, B: `rtr_${'b2'.repeat(16)}` };
 const ID = `bkp_${'0a1b2c3d'.repeat(4)}`;
 const OK = { json: { backup_id: ID, created: true, status: 'ok' } };
+const TOO_EARLY = { status: 429, headers: { 'Retry-After': '30' }, json: { code: 'rate_limited', retryable: true } };
 
 const version = id => ({
   backup_id: id, router_id: RID.A, created_at: '2026-01-01T10:00:00Z', status: 'ok', reason: 'manual', backup_type: 'full_archive',
@@ -137,4 +138,60 @@ flow('D3 „Experte“: bestätigt, unvollständig, fehlgeschlagen und nicht bes
     await step(page, 1_000);
     assert.equal(state.orders.length, i + 1, 'ein Klick, ein Auftrag');
   }
+});
+
+flow('D4 Zu früh (429): eine Wartezeit für beide Ansichten, der andere Router bleibt frei', { view: 'simple' }, async page => {
+  let early = true;
+  const state = await panel(page, id => (id === 'A' && early ? TOO_EARLY : OK));
+  let card = await fold(page, 'Router-Sicherungen');
+  const all = () => card.getByRole('button', { name: 'Alle Router jetzt sichern' });
+  await comes(page, all());
+  const begin = await page.evaluate(() => Date.now());
+  const until30 = async ms => step(page, begin + ms - await page.evaluate(() => Date.now()));
+  await all().click();
+  const missing = card.getByRole('button', { name: 'Die fehlenden noch einmal sichern' });
+  await comes(page, missing);
+  await sees(card, /1 von 2 Routern neu gesichert und bestätigt/, /Wieder möglich ab \d\d:\d\d:\d\d/);
+  assert.equal(await missing.isDisabled(), true);
+  assert.deepEqual(state.orders, ['A', 'B']);
+
+  // over to "Experte": the same wait for A, none for B
+  await page.getByRole('button', { name: 'Experte', exact: true }).first().click();
+  const save = await expertRouter(page, 'Router Anna');
+  assert.equal(await save.isDisabled(), true, 'A wartet auch in „Experte“');
+  await sees(page, /Wieder möglich ab \d\d:\d\d:\d\d/);
+  await save.evaluate(el => el.click());
+  await page.getByRole('button', { name: /Alle Router/ }).click();
+  await step(page, 800);
+  await page.locator('.cfg-rrow__name').filter({ hasText: 'Router Bert' }).click();
+  await step(page, 800);
+  assert.equal(await save.isDisabled(), false, 'B ist frei');
+  await save.click();
+  await comes(page, page.getByText(/Die neue Version ist bestätigt/));
+  assert.deepEqual(state.orders, ['A', 'B', 'B']);
+
+  // and back: the card is new, the wait is not
+  await nav(page, 'Einst.');
+  await page.getByRole('button', { name: 'Einfach', exact: true }).first().click();
+  card = await fold(page, 'Router-Sicherungen');
+  await comes(page, all());
+  await sees(card, /Die nächste Sicherung von Hand geht erst ab/);
+  // all routers together: A is left out, B goes
+  await all().click();
+  await comes(page, missing);
+  assert.deepEqual(state.orders, ['A', 'B', 'B', 'B']);
+  assert.equal(await missing.isDisabled(), true);
+
+  // the time alone frees the button and sends nothing
+  await until30(29_000);
+  assert.equal(await missing.isDisabled(), true, 'nach 29 Sekunden');
+  early = false;
+  await until30(38_000);
+  assert.equal(await missing.isDisabled(), false, 'danach frei');
+  await sees(card, /Die Wartezeit ist vorbei/);
+  await step(page, 9_000);
+  assert.deepEqual(state.orders, ['A', 'B', 'B', 'B'], 'kein Auftrag von selbst');
+  await missing.evaluate(el => { el.click(); el.click(); });
+  await comes(page, card.getByText('✓ 2 Router sind gesichert.'));
+  assert.deepEqual(state.orders, ['A', 'B', 'B', 'B', 'A'], 'zwei Klicks im selben Augenblick, ein Auftrag');
 });

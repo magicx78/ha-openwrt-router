@@ -210,8 +210,8 @@ class OpenWrtTopologyPanel extends HTMLElement {
 
   constructor() {
     super();
-    // Configuration Manager tab (Enterprise): its client reads the same hass.
-    bindConfigHass(() => this._hass);
+    // Configuration Manager tab (Enterprise): the same client as the card in "Einfach".
+    bindConfigHass(() => this._hass, this._backups);
     // Security Center tab (Enterprise): same hass, read-only observation.
     bindSecurityHass(() => this._hass);
     // Network Diagnostics tab (Enterprise): same hass; run and settings for admins only.

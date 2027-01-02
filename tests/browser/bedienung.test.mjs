@@ -885,7 +885,7 @@ flow('C23 Erste Sicherung zu früh (429): beide Knöpfe gesperrt bis zum Ablauf,
 
   // the lower button starts it, both are locked, and a click that gets through anyway sends nothing
   await buttons.last().click();
-  await sees(page, /in 30 Sekunden erneut versuchen/);
+  await sees(page, /Zu früh nach der letzten Sicherung von Hand/);
   assert.equal(await locked(), true);
   await buttons.evaluateAll(els => els.forEach(el => el.click()));
   await page.clock.runFor(10_000);
@@ -896,7 +896,7 @@ flow('C23 Erste Sicherung zu früh (429): beide Knöpfe gesperrt bis zum Ablauf,
   await page.clock.runFor(1_000);
   await row.click();
   assert.equal(await locked(), true);
-  await sees(page, /erst nach einer kurzen Wartezeit/);
+  await sees(page, /Wieder möglich ab \d\d:\d\d:\d\d/);
   await page.clock.runFor(18_000);
   assert.equal(await locked(), true, 'nach 29 Sekunden');
   await page.clock.runFor(2_000);
@@ -906,7 +906,7 @@ flow('C23 Erste Sicherung zu früh (429): beide Knöpfe gesperrt bis zum Ablauf,
 
   // the upper button: two clicks in the same moment are one order, and it locks both again
   await buttons.first().evaluate(el => { el.click(); el.click(); });
-  await sees(page, /in 30 Sekunden erneut versuchen/);
+  await sees(page, /Zu früh nach der letzten Sicherung von Hand/);
   assert.equal(await locked(), true);
   assert.equal(await orders(), 2);
   await page.clock.runFor(31_000);

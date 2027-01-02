@@ -31,6 +31,7 @@ import {
   failureText,
   isAccessFailure,
   isTransportFailure,
+  formatClock,
   formatRelative,
   formatTime,
   isDriftOpen,
@@ -44,8 +45,9 @@ import {
   routerViewState,
   sanitizeNote,
 } from './configLogic.ts';
-import { backupLockedUntil, lockBackup } from './backupLock.ts';
+import { backupLockedUntil } from './backupLock.ts';
 import { orderBackup, type BackupOutcome } from './backupOrder.ts';
+import { useBackupLock } from './useBackupLock.ts';
 import { ConfigVersionList } from './ConfigVersionList';
 import { ConfigDiffView, type DiffRequest } from './ConfigDiffView';
 import { ConfigDriftPanel } from './ConfigDriftPanel';
@@ -252,12 +254,8 @@ function RouterDetailView({ api, summary, marked, fleetBusy, now, readOnly, onBa
     if (waiting && !fleetBusy) setWaiting(false);
   }, [waiting, fleetBusy, now]);
 
-  const [cooldownUntil, setCooldownUntil] = useState<number | null>(() => backupLockedUntil(api, rid, Date.now()));
-  useEffect(() => {
-    if (cooldownUntil === null) return undefined;
-    const t = window.setTimeout(() => setCooldownUntil(null), Math.max(0, cooldownUntil - Date.now()));
-    return () => window.clearTimeout(t);
-  }, [cooldownUntil]);
+  // Also a wait that began in "Einfach", or in a run that still goes on there.
+  const cooldownUntil = useBackupLock(api)(rid);
   const coolingDown = cooldownUntil !== null;
   const enabled = summary.enabled && (detail?.enabled ?? true);
   // One rule for every button that starts a backup, and for the order itself.
@@ -270,17 +268,13 @@ function RouterDetailView({ api, summary, marked, fleetBusy, now, readOnly, onBa
     setBackupBusy(true);
     setOutcome(null);
     try {
+      // Too soon: orderBackup locks all buttons until Retry-After has passed (no automatic retry).
       const ended = await orderBackup(api, rid, sanitizeNote(note) || undefined).finally(() => order.written());
       setOutcome(ended);
-      if (ended.kind === 'refused') {
-        const info = errorInfo(ended.error);
-        if (info.kind === 'busy') setWaiting(true);
-        // Too soon: lock all buttons until Retry-After has passed (no automatic retry).
-        if (info.kind === 'rate_limited' && info.retryAfter !== null) setCooldownUntil(lockBackup(api, rid, info.retryAfter, Date.now()));
-      }
+      if (ended.kind === 'refused' && errorInfo(ended.error).kind === 'busy') setWaiting(true);
       if (ended.kind === 'ok' || ended.kind === 'partial') setNote('');
       // also without a confirmation: the list shows whether the version is there
-      if (ended.kind !== 'refused') await Promise.all([load(), reloadOverview()]);
+      if (ended.kind !== 'refused' && ended.kind !== 'wait') await Promise.all([load(), reloadOverview()]);
     } finally {
       sending.current = false;
       setBackupBusy(false);
@@ -376,9 +370,11 @@ function RouterDetailView({ api, summary, marked, fleetBusy, now, readOnly, onBa
           )}
         </div>
         {outcome?.kind === 'refused' && <ErrorBox error={outcome.error} />}
-        {/* opened again during the wait: say why the button is locked */}
-        {coolingDown && outcome === null && (
-          <div className="cfg-hint">Die nächste Sicherung von Hand geht erst nach einer kurzen Wartezeit. Der Knopf wird dann von selbst wieder frei.</div>
+        {/* also when the router is opened again during the wait, or the order came from "Einfach" */}
+        {cooldownUntil !== null && (
+          <div className="cfg-hint">
+            Zu früh nach der letzten Sicherung von Hand. Wieder möglich ab {formatClock(cooldownUntil)}. Der Knopf wird dann von selbst wieder frei.
+          </div>
         )}
       </section>
 

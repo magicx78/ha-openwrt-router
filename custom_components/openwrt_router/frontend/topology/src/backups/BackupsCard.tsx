@@ -9,8 +9,10 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { useReadOrder } from '../brand/useLatestRead';
 import configCSS from '../enterprise/config/config.css?inline';
 import type { ConfigApi, Overview, RouterSummary, Version } from '../enterprise/config/configTypes';
+import { backupLockedUntil } from '../enterprise/config/backupLock';
 import { orderBackup, type BackupOutcome } from '../enterprise/config/backupOrder';
-import { REASON_LABEL, errorInfo, formatRelative, formatTime, label } from '../enterprise/config/configLogic';
+import { useBackupLock } from '../enterprise/config/useBackupLock';
+import { REASON_LABEL, errorInfo, formatClock, formatRelative, formatTime, label } from '../enterprise/config/configLogic';
 import { backupHeadline } from '../enterprise/config/configArchive';
 import { ConfigEncryption } from '../enterprise/config/ConfigEncryption';
 import { ConfigRouterCompare } from '../enterprise/config/ConfigRouterCompare';
@@ -102,12 +104,15 @@ export interface BackupOpen {
   router: RouterSummary;
   kind: Exclude<BackupOutcome['kind'], 'ok'>;
   message: string;
+  /** kind "wait": when it goes again (ms). */
+  until?: number;
 }
 /** `done` counts confirmed new versions only. */
 export interface BackupRun { done: number; open: BackupOpen[] }
 
 function openMessage(outcome: Exclude<BackupOutcome, { kind: 'ok' }>): string {
   if (outcome.kind === 'refused') return errorInfo(outcome.error).message;
+  if (outcome.kind === 'wait') return `Zu früh nach der letzten Sicherung von Hand. Wieder möglich ab ${formatClock(outcome.until)}.`;
   if (outcome.kind === 'unclear') return 'Die Sicherung ist nicht bestätigt. Vielleicht ist sie trotzdem da. Bitte prüfe die Versionsliste, bevor du noch einmal sicherst.';
   return outcome.kind === 'partial'
     ? 'Nur ein Teil wurde gesichert. Warum, steht in „Experte“ unter „Konfiguration“.'
@@ -116,14 +121,14 @@ function openMessage(outcome: Exclude<BackupOutcome, { kind: 'ok' }>): string {
 
 /** Backs up one router after the other: Home Assistant runs only one backup at a time. */
 export async function backupAll(
-  api: Pick<ConfigApi, 'backup'>, routers: readonly RouterSummary[], onRouter: (index: number) => void,
+  api: Pick<ConfigApi, 'backup'>, routers: readonly RouterSummary[], onRouter: (index: number) => void, clock: () => number = Date.now,
 ): Promise<BackupRun> {
   const run: BackupRun = { done: 0, open: [] };
   for (const [i, router] of routers.entries()) {
     onRouter(i);
-    const outcome = await orderBackup(api, router.routerId);
+    const outcome = await orderBackup(api, router.routerId, undefined, clock);
     if (outcome.kind === 'ok') run.done += 1;
-    else run.open.push({ router, kind: outcome.kind, message: openMessage(outcome) });
+    else run.open.push({ router, kind: outcome.kind, message: openMessage(outcome), ...(outcome.kind === 'wait' ? { until: outcome.until } : {}) });
   }
   return run;
 }
@@ -143,11 +148,15 @@ function BackupNow({ api, routers, onChanged, onLook }: {
   // The list a run started with: the overview may reload in the middle.
   const [at, setAt] = useState<{ index: number; list: readonly RouterSummary[] } | null>(null);
   const [run, setRun] = useState<BackupRun | null>(null);
+  const lockedUntil = useBackupLock(api);
   const sending = useRef(false);
   const missing = run ? missingRouters(run) : [];
   const next = missing.length > 0 ? missing : routers;
+  const ready = next.some(r => lockedUntil(r.routerId) === null);
+  // waiting since before this card was opened, for example after "Experte"
+  const waiting = routers.filter(r => lockedUntil(r.routerId) !== null && !run?.open.some(o => o.router.routerId === r.routerId));
   const start = async () => {
-    if (sending.current) return;
+    if (sending.current || !next.some(r => backupLockedUntil(api, r.routerId, Date.now()) === null)) return;
     sending.current = true;
     const before = missing.length > 0 ? run : null;
     setRun(null);
@@ -162,11 +171,16 @@ function BackupNow({ api, routers, onChanged, onLook }: {
   };
   return (
     <div className="backups-now">
-      <button type="button" className="simple-link btn-go" disabled={at !== null} onClick={() => void start()}>
+      <button type="button" className="simple-link btn-go" disabled={at !== null || !ready} onClick={() => void start()}>
         {at !== null ? 'Wird gesichert …' : missing.length > 0 ? 'Die fehlenden noch einmal sichern' : routers.length === 1 ? 'Jetzt sichern' : 'Alle Router jetzt sichern'}
       </button>
       <div role="status">
         {at !== null && <p className="simple-note">Router {at.index + 1} von {at.list.length}: {at.list[at.index].name}. Internet und WLAN laufen weiter.</p>}
+        {at === null && waiting.length > 0 && (
+          <ul className="backups-now__failed">
+            {waiting.map(r => <li key={r.routerId}><strong>{r.name}:</strong> Die nächste Sicherung von Hand geht erst ab {formatClock(lockedUntil(r.routerId) ?? 0)}.</li>)}
+          </ul>
+        )}
         {run && run.open.length === 0 && <p className="simple-note">✓ {run.done === 1 ? 'Der Router ist gesichert.' : `${run.done} Router sind gesichert.`}</p>}
         {run && run.open.length > 0 && (
           <>
@@ -174,7 +188,7 @@ function BackupNow({ api, routers, onChanged, onLook }: {
             <ul className="backups-now__failed">
               {run.open.map(o => (
                 <li key={o.router.routerId}>
-                  <strong>{o.router.name}:</strong> {o.message}
+                  <strong>{o.router.name}:</strong> {o.kind === 'wait' && lockedUntil(o.router.routerId) === null ? 'Die Wartezeit ist vorbei, die Sicherung geht jetzt wieder.' : o.message}
                   {o.kind === 'unclear' && <> <button type="button" className="simple-link" onClick={() => onLook(o.router.routerId)}>Versionsliste ansehen</button></>}
                 </li>
               ))}

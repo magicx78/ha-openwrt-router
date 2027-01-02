@@ -123,7 +123,8 @@ async function refreshToken(hass: ConfigHass): Promise<boolean> {
 function errorFrom(status: number | null, body: unknown, retryAfter: string | null): ConfigApiError {
   const b = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
   const details = b.details && typeof b.details === 'object' ? (b.details as Record<string, unknown>) : {};
-  const ra = retryAfter !== null ? Number(retryAfter) : NaN;
+  // whole seconds only: a date or nonsense must not become a made-up wait
+  const ra = retryAfter !== null && /^\d{1,5}$/.test(retryAfter.trim()) ? Number(retryAfter) : NaN;
   return new ConfigApiError(
     status,
     typeof b.code === 'string' ? b.code : '',
