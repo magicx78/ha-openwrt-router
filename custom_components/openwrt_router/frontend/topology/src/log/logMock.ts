@@ -75,6 +75,11 @@ export function createMockLogApi(scenario = 'default'): LogApi {
         const off = (Object.keys(change) as Array<keyof Flags>).filter(k => change[k] === false);
         const notStored = [...new Set([...(settings.not_stored as string[]), ...off.filter(k => settings[k])])];
         settings = { ...settings, ...Object.fromEntries(off.map(k => [k, false])), not_stored: notStored, problems: notStored.length ? ['settings_not_stored'] : [] };
+        // „Router-Meldungen aufheben“: written, but nobody could check it or take it back.
+        if (change.enabled === true) {
+          settings = { ...settings, not_stored: [...new Set([...notStored, 'enabled'])], problems: ['settings_not_stored'] };
+          throw new TopologyFetchError('HTTP 507: not stored', 507, 'on_unclear');
+        }
         throw new TopologyFetchError('HTTP 507: not stored', 507, 'not_stored');
       }
       settings = { ...settings, ...change };

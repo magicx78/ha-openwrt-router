@@ -320,7 +320,7 @@
         "data_description": {
           "host": "Hostname or IP address of the router (e.g. 192.168.1.1)",
           "port": "Port — 443 for HTTPS, 80 for HTTP",
-          "protocol": "Connection protocol (HTTPS Self-Signed recommended for most OpenWrt routers)",
+          "protocol": "With the certificate check, the certificate must match the address you enter and Home Assistant must trust it, otherwise the login fails. OpenWrt does not come with such a certificate.",
           "username": "rpcd username, usually 'root'",
           "password": "Router password"
         }
@@ -424,12 +424,14 @@
       },
       "discovery_confirm": {
         "title": "Discovered OpenWrt router",
-        "description": "Home Assistant found the OpenWrt router **{name}** at **{host}** by itself. Enter its login and the setup guide continues with the rights. Nothing changes on the router without your consent. With this login Home Assistant also connects over SSH, for example to read the cabling between routers.\n\nA brand-new router has no password yet. Then leave the field empty: Home Assistant notices and helps you set one in the next step.\n\nYou do not want this router? Close the dialog and choose \"Ignore\" on the card.",
+        "description": "Home Assistant found the OpenWrt router **{name}** by itself.\n\n**Login goes to:** `{address}` (port {port})\n\nCheck the connection below first, then enter the router's login. After that the setup guide continues with the rights. Nothing changes on the router without your consent. With this login Home Assistant also connects over SSH, for example to read the cabling between routers.\n\nA brand-new router has no password yet. Then leave the field empty: Home Assistant notices and helps you set one in the next step.\n\nYou do not want this router? Close the dialog and choose \"Ignore\" on the card.",
         "data": {
+          "connection": "Connection",
           "username": "Username",
           "password": "Password"
         },
         "data_description": {
+          "connection": "The second choice opens a form for address, port and protocol, preset to HTTPS with certificate check. Leave the password empty here in that case, it is not sent.",
           "username": "Usually 'root'",
           "password": "The router's password, the same as for its web interface"
         }
@@ -1318,6 +1320,20 @@
     "settings_from": {
       "options": {
         "defaults": "Defaults (take nothing over)"
+      }
+    },
+    "connection": {
+      "options": {
+        "found_http": "As found: HTTP, not encrypted. Anyone listening in on your network can see the password.",
+        "found_https": "As found: HTTPS, encrypted, but without certificate check. Whether it is really your router that answers is not verified.",
+        "manual": "Set the connection yourself, for example HTTPS with certificate check"
+      }
+    },
+    "protocol": {
+      "options": {
+        "https": "HTTPS with certificate check (needs a valid certificate on the router)",
+        "https-insecure": "HTTPS without certificate check (usual for OpenWrt, self-signed)",
+        "http": "HTTP, not encrypted"
       }
     }
   },

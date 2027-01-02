@@ -4,10 +4,24 @@ Home Assistant sucht selbst nach neuen OpenWrt-Routern und bietet sie unter **Ei
 
 1. Du schließt den neuen Router an dein Netz an.
 2. Meist nach ein bis zwei Minuten erscheint die Karte „Entdeckt“ (beim nächsten Abruf deiner Router).
-3. Du klickst darauf und gibst das Passwort ein.
+3. Du klickst darauf, siehst zuerst Ziel, Port und Art der Verbindung und gibst dann das Passwort ein.
 4. Der [Startassistent](setup-guide.md) prüft die Rechte und fragt, ob er fehlende einrichten darf.
 
 Ohne Passwort und Klick passiert nichts: Kein Router wird von selbst eingerichtet, auf keinem wird etwas geändert.
+
+## Was vor dem Passwort zu sehen ist
+
+Das Fenster nennt, wohin die Anmeldung geht, zum Beispiel `https://192.168.1.1:443`, und bei „Verbindung“, wie sicher der Weg ist:
+
+| Gefunden | Was das heißt |
+| --- | --- |
+| **HTTPS ohne Zertifikatsprüfung** (Port 443) | Das Passwort geht verschlüsselt durchs Netz. Ob wirklich dein Router antwortet, prüft Home Assistant nicht. So ist es bei OpenWrt üblich, weil es sein Zertifikat selbst ausstellt. |
+| **HTTP** (Port 80) | Nichts ist verschlüsselt. Wer in deinem Netz mitliest, kann das Passwort sehen. Home Assistant nimmt HTTP nur, wenn der Router über HTTPS nicht passend antwortet. |
+
+Willst du es anders, wähle dort **„Verbindung selbst festlegen“** und bestätige mit „OK“. Es öffnet sich das volle Formular mit der Adresse des
+Routers, voreingestellt auf HTTPS **mit** Zertifikatsprüfung. Ein schon eingetipptes Passwort wird dabei verworfen und nicht gesendet. Mit
+Zertifikatsprüfung klappt die Anmeldung nur, wenn der Router ein gültiges Zertifikat für genau die eingetragene Adresse hat und Home Assistant
+ihm vertraut. Passt es nicht, erscheint „Verbindung zum Router nicht möglich“, und das Passwort geht nicht hinaus.
 
 ## Fabrikneuer Router
 

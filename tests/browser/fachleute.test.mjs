@@ -339,12 +339,19 @@ flow('B12 Protokoll durchsuchen: ein Schalter, der sich nicht speichern lässt, 
   await page.getByRole('switch', { name: 'KI darf mitlesen', checked: true }).click();
   await page.getByRole('switch', { name: 'KI darf mitlesen', checked: false }).waitFor();
   await sees(view(page), /Jetzt ausgeschaltet, aber nicht gespeichert\. Nach einem Neustart von Home Assistant kann es wieder an sein\./,
-    /Ausgeschaltet, aber noch nicht gespeichert: KI darf mitlesen\./);
+    /Jetzt aus, aber nicht sicher gespeichert: KI darf mitlesen\./);
   // Einschalten ohne Speichern findet nicht statt.
   await page.getByRole('switch', { name: 'Auch Kommen und Gehen der Geräte', checked: false }).click();
   await sees(view(page), /Nicht eingeschaltet: Home Assistant konnte die Einstellung nicht speichern/);
   assert.equal(await page.getByRole('switch', { name: 'Auch Kommen und Gehen der Geräte' }).getAttribute('aria-checked'), 'false');
-  await sees(view(page), /Ausgeschaltet, aber noch nicht gespeichert: KI darf mitlesen\./);
+  await sees(view(page), /Jetzt aus, aber nicht sicher gespeichert: KI darf mitlesen\./);
+  // Lässt sich nicht einmal nachsehen, was gespeichert ist, heißt es nicht „bleibt aus“.
+  const keep = checked => page.getByRole('switch', { name: 'Router-Meldungen aufheben', checked });
+  await keep(true).click();
+  await keep(false).click();
+  await sees(view(page), /Nicht eingeschaltet, aber unklar gespeichert: Nach einem Neustart von Home Assistant kann es trotzdem an sein\./,
+    /Jetzt aus, aber nicht sicher gespeichert: KI darf mitlesen, Router-Meldungen aufheben\./);
+  await keep(false).waitFor();
 });
 
 flow('B12 Protokoll durchsuchen: nach verlorenen Einstellungen behauptet „Gerät löschen“ nicht mehr, als es weiß', {}, async page => {

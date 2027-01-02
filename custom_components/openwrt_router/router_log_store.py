@@ -5,6 +5,12 @@ in UTC, readable by the owner only. A finished day is packed (``.gz``; late
 rows are added as a further gzip member, which every reader takes as one
 file). Retention is deleting a file. A line cut off by a crash is skipped.
 
+Of a damaged packed file the readers show what comes before the damage. It is
+never rewritten or added to: nobody knows what else is in it.
+
+A day can lie there packed and unpacked at once, when its source could not be
+removed. The same line (its ``i`` is counted up per router) is one row then.
+
 ``<base>/<router>/position.json`` says how far the router's log was read when
 the rows were written. It is replaced in the same step as the rows are added,
 so the two cannot drift apart when the settings store loses a write: a
@@ -66,6 +72,10 @@ class PartWritten(OSError):
     def __init__(self, done: set[int]) -> None:
         super().__init__("log rows written in part")
         self.done = done
+
+
+class Damaged(OSError):
+    """A packed file that cannot be read to its end."""
 
 
 class NotDeleted(OSError):
@@ -197,7 +207,7 @@ class LogFiles:
                     # must not swallow the next one.
                     blob = b"\n" + b"\n".join(lines) + b"\n"
                     packed = folder / f"{day}.{cls}{_PACKED}"
-                    if day < today and packed.exists():
+                    if day < today and packed.exists() and _sound(packed):
                         _add(packed, gzip.compress(blob, 6))
                     else:
                         _add(folder / f"{day}.{cls}{_PLAIN}", blob)
@@ -228,26 +238,36 @@ class LogFiles:
 
     def count_rows(self, router: str, day: str) -> int:
         """The rows of one router and day, every class (one day is read)."""
+        seen: set[bytes] = set()
         with self._lock:
             return sum(
                 1
                 for file_day, _cls, path in self._files(router)
                 if file_day == day
-                for _row in _rows(path)
+                for _row in _rows(path, seen)
             )
 
     def pack(self, today: str) -> None:
-        """Pack finished days."""
+        """Pack finished days.
+
+        Goes on after a file that refuses, and raises its error at the end.
+        """
+        failed: OSError | None = None
         with self._lock:
             for router in self.routers():
                 for day, _cls, path in list(self._files(router)):
                     if day >= today or path.suffix == ".gz":
                         continue
-                    target = path.with_name(path.name + ".gz")
-                    blob = path.read_bytes()
-                    old = target.read_bytes() if target.exists() else b""
-                    _replace(target, old + gzip.compress(blob, 6))
-                    path.unlink()
+                    try:
+                        _pack(path)
+                    except Damaged:
+                        # Nobody would find the rows behind the damage: they
+                        # stay unpacked, and go with their time.
+                        continue
+                    except OSError as err:
+                        failed = failed or err
+        if failed is not None:
+            raise failed
 
     def expire(self, now: int, limit: int = MAX_BYTES) -> int:
         """Delete what is too old, then the oldest until it fits; files deleted."""
@@ -297,6 +317,7 @@ class LogFiles:
 
         Goes on after a file that refuses, and raises :class:`NotDeleted` at
         the end: a file that cannot be read or rewritten may name the device.
+        A damaged one counts as such and stays as it is, byte for byte.
         """
         gone = left = 0
         needle = f'"d":"{device}"'.encode()
@@ -312,14 +333,16 @@ class LogFiles:
                 except OSError:
                     left += 1
                     continue
+                lines: set[bytes] = set()
                 for name in names:
                     path = folder / name
                     if not _FILE_RE.fullmatch(name) or path.is_symlink():
                         continue
                     try:
-                        gone += _without(path, needle)
+                        lines |= _without(path, needle)
                     except OSError:
                         left += 1
+                gone += len(lines)
         if left:
             raise NotDeleted(left, gone)
         return gone
@@ -381,10 +404,11 @@ class LogFiles:
         with self._lock:
             days = self._days(routers, classes, since, until)
             for index, (day, files) in enumerate(days):
+                seen: dict[str, set[bytes]] = {router: set() for router, _path in files}
                 found = [
                     (router, row)
                     for router, path in files
-                    for row in _rows(path)
+                    for row in _rows(path, seen[router])
                     if since <= row["t"] < until and (test is None or test(router, row))
                 ]
                 found.sort(key=lambda r: (-r[1]["t"], -r[1]["i"]))
@@ -422,8 +446,9 @@ class LogFiles:
         with self._lock:
             days = self._days(routers, tuple(RETENTION_DAYS), since, until)
             for index, (_day, files) in enumerate(days):
+                seen: dict[str, set[bytes]] = {router: set() for router, _path in files}
                 for router, path in files:
-                    for row in _rows(path):
+                    for row in _rows(path, seen[router]):
                         if since <= row["t"] < until:
                             add_to(out, router, row)
                             if still:
@@ -493,20 +518,34 @@ def _replace(path: Path, blob: bytes) -> None:
         temp.unlink(missing_ok=True)
 
 
-def _without(path: Path, needle: bytes) -> int:
-    """Take the lines with ``needle`` out of a file; how many."""
-    blob = _read(path)
+def _pack(path: Path) -> None:
+    """Move a day into its packed file; what is in there already stays once."""
+    target = path.with_name(path.name + ".gz")
+    blob, old = path.read_bytes(), b""
+    if target.exists():
+        # The source of an earlier try that could not be removed, perhaps with
+        # rows that came later.
+        have = set(_read_whole(target).split(b"\n"))
+        blob = b"\n".join(line for line in blob.split(b"\n") if line not in have)
+        old = target.read_bytes()
+    if blob.strip():
+        _replace(target, old + gzip.compress(b"\n" + blob + b"\n", 6))
+    path.unlink()
+
+
+def _without(path: Path, needle: bytes) -> set[bytes]:
+    """Take the lines with ``needle`` out of a file; which ones."""
+    blob = _read_whole(path)
     if needle not in blob:
-        return 0
+        return set()
     lines = blob.split(b"\n")
-    keep = [line for line in lines if needle not in line]
-    data = b"\n".join(keep)
+    data = b"\n".join(line for line in lines if needle not in line)
     if data.strip():
         packed = path.suffix == ".gz"
         _replace(path, gzip.compress(data, 6) if packed else data)
     else:
         path.unlink()
-    return len(lines) - len(keep)
+    return {line for line in lines if needle in line}
 
 
 def _wipe(folder: Path) -> None:
@@ -535,12 +574,9 @@ def _drop_empty(folder: Path) -> None:
         return
 
 
-def _read(path: Path) -> bytes:
-    """The rows of a file; of a broken packed one what can still be read."""
-    if path.suffix != ".gz":
-        return path.read_bytes()
+def _unpack(data: bytes) -> tuple[bytes, bool]:
+    """Every gzip member up to the first damage; whether there was none."""
     out = bytearray()
-    data = path.read_bytes()
     try:
         while data:
             member = zlib.decompressobj(zlib.MAX_WBITS | 16)
@@ -550,21 +586,57 @@ def _read(path: Path) -> bytes:
                     data = member.unused_data + data[start + _CHUNK :]
                     break
             else:
-                raise zlib.error("cut off")
+                return bytes(out), False
     except zlib.error:
+        return bytes(out), False
+    return bytes(out), True
+
+
+def _read(path: Path) -> bytes:
+    """The rows of a file; of a broken packed one what can still be read.
+
+    Only to show them: who writes back what was read uses :func:`_read_whole`.
+    """
+    data = path.read_bytes()
+    if path.suffix != ".gz":
+        return data
+    blob, whole = _unpack(data)
+    if not whole:
         _LOGGER.debug("A packed log file is damaged")
-    return bytes(out)
+    return blob
 
 
-def _rows(path: Path) -> Iterator[Row]:
+def _read_whole(path: Path) -> bytes:
+    """All rows of a file, or :class:`Damaged`."""
+    data = path.read_bytes()
+    if path.suffix != ".gz":
+        return data
+    blob, whole = _unpack(data)
+    if not whole:
+        raise Damaged("packed log file damaged")
+    return blob
+
+
+def _sound(path: Path) -> bool:
+    """Would rows added to this packed file be found again?"""
+    try:
+        _read_whole(path)
+    except OSError:
+        return False
+    return True
+
+
+def _rows(path: Path, seen: set[bytes]) -> Iterator[Row]:
+    """The rows of a file that are not in ``seen`` yet (the lines of one router)."""
     try:
         blob = _read(path)
     except OSError as err:
         _LOGGER.debug("A log file is not readable (%s)", type(err).__name__)
         return
     for line in blob.split(b"\n"):
-        if not line:
+        if not line or line in seen:
             continue
+        seen.add(line)
         try:
             row = json_loads(line)
         except ValueError:

@@ -320,7 +320,7 @@
         "data_description": {
           "host": "Hostname oder IP-Adresse des Routers (z. B. 192.168.1.1)",
           "port": "Port — 443 für HTTPS, 80 für HTTP",
-          "protocol": "Verbindungsprotokoll (HTTPS Self-Signed wird für die meisten OpenWrt-Router empfohlen)",
+          "protocol": "Mit Zertifikatsprüfung muss das Zertifikat zur eingetragenen Adresse passen und Home Assistant muss ihm vertrauen, sonst klappt die Anmeldung nicht. Ab Werk hat OpenWrt kein solches Zertifikat.",
           "username": "rpcd-Benutzername, üblicherweise 'root'",
           "password": "Router-Passwort"
         }
@@ -424,12 +424,14 @@
       },
       "discovery_confirm": {
         "title": "OpenWrt-Router gefunden",
-        "description": "Home Assistant hat den OpenWrt-Router **{name}** unter **{host}** selbst gefunden. Gib seine Zugangsdaten ein, dann führt dich der Startassistent durch die Rechte. Ohne dein Ja ändert sich auf dem Router nichts. Mit diesen Zugangsdaten meldet sich Home Assistant auch per SSH an, zum Beispiel um die Verkabelung zwischen Routern zu lesen.\n\nEin fabrikneuer Router hat noch kein Passwort. Lass das Feld dann leer: Home Assistant merkt das und hilft dir im nächsten Schritt, eines zu vergeben.\n\nDu möchtest diesen Router nicht? Schließe das Fenster und wähle auf der Karte „Ignorieren“.",
+        "description": "Home Assistant hat den OpenWrt-Router **{name}** selbst gefunden.\n\n**Ziel der Anmeldung:** `{address}` (Port {port})\n\nPrüfe unten zuerst die Verbindung und gib dann seine Zugangsdaten ein. Danach führt dich der Startassistent durch die Rechte. Ohne dein Ja ändert sich auf dem Router nichts. Mit diesen Zugangsdaten meldet sich Home Assistant auch per SSH an, zum Beispiel um die Verkabelung zwischen Routern zu lesen.\n\nEin fabrikneuer Router hat noch kein Passwort. Lass das Feld dann leer: Home Assistant merkt das und hilft dir im nächsten Schritt, eines zu vergeben.\n\nDu möchtest diesen Router nicht? Schließe das Fenster und wähle auf der Karte „Ignorieren“.",
         "data": {
+          "connection": "Verbindung",
           "username": "Benutzername",
           "password": "Passwort"
         },
         "data_description": {
+          "connection": "Die zweite Auswahl öffnet ein Formular für Adresse, Port und Protokoll, voreingestellt auf HTTPS mit Zertifikatsprüfung. Lass das Passwort hier dann leer, es wird nicht gesendet.",
           "username": "Meist 'root'",
           "password": "Das Passwort des Routers, dasselbe wie für seine Weboberfläche"
         }
@@ -1318,6 +1320,20 @@
     "settings_from": {
       "options": {
         "defaults": "Vorgaben (nichts übernehmen)"
+      }
+    },
+    "connection": {
+      "options": {
+        "found_http": "Wie gefunden: HTTP, nicht verschlüsselt. Wer in deinem Netz mitliest, kann das Passwort sehen.",
+        "found_https": "Wie gefunden: HTTPS, verschlüsselt, aber ohne Zertifikatsprüfung. Ob wirklich dein Router antwortet, wird nicht geprüft.",
+        "manual": "Verbindung selbst festlegen, zum Beispiel HTTPS mit Zertifikatsprüfung"
+      }
+    },
+    "protocol": {
+      "options": {
+        "https": "HTTPS mit Zertifikatsprüfung (braucht ein gültiges Zertifikat auf dem Router)",
+        "https-insecure": "HTTPS ohne Zertifikatsprüfung (üblich bei OpenWrt, selbst signiert)",
+        "http": "HTTP, nicht verschlüsselt"
       }
     }
   },

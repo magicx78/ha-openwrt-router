@@ -175,6 +175,7 @@
   "Jetzt sichern": "Back up now",
   "Backup wird erstellt …": "Creating backup …",
   "Auf dem Router läuft gerade ein anderer Vorgang; die Ansicht fragt alle 5 s nach (höchstens 5 min). Danach erneut sichern.": "Another operation is running on the router; this view asks every 5 s (for at most 5 min). Back up again afterwards.",
+  "Die nächste Sicherung von Hand geht erst nach einer kurzen Wartezeit. Der Knopf wird dann von selbst wieder frei.": "The next manual backup is possible after a short wait. The button then unlocks by itself.",
   "Zugang": "Access",
   "Offene Freigaben": "Open releases",
   "Fortsetzen": "Continue",

@@ -25,7 +25,8 @@ die Adresse und das Passwort.
    übernehmen lassen (siehe unten). Vorgabe: nichts übernehmen.
 
 Der Weg **„alle Angaben selbst eintragen“** und die Karte **„Entdeckt“** enden in denselben
-letzten Schritten.
+letzten Schritten. Die Karte nennt vor dem Passwort Ziel, Port und Art der Verbindung; dort lässt sich die
+Verbindung auch selbst festlegen ([Einzelheiten](discovery.md#was-vor-dem-passwort-zu-sehen-ist)).
 
 ## Router ohne Passwort
 
@@ -57,6 +58,20 @@ Die Weboberfläche des Routers liefert nicht alles. Darum meldet sich Home Assis
 
 Der Host-Schlüssel des Routers wird dabei erst geprüft, wenn ein Administrator ihn bestätigt hat. Ist SSH auf dem Router
 ausgeschaltet, klappt „Rechte einrichten“ auf vielen Routern nicht, und die genannten Funktionen fehlen. Der Rest geht.
+
+### Host-Schlüssel bestätigen
+
+Am Host-Schlüssel erkennt Home Assistant, dass es mit deinem Router spricht und nicht mit einem anderen Gerät. Bestätige ihn nur nach einem Vergleich:
+
+1. Lies ihn **am Router selbst** ab, am besten an seiner seriellen Konsole oder über ein Netzwerkkabel, das direkt von deinem Computer zum Router
+   geht: `dropbearkey -y -f /etc/dropbear/dropbear_ed25519_host_key`. Die Zeile „Fingerprint“ zählt.
+2. Öffne als Administrator im Panel „Netzwerk“ die Ansicht „Experte“, dort „Konfiguration“ und den Router, Abschnitt **„Zugang“**. Er erscheint, wenn
+   ein Schlüssel auf die Bestätigung wartet, zum Beispiel nach „Jetzt sichern“.
+3. Sind beide gleich (`SHA256:…`), wähle „Host-Key bestätigen …“. Sind sie verschieden, vergleiche auch mit dem zweiten Schlüssel des Routers
+   (`dropbear_rsa_host_key` statt `dropbear_ed25519_host_key`). Passt keiner, bestätige nicht.
+
+Ab dann lehnt Home Assistant jeden anderen Schlüssel ab. Schalte die Prüfung auch in deinem eigenen SSH-Programm nicht ab
+(`StrictHostKeyChecking no`). Mehr dazu: [Sicherheitshinweise des Konfigurations-Managers](configuration-manager.md#11-sicherheitshinweise-und-schutzgrenzen).
 
 ## Einstellungen von einem anderen Router übernehmen
 

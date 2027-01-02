@@ -412,7 +412,9 @@ SSH fehlgeschlagen: Anmeldung fehlgeschlagen“) und den nächsten Schritt (zum 
 „SSH-Host-Key bestätigen“; bei einem ungeprüften Weg „Jetzt sichern“, weil dieser Lauf das
 Archiv anfordert).
 
-- **Backup jetzt**: Beschreibung (höchstens 200 Zeichen) und „Jetzt sichern“.
+- **Backup jetzt**: Beschreibung (höchstens 200 Zeichen) und „Jetzt sichern“. Kommt der Auftrag zu früh (429), sind alle Knöpfe,
+  die diesen Router sichern, bis zum Ende der Wartezeit gesperrt, auch wenn der Router zwischendurch geschlossen wird. Danach
+  sind sie wieder frei; von selbst startet nichts.
 - **Zugang**: Fähigkeiten, SSH-Host-Key bestätigen oder zurücksetzen, Angebot für das
   Router-Recht (nur sichtbar, wenn etwas nötig ist, [Abschnitt 9](#9-berechtigungen-auf-dem-router)).
   „Für das Backup fehlen dem Router Leserechte“ steht nur, wenn sie wirklich fehlen (Backup

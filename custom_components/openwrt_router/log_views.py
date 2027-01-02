@@ -7,7 +7,9 @@ device. No route calls a router.
 A change of the switches that is not on disk answers 507 with the code
 ``not_stored``, a reason and the state as it is now: a switch that could not
 be stored is not switched on, and one that was switched off stays off but may
-be on again after a restart. The page must never show such a change as done.
+be on again after a restart. When the yes may be in the file although it was
+not given, the code is ``on_unclear``: off now, unknown after a restart. The
+page must never show such a change as done.
 
 A deletion that cannot be confirmed answers 507 as well, with the code
 ``files_left`` (something is still there) or ``may_return`` (gone, but a
@@ -32,6 +34,7 @@ from .router_log_engine import (
     MAY_RETURN,
     REFUSED_OFF,
     REFUSED_ON,
+    REFUSED_UNCLEAR,
     SETTINGS,
     DeleteUnproven,
     RouterLog,
@@ -48,6 +51,7 @@ NOT_STORED: Final = "not_stored"
 NOT_STORED_STATUS: Final = 507
 _NOT_STORED_MESSAGE: Final = {
     REFUSED_ON: "Not switched on: the setting could not be stored",
+    REFUSED_UNCLEAR: "Not switched on, but it may be on after a restart",
     REFUSED_OFF: "Switched off, but not stored: it may be on again after a restart",
 }
 
@@ -70,7 +74,8 @@ def _not_stored(reason: str, state: dict[str, Any]) -> _Refused:
     return _Refused(
         {
             "message": _NOT_STORED_MESSAGE[reason],
-            "code": NOT_STORED,
+            # A code of its own: the page reads only the code of an error.
+            "code": reason if reason == REFUSED_UNCLEAR else NOT_STORED,
             "details": {"reason": reason},
             "state": state,
         }

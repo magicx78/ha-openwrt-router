@@ -64,16 +64,21 @@ Der Firmware-Lauf und die Läufe „Router ersetzen“, WLAN-Passwort und Fernzu
 von OpenWrt. Antworten die nicht, ist der Lauf rot, und das Release bleibt zu. Das ist gewollt.
 
 - **Wiederholt wird nur Lesen:** Paketlisten und Paketdateien (`/json/v1/…`, `downloads.openwrt.org`), bei einer
-  Antwort ab 500 oder einer abgerissenen Verbindung, höchstens dreimal nach 1, 3 und 8 Sekunden und höchstens
-  30 Sekunden lang. Das macht allein die Weiterleitung im Testskript (`fetch` in
+  Antwort ab 500 oder einer abgerissenen Verbindung, höchstens dreimal nach 1, 3 und 8 Sekunden. Für alles
+  zusammen gelten 30 Sekunden: jeder Versuch, die Pausen und das Lesen der Antwort bis zum letzten Byte. Was dann nicht
+  vollständig da ist, zählt als 502, auch wenn der Server noch sendet. Das macht allein die Weiterleitung im Testskript (`fetch` in
   `scripts/openwrt_vm_firmware_test.py`), nicht die Integration.
-- **Nie wiederholt** werden der Bauauftrag, sein Fortschritt, das fertige Abbild und jede Installation.
+- **Nie wiederholt** werden der Bauauftrag, sein Fortschritt, das fertige Abbild und jede Installation. Für
+  Auftrag, Fortschritt und Abbild gilt weiter eine eigene Grenze von 120 Sekunden ohne ein Zeichen des Servers.
 - **Im Protokoll** steht jede Störung als `server of OpenWrt: 500 for GET …`, am Ende unter
-  `servers of OpenWrt without an answer:`, was offen blieb. Steht dort etwas, zuerst bei OpenWrt nachsehen. Eine
+  `servers of OpenWrt without an answer:`, was offen blieb. Steht `(relay: …)` dahinter,
+  hat der Server nicht selbst mit diesem Fehler geantwortet, sondern die Übertragung brach ab (`IncompleteRead`) oder war
+  nach 30 Sekunden nicht fertig (`no complete answer in time`). Steht dort etwas, zuerst bei OpenWrt nachsehen. Eine
   Entschuldigung ist es nicht: Der Lauf bleibt rot.
 - **Fehlt ein Paket, das der Test selbst braucht,** brechen die Läufe WLAN-Passwort und „Router ersetzen“ sofort mit
   `packages not installed` ab (`add_packages`). Vorher liefen sie weiter, und die Folgefehler sahen aus wie Fehler an
-  unseren Befehlen.
+  unseren Befehlen. Ebenso hält der Firmware-Lauf an, wenn sich `owut` nicht installieren ließ: Ohne `owut` sagt der Rest
+  nichts aus, und die Frage nach einer zweiten Installation würde denselben Ausfall ein zweites Mal als Fehler zählen.
 - **Nicht zum Ausprobieren neu starten:** Ein neuer Lauf auf `main` kann bei Erfolg veröffentlichen.
 
 ## Welche Home-Assistant-Versionen geprüft werden
@@ -106,9 +111,15 @@ eigenem „origin“ und einem nachgestellten `gh`, ohne Token, ohne Netz und oh
 
 ## Grenzen
 
-- Die Tests belegen die Entscheidungen und den Aufbau der Dateien. In GitHub belegt ist bisher nur der
-  Negativfall: Die drei Läufe auf `main` vom 1. Januar 2027 hatten je eine rote Pflichtprüfung, `gate` hielt
-  an, `release` wurde übersprungen. Ein grüner Lauf bis zum Release und der Fall „Keine neue Version“ fehlen noch.
+- Die Tests belegen die Entscheidungen und den Aufbau der Dateien. In GitHub belegt sind bisher (Stand 2. Januar 2027):
+
+  | Lauf | Stand | Ergebnis |
+  |---|---|---|
+  | drei Läufe vom 1. Januar 2027 | `main` vor v1.87.0 | je eine rote Pflichtprüfung, `gate` hielt an, kein Release |
+  | [53195595092](https://github.com/magicx78/ha-openwrt-router/actions/runs/53195595092), 1. Januar 2027 | 9226d5d | 20 von 20 Jobs grün, auch `vm` (sieben Läufe) und `beta`; danach erschien v1.87.0, der Tag zeigt auf genau diesen Commit |
+  | [53227624558](https://github.com/magicx78/ha-openwrt-router/actions/runs/53227624558), 2. Januar 2027 | 6c23211 | `ha-floor` und der Firmware-Lauf rot, `gate` hielt an, `release` wurde übersprungen |
+
+  Es fehlen der Fall „Keine neue Version“ und je ein Lauf, in dem `vm` und `beta` übersprungen werden.
 - Bei einem Push auf `main` laufen `tests.yaml`, `hassfest.yaml` und `hacs.yaml` zweimal: einmal für sich
   (davon hängt das Abzeichen in der README ab) und einmal als Teil des Release-Ablaufs.
 - Schutzregeln für `main` (Pflichtprüfungen vor dem Zusammenführen) sind eine Einstellung des Repos und

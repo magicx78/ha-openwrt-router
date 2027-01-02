@@ -17,6 +17,28 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
   vier Wochen, Abnahme der Selbstheilung.
 - [x] Eigene Seite für die WLAN-Funkanalyse: [docs/wifi-rf.md](wifi-rf.md).
 
+### Repo-Check vom 2. Januar 2027 (docs/plans/2027-01-02-repo-check.md)
+
+Stand der Prüfung: 6c23211c, nach v1.87.0.
+
+- [x] **Protokollarchive: beschädigte Dateien und doppelte Zeilen** (Repo-Check 2027-01-02, Punkte 2A und 2C): Umgeschrieben wird nur,
+  was vollständig lesbar ist, sonst 507 `files_left`; Archiv und liegengebliebene Vorlage zählen zusammen einmal. Tests:
+  `tests/test_log_archive_integrity.py`.
+- [x] **Abgelehntes Ja bleibt nach einem Absturz ein Nein** (Repo-Check vom 2027-01-02): Wunsch (`asked`) vor der Zustimmung
+  (`settings`), neue Antwort `on_unclear`, geprüft mit dem Ende an jedem Zugriff auf die Datei
+  (`tests/test_log_consent_steps.py`).
+- [x] **Zufällig rote Release-Tests** (Repo-Check 02.01.2027, Lauf 53227624558): „Router ersetzen“ prüft „keine
+  Weboberfläche“ und „schon zurückgekehrt“ getrennt und ohne feste Zeiten. Im Firmware-Test gelten die 30 Sekunden für alle
+  Versuche samt Lesen der Antwort, und ohne `owut` hält der Lauf an. Beleg: `tests/test_replace_router.py`
+  (`goes_back_in`), `tests/test_vm_scripts_q13.py` (`test_all_attempts_share_one_limit`,
+  `test_the_limit_holds_while_an_answer_is_read`).
+- [x] **Verbindungsart vor der Anmeldung** im Fenster „Entdeckt“ (Repo-Check vom 02.01.2027, Punkt 3), belegt durch
+  `tests/test_config_flow_discovery.py` und `tests/test_setup_guide.py`.
+- [x] **Tab und Umschalt+Tab bleiben im Dialog** (Repo-Check 2. Januar 2027, Punkt 5). Beleg: `enterprise/config/modalFocus.ts`, Abläufe C21
+  (Export und Wiederherstellung) und C22, am Stand 6c23211c rot.
+- [x] **Alle Knöpfe „Jetzt sichern“ bis zum Ende der Wartezeit gesperrt** (Repo-Check 2. Januar 2027, Punkt 5). Beleg:
+  `enterprise/config/backupLock.ts`, Ablauf C23, am Stand 6c23211c rot.
+
 ### Korrekturrunde nach der unabhängigen Abschlussprüfung (2027-01-01, docs/plans/2027-01-01-korrekturrunde-1.87.0.md)
 
 Stand der Prüfung: 7a80721, Manifest 1.87.0, nicht veröffentlicht.

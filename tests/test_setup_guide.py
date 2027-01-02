@@ -9,11 +9,18 @@ from __future__ import annotations
 
 import json
 import re
+import ssl
+from datetime import UTC, datetime, timedelta
+from ipaddress import ip_address
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import aiohttp
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509.oid import NameOID
 from options_kit import flat_schema, flat_texts
 import pytest
 
@@ -110,6 +117,87 @@ async def test_discovered_router_goes_on_in_the_guide(guide, monkeypatch) -> Non
         done = await _choose(flow, menu, "rights_setup")
         assert done["type"] != "abort"
         assert router.acl_text is not None
+
+
+def _self_signed(folder: Path) -> ssl.SSLContext:
+    """A certificate for HOST as OpenWrt makes its own: nobody vouches for it."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "OpenWrt")])
+    now = datetime.now(UTC)
+    cert = (
+        x509.CertificateBuilder()
+        .subject_name(name)
+        .issuer_name(name)
+        .public_key(key.public_key())
+        .serial_number(1)
+        .not_valid_before(now - timedelta(days=1))
+        .not_valid_after(now + timedelta(days=1))
+        .add_extension(
+            x509.SubjectAlternativeName([x509.IPAddress(ip_address(HOST))]), False
+        )
+        .sign(key, hashes.SHA256())
+    )
+    pem = folder / "router.pem"
+    pem.write_bytes(
+        key.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        )
+        + cert.public_bytes(serialization.Encoding.PEM)
+    )
+    context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+    context.load_cert_chain(pem)
+    return context
+
+
+async def test_certificate_check_keeps_the_password_back(
+    guide, monkeypatch, tmp_path
+) -> None:
+    """Found over HTTPS, set by hand: a foreign certificate gets no login."""
+    monkeypatch.setattr(cf, "discoverable_ipv4", lambda ip: ip)
+    async with running_router(SimRouter(), _self_signed(tmp_path)) as router:
+        flow = guide(router.port)
+        monkeypatch.setattr(
+            api_module, "_PROBE_ATTEMPTS", (("https-insecure", router.port),)
+        )
+        flow.context = {"source": "integration_discovery"}
+        flow._async_in_progress = MagicMock(return_value=[])
+        card = await flow.async_step_integration_discovery(
+            {"host": HOST, "mac": "02:00:00:00:00:30", "name": "OpenWrt"}
+        )
+        assert card["description_placeholders"]["address"] == (
+            f"https://{HOST}:{router.port}"
+        )
+        form = await flow.async_step_discovery_confirm(
+            {"connection": "manual", "username": "root", "password": ""}
+        )
+        assert form["step_id"] == "router"
+        by_hand = {**_LOGIN, "host": HOST, "port": router.port, "protocol": "https"}
+        refused = await flow.async_step_router(by_hand)
+        assert refused["errors"] == {"base": "cannot_connect"}
+        assert router.logins == []
+        # the same router without the check: the login arrives
+        menu = await flow.async_step_router({**by_hand, "protocol": "https-insecure"})
+        assert menu["type"] == "menu"
+        assert router.logins != []
+
+
+@pytest.mark.parametrize("name", ["strings", "translations/en", "translations/de"])
+async def test_the_full_form_names_every_protocol(guide, name) -> None:
+    """In the language of the user, not German for everybody."""
+    form = await guide(1).async_step_router()
+    keys = {str(k): k for k in form["data_schema"].schema}
+    config = form["data_schema"].schema[keys["protocol"]].config
+    assert config["options"] == ["https", "https-insecure", "http"]
+    assert keys["protocol"].default() == "https-insecure"
+    root = Path(cf.__file__).parent
+    texts = json.loads((root / f"{name}.json").read_text(encoding="utf-8"))
+    labels = texts["selector"][config["translation_key"]]["options"]
+    assert set(labels) == set(config["options"])
+    assert ("nicht verschlüsselt" if name.endswith("de") else "not encrypted") in (
+        labels["http"]
+    )
 
 
 # --- the whole way -----------------------------------------------------------

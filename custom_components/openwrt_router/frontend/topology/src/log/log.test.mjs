@@ -141,18 +141,20 @@ test('a switch that was not stored is never shown as done, and each thing that i
   const refused = Object.assign(new Error('HTTP 507: not stored'), { status: 507, code: 'not_stored' });
   assert.match(M.changeFailedText(refused, false), /^Jetzt ausgeschaltet, aber nicht gespeichert\. Nach einem Neustart/);
   assert.match(M.changeFailedText(refused, true), /^Nicht eingeschaltet: /);
+  const unclear = Object.assign(new Error('HTTP 507: not stored'), { status: 507, code: 'on_unclear' });
+  assert.match(M.changeFailedText(unclear, true), /^Nicht eingeschaltet, aber unklar gespeichert: Nach einem Neustart .* kann es trotzdem an sein\./);
   assert.equal(M.changeFailedText(Object.assign(new Error('HTTP 500'), { status: 500 }), false), undefined);
   // off in this session, on in the file: the switch shows off and the page says what a restart may do
   const unsaved = M.parseSettings({ enabled: true, assistant: false, not_stored: ['assistant', 'nonsense'], problems: ['settings_not_stored'], problem: 'settings_not_stored' });
   assert.deepEqual(unsaved.notStored, ['assistant']);
   const page = html(M.LogSettingsPanel, { api: {}, onChanged() {}, initial: unsaved });
-  assert.match(page, /Ausgeschaltet, aber noch nicht gespeichert: KI darf mitlesen\. Nach einem Neustart von Home Assistant kann das wieder an sein\./);
+  assert.match(page, /Jetzt aus, aber nicht sicher gespeichert: KI darf mitlesen\. Nach einem Neustart von Home Assistant kann das an sein\./);
   assert.doesNotMatch(page, /Die letzten Meldungen ließen sich nicht speichern/, 'rows that were not written are another matter');
   // rows not written: only that sentence, also from a server that knows `problem` alone
   for (const raw of [{ problems: ['write_failed'], problem: 'write_failed' }, { problem: 'write_failed' }]) {
     const rows = html(M.LogSettingsPanel, { api: {}, onChanged() {}, initial: M.parseSettings(raw) });
     assert.match(rows, /Die letzten Meldungen ließen sich nicht speichern/);
-    assert.doesNotMatch(rows, /noch nicht gespeichert:/);
+    assert.doesNotMatch(rows, /nicht sicher gespeichert:/);
   }
   const fine = html(M.LogSettingsPanel, { api: {}, onChanged() {}, initial: M.parseSettings({ enabled: true }) });
   assert.doesNotMatch(fine, /role="alert"/);
@@ -163,6 +165,10 @@ test('a switch that was not stored is never shown as done, and each thing that i
   assert.deepEqual([now.assistant, now.notStored, now.problems], [false, ['assistant'], ['settings_not_stored']]);
   await assert.rejects(api.change({ presence: true }), { code: 'not_stored' });
   assert.equal((await api.settings()).presence, false);
+  await api.change({ enabled: false }).catch(() => {});
+  await assert.rejects(api.change({ enabled: true }), { code: 'on_unclear', status: 507 });
+  const off = await api.settings();
+  assert.deepEqual([off.enabled, off.notStored], [false, ['assistant', 'enabled']]);
 });
 
 test('when nobody can say any more which entries are about a device, deleting says so', async () => {

@@ -9,6 +9,7 @@ recorded, so a test can prove that nothing was written.
 from __future__ import annotations
 
 import json
+import ssl
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 from typing import Any
@@ -137,10 +138,12 @@ class SimRouter:
 
 
 @asynccontextmanager
-async def running_router(router: SimRouter) -> AsyncIterator[SimRouter]:
+async def running_router(
+    router: SimRouter, ssl_context: ssl.SSLContext | None = None
+) -> AsyncIterator[SimRouter]:
     runner = web.AppRunner(router.app())
     await runner.setup()
-    site = web.TCPSite(runner, "127.0.0.1", 0)
+    site = web.TCPSite(runner, "127.0.0.1", 0, ssl_context=ssl_context)
     await site.start()
     router.port = runner.addresses[0][1]
     try:

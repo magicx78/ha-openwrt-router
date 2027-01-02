@@ -79,6 +79,9 @@ dauern, weil beide in eigenen Abständen prüfen. Sofort geht es beim Eintrag �
 Alle Schritte und Meldungen erklärt der [Startassistent](docs/setup-guide.md). Wer Port, Protokoll
 oder Zertifikatsprüfung selbst festlegen will, wählt „alle Angaben selbst eintragen“.
 
+Steht der Router schon unter „Entdeckt“, geht es auch von dort. Das Fenster zeigt vor dem Passwort Ziel, Port und
+[Art der Verbindung](docs/discovery.md#was-vor-dem-passwort-zu-sehen-ist).
+
 Mehrere Router/APs: einfach weitere Einträge derselben Integration anlegen —
 das Topology-Panel (Seitenleiste „Netzwerk") aggregiert alle automatisch.
 
@@ -90,8 +93,9 @@ das Topology-Panel (Seitenleiste „Netzwerk") aggregiert alle automatisch.
     logs:
       custom_components.openwrt_router: debug
   ```
-- Router-seitige Diagnose: [ROUTER_DIAGNOSTICS.md](ROUTER_DIAGNOSTICS.md)
-- SSH-Fallback/Schlüssel: [SSH_SETUP.md](SSH_SETUP.md)
+- Meldungen beim Einrichten und was hilft: [Startassistent, „Wenn etwas nicht klappt“](docs/setup-guide.md#wenn-etwas-nicht-klappt)
+- Anmeldung per SSH und was ohne sie fehlt: [Startassistent, „Anmeldung per SSH“](docs/setup-guide.md#anmeldung-per-ssh)
+- Host-Schlüssel des Routers vergleichen und bestätigen: [Startassistent, „Host-Schlüssel bestätigen“](docs/setup-guide.md#host-schlüssel-bestätigen)
 - Bekannte Einschränkungen: [PROGRESS.md](PROGRESS.md) § Bekannte Einschränkungen
 
 ---

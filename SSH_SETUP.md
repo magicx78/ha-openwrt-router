@@ -1,5 +1,8 @@
 # SSH Setup für ha-openwrt-router
 
+> Historische Notiz vom 23. März 2026 zu einem einzelnen Router. Sie beschreibt nicht den heutigen Stand. Die SSH-Vorlage unten schaltet die
+> Prüfung des Host-Schlüssels ab, bitte nicht übernehmen. Aktuell ist [Anmeldung per SSH](docs/setup-guide.md#anmeldung-per-ssh).
+
 ## Schnell-Verbindung
 
 Nach der SSH-Key-Installation:

@@ -102,6 +102,7 @@ RECEIVED_MAX: Final = 3000
 RESTART_FILL_MAX: Final = 500  # lines before a crash; nobody knows how many
 COUNT_DAYS: Final = 90
 SETTINGS: Final = ("enabled", "presence", "assistant")
+_ASKED: Final = "asked"  # in the store: switches whose yes is not given yet
 _WHAT: Final = "The log's settings and position"
 
 # What can be wrong, each with its own sentence on the page (docs/log.md).
@@ -111,7 +112,8 @@ PROBLEM_MAPPING: Final = "mapping_lost"  # older rows cannot be matched to a dev
 PROBLEM_DELETE: Final = "not_deleted"  # something that had to go is still there
 PROBLEM_ORPHANS: Final = "router_gone"  # rows of a router that is not set up
 # Why a change of the switches was not (fully) done.
-REFUSED_ON: Final = "not_switched_on"
+REFUSED_ON: Final = "not_switched_on"  # off, and a restart finds it off
+REFUSED_UNCLEAR: Final = "on_unclear"  # off, but a restart may find it on
 REFUSED_OFF: Final = "off_not_stored"
 # Why a deletion is not confirmed.
 FILES_LEFT: Final = "files_left"  # something is still there
@@ -204,6 +206,9 @@ class RouterLog:
         self._file_seen = False
         self._file_known = True
         self._unsaved = False
+        # How often each switch was taken back: a yes still on its way to the
+        # disk must not overtake a later no.
+        self._noes: Counter[str] = Counter()
         # Deletions that did not get everything: _ALL, a device or a router.
         self._undeleted: set[str] = set()
         # Folders of routers removed in this session; every flush tries again.
@@ -273,6 +278,10 @@ class RouterLog:
         if isinstance(settings, Mapping):
             for name in SETTINGS:
                 self.settings[name] = settings.get(name) is True
+        if raw.get(_ASKED):
+            # Home Assistant ended between the wish and the consent: still a
+            # no. The file is made tidy, it changes nothing.
+            self._unsaved = True
         since = raw.get("since")
         self.since = float(since) if isinstance(since, int | float) else None
         lost = raw.get("key_lost")
@@ -405,14 +414,23 @@ class RouterLog:
             day: dict(rows[name]) for day, rows in self.counts.items() if name in rows
         }
 
-    def _dump(self, settings: Mapping[str, bool] | None = None) -> dict[str, Any]:
-        """What goes to the store: only positions whose rows are on disk."""
+    def _dump(
+        self,
+        settings: Mapping[str, bool] | None = None,
+        asked: Iterable[str] = (),
+    ) -> dict[str, Any]:
+        """What goes to the store: only positions whose rows are on disk.
+
+        ``asked`` are switches somebody wants on that are not on yet. Nothing
+        reads a yes from them, older versions do not know them at all.
+        """
         counts: dict[str, dict[str, dict[str, int]]] = {}
         for name, router in self._routers.items():
             for day, row in router.kept_counts.items():
                 counts.setdefault(day, {})[name] = dict(row)
         return {
             "settings": dict(self.settings if settings is None else settings),
+            **({_ASKED: sorted(asked)} if asked else {}),
             "key": self.key.hex(),
             "since": self.since,
             "key_lost": self.key_lost,
@@ -454,14 +472,21 @@ class RouterLog:
         """Change switches; what is stored already stays.
 
         Off holds at once, whatever the disk says. On only counts once the
-        file says so: a yes that a restart would forget, or a no that a
-        restart would turn into a yes, is never claimed. Returns None when
-        everything asked for is in force and on disk, else ``REFUSED_ON``
-        (nothing was switched on) or ``REFUSED_OFF`` (off now, but the file
-        may still say on).
+        file says so, and it gets there in two steps: first the wish, next to
+        the switches, which a restart takes for a no; then, when that was read
+        back, the yes itself. A disk that does not work is found out in the
+        first step, where a crash leaves no yes behind that was refused.
+
+        Returns None when everything asked for is in force and on disk (or was
+        taken back by a later no), else ``REFUSED_ON`` (nothing was switched
+        on, a restart finds it off), ``REFUSED_UNCLEAR`` (nothing was switched
+        on, but the file may say yes) or ``REFUSED_OFF`` (off now, but the
+        file may still say on).
         """
         wanted = {n: v is True for n, v in changes.items() if n in SETTINGS}
         offs = [n for n, v in wanted.items() if not v]
+        self._noes.update(offs)
+        noes = self._noes.copy()
         # Before the lock: a write that is under way must not delay a no.
         self.settings.update(dict.fromkeys(offs, False))
         self._sync_handler()
@@ -470,36 +495,64 @@ class RouterLog:
             self.settings.update(dict.fromkeys(offs, False))
             self._sync_handler()
             ons = {n for n, v in wanted.items() if v and not self.settings[n]}
-            target = {**self.settings, **dict.fromkeys(ons, True)}
-            before = self.since
-            if "enabled" in ons:
-                self.since = time.time()
             try:
-                stored = await self._async_flush(force=True, settings=target)
-            except BaseException:
-                self.since = before
-                raise
+                stored = await self._async_flush(force=True, asked=ons)
             finally:
                 self._flushing = False
             if ons and stored:
-                self.settings.update(target)
-                if "enabled" in ons:
-                    # The cursors moved on while it was off: the log starts
-                    # here. Only a router not read since the start still
-                    # gives all it has.
-                    for router in self._routers.values():
-                        router.received.clear()
-                self._sync_handler()
-            elif ons:
-                # Nothing was switched on. The file may say otherwise now; it
-                # is written again until it says what holds (_async_store).
-                self.since = before
+                stored = await self._async_switch_on(ons, noes)
         await self.async_sync_receiver()
         if ons and not stored:
-            return REFUSED_ON
+            unclear = any(self._disk_may_say_on[n] for n in ons)
+            return REFUSED_UNCLEAR if unclear else REFUSED_ON
         if any(not v and self._disk_may_say_on[n] for n, v in wanted.items()):
             return REFUSED_OFF
         return None
+
+    async def _async_switch_on(self, ons: set[str], noes: Counter[str]) -> bool:
+        """The second step of a yes: write it, and only then let it hold.
+
+        False when it is not proven to be on disk. Then nothing is on, and the
+        file is told so at once: it may hold the yes by now.
+        """
+
+        def still(names: set[str]) -> set[str]:
+            return {n for n in names if self._noes[n] == noes[n]}
+
+        ons = still(ons)
+        if not ons:
+            return True
+        if self._stopping:
+            return False  # a yes that is only noted now could not be checked
+        before, rows_failed = self.since, self._write_problem
+        if "enabled" in ons:
+            self.since = time.time()
+        try:
+            stored = await self._async_store(
+                {**self.settings, **dict.fromkeys(ons, True)}
+            )
+        except BaseException:
+            # Given up in the middle: nobody knows what the file says.
+            self.since = before
+            self._disk_may_say_on.update(dict.fromkeys(ons, True))
+            self._unsaved = True
+            self._retry_soon()
+            raise
+        if not stored:
+            self.since = before
+            self._write_problem = not await self._async_store() or rows_failed
+            return False
+        ons = still(ons)
+        self.settings.update(dict.fromkeys(ons, True))
+        if "enabled" in ons:
+            # The cursors moved on while it was off: the log starts here. Only
+            # a router not read since the start still gives all it has.
+            for router in self._routers.values():
+                router.received.clear()
+        else:
+            self.since = before
+        self._sync_handler()
+        return True
 
     @property
     def not_stored(self) -> list[str]:
@@ -870,9 +923,7 @@ class RouterLog:
             finally:
                 self._flushing = False
 
-    async def _async_flush(
-        self, force: bool, settings: Mapping[str, bool] | None = None
-    ) -> bool:
+    async def _async_flush(self, force: bool, asked: Iterable[str] = ()) -> bool:
         """One round; whether the store was written and read back as meant."""
         now = int(time.time() * 1000)
         self._trim_counts(now)
@@ -911,7 +962,7 @@ class RouterLog:
             self._write_problem = True
         stored = False
         if work or force or self.settings["enabled"] or self._unsaved:
-            stored = await self._async_store(settings)
+            stored = await self._async_store(asked=asked)
             if not self._stopping:
                 self._write_problem = bool(failed) or not stored
         mono = time.monotonic()
@@ -921,9 +972,13 @@ class RouterLog:
             await self._async_usage()
         return stored
 
-    async def _async_store(self, settings: Mapping[str, bool] | None = None) -> bool:
+    async def _async_store(
+        self,
+        settings: Mapping[str, bool] | None = None,
+        asked: Iterable[str] = (),
+    ) -> bool:
         """Write the store and read it back; only what the file holds counts."""
-        state = self._dump(settings)
+        state = self._dump(settings, asked)
         if self._stopping:
             await async_save_quietly(self._store, state, _WHAT)
             return False

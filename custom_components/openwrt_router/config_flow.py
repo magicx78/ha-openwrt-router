@@ -1877,6 +1877,31 @@ def _follow_align_now(hass: Any, entry: Any, options: Any, flow_context: Any) ->
 # --- end master router
 
 
+# The choice in the discovery step: log in over the connection the probe
+# found, or set everything by hand. Only in the dialog, never stored. What
+# was found has one value per transport, so the label can say what it means.
+_CONNECTION = "connection"
+_CONNECTION_FOUND_HTTP = "found_http"
+_CONNECTION_FOUND_HTTPS = "found_https"
+_CONNECTION_MANUAL = "manual"
+
+
+def _connection_field(protocol: str) -> dict[Any, Any]:
+    """How the discovered router is reached, stated before the password."""
+    found = (
+        _CONNECTION_FOUND_HTTP if protocol == PROTOCOL_HTTP else _CONNECTION_FOUND_HTTPS
+    )
+    return {
+        vol.Required(_CONNECTION, default=found): SelectSelector(
+            SelectSelectorConfig(
+                options=[found, _CONNECTION_MANUAL],
+                mode=SelectSelectorMode.LIST,
+                translation_key=_CONNECTION,
+            )
+        )
+    }
+
+
 def _login_schema(username: str) -> vol.Schema:
     """User name and password for a router whose address is known."""
     return vol.Schema(
@@ -2043,16 +2068,28 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
             host_error = _validate_host(host)
             if host_error:
                 errors["host"] = host_error
+            elif (
+                self._discovery
+                and known_fleet(self.hass).entry_for(host, None) is not None
+            ):
+                # as in discovery_confirm: a card never makes a second entry
+                return self.async_abort(reason="already_configured")
             else:
                 board_info, errors = await self._async_try_router(
                     host, port, protocol, username, password
                 )
                 if board_info is not None:
                     return await self._async_router_accepted(
-                        board_info, host, port, protocol, username, password
+                        board_info,
+                        host,
+                        port,
+                        protocol,
+                        username,
+                        password,
+                        raise_on_progress=not self._discovery,
                     )
 
-        # coming from the guide: keep the address it already knows
+        # coming from the guide or a card: keep the address already known
         schema = self._build_user_schema(user_input or self._guide)
         return self.async_show_form(
             step_id="router",
@@ -2506,9 +2543,13 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
     ) -> ConfigFlowResult:
         """The guide's login step for a discovered router.
 
-        Address, port and protocol are the ones the probe found. The user
-        always types user name and password; discovery never sends or
-        guesses one. The rights steps of the setup guide follow.
+        Address, port and protocol are the ones the probe found; the form
+        names them before anything is typed. The user always types user name
+        and password; discovery never sends or guesses one. The rights steps
+        of the setup guide follow.
+
+        ``manual`` opens the full form instead, preset to HTTPS with
+        certificate check; a password typed here is dropped, not sent.
         """
         host: str = self._discovery[CONF_HOST]
         # The card may be older than an entry the user set up by hand for
@@ -2521,6 +2562,14 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
         username = DEFAULT_USERNAME
         if user_input is not None:
             username = user_input[CONF_USERNAME].strip()
+            if user_input.get(_CONNECTION) == _CONNECTION_MANUAL:
+                self._guide = {
+                    CONF_HOST: host,
+                    CONF_PORT: DEFAULT_PORT,
+                    CONF_PROTOCOL: PROTOCOL_HTTPS,
+                    CONF_USERNAME: username,
+                }
+                return await self.async_step_router()
             password: str = user_input[CONF_PASSWORD]
             board_info, errors = await self._async_try_router(
                 host,
@@ -2541,14 +2590,18 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
                     raise_on_progress=False,
                 )
 
+        scheme = "http" if protocol == PROTOCOL_HTTP else "https"
         return self.async_show_form(
             step_id="discovery_confirm",
-            data_schema=_login_schema(username),
+            data_schema=vol.Schema(
+                {**_connection_field(protocol), **_login_schema(username).schema}
+            ),
             errors=errors,
             description_placeholders={
                 "host": host,
                 "name": self._discovery["name"],
-                "address": f"http://{host}",
+                "address": f"{scheme}://{host}:{port}",
+                "port": str(port),
             },
         )
 
@@ -3147,12 +3200,16 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
                 vol.Required(
                     CONF_PROTOCOL,
                     default=defaults.get(CONF_PROTOCOL, DEFAULT_PROTOCOL),
-                ): vol.In(
-                    {
-                        PROTOCOL_HTTP: "HTTP (Port 80, unsicher)",
-                        PROTOCOL_HTTPS: "HTTPS (Port 443, Zertifikat prüfen)",
-                        PROTOCOL_HTTPS_INSECURE: "HTTPS Self-Signed (Port 443, Zertifikat ignorieren)",
-                    }
+                ): SelectSelector(
+                    SelectSelectorConfig(
+                        options=[
+                            PROTOCOL_HTTPS,
+                            PROTOCOL_HTTPS_INSECURE,
+                            PROTOCOL_HTTP,
+                        ],
+                        mode=SelectSelectorMode.LIST,
+                        translation_key=CONF_PROTOCOL,
+                    )
                 ),
                 vol.Required(
                     CONF_USERNAME,

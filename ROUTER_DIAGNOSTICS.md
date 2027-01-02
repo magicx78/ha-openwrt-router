@@ -1,6 +1,7 @@
 # Router LuCI Authentication Diagnostics - 2026-03-23
 
 > Historischer Bericht zu v1.1.0. Er beschreibt nicht den heutigen Stand.
+> Aktuell ist [Wenn etwas nicht klappt](docs/setup-guide.md#wenn-etwas-nicht-klappt).
 
 ## Executive Summary
 

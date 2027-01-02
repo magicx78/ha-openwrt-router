@@ -58,7 +58,7 @@ export interface LogSettings {
   problem: string | null;
   /** Everything that is wrong, each with its own sentence: write_failed, settings_not_stored, mapping_lost, not_deleted, router_gone. */
   problems: string[];
-  /** Switches that are off now but not stored as off: a restart may switch them on again. */
+  /** Switches that are off now but not proven to be stored as off: a restart may find them on. */
   notStored: LogSwitch[];
   /** Entries up to this day (ISO) can no longer be matched to a device; null when all can. */
   unmappedUntil: string | null;
@@ -155,11 +155,14 @@ export function parseSettings(raw: unknown): LogSettings {
 }
 
 /**
- * The sentence for a change of a switch that the server did not store (code `not_stored`), else undefined.
- * Off holds at once and only the storing failed; on was not done at all.
+ * The sentence for a change of a switch that the server did not store (codes `not_stored`, `on_unclear`), else undefined.
+ * Off holds at once and only the storing failed; on was not done at all. `on_unclear`: off now, but the file may say on.
  */
 export function changeFailedText(err: unknown, on: boolean): string | undefined {
   const code = err && typeof err === 'object' ? (err as { code?: unknown }).code : undefined;
+  if (code === 'on_unclear') {
+    return 'Nicht eingeschaltet, aber unklar gespeichert: Nach einem Neustart von Home Assistant kann es trotzdem an sein. Home Assistant nimmt es zurück, sobald der Speicher wieder geht. Bis dahin steht hier ein Hinweis.';
+  }
   if (code !== 'not_stored') return undefined;
   return on
     ? 'Nicht eingeschaltet: Home Assistant konnte die Einstellung nicht speichern. Prüfe, ob auf dem Speicher von Home Assistant noch Platz ist.'
@@ -169,7 +172,7 @@ export function changeFailedText(err: unknown, on: boolean): string | undefined 
 /** The sentence for a deletion the server did not confirm (codes `files_left`, `may_return`), else undefined. */
 export function deleteFailedText(err: unknown): string | undefined {
   const code = err && typeof err === 'object' ? (err as { code?: unknown }).code : undefined;
-  if (code === 'files_left') return 'Nicht alles gelöscht: Ein Teil der Meldungen ließ sich nicht löschen und ist noch da. Versuche es noch einmal.';
+  if (code === 'files_left') return 'Nicht alles gelöscht: Ein Teil der Meldungen ließ sich nicht löschen und ist noch da. Versuche es noch einmal. Ist eine Datei beschädigt, hilft nur „Alles löschen“ oder warten, bis die Meldungen abgelaufen sind.';
   if (code === 'may_return') {
     return 'Gelöscht, aber noch nicht gespeichert. Nach einem Neustart von Home Assistant kann ein Teil wieder erscheinen. Prüfe, ob auf dem Speicher von Home Assistant noch Platz ist.';
   }

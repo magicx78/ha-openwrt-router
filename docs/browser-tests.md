@@ -1,7 +1,7 @@
 # Abläufe im Browser prüfen
 
-46 Abläufe, elf für Laien (A1 bis A11), zwölf für Fachleute (B1 bis B12), zwanzig zum Verhalten bei später oder fehlender
-Antwort und bei doppeltem Tippen (C1 bis C20) und drei für jeden der sieben Lesewege (L1 bis L3), laufen bei jeder Änderung in einem echten
+49 Abläufe, elf für Laien (A1 bis A11), zwölf für Fachleute (B1 bis B12), dreiundzwanzig zum Verhalten bei später oder fehlender
+Antwort und bei doppeltem Tippen (C1 bis C23) und drei für jeden der sieben Lesewege (L1 bis L3), laufen bei jeder Änderung in einem echten
 Browser durch. Der Test bedient das Panel wie ein Mensch: antippen, lesen, bestätigen. Er nutzt nur erfundene Beispieldaten und
 spricht nie mit einem Router oder mit Home Assistant.
 
@@ -76,13 +76,16 @@ C10 und C15 laufen viermal: deutsch und englisch, je 360 und 1280 Pixel breit. C
 | C18 | Zwei schnelle einzelne Tipps auf „erlauben“ bei einem neuen Gerät | wie C6: die Frage nach dem Namen bleibt, entschieden ist nichts; ein Tipp danach erlaubt | – |
 | C19 | Zwei schnelle Tipps auf einen Router in „Konfiguration“, 360 Pixel | der Router geht auf, der zweite Tipp trifft „Jetzt sichern“ nicht | – |
 | C20 | Exportieren und Wiederherstellung vorbereiten nur mit der Tastatur | nach jedem Schritt ist der Fokus im Dialog, Escape schließt ihn | – |
+| C21 | Exportieren und Wiederherstellung vorbereiten, in jedem Schritt einmal mit Tab und einmal mit Umschalt+Tab herum | der Fokus verlässt den Dialog nie, beide Richtungen erreichen dieselben Knöpfe; Escape schließt, der Fokus ist wieder am Knopf | – |
+| C22 | Klick neben „Archive verschlüsseln“ (der Dialog bleibt offen) | Umschalt+Tab führt wieder hinein, Escape schließt | – |
+| C23 | Erste Sicherung eines Routers kommt zu früh (429, 30 Sekunden) | beide Knöpfe „Jetzt sichern“ bis zum Ablauf gesperrt, auch nach Schließen und Öffnen des Routers; kein Auftrag von selbst, zwei Klicks im selben Augenblick ergeben einen | – |
 | L1 | Ein Leseweg bekommt keine Antwort | je Leseweg (Konfiguration, WiFi Intelligence, Zeitreise, Traffic Analytics, Netzwerkdiagnose, Security Center, Internet-Protokoll): bis 89 Sekunden kein weiterer Abruf daneben, nach 90 Sekunden der Satz und „Erneut versuchen“; der Knopf fragt neu, eine klare Antwort ersetzt den Satz | Home Assistant unter Last |
 | L2 | Die Antwort kommt kurz vor der Grenze | nach 85 Sekunden gilt sie, die Grenze meldet sich danach nicht mehr | – |
 | L3 | Der Bereich wird verlassen, während der Abruf offen ist | die späte Antwort zeigt nichts, der verlassene Bereich fragt nicht weiter | – |
 
 ## Einen Ablauf ergänzen
 
-- Dateien: `tests/browser/laien.test.mjs`, `fachleute.test.mjs`, `bedienung.test.mjs` (C1 bis C20), `lesewege.test.mjs`
+- Dateien: `tests/browser/laien.test.mjs`, `fachleute.test.mjs`, `bedienung.test.mjs` (C1 bis C23), `lesewege.test.mjs`
   (L1 bis L3), Helfer in `kit.mjs`, Start in `run.mjs`.
 - Englisch und Breite: `flow(name, { lang: 'en', width: 360 }, …)`. `run.mjs` startet dafür ein zweites, englisches Panel.
 - Abgebrochene Verbindung: Eine Antwort in `openInHa` darf `LOST` sein. Ein Schlüssel `irgend/eine/route/*` beantwortet

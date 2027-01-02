@@ -43,7 +43,11 @@ RELAY = f"http://{HOST}:{PORT}"
 # or the finished image: those go through once, as on a real router.
 READS = ("/up/", "/json/v1/")
 PAUSES = (1, 3, 8)
-PATIENCE = 30  # seconds; the router's own programs do not wait longer
+# Seconds for one read with all its repeats, pauses and the last byte of the
+# answer; the router's own programs do not wait longer.
+PATIENCE = 30
+ONCE = 120  # seconds of silence for what goes through once
+RELAY_SAYS = b"relay: "  # an answer of this script, not of a server
 ACL = "/usr/share/rpcd/acl.d/ha-openwrt-router.json"
 SHELL_MODULE = (
     Path(__file__).resolve().parent.parent
@@ -59,15 +63,35 @@ def _shell() -> Any:
     return module
 
 
-def _once(request: urllib.request.Request) -> tuple[int, bytes, Any]:
+def _ask(request: urllib.request.Request, silence: float) -> tuple[int, bytes, Any]:
     """One request; a server that breaks off or is not there counts as 502."""
     try:
-        with urllib.request.urlopen(request, timeout=120) as reply:
+        with urllib.request.urlopen(request, timeout=silence) as reply:
             return reply.status, reply.read(), reply.headers
     except urllib.error.HTTPError as err:
-        return err.code, err.read(), err.headers
+        try:
+            return err.code, err.read(), err.headers
+        except (OSError, http.client.HTTPException):
+            return err.code, b"", err.headers
     except (OSError, http.client.HTTPException) as err:
-        return 502, f"relay: {type(err).__name__}".encode(), {}
+        return 502, RELAY_SAYS + type(err).__name__.encode(), {}
+
+
+def _ask_until(request: urllib.request.Request, end: float) -> tuple[int, bytes, Any]:
+    """One read whose answer is complete at ``end`` or does not count.
+
+    The time limit of a socket starts again with every byte, so a server that
+    trickles would never reach it: the clock is watched from outside.
+    """
+    late = 502, RELAY_SAYS + b"no complete answer in time", {}
+    left = end - time.monotonic()
+    found: list[tuple[int, bytes, Any]] = []
+    reader = threading.Thread(
+        target=lambda: found.append(_ask(request, left)), daemon=True
+    )
+    reader.start()
+    reader.join(left)
+    return found[0] if found and time.monotonic() <= end else late
 
 
 def fetch(request: urllib.request.Request, path: str) -> tuple[int, bytes, Any]:
@@ -81,21 +105,24 @@ def fetch(request: urllib.request.Request, path: str) -> tuple[int, bytes, Any]:
         and request.data is None
         and path.startswith(READS)
     )
-    began = time.monotonic()
+    end = time.monotonic() + PATIENCE
     for pause in (*PAUSES, None):
-        answer = _once(request)
+        answer = _ask_until(request, end) if repeat else _ask(request, ONCE)
         if answer[0] < 500:
             return answer
+        why = f"{answer[0]}"
+        if answer[1].startswith(RELAY_SAYS):  # not a word of the server's own
+            why += f" ({answer[1].decode()})"
         print(
-            f"     server of OpenWrt: {answer[0]} for {request.get_method()} {path}",
+            f"     server of OpenWrt: {why} for {request.get_method()} {path}",
             flush=True,
         )
         if not repeat or pause is None:
             break
-        if time.monotonic() - began + pause > PATIENCE:
+        if time.monotonic() + pause >= end:
             break
         time.sleep(pause)
-    Relay.outages.append(f"{request.get_method()} {path}: {answer[0]}")
+    Relay.outages.append(f"{request.get_method()} {path}: {why}")
     return answer
 
 
@@ -234,6 +261,13 @@ class FirmwareChecks(vmt.Checks):
         after = self.ask(fw.state_command()).packages or frozenset()
         self.expect("nothing else is gone", before - after, frozenset())
         print("     new:", sorted(after - before))
+        if reply.error:
+            # Everything below needs owut, and asking a second time would
+            # install it now: a second failure that is only the first one.
+            raise vmt.VmError(
+                f"owut could not be installed ({reply.error}), the rest was not "
+                f"checked; servers of OpenWrt without an answer: {Relay.outages}"
+            )
         self.expect(
             "a second time does nothing", self.ask(fw.prepare_command()).log, ""
         )
