@@ -253,16 +253,18 @@ async def _read_rows(
         limit=ROWS_MAX,
     )
     marks = [row_mark(source, name, row, routers, names) for name, row in found.rows]
-    if not marks and found.edge is None and not log.settings["enabled"]:
-        raise SourceOff(REASON_MODULE_OFF)
     cut = found.edge is not None
+    whole = not cut and not found.damaged
+    if not marks and whole and not log.settings["enabled"]:
+        raise SourceOff(REASON_MODULE_OFF)
     return SourceResult(
         source,
-        STATE_OK if marks or cut else STATE_EMPTY,
+        STATE_EMPTY if whole and not marks else STATE_OK,
         marks=marks,
         truncated=cut,
         oldest=marks[-1]["ts"] if marks else None,
         edge=None if found.edge is None else found.edge / 1000,
+        damaged_days=sorted(found.damaged, reverse=True),
     )
 
 

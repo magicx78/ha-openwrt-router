@@ -332,6 +332,9 @@ class SourceResult:
     unreachable: bool = False
     # Marks dropped as doubles of another source (``tm_query.merge``).
     duplicates: int = 0
+    # Log page only: UTC days of which something could not be read. Neither a
+    # cut read nor another page: nothing brings the missing part.
+    damaged_days: list[str] = field(default_factory=list)
     # ``tm_index`` only: when the own index was live ([start, end] pairs).
     coverage: list[tuple[float, float]] = field(default_factory=list)
     # Own index only (1.51.0, review S4): intervals that began before the

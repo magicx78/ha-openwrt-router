@@ -663,7 +663,7 @@ if (rootEl) {
       renderDev(MOCK_DATA);
     });
   }
-  // DEV ONLY — ?logmock[=off|empty|fail] shows the log ("Protokoll", "Was ist passiert?").
+  // DEV ONLY — ?logmock[=off|empty|fail|…] shows the log ("Protokoll", "Was ist passiert?").
   if (import.meta.env.DEV && devParams.has('logmock')) {
     void import('./log/logMock').then(m => {
       const admin = !devParams.has('nonadmin');

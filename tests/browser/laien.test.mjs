@@ -212,3 +212,11 @@ flow('A11 Nachsehen, was passiert ist: in einem Satz je Ereignis, nie eine rohe 
   await sees(card, 'Das Internet war weg');
   await card.getByText('Falsches WLAN-Passwort').waitFor({ state: 'detached' });
 });
+
+flow('A11 Nachsehen, was passiert ist: ein Teil lässt sich nicht lesen', phone, async page => {
+  await open(page, 'logmock=damaged');
+  const card = await fold(page, 'Was ist passiert?');
+  await sees(card, 'Das Internet war weg', /Hier kann etwas fehlen: .* Betroffene Tage: \d+\.\d+\.\d{4}, \d+\.\d+\.\d{4}\./);
+  await card.getByRole('button', { name: 'Heute' }).tap();
+  await card.getByText(/Hier kann etwas fehlen/).waitFor({ state: 'detached' });
+});

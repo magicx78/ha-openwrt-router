@@ -136,5 +136,9 @@
   "Änderungen, Ausfälle und Probleme der letzten Tage": "Changes, outages and problems of the last days",
   "Es ist noch nicht alles durchsucht. Wähle eine kürzere Zeit.": "Not everything was searched yet. Choose a shorter period.",
   "Bis hierher nichts gefunden, es ist noch nicht alles durchsucht.": "Nothing found so far, not everything was searched yet.",
-  "Weiter suchen": "Keep searching"
+  "Weiter suchen": "Keep searching",
+  "Was sich lesen lässt, zeigt nichts Besonderes.": "What can be read shows nothing special.",
+  "Hier kann etwas fehlen: Ein Teil der gespeicherten Meldungen lässt sich nicht lesen. Betroffene Tage: {0}.": "Something may be missing here: part of the stored messages cannot be read. Days concerned: {0}.",
+  "In dieser Zeit gibt es keine Meldung, die sich lesen lässt.": "There is no message in this time that can be read.",
+  "Nicht vollständig: Ein Teil der gespeicherten Meldungen lässt sich nicht lesen. Liste und Zahlen enthalten nur den lesbaren Teil. Betroffene Tage (Weltzeit, UTC): {0}.": "Not complete: part of the stored messages cannot be read. The list and the numbers only contain the readable part. Days concerned (UTC): {0}."
 }

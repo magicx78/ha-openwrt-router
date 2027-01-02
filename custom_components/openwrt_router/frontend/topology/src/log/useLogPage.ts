@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { LogApi } from './logApi';
-import { fits, type Entry, type LogPage, type LogQuery } from './logModel';
+import { allDays, fits, type Entry, type LogPage, type LogQuery } from './logModel';
 
 export interface LogState {
   page: LogPage | null;
@@ -58,7 +58,7 @@ export function useLogPage(api: LogApi, question: LogQuery & { sources?: readonl
         if (mine !== run.current) return;
         older.current = true;
         busy.current = false;
-        setPage({ ...page, nextCursor: next.nextCursor, truncated: next.truncated });
+        setPage({ ...page, nextCursor: next.nextCursor, truncated: next.truncated, damagedDays: allDays([page.damagedDays, next.damagedDays]) });
         setEntries(prev => {
           const known = new Set(prev.map(e => e.id));
           return [...prev, ...next.entries.filter(e => !known.has(e.id) && fits(e, words))];

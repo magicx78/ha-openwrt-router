@@ -43,7 +43,7 @@ C10 und C15 laufen viermal: deutsch und englisch, je 360 und 1280 Pixel breit. C
 | A8 | Router-Update vorbereiten | Prüfung, Hinweise lesen, abbrechen | – |
 | A9 | Sicherung anlegen | Stand und „Alle Router jetzt sichern“ in „Einfach“, von Hand sichern in „Experte“ | – |
 | A10 | Eine Fehlermeldung verstehen | Aussetzer, Fehler beim ersten Laden, abgelaufene Anmeldung, fehlende Erlaubnis | – |
-| A11 | Nachsehen, was passiert ist | „Was ist passiert?“: Sätze ohne rohe Meldung, „Nur Probleme“, Suche | nach einer Woche |
+| A11 | Nachsehen, was passiert ist | „Was ist passiert?“: Sätze ohne rohe Meldung, „Nur Probleme“, Suche; ein Tag, der sich nicht ganz lesen lässt, wird genannt | nach einer Woche |
 | B1 | VLAN untersuchen | VLAN je Port, Firewall-Matrix; der erste Schalter fragt erst um Erlaubnis | Vergleich mit LuCI |
 | B2 | Port-Zuordnung nachvollziehen | Herkunft jeder Verbindung; Gerät am Switch-Port und Gerät in der Liste nur mit der Tastatur | Beschriftung am echten Router |
 | B3 | Roaming analysieren | Roaming-Prüfung je WLAN, Client-Steuerung; die Fragen vor „Nachbar-WLANs suchen“ und „Automatische Kanalwahl einschalten“ mit der Tastatur: Fokus in der Frage, Escape bricht ab, Fokus wieder am Knopf | Wechsel mit dem Handy |
@@ -55,7 +55,7 @@ C10 und C15 laufen viermal: deutsch und englisch, je 360 und 1280 Pixel breit. C
 | B9 | Plan der Selbstheilung prüfen | gesperrt nur Anzeige, ohne einen Knopf, der etwas auslöst; ohne bestandene Vorabprüfung keine Freigabe | Abnahme je Router |
 | B10 | Diagnose exportieren | Internet-Protokoll, Clients, Geräte und Alarme als Tabelle, so gefiltert und sortiert wie in der Liste; Zeitreise als Datei | Download in der App, Öffnen in Excel |
 | B11 | „Experte“ am Handy | Filter auf- und zuklappen, der Filter wirkt weiter; Fußleiste aufklappen | mit dem Daumen |
-| B12 | Protokoll durchsuchen | Suche über Sätze und Router, Filter, Einzelheiten, CSV; Aufzeichnung ab Werk aus; ein Schalter, der sich nicht speichern lässt; „Gerät löschen“ nach verlorenen Einstellungen; ohne Administrator nur die Zeitreise | Menge und Lücken über mehrere Tage |
+| B12 | Protokoll durchsuchen | Suche über Sätze und Router, Filter, Einzelheiten, CSV; Aufzeichnung ab Werk aus; ein Schalter, der sich nicht speichern lässt; „Gerät löschen“ nach verlorenen Einstellungen; beschädigte Tage stehen über der Liste, getrennt von „Ältere laden“; ohne Administrator nur die Zeitreise | Menge und Lücken über mehrere Tage |
 | C1 | Beim Laden kommt keine Antwort | 90 Sekunden „wird geladen“, dann der Satz „braucht zu lange“; in der Zeit nur eine Anfrage; die nächste Abfrage kommt von selbst | Home Assistant unter Last |
 | C2 | Eine Karte bekommt keine Antwort | Liste der Kabelgeräte: nach 90 Sekunden ein Satz statt endlosem Warten, der Rest des Panels läuft weiter | – |
 | C3 | Ein Knopf wird zweimal getippt | „Aufwecken“: zwei Tipps im selben Augenblick ergeben einen Auftrag; nach 8 Sekunden „dauert länger“; kein Abbruch nach drei Minuten; nach der Antwort geht der nächste Tipp, ein Fehler bietet „Erneut versuchen“ | – |

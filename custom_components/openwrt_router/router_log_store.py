@@ -5,8 +5,10 @@ in UTC, readable by the owner only. A finished day is packed (``.gz``; late
 rows are added as a further gzip member, which every reader takes as one
 file). Retention is deleting a file. A line cut off by a crash is skipped.
 
-Of a damaged packed file the readers show what comes before the damage. It is
-never rewritten or added to: nobody knows what else is in it.
+Of a damaged packed file the readers show what comes before the damage and name
+its day, as with a file that cannot be opened. It is never rewritten or added
+to: nobody knows what else is in it. A packed file without a single byte is
+damaged, too: even one without rows has the frame of gzip.
 
 A line that does not read as a row of its file costs only itself, and the
 answer names its day (``damaged``). A file whose name holds no day of the
@@ -130,9 +132,15 @@ class Tally:
 
     rows: int = 0
     by: Counter[tuple[str, str, int, str]] = field(default_factory=Counter)
-    complete: bool = True
+    # The time was up: older days were not looked at.
+    cut: bool = False
     # UTC days of which something could not be read: the sums are too small.
     damaged: set[str] = field(default_factory=set)
+
+    @property
+    def complete(self) -> bool:
+        """Is everything of the window in the sums?"""
+        return not self.cut and not self.damaged
 
 
 class LogFiles:
@@ -185,6 +193,29 @@ class LogFiles:
                 and not path.is_symlink()
             ):
                 yield match.group(1), match.group(2), path
+
+    def _to_read(self, router: str) -> Iterator[tuple[str, str, Path]]:
+        """Like :meth:`_files`, with those nobody may look at.
+
+        Left out silently they would look like a day without messages; reading
+        them says which day it is. OSError when the folder cannot be listed.
+        """
+        folder = self._folder(router)
+        try:
+            names = os.listdir(folder)
+        except FileNotFoundError:
+            return
+        for name in names:
+            match = _FILE_RE.fullmatch(name)
+            if not match or not _is_day(match.group(1)):
+                continue
+            path = folder / name
+            try:
+                if not stat.S_ISREG(os.lstat(path).st_mode):
+                    continue
+            except OSError:
+                pass
+            yield match.group(1), match.group(2), path
 
     def _undated(self, router: str) -> Iterator[Path]:
         """Files like ours whose name holds no day."""
@@ -412,7 +443,7 @@ class LogFiles:
         first, last = day_of(since), day_of(max(since, until - 1))
         days: dict[str, list[tuple[str, str, Path]]] = {}
         for router in routers:
-            for day, cls, path in self._files(router):
+            for day, cls, path in self._to_read(router):
                 if cls in wanted and first <= day <= last:
                     days.setdefault(day, []).append((router, cls, path))
         return sorted(days.items(), reverse=True)
@@ -488,7 +519,7 @@ class LogFiles:
                             if still:
                                 still.pop(same_row(router, row), None)
                 if index + 1 < len(days) and time.monotonic() - started > budget:
-                    out.complete = False
+                    out.cut = True
                     break
         for router, row in still.values():
             add_to(out, router, row)
@@ -569,6 +600,8 @@ def _pack(path: Path) -> None:
 
 def _without(path: Path, needle: bytes) -> set[bytes]:
     """Take the lines with ``needle`` out of a file; which ones."""
+    if not path.stat().st_size:
+        return set()  # damaged when packed, but it names nobody
     blob = _read_whole(path)
     if needle not in blob:
         return set()
@@ -610,6 +643,8 @@ def _drop_empty(folder: Path) -> None:
 
 def _unpack(data: bytes) -> tuple[bytes, bool]:
     """Every gzip member up to the first damage; whether there was none."""
+    if not data:
+        return b"", False
     out = bytearray()
     try:
         while data:
@@ -626,18 +661,13 @@ def _unpack(data: bytes) -> tuple[bytes, bool]:
     return bytes(out), True
 
 
-def _read(path: Path) -> bytes:
-    """The rows of a file; of a broken packed one what can still be read.
+def _read(path: Path) -> tuple[bytes, bool]:
+    """What can be read of a file, and whether that is all.
 
     Only to show them: who writes back what was read uses :func:`_read_whole`.
     """
     data = path.read_bytes()
-    if path.suffix != ".gz":
-        return data
-    blob, whole = _unpack(data)
-    if not whole:
-        _LOGGER.debug("A packed log file is damaged")
-    return blob
+    return _unpack(data) if path.suffix == ".gz" else (data, True)
 
 
 def _read_whole(path: Path) -> bytes:
@@ -665,14 +695,17 @@ def _rows(
 ) -> Iterator[Row]:
     """The rows of a file that are not in ``seen`` yet (the lines of one router).
 
-    Adds ``day`` to ``damaged`` when a line is no row that belongs there.
+    Adds ``day`` to ``damaged`` when the file cannot be read to its end, or a
+    line is no row that belongs there.
     """
     start = day_start(day)
     try:
-        blob = _read(path)
+        blob, whole = _read(path)
     except OSError as err:
         _LOGGER.debug("A log file is not readable (%s)", type(err).__name__)
-        return
+        blob, whole = b"", False
+    if not whole:
+        damaged.add(day)
     for line in blob.split(b"\n"):
         if not line or line in seen:
             continue

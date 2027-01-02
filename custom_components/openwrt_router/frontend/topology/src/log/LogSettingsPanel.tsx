@@ -6,7 +6,7 @@ import { plainError } from '../brand/plainError';
 import { useActionState } from '../brand/useActionState';
 import { useReadOrder } from '../brand/useLatestRead';
 import type { LogApi } from './logApi';
-import { changeFailedText, deletedText, deleteFailedText, sizeText, type LogSettings, type LogSwitch } from './logModel';
+import { changeFailedText, dayLabel, deletedText, deleteFailedText, sizeText, type LogSettings, type LogSwitch } from './logModel';
 
 /** What a switch is called, on its row and in a hint. */
 const SWITCH_TITLE: Record<LogSwitch, string> = {
@@ -30,7 +30,6 @@ const ROWS: ReadonlyArray<{ id: LogSwitch; title: string; text: string }> = [
   },
 ];
 
-const day = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('de-DE');
 
 export function LogSettingsPanel({ api, onChanged, initial = null }: { api: LogApi; onChanged: () => void; initial?: LogSettings | null }) {
   const [state, setState] = useState<LogSettings | null>(initial);
@@ -84,7 +83,7 @@ export function LogSettingsPanel({ api, onChanged, initial = null }: { api: LogA
             {state.bytes === null
               ? 'Wie viel gespeichert ist, lässt sich gerade nicht feststellen.'
               : state.bytes > 0
-              ? `Belegt: ${sizeText(state.bytes)} von höchstens 50 MB${state.oldestDay ? `, das Älteste ist vom ${day(state.oldestDay)}` : ''}.`
+              ? `Belegt: ${sizeText(state.bytes)} von höchstens 50 MB${state.oldestDay ? `, das Älteste ist vom ${dayLabel(state.oldestDay)}` : ''}.`
               : 'Noch nichts gespeichert. Neue Meldungen werden alle zehn Minuten gesichert.'}
           </p>
           {state.notStored.length > 0 && (
@@ -105,7 +104,7 @@ export function LogSettingsPanel({ api, onChanged, initial = null }: { api: LogA
           )}
           {state.unmappedUntil && (
             <p className="log-hint log-hint--off" role="alert">
-              Die Einstellungen des Protokolls sind verloren gegangen. Einträge bis zum {day(state.unmappedUntil)} lassen sich keinem Gerät mehr zuordnen, „Gerät löschen“ findet sie nicht. Sie verschwinden nach ihrer Frist, spätestens nach 90 Tagen, oder sofort mit „Alles löschen“.
+              Die Einstellungen des Protokolls sind verloren gegangen. Einträge bis zum {dayLabel(state.unmappedUntil)} lassen sich keinem Gerät mehr zuordnen, „Gerät löschen“ findet sie nicht. Sie verschwinden nach ihrer Frist, spätestens nach 90 Tagen, oder sofort mit „Alles löschen“.
             </p>
           )}
           {state.receiving && <p className="log-hint">Ein Router schickt sein Protokoll zusätzlich über das Netz an Home Assistant (UDP, Port 5514). Damit werden Lücken gefüllt.</p>}

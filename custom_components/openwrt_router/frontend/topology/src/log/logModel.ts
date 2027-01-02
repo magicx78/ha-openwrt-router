@@ -43,6 +43,8 @@ export interface LogPage {
   routers: Array<{ id: string; name: string }>;
   nextCursor: string | null;
   truncated: boolean;
+  /** UTC days of which a part cannot be read, newest first. Not the same as `nextCursor`: no further page brings it. */
+  damagedDays: string[];
   /** Router messages are being kept. */
   recording: boolean;
 }
@@ -138,7 +140,20 @@ export function parsePage(raw: unknown): LogPage {
     sources: list(b.sources).map(obj).flatMap(s => (text(s.id) ? [{ id: text(s.id)!, state: text(s.state) ?? '' }] : [])),
     routers: list(b.routers).map(obj).flatMap(r => (text(r.id) ? [{ id: text(r.id)!, name: text(r.name) ?? 'Router ohne Namen' }] : [])),
     nextCursor: text(b.next_cursor), truncated: b.truncated === true, recording: b.recording === true,
+    damagedDays: allDays(list(b.sources).map(s => list(obj(s).damaged_days).filter((d): d is string => typeof d === 'string' && /^\d{4}-\d\d-\d\d$/.test(d)))),
   };
+}
+
+/** The days of several pages or sources, each once, newest first. */
+export const allDays = (lists: ReadonlyArray<readonly string[]>): string[] => [...new Set(lists.flat())].sort().reverse();
+
+/** "2026-12-30" as the page writes a date. */
+export const dayLabel = (iso: string): string => new Date(`${iso}T12:00:00Z`).toLocaleDateString('de-DE');
+
+/** "30.12.2026, 28.12.2026"; the newest four and how many more when it gets long. */
+export function dayList(days: readonly string[]): string {
+  if (days.length <= 5) return days.map(dayLabel).join(', ');
+  return `${days.slice(0, 4).map(dayLabel).join(', ')} und ${days.length - 4} weitere`;
 }
 
 export function parseSettings(raw: unknown): LogSettings {
@@ -325,8 +340,12 @@ export const cursorTime = (cursor: string | null): number => (cursor ? (Number(c
 /** The server stops after a moment, even without a hit: go on until there is one or nothing is left. */
 export async function firstHits(load: (cursor: string | null) => Promise<LogPage>, cursor: string | null = null, most = 20): Promise<LogPage> {
   let page = await load(cursor);
-  for (let i = 1; i < most && page.entries.length === 0 && page.nextCursor; i++) page = await load(page.nextCursor);
-  return page;
+  const damaged = [page.damagedDays];
+  for (let i = 1; i < most && page.entries.length === 0 && page.nextCursor; i++) {
+    page = await load(page.nextCursor);
+    damaged.push(page.damagedDays);
+  }
+  return { ...page, damagedDays: allDays(damaged) };
 }
 
 export function queryString(q: LogQuery & { sources?: readonly string[] }, nowMs: number, limit: number, cursor: string | null = null): string {

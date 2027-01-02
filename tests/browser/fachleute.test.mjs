@@ -363,6 +363,31 @@ flow('B12 Protokoll durchsuchen: nach verlorenen Einstellungen behauptet „Ger�
   await sees(view(page), /Kein Eintrag gefunden\. Ob ältere Einträge zu diesem Gerät gehören, lässt sich nicht mehr prüfen\./);
 });
 
+flow('B12 Protokoll durchsuchen: ein Tag, der sich nicht ganz lesen lässt, steht über der Liste', {}, async page => {
+  await open(page, 'logmock=damaged');
+  await tab(page, 'Protokoll');
+  const note = view(page).getByRole('note').filter({ hasText: 'Nicht vollständig' });
+  // Der letzte Tag ist heil, erst der längere Zeitraum reicht bis zu den beschädigten.
+  await sees(view(page), '9 Einträge');
+  assert.equal(await note.count(), 0);
+  await page.getByLabel('Zeitraum').selectOption({ label: '7 Tage' });
+  await sees(note, /Liste und Zahlen enthalten nur den lesbaren Teil\. Betroffene Tage \(Weltzeit, UTC\): \d+\.\d+\.\d{4}, \d+\.\d+\.\d{4}\./);
+  await sees(view(page), '12 Einträge, es gibt noch ältere');
+  // „Ältere laden“ ist etwas anderes: danach ist die Liste zu Ende, der Hinweis bleibt.
+  await press(view(page), 'Ältere laden');
+  await sees(view(page), '15 Einträge');
+  assert.equal(await page.getByRole('button', { name: 'Ältere laden' }).count(), 0);
+  await sees(note, /Nicht vollständig/);
+  // Nichts gefunden heißt dann nicht, dass nichts war.
+  await page.getByRole('searchbox').fill('gibtesnicht');
+  await sees(view(page), /Nichts gefunden/);
+  await sees(note, /Nicht vollständig/);
+  // Eine Art, die nicht aus diesen Dateien kommt, ist vollständig.
+  await page.getByRole('searchbox').fill('');
+  await page.getByLabel('Art der Meldung').selectOption({ label: 'Änderungen' });
+  await note.waitFor({ state: 'detached' });
+});
+
 flow('B12 Protokoll durchsuchen: ohne Administrator nur die Zeitreise', {}, async page => {
   await openInHa(page, PAST, { admin: false });
   await tab(page, 'Protokoll');

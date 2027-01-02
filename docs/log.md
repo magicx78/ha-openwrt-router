@@ -71,7 +71,10 @@ aus Home Assistant entfernt, verschwinden seine Meldungen mit.
 | „Gelöscht, aber noch nicht gespeichert“ | alles ist weg, aber der Lesestand steht nicht in der Datei: Nach einem Absturz läse Home Assistant gelöschte Zeilen noch einmal vom Router | nichts tun, Home Assistant speichert von selbst nach; „Die letzten Meldungen ließen sich nicht speichern“ bleibt bis dahin stehen |
 
 **Beschädigte Datei:** Vergangene Tage werden gepackt. Lässt sich so eine Datei nicht ganz lesen, zeigt die Liste nur, was vor
-der beschädigten Stelle steht. Beim Löschen eines Geräts bleibt sie genau so, wie sie ist: Niemand weiß, was noch darin steht, und
+der beschädigten Stelle steht, und sagt es: „Nicht vollständig: Ein Teil der gespeicherten Meldungen lässt sich nicht lesen“, mit
+den betroffenen Tagen in Weltzeit (UTC). In „Einfach“ heißt es „Hier kann etwas fehlen“. Dasselbe gilt für eine leere gepackte
+Datei, für eine, die sich nicht öffnen lässt, und für einzelne unlesbare Zeilen. Der Hinweis nennt nur Tage, die für deine Auswahl
+schon gelesen sind; mit „Ältere laden“ können weitere dazukommen. Die gespeicherte Tabelle (CSV) enthält ihn nicht. Beim Löschen eines Geräts bleibt sie genau so, wie sie ist: Niemand weiß, was noch darin steht, und
 Umschreiben könnte Meldungen anderer Geräte vernichten. Deshalb heißt es dann bei jedem Gerät „Nicht alles gelöscht“, auch beim
 zweiten Versuch. Weg geht die Datei nach ihrer Frist (spätestens nach 90 Tagen) oder sofort mit „Alles löschen“, das alle
 Meldungen entfernt.
@@ -163,6 +166,9 @@ Mit **„KI darf mitlesen“** und dem [LLM-Konnektor](llm-connector.md) kann ei
 - `log_summary`: Anzahl je Router und Stufe, häufigste Meldungen, verlorene Zeilen
 - `log_search`: Einträge nach Zeit, Router, Art, Stufe und Wort
 
+Fehlt etwas, steht der Grund unter `gaps`: `days_partly_unreadable:2026-12-30` nennt Tage (UTC), von denen sich ein Teil nicht lesen
+lässt (höchstens sieben, danach `+4` für vier weitere), `older_days_not_read` heißt, dass für ältere Tage die Zeit nicht reichte.
+
 Die KI sieht nie, wer kam und ging, und keine Gerätenamen. Den bereinigten Wortlaut unbekannter Zeilen bekommt sie nur an der
 Adresse, die ausschließlich lesen kann, und dort unter `untrusted`. An der Adresse mit Aktionen gibt es nur Codes sowie
 bekannte Namen von Programmen und Anschlüssen, alles andere heißt dort „other“: Text im Log kann von Fremden stammen und soll
@@ -206,6 +212,11 @@ nichts auslösen können.
 - `POST …/log/delete` antwortet mit 507, wenn das Löschen nicht belegt ist: `code: files_left` (etwas ist noch da) oder
   `may_return` (weg, aber der Lesestand ist nicht gespeichert), dazu `deleted`, `complete: false` und `state`. Die Aktion
   `time_machine_forget_client` nennt dann `router_log` in `not_deleted_in`.
+- Was nicht lesbar ist, ist von „es gibt noch mehr“ getrennt: `GET …/log` nennt je Quelle `damaged_days` (UTC-Tage, neueste zuerst,
+  nur wenn es welche gibt) und dann `status: partial`; `next_cursor`, `truncated` und `cut` ändern sich dadurch nicht. Lässt sich
+  der Ordner eines Routers nicht auflisten, ist die Quelle `unreadable`. In `Tally` heißt `cut` „Zeit war um“, `damaged` „nicht
+  lesbar“, `complete` weder noch.
+- Eine gepackte Datei ohne ein einziges Byte ist beschädigt; ein gzip-Archiv ohne Zeilen ist heil.
 - Nur `FileNotFoundError` heißt „keine Datei“, und auch das nur, solange in dieser Laufzeit nie eine da war (`_file_seen`).
 - Beim Löschen eines Geräts wird der Lesestand mitgeschrieben, sonst kämen Zeilen wieder, die nur im Arbeitsspeicher lagen.
 - Suche und Summe zählen eine Zeile, die gerade geschrieben wird, einmal (`same_row`): erst den Arbeitsspeicher ansehen, dann die
@@ -232,6 +243,8 @@ kein doppeltes Einlesen (`tests/test_log_durable_q9.py`, Browser-Ablauf B12). Am
 1.87.0: nicht erreichbare Einstellungsdatei, Dateien, die sich nicht löschen lassen, Löschen vor dem ersten Schreiben mit
 Absturz, Zählen während des Schreibens (`tests/test_log_proven_delete_q9.py`). Am 2027-01-02 mit dem Speicher von Home Assistant
 selbst: Ende vor und nach jedem Zugriff auf die Datei, jede Mischung gescheiterter Zugriffe, für alle drei Schalter in beide
-Richtungen (`tests/test_log_consent_steps.py`). Nicht geprüft: echte Router über mehrere Tage, ein
+Richtungen (`tests/test_log_consent_steps.py`). Nach der Prüfung von 1.87.1 mit von Hand beschädigten Dateien: falsche Typen und
+Zahlen in einer Zeile, unmögliche Tage im Dateinamen, abgeschnittene, leere und unlesbare Archive bis zur Seite und zur KI
+(`tests/test_log_damage.py`, `tests/test_log_archive_integrity.py`, Browser-Abläufe A11 und B12). Nicht geprüft: echte Router über mehrere Tage, ein
 wirklich voller Datenträger.
 Plan: [plans/2026-12-30-protokoll.md](plans/2026-12-30-protokoll.md).
