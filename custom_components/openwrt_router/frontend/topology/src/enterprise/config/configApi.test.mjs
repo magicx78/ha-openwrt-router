@@ -31,19 +31,42 @@ test('paths encode every id and stay under the config prefix', () => {
   assert.equal(configPaths.download('apr_1'), 'approvals/apr_1/download');
 });
 
+const BACKUP_ID = `bkp_${'0a1b2c3d'.repeat(4)}`;
+
 test('requests carry the bearer token, a JSON body and only go to the config prefix', async () => {
   const calls = [];
   const api = createConfigApi(() => hass(), {
-    fetch: async (url, init) => { calls.push({ url, init }); return jsonResponse(200, { backup_id: 'bkp_1', created: true, status: 'ok' }); },
+    fetch: async (url, init) => { calls.push({ url, init }); return jsonResponse(200, { backup_id: BACKUP_ID, created: true, status: 'ok' }); },
   });
   const r = await api.backup('rtr_1', '  Notiz\u0001 ');
-  assert.deepEqual(r, { backupId: 'bkp_1', created: true, status: 'ok' });
+  assert.deepEqual(r, { backupId: BACKUP_ID, created: true, status: 'ok' });
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, '/api/openwrt_topology/config/routers/rtr_1/backup');
   assert.equal(calls[0].init.method, 'POST');
   assert.equal(calls[0].init.headers.Authorization, 'Bearer tok-1');
   assert.equal(calls[0].init.body, JSON.stringify({ note: 'Notiz' }));
   assert.equal(calls[0].init.credentials, 'same-origin');
+});
+
+test('an answer that confirms no new version is an error without the server text', async () => {
+  const good = { backup_id: BACKUP_ID, created: true, status: 'ok' };
+  for (const body of [null, {}, [], 'ok', { ...good, status: undefined }, { ...good, status: 'garbage' }, { ...good, backup_id: '' },
+    { ...good, backup_id: 'bkp_1' }, { ...good, created: false }, { ...good, created: 1 }]) {
+    const api = createConfigApi(() => hass(), { fetch: async () => jsonResponse(200, body) });
+    await assert.rejects(api.backup('rtr_1'), err => err instanceof ConfigApiError && err.code === 'unconfirmed' && !err.retryable, JSON.stringify(body));
+  }
+  for (const status of ['ok', 'partial', 'failed']) {
+    const api = createConfigApi(() => hass(), { fetch: async () => jsonResponse(200, { ...good, status }) });
+    assert.equal((await api.backup('rtr_1')).status, status);
+  }
+});
+
+test('a list that did not come is a failed read, not an empty one', async () => {
+  for (const response of [() => new Response('<html>'), () => jsonResponse(200, {}), () => jsonResponse(200, null)]) {
+    const api = createConfigApi(() => hass(), { fetch: async () => response() });
+    await assert.rejects(api.overview(), err => err.code === 'bad_answer');
+    await assert.rejects(api.versions('rtr_1'), err => err.code === 'bad_answer');
+  }
 });
 
 test('a 401 refreshes the token once and retries', async () => {

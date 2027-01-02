@@ -5,7 +5,7 @@
  */
 
 import React, { useEffect, useRef } from 'react';
-import { POLL_INTERVAL_MS, POLL_LIMIT_MS, RISK_LABEL, errorInfo, label } from './configLogic.ts';
+import { POLL_INTERVAL_MS, POLL_LIMIT_MS, RISK_LABEL, errorInfo, formatClock, label } from './configLogic.ts';
 
 export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => void }) {
   if (!error) return null;
@@ -16,6 +16,19 @@ export function ErrorBox({ error, onRetry }: { error: unknown; onRetry?: () => v
       {onRetry && info.retry && (
         <button type="button" className="diag-btn diag-btn--primary cfg-btn" onClick={onRetry}>Erneut versuchen</button>
       )}
+    </div>
+  );
+}
+
+/** A reload failed: what is on the screen is old. Says so, says from when it is, and reads again on a tap. */
+export function StaleNote({ error, readAt, onRetry }: { error: unknown; readAt: number | null; onRetry: () => void }) {
+  return (
+    <div className="cfg-notice cfg-notice--warn" role="alert">
+      <span>
+        {readAt !== null ? `Das ist noch der Stand von ${formatClock(readAt)}. ` : 'Das ist noch der vorige Stand. '}
+        Er ließ sich nicht neu laden: {errorInfo(error).message}
+      </span>
+      <button type="button" className="diag-btn diag-btn--primary cfg-btn" onClick={onRetry}>Neu laden</button>
     </div>
   );
 }

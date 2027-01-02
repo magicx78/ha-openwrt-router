@@ -278,13 +278,17 @@ export interface DownloadResult {
   sizeBytes: number;
 }
 
+/** The confirmed answer to a backup by hand: it always makes a new version, never a repeat of an old one. */
+export interface ManualBackup { backupId: string; created: true; status: 'ok' | 'partial' | 'failed' }
+
 /** Client of /api/openwrt_topology/config/* (routes R1–R25). */
 export interface ConfigApi {
   overview(): Promise<Overview>;
   router(routerId: string): Promise<RouterDetail>;
   versions(routerId: string, query?: { limit?: number; since?: string }): Promise<Version[]>;
   version(backupId: string): Promise<Version>;
-  backup(routerId: string, note?: string): Promise<{ backupId: string | null; created: boolean; status: string }>;
+  /** A new version by hand; an answer that does not confirm one is an error with the code `unconfirmed`. */
+  backup(routerId: string, note?: string): Promise<ManualBackup>;
   validate(backupId: string): Promise<Version>;
   protect(backupId: string, value: boolean): Promise<Version>;
   diff(routerId: string, from: string, to: string): Promise<Diff>;

@@ -863,7 +863,7 @@ flow('C23 Erste Sicherung zu früh (429): beide Knöpfe gesperrt bis zum Ablauf,
         window.__orders += 1;
         return window.__orders < 3
           ? Response.json({ code: 'rate_limited', retryable: true }, { status: 429, headers: { 'Retry-After': '30' } })
-          : Response.json({ status: 'ok' });
+          : Response.json({ backup_id: `bkp_${'0a1b2c3d'.repeat(4)}`, created: true, status: 'ok' });
       },
     });
     installConfigMock(hass, { ...createMockConfigApi('default', { delayMs: 0 }), backup });

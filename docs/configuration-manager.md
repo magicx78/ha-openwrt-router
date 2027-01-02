@@ -415,6 +415,11 @@ Archiv anfordert).
 - **Backup jetzt**: Beschreibung (höchstens 200 Zeichen) und „Jetzt sichern“. Kommt der Auftrag zu früh (429), sind alle Knöpfe,
   die diesen Router sichern, bis zum Ende der Wartezeit gesperrt, auch wenn der Router zwischendurch geschlossen wird. Danach
   sind sie wieder frei; von selbst startet nichts.
+- **Was nach „Jetzt sichern“ dasteht:** „gesichert“ nur, wenn Home Assistant eine neue Version bestätigt (gültige ID,
+  `created: true`, Status `ok`). „Nur ein Teil wurde gesichert“ und „fehlgeschlagen“ sind eigene Sätze. Alles andere heißt
+  „Sicherung nicht bestätigt“: eine unbrauchbare Antwort, eine abgebrochene Verbindung, ein Fehler ohne Code der Integration. Die Version
+  kann dann trotzdem da sein, deshalb führt ein Knopf zur Versionsliste, und das Panel sendet den Auftrag nie von selbst noch einmal.
+  Die Bestätigung belegt, dass die Version gespeichert ist, nicht, dass sie sich wiederherstellen lässt.
 - **Zugang**: Fähigkeiten, SSH-Host-Key bestätigen oder zurücksetzen, Angebot für das
   Router-Recht (nur sichtbar, wenn etwas nötig ist, [Abschnitt 9](#9-berechtigungen-auf-dem-router)).
   „Für das Backup fehlen dem Router Leserechte“ steht nur, wenn sie wirklich fehlen (Backup
@@ -440,10 +445,11 @@ Router gesichert sind, je Router die gespeicherten Sicherungen mit „Beschreibe
 „Zwei Router vergleichen“ und „Sicherungen verschlüsseln“. „Alle Router jetzt sichern“ sichert jeden Router, dessen
 Sicherung eingeschaltet ist, nacheinander über denselben Weg wie „Jetzt sichern“ in „Experte“. Schlägt es bei einem fehl,
 geht es mit dem nächsten weiter, und am Ende steht da, welcher fehlt und warum. Eine unvollständige Sicherung zählt als
-fehlend. Danach sichert der Knopf nur noch die fehlenden. Herunterladen und die Anleitung zum
+fehlend. Danach sichert der Knopf nur noch die fehlenden; was bei den übrigen offen war, bleibt stehen. Eine nicht bestätigte
+Sicherung zählt weder als gesichert noch als fehlend, dort steht „Versionsliste ansehen“. Herunterladen und die Anleitung zum
 Wiederherstellen stehen nur in „Experte“.
 
-**Zustände** (jede Ansicht zeigt sie): Laden; kein Admin (403); Integration nicht geladen
+**Zustände** (jede Ansicht zeigt sie): Laden; alter Stand, wenn das Nachladen scheitert („Das ist noch der Stand von …“ mit „Neu laden“); kein Admin (403); Integration nicht geladen
 oder Core aus (410/503) mit „Erneut versuchen“; fremdes Backup-Modul beim Core (nur Lesen);
 Option aus (Hinweis auf die Router-Optionen); fehlende Rechte oder noch nicht geprüft
 (Hinweis auf „Zugang“); SSH-Pin ausstehend oder abweichend (rote Warnung bei Abweichung);

@@ -32,6 +32,7 @@ import type {
   RouterRisk,
   RouterSummary,
   Version,
+  ManualBackup,
 } from './configTypes';
 
 // ── Small parse helpers ──────────────────────────────────────────────────
@@ -346,6 +347,20 @@ export function parseVersion(raw: unknown): Version {
     sha256: str(v.sha256) ?? main?.sha256 ?? null,
     encrypted: v.encrypted === true || artifacts.some(a => a.encrypted),
   };
+}
+
+/**
+ * The answer to a backup by hand (config_views.BackupView): a version id
+ * (core_models.is_valid_id), `created: true` because a manual version never
+ * repeats an old one (should_deduplicate), and a status of VersionStatus.
+ * Anything else confirms nothing: null.
+ */
+export function parseManualBackup(raw: unknown): ManualBackup | null {
+  const o = obj(raw);
+  if (!o || o.created !== true) return null;
+  const { backup_id: id, status } = o;
+  if (typeof id !== 'string' || !/^bkp_[0-9a-f]{32}$/.test(id)) return null;
+  return status === 'ok' || status === 'partial' || status === 'failed' ? { backupId: id, created: true, status } : null;
 }
 
 export function parseVersions(raw: unknown): Version[] {
@@ -684,6 +699,8 @@ export const ERROR_TEXT: Record<string, string> = {
   operation_in_progress:
     'Auf diesem Router läuft gerade ein anderer Vorgang (Backup, Vergleich oder Live-Prüfung). Bitte gleich erneut versuchen.',
   rate_limited: 'Zu früh nach dem letzten manuellen Lauf, bitte später erneut versuchen.',
+  unconfirmed: 'Sicherung nicht bestätigt. Vielleicht ist sie trotzdem angekommen. Bitte prüfe die Versionsliste, bevor du noch einmal sicherst.',
+  bad_answer: 'Home Assistant hat keine brauchbare Antwort geliefert.',
   plaintext_not_acknowledged:
     'Die Freigabe des Exports braucht die ausdrückliche Bestätigung, dass das Archiv Geheimnisse im Klartext enthält.',
   version_protected: 'Die Version ist geschützt. Zum Löschen zuerst den Schutz aufheben.',
@@ -1290,6 +1307,11 @@ export function formatTime(iso: string | null): string {
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '–';
   return d.toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' });
+}
+
+/** A moment of today to the second, rounded up: at the time shown the wait is over. */
+export function formatClock(ms: number): string {
+  return new Date(Math.ceil(ms / 1000) * 1000).toLocaleTimeString('de-DE');
 }
 
 export function formatRelative(iso: string | null, now: number): string {

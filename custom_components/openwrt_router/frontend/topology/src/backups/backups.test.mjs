@@ -61,10 +61,10 @@ test('"Alle Router jetzt sichern": one after the other, a failure does not stop 
   const steps = [];
   const run = await M.backupAll(api, ['a', 'b', 'c'].map(id => ({ routerId: id, name: `Router ${id}` })), i => steps.push(i));
   assert.deepEqual([seen, steps, run.done], [['a', 'b', 'c'], [0, 1, 2], 2]);
-  assert.deepEqual(run.failed.map(f => f.router.name), ['Router b']);
-  assert.doesNotMatch(run.failed[0].message, /secret/);
+  assert.deepEqual(run.open.map(f => f.router.name), ['Router b']);
+  assert.doesNotMatch(run.open[0].message, /secret/);
   const part = await M.backupAll({ backup: async () => ({ backupId: 'x', created: true, status: 'partial' }) }, [{ routerId: 'a', name: 'A' }], () => {});
-  assert.deepEqual([part.done, part.failed.length], [0, 1], 'half a backup is no backup');
+  assert.deepEqual([part.done, part.open.length], [0, 1], 'half a backup is no backup');
   const overview = await mock().overview();
   assert.match(text(html(M.BackupsCard, { api: mock(), initial: overview })), /Alle Router jetzt sichern/);
   const off = { ...overview, routers: overview.routers.map(r => ({ ...r, enabled: false, versions: 1 })) };
