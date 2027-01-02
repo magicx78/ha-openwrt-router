@@ -4,6 +4,8 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.87.1] - 2027-01-02
+
 ### Fixed
 
 - **Protokoll: „Ein Gerät löschen“ rührt eine beschädigte Datei nicht mehr an.** Ließ sich ein gepackter Tag nicht ganz

@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2027-01-02 · Version: v1.87.0
+Stand: 2027-01-02 · Version: v1.87.1
 
 Hier steht nur, was noch offen ist. Was fertig ist, steht im [Änderungsprotokoll](CHANGELOG.md), Hintergrund und
 abgehakte Punkte im [Archiv](docs/TODO-ARCHIV.md), Wünsche ohne Termin und bekannte Grenzen in [Ideen](docs/IDEEN.md).

@@ -6,7 +6,7 @@ Home Assistant custom integration für OpenWrt Router via ubus/rpcd JSON-RPC.
 GitHub: https://github.com/magicx78/ha-openwrt-router
 Domain: `openwrt_router`
 HACS: Custom Repository (Ziel: Default Store)
-Stand: Version 1.87.0 (2027-01-01)
+Stand: Version 1.87.1 (2027-01-02)
 
 ## Doku-Pflege (gilt für jede Änderung, ohne Aufforderung)
 

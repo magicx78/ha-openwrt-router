@@ -6,6 +6,9 @@ wurden getrennt bearbeitet, hier zusammengeführt und gemeinsam geprüft.
 **Nachtrag, 2. Januar 2027, 7:56 Uhr Ortszeit:** Der Nutzer hat erlaubt, die Korrekturen als Entwurf auf GitHub hochzuladen, ohne Zusammenführen und
 ohne Release. Die Prüfungen in GitHub stehen am Pull-Request. Alles Weitere beschreibt den Stand davor.
 
+**Nachtrag, 8:58 Uhr Ortszeit:** Der zweite Lauf war in allen 16 Prüfungen grün, auch hassfest, HACS und der Firmware-Test. Der Nutzer hat
+danach entschieden, die Korrekturen zu übernehmen und als 1.87.1 zu veröffentlichen.
+
 Alles lag nur als lokaler Stand und als Patch vor: kein Commit, kein Push, kein Pull-Request, kein gestarteter GitHub-Lauf,
 keine neue Version, keine Veröffentlichung. Geprüft wurde mit erfundenen Daten und nachgestellten Routern.
 
