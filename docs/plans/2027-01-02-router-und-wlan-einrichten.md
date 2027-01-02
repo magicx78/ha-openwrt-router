@@ -1,7 +1,8 @@
 # Plan: Router und WLAN einrichten, Geräte fest zuordnen
 
 **Stand:** 2027-01-02 · **Phase:** Plan, nichts davon ist gebaut, kein Router wurde verändert.
-Grundlage: Code von Version 1.87.1. Gebaut wird erst auf dem Stand nach 1.87.2 und mit einem Ja des Nutzers.
+Grundlage: Code von Version 1.87.1. Der Nutzer hat am 2027-01-02 gewählt, mit der Bindung (Stufen 0 und 1) anzufangen, sobald 1.87.2
+veröffentlicht ist. Die weiteren Stufen und jeder Schritt an echten Routern brauchen ein eigenes Ja.
 
 ## Kurz gesagt
 
@@ -140,6 +141,17 @@ zweiten Weg zum Router.
 **Hängt zusammen mit „Router ersetzen“:** Startdatei, Umstellen und Rückweg sind derselbe Code, und der lief noch nie auf einem echten
 Gerät. Ein erster Lauf mit einem Test-Router prüft also beides.
 
+## Vorgemerkt: WireGuard einrichten
+
+Wunsch des Nutzers vom 2027-01-02, kommt nach den anderen Stufen und bekommt einen eigenen Plan.
+
+- **Schon da:** [Status](../vpn-status.md), [Ein- und Ausschalten](../remote-access.md), [neue Geräte per QR-Code](../vpn-devices.md).
+  All das setzt ein VPN voraus, das auf dem Router schon läuft.
+- **Fehlt:** der Anfang. Pakete prüfen, Schlüssel auf dem Router erzeugen, Tunnel mit freiem Netz anlegen, Firewall und Port öffnen, danach
+  gleich das erste Gerät per QR-Code.
+- **Vorher zu klären:** Hat der Anschluss eine von außen erreichbare Adresse (nicht bei DS-Lite oder CGNAT)? Steht ein Router davor, der den Port
+  weiterleiten muss? Gibt es einen DynDNS-Namen? Später vielleicht: zwei Standorte verbinden.
+
 ## Eigene Ideen
 
 | Idee | Nutzen | Vorschlag |
@@ -165,6 +177,7 @@ Jede Stufe ist ein eigener Pull-Request mit Tests, Beschreibung und einem Riegel
 | 4 | WLAN ändern, umziehen, entfernen | wie Stufe 3, dazu „Rückgängig“ geprüft |
 | 5 | Neuen Router einrichten (Kabel) | In der VM der ganze Weg vom frischen OpenWrt an, mit vertauschten Funkmodulen. Danach ein echter Test-Router |
 | 6 | Netze (VLAN) bis zum Access Point, Access Point per Funk | eigener Plan, wenn 5 läuft |
+| 7 | WireGuard auf einem Router neu einrichten (vorgemerkt) | eigener Plan |
 
 Stufe 2 schreibt nichts und kann jederzeit vorgezogen werden.
 
@@ -193,7 +206,7 @@ Router-Aufrufe stehen wie immer nur in `api.py`. Je Funktion kommt ein VM-Skript
 
 ## Was der Nutzer entscheidet
 
-1. **Reihenfolge.** Vorschlag: Bindung, WLANs, neuer Router. Kommt bald ein neuer Router ins Haus, ziehen wir Stufe 5 vor;
+1. **Reihenfolge.** Entschieden: Bindung zuerst. Danach Vorschlag: WLANs, neuer Router. Kommt bald ein neuer Router ins Haus, ziehen wir Stufe 5 vor;
    sie braucht dann nur das Kopieren von WLANs aus Stufe 3.
 2. **Test-Router.** Für Stufe 5 braucht es ein Gerät, dessen Einstellungen verloren gehen dürfen. ap8 würde passen, sein WLAN ist
    aber mit Absicht aus. Gefragt wird erst vor diesem Schritt.

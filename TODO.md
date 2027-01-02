@@ -355,9 +355,11 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 
 Dort in Arbeit oder eingeplant.
 
-- [ ] **Router und WLAN einrichten, Geräte fest zuordnen:** Plan mit Stufen 0 bis 6 in
-  [docs/plans/2027-01-02-router-und-wlan-einrichten.md](docs/plans/2027-01-02-router-und-wlan-einrichten.md). Noch nichts gebaut;
-  wartet auf das Ja des Nutzers zur Reihenfolge.
+- [ ] **Router und WLAN einrichten, Geräte fest zuordnen:** Plan mit Stufen 0 bis 7 in
+  [docs/plans/2027-01-02-router-und-wlan-einrichten.md](docs/plans/2027-01-02-router-und-wlan-einrichten.md). Noch nichts gebaut.
+  Gewählt: nach 1.87.2 zuerst Sperre und Bindung (Stufen 0 und 1).
+- [ ] **WireGuard auf einem Router neu einrichten** (vorgemerkt 2027-01-02, Stufe 7 desselben Plans): Tunnel, Schlüssel, Firewall und Port. Status,
+  Schalten und neue Geräte per QR-Code gibt es schon. Braucht einen eigenen Plan.
 - [ ] **Gemeinsame Sperre für Abläufe, die Router verändern** (Stufe 0 des Plans, auch allein sinnvoll): DHCP prüft vor dem Start nur
   Router-Updates, die Firewall nur Router-Updates und WLAN-Passwort; „Router ersetzen“ fehlt bei beiden.
 - [ ] **Folgearbeiten aus dem Repo-Check vom 2027-01-02,** je ein eigener Pull-Request, noch nicht begonnen:
