@@ -7,7 +7,8 @@ Bewusst nicht geplant. Wird erst angefasst, wenn der Bedarf da ist. Was als Näc
   (`docs/vacation-mode.md`, „Grenzen“). Ein Zeitplan auf dem Router selbst wäre der Ausweg. (Urlaubsmodus)
 - **DHCP: feste IPv6-Adressen in „Einfach“, Netze anlegen und `odhcpd` als Verteiler für IPv4** (`maindhcp`) werden nicht
   unterstützt. (DHCP)
-- **Neue Netze (Zonen) anlegen** geht nur in der Oberfläche des Routers, nicht hier. (Firewall)
+- **Neue Netze (Zonen) anlegen** geht bisher nur in der Oberfläche des Routers. Geplant als Stufe 12 im
+  [Gesamtplan](plans/2027-01-02-gesamtplan-verwalten.md). (Firewall)
 - **Router ersetzen: fehlende Pakete selbst installieren.** Heute nennt die Vorschau sie nur. (Router ersetzen)
 - **Router ersetzen: DSL-Modem, alte Switch-Aufteilung, Zusatzprogramme, SSH-Schlüssel und Cron** werden genannt, nicht
   übertragen. (Router ersetzen)

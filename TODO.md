@@ -350,6 +350,17 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 
 Dort in Arbeit oder eingeplant.
 
+- [ ] **Router und WLAN einrichten, Geräte fest zuordnen:** Plan mit Stufen 0 bis 7 in
+  [docs/plans/2027-01-02-router-und-wlan-einrichten.md](docs/plans/2027-01-02-router-und-wlan-einrichten.md). Noch nichts gebaut.
+  Gewählt: nach 1.87.2 zuerst Sperre und Bindung (Stufen 0 und 1).
+- [ ] **WireGuard auf einem Router neu einrichten** (vorgemerkt 2027-01-02, Stufe 7 desselben Plans): Tunnel, Schlüssel, Firewall und Port. Status,
+  Schalten und neue Geräte per QR-Code gibt es schon. Braucht einen eigenen Plan.
+- [ ] **Netz verwalten, nicht nur ansehen:** zehn weitere Funktionen und die Reihenfolge über alle Stufen in
+  [docs/plans/2027-01-02-gesamtplan-verwalten.md](docs/plans/2027-01-02-gesamtplan-verwalten.md). Vom Nutzer gewünscht, noch nichts gebaut: Sicherung
+  zurückspielen, Routen ansehen, Zugriffe von außen filtern, Switch-Ports schalten, Netze anlegen, Vorrang, Ersatz-Internet,
+  WLAN-Passwort je Gerät, Rollen, Standorte.
+- [ ] **Gemeinsame Sperre für Abläufe, die Router verändern** (Stufe 0 des Plans, auch allein sinnvoll): DHCP prüft vor dem Start nur
+  Router-Updates, die Firewall nur Router-Updates und WLAN-Passwort; „Router ersetzen“ fehlt bei beiden.
 - [ ] **Folgearbeiten aus dem Repo-Check vom 2027-01-02,** je ein eigener Pull-Request, noch nicht begonnen:
   - [ ] **Meldewege:** `SECURITY.md` mit einem erreichbaren privaten Weg für sensible Funde (den Weg legt der Nutzer fest) und ein
     Fehlerformular: Versionen von Integration, Home Assistant und OpenWrt, Installationsweg, Modell, Sprache, Schritte; ohne
