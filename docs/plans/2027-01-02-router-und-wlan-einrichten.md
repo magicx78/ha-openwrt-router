@@ -14,6 +14,8 @@ Drei neue Funktionen, in dieser Reihenfolge:
 
 Davor kommt eine kleine Vorarbeit: eine gemeinsame Sperre, damit nie zwei Abläufe zugleich Router verändern.
 
+Zehn weitere Funktionen (Stufen 8 bis 17) und die Reihenfolge über alle Stufen stehen im [Gesamtplan](2027-01-02-gesamtplan-verwalten.md).
+
 ## Was es schon gibt und was fehlt
 
 | Wunsch | Schon da | Fehlt |

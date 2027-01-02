@@ -360,6 +360,10 @@ Dort in Arbeit oder eingeplant.
   Gewählt: nach 1.87.2 zuerst Sperre und Bindung (Stufen 0 und 1).
 - [ ] **WireGuard auf einem Router neu einrichten** (vorgemerkt 2027-01-02, Stufe 7 desselben Plans): Tunnel, Schlüssel, Firewall und Port. Status,
   Schalten und neue Geräte per QR-Code gibt es schon. Braucht einen eigenen Plan.
+- [ ] **Netz verwalten, nicht nur ansehen:** zehn weitere Funktionen und die Reihenfolge über alle Stufen in
+  [docs/plans/2027-01-02-gesamtplan-verwalten.md](docs/plans/2027-01-02-gesamtplan-verwalten.md). Vom Nutzer gewünscht, noch nichts gebaut: Sicherung
+  zurückspielen, Routen ansehen, Zugriffe von außen filtern, Switch-Ports schalten, Netze anlegen, Vorrang, Ersatz-Internet,
+  WLAN-Passwort je Gerät, Rollen, Standorte.
 - [ ] **Gemeinsame Sperre für Abläufe, die Router verändern** (Stufe 0 des Plans, auch allein sinnvoll): DHCP prüft vor dem Start nur
   Router-Updates, die Firewall nur Router-Updates und WLAN-Passwort; „Router ersetzen“ fehlt bei beiden.
 - [ ] **Folgearbeiten aus dem Repo-Check vom 2027-01-02,** je ein eigener Pull-Request, noch nicht begonnen:
