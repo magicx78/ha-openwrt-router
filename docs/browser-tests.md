@@ -86,7 +86,7 @@ C10 und C15 laufen viermal: deutsch und englisch, je 360 und 1280 Pixel breit. C
 ## Einen Ablauf ergänzen
 
 - Dateien: `tests/browser/laien.test.mjs`, `fachleute.test.mjs`, `bedienung.test.mjs` (C1 bis C23), `lesewege.test.mjs`
-  (L1 bis L3), Helfer in `kit.mjs`, Start in `run.mjs`.
+  (L1 bis L3), Helfer in `kit.mjs`, Start in `run.mjs`. `kit.test.mjs` ist kein Ablauf: Es prüft die Wartehilfe `until()` selbst.
 - Englisch und Breite: `flow(name, { lang: 'en', width: 360 }, …)`. `run.mjs` startet dafür ein zweites, englisches Panel.
 - Abgebrochene Verbindung: Eine Antwort in `openInHa` darf `LOST` sein. Ein Schlüssel `irgend/eine/route/*` beantwortet
   alles darunter.
@@ -95,6 +95,8 @@ C10 und C15 laufen viermal: deutsch und englisch, je 360 und 1280 Pixel breit. C
 - Späte Antworten: Eine Antwort in `openInHa` darf eine Funktion sein, die ein Promise liefert; `held()` hält sie fest, bis der Test
   sie losschickt. Die Uhr stellt der Test selbst (`page.clock`), so dauern 90 Sekunden keine 90 Sekunden. Auf eine Anfrage wartet
   `until()`.
+- `until(prüfung, 'worauf')` wartet höchstens fünf Sekunden. Die Prüfung darf ein Promise liefern (`() => knopf.isEnabled()`),
+  es zählt sein Ergebnis, und nie laufen zwei Prüfungen zugleich. Wirft sie oder wird sie abgelehnt, endet der Ablauf sofort mit dem Grund.
 - Beispieldaten wählt die Adresse (`?wifipassmock`, alle Namen in `src/main.tsx`). Für Module ohne Beispieldaten öffnet
   `openInHa` das echte Panel-Element mit nachgestellten Antworten von Home Assistant.
 - Knöpfe über ihren Namen suchen, nicht über CSS-Klassen. Ändert sich ein Text im Panel, ändert er sich hier mit.

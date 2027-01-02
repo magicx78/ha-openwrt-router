@@ -747,6 +747,7 @@ for (const [name, opener, title, steps] of [
         const go = box.getByRole('button', { name: step, exact: true });
         await until(() => go.isEnabled(), step);
         await go.focus();
+        assert.ok(await go.evaluate(el => el.getRootNode().activeElement === el), `„${step}“ hat den Fokus vor der Eingabetaste`);
         await page.keyboard.press('Enter');
         await page.waitForTimeout(900);
         assert.ok(await box.evaluate(el => el.contains(el.getRootNode().activeElement)), `Fokus im Dialog nach „${step}“`);
