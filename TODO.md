@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2027-01-02 · Version: v1.87.1
+Stand: 2027-01-02 · Version: v1.87.2
 
 Hier steht nur, was noch offen ist. Was fertig ist, steht im [Änderungsprotokoll](CHANGELOG.md), Hintergrund und
 abgehakte Punkte im [Archiv](docs/TODO-ARCHIV.md), Wünsche ohne Termin und bekannte Grenzen in [Ideen](docs/IDEEN.md).
@@ -318,17 +318,12 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   nachgestellte Server geprüft. Fertig, wenn die nächsten drei Läufe von `openwrt_vm_firmware_test.py` nicht an
   `no complete answer in time` scheitern. Scheitern sie daran: Abgebrochene Downloads beim nächsten Versuch fortsetzen, statt
   von vorn zu beginnen; dafür liegt ein geprüfter Vorschlag bereit, er ist nicht übernommen. (docs/release-ablauf.md)
-- [ ] **Protokoll: in der Liste sagen, wenn ein gepackter Tag beschädigt ist** ([docs/log.md](docs/log.md), „Beschädigte Datei“).
-  Heute zeigt die Liste nur, was vor der beschädigten Stelle steht, ohne Hinweis. Erst beim Löschen eines Geräts wird es gesagt.
-  Fertig, wenn Liste und Summen den betroffenen Tag nennen. (Repo-Check 2027-01-02)
-- [ ] **Startassistent, Schritt „Anmelden“:** wie die Karte „Entdeckt“ auch sagen, dass das Zertifikat bei HTTPS nicht geprüft
-  wird. (docs/setup-guide.md, Repo-Check 2027-01-02)
-- [ ] **Einrichtung: abgelehntes Zertifikat beim Namen nennen.** Heute steht nur „Verbindung zum Router nicht möglich“.
-  (docs/discovery.md, Repo-Check 2027-01-02)
-- [ ] **„Einfach“, Router-Sicherungen:** „Die fehlenden noch einmal sichern“ beachtet die Wartezeit nach einer zu frühen
-  Sicherung (429) noch nicht. Baustein: `enterprise/config/backupLock.ts`. (Repo-Check 2027-01-02)
-- [ ] **Browser-Tests:** `until()` in `tests/browser/kit.mjs` soll auch auf Prüfungen warten, die ein Promise liefern (Ablauf
-  C20). (Repo-Check 2027-01-02)
+- [ ] **Vergleich des gebauten Panels: erster Lauf in GitHub.** Lokal mit Node 24 und 22 grün. Fertig, wenn der Lauf „frontend“
+  in GitHub die beiden neuen Schritte grün zeigt. (docs/release-ablauf.md, Prüfung von 1.87.1)
+- [ ] **Neuanmeldung: abgelehntes Zertifikat beim Namen nennen.** Ist das Zertifikat eines eingerichteten Routers abgelaufen, sagt die
+  Neuanmeldung nur, der Router sei nicht erreichbar. Baustein: `api.OpenWrtCertificateError`. (docs/setup-guide.md, Prüfung von 1.87.1)
+- [ ] **Protokoll als CSV: beschädigte Tage nennen.** Die Seite sagt, welche Tage sich nicht ganz lesen lassen, die gespeicherte
+  Tabelle nicht. Fertig, wenn die Datei oder der Knopf es sagt. (docs/log.md, Prüfung von 1.87.1)
 - [ ] **Home Assistant 2027.1.0 prüfen, sobald es erschienen ist** (Qualitätsphase Q13). Am 01.01.2027 gab es auf PyPI
   weiter nur 2027.1.0b0; die Beta besteht. Fertig, wenn `ha-compat.yaml` oder der Lauf `test (3.14)` mit 2027.1.0 grün ist.
 - [ ] **WLAN-Passwort: nach dem Rückweg auch sagen, ob das WLAN wieder sendet.** „Zurückgesetzt“ heißt heute: Das alte
@@ -359,8 +354,6 @@ Dort in Arbeit oder eingeplant.
   - [ ] **Meldewege:** `SECURITY.md` mit einem erreichbaren privaten Weg für sensible Funde (den Weg legt der Nutzer fest) und ein
     Fehlerformular: Versionen von Integration, Home Assistant und OpenWrt, Installationsweg, Modell, Sprache, Schritte; ohne
     Kennwörter, Protokolle, Adressen und WLAN-Namen.
-  - [ ] **Gebautes Panel in GitHub prüfen:** in einem getrennten Ordner bauen und alle sieben Dateien aus `dist/` vergleichen, dazu
-    ein kleiner Test gegen die gebauten deutschen und englischen Dateien.
   - [ ] **CI-Struktur:** fremde Actions, vor allem HACS und hassfest, auf geprüfte Commits festlegen, Aktualisierungen über
     Dependabot; Abzeichen für den Release-Lauf. Die doppelten Läufe auf `main` stehen oben als Frage an den Nutzer.
   - [ ] **Installationspaket verkleinern:** Rund 31 % der unkomprimierten Dateien sind der Entwicklungsbaum des Panels. Erst

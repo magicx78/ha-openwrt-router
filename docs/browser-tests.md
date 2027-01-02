@@ -1,7 +1,7 @@
 # Abläufe im Browser prüfen
 
-49 Abläufe, elf für Laien (A1 bis A11), zwölf für Fachleute (B1 bis B12), dreiundzwanzig zum Verhalten bei später oder fehlender
-Antwort und bei doppeltem Tippen (C1 bis C23) und drei für jeden der sieben Lesewege (L1 bis L3), laufen bei jeder Änderung in einem echten
+53 Abläufe, elf für Laien (A1 bis A11), zwölf für Fachleute (B1 bis B12), dreiundzwanzig zum Verhalten bei später oder fehlender
+Antwort und bei doppeltem Tippen (C1 bis C23), vier zu Sicherungen von Hand (D1 bis D4) und drei für jeden der sieben Lesewege (L1 bis L3), laufen bei jeder Änderung in einem echten
 Browser durch. Der Test bedient das Panel wie ein Mensch: antippen, lesen, bestätigen. Er nutzt nur erfundene Beispieldaten und
 spricht nie mit einem Router oder mit Home Assistant.
 
@@ -90,7 +90,7 @@ C10 und C15 laufen viermal: deutsch und englisch, je 360 und 1280 Pixel breit. C
 ## Einen Ablauf ergänzen
 
 - Dateien: `tests/browser/laien.test.mjs`, `fachleute.test.mjs`, `bedienung.test.mjs` (C1 bis C23), `lesewege.test.mjs`
-  (L1 bis L3), Helfer in `kit.mjs`, Start in `run.mjs`. `kit.test.mjs` ist kein Ablauf: Es prüft die Wartehilfe `until()` selbst.
+  (L1 bis L3), `sicherungen.test.mjs` (D1 bis D4), Helfer in `kit.mjs`, Start in `run.mjs`. `kit.test.mjs` ist kein Ablauf: Es prüft die Wartehilfe `until()` selbst.
 - Englisch und Breite: `flow(name, { lang: 'en', width: 360 }, …)`. `run.mjs` startet dafür ein zweites, englisches Panel.
 - Abgebrochene Verbindung: Eine Antwort in `openInHa` darf `LOST` sein. Ein Schlüssel `irgend/eine/route/*` beantwortet
   alles darunter.

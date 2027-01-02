@@ -17,6 +17,29 @@ steht im [Änderungsprotokoll](../CHANGELOG.md).
   vier Wochen, Abnahme der Selbstheilung.
 - [x] Eigene Seite für die WLAN-Funkanalyse: [docs/wifi-rf.md](wifi-rf.md).
 
+### Prüfung von 1.87.1 (2027-01-02, docs/plans/2027-01-02-pruefung-1.87.1.md)
+
+Stand der Prüfung: b812c24, v1.87.1.
+
+- [x] **Sicherung nur mit Bestätigung als Erfolg** (Befund A). Beleg: `enterprise/config/backupOrder.test.mjs`,
+  Abläufe D1 bis D3, am Stand b812c24 rot.
+- [x] **Wartezeit nach 429 in beiden Ansichten** (Repo-Check 2. Januar 2027, Befund D). Beleg:
+  `enterprise/config/backupLock.ts`, `useBackupLock.ts`, Ablauf D4, am Stand b812c24 rot.
+- [x] **Protokoll: in der Liste sagen, wenn ein gepackter Tag beschädigt ist** (Repo-Check 2. Januar 2027, Befunde B und
+  C): Liste, Zahlen, „Einfach“ und KI nennen die betroffenen UTC-Tage, getrennt von Zeitlimit und weiterer Seite; fehlerhafte
+  Zeilen und Dateinamen ohne gültigen Tag brechen nichts mehr ab. Tests: `tests/test_log_damage.py`,
+  `tests/test_log_archive_integrity.py`, Browser-Abläufe A11 und B12.
+- [x] **Wartehilfe der Browser-Tests wartet auch auf Promise-Prüfungen** (Paket 4). Beleg: `until()` in
+  `tests/browser/kit.mjs`, acht Tests in `tests/browser/kit.test.mjs`, am Stand b812c24 sechs davon rot. C20 prüft jetzt auch, dass der
+  Knopf vor der Eingabetaste den Fokus hat.
+- [x] **Startassistent, Schritt „Anmelden“, nennt Ziel, Port und Schutz der Verbindung** (Paket 6), belegt durch
+  `tests/test_setup_guide.py::test_login_step_names_the_connection_first`.
+- [x] **Abgelehntes Zertifikat beim Namen genannt** (Paket 6), belegt durch
+  `tests/test_setup_guide.py::test_rejected_certificate_is_named`.
+- [x] **Gebautes Panel prüfen** (Paket 7): `scripts/check_panel_build.mjs` baut aus `package-lock.json` in einem leeren Ordner und
+  vergleicht Dateiliste und jedes Byte mit `frontend/dist/`; im Lauf „frontend“ und in `scripts/test.sh frontend`. 22 Tests in
+  `tests/panel_build/`, auch mit absichtlich veränderten Kopien und für beide Sprachen. Beschreibung: `docs/panel-language.md`.
+
 ### Repo-Check vom 2. Januar 2027 (docs/plans/2027-01-02-repo-check.md)
 
 Stand der Prüfung: 6c23211c, nach v1.87.0.
