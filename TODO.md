@@ -355,6 +355,11 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 
 Dort in Arbeit oder eingeplant.
 
+- [ ] **Router und WLAN einrichten, Geräte fest zuordnen:** Plan mit Stufen 0 bis 6 in
+  [docs/plans/2027-01-02-router-und-wlan-einrichten.md](docs/plans/2027-01-02-router-und-wlan-einrichten.md). Noch nichts gebaut;
+  wartet auf das Ja des Nutzers zur Reihenfolge.
+- [ ] **Gemeinsame Sperre für Abläufe, die Router verändern** (Stufe 0 des Plans, auch allein sinnvoll): DHCP prüft vor dem Start nur
+  Router-Updates, die Firewall nur Router-Updates und WLAN-Passwort; „Router ersetzen“ fehlt bei beiden.
 - [ ] **Folgearbeiten aus dem Repo-Check vom 2027-01-02,** je ein eigener Pull-Request, noch nicht begonnen:
   - [ ] **Meldewege:** `SECURITY.md` mit einem erreichbaren privaten Weg für sensible Funde (den Weg legt der Nutzer fest) und ein
     Fehlerformular: Versionen von Integration, Home Assistant und OpenWrt, Installationsweg, Modell, Sprache, Schritte; ohne
