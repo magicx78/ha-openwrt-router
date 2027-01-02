@@ -93,6 +93,16 @@ unverändert und behalten ihre Kennung.
 - **Safari, Firefox, echte Handys, Bildschirmleser.** Die neuen Abläufe laufen in Chromium, deutsch, 1280 Pixel.
 - **P1 bis P7** ([Praxisabnahme](2027-01-01-praxisabnahme.md)), echte Router, ein wirklich voller Datenträger, ein vertrautes Zertifikat.
 
+## Erster Lauf in GitHub
+
+Grün: Panel, Browser, KI-Zugang, SNMP-Untergrenze, niedrigste HA-Version, hassfest, HACS und alle sieben OpenWrt-Läufe samt Firmware-Test.
+Rot: ein Test unter Python 3.13 (`test_one_row_in_the_list_of_changes_and_its_way_back`), der Lauf mit 3.14 wurde deshalb abgebrochen.
+
+Ursache ist der Test, nicht die Firewall, und er ist älter als diese Runde: Die nachgestellte Probe dauerte nur 1 Sekunde. Steht der Rechner
+so lange, nimmt Home Assistant die Änderung wie vorgesehen zurück. Mit einer Pause von 0,9 Sekunden an dieser Stelle waren lokal 15 Tests der
+Datei rot, dieser mit derselben Meldung. Jetzt läuft die Probe nur dort ab, wo ein Test das prüft. Mit 0,9 und 2 Sekunden Pause
+bestehen alle 123. Am Programm wurde nichts geändert.
+
 ## Verbleibende Risiken
 
 - **Widerruf bei dauerhaft gestörtem Speicher:** Schreibt die Platte bis zum Ende nie, gilt nach dem Neustart das alte Ja wieder. Das Panel

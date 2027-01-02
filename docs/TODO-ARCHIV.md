@@ -32,6 +32,9 @@ Stand der Prüfung: 6c23211c, nach v1.87.0.
   Versuche samt Lesen der Antwort, und ohne `owut` hält der Lauf an. Beleg: `tests/test_replace_router.py`
   (`goes_back_in`), `tests/test_vm_scripts_q13.py` (`test_all_attempts_share_one_limit`,
   `test_the_limit_holds_while_an_answer_is_read`).
+- [x] **Firewall-Tests hängen nicht mehr an einer Sekunde** (PR 370, Lauf 53263088190, 2027-01-02): Das nachgestellte Probefenster
+  war 1 Sekunde lang, eine Pause des Rechners ließ es ablaufen, bevor der Test „behalten“ sagte. Jetzt läuft es nur in den Tests ab,
+  die das prüfen. Beleg: `tests/test_firewall.py`, mit 0,9 Sekunden Pause vorher 15 rot, jetzt alle 123 grün, auch mit 2 Sekunden.
 - [x] **Verbindungsart vor der Anmeldung** im Fenster „Entdeckt“ (Repo-Check vom 02.01.2027, Punkt 3), belegt durch
   `tests/test_config_flow_discovery.py` und `tests/test_setup_guide.py`.
 - [x] **Tab und Umschalt+Tab bleiben im Dialog** (Repo-Check 2. Januar 2027, Punkt 5). Beleg: `enterprise/config/modalFocus.ts`, Abläufe C21
