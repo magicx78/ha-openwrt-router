@@ -63,6 +63,9 @@ MINUTE_MS: Final = 60_000
 DAY_MS: Final = 86_400_000
 FUTURE_MS: Final = 5 * MINUTE_MS
 OLDEST_MS: Final = max(RETENTION_DAYS.values()) * DAY_MS
+TIME_MAX_MS: Final = 4_102_444_800_000  # 2100-01-01, as tm_query.TIME_MAX
+# The largest number the page (JavaScript) still counts exactly.
+NUMBER_MAX: Final = 2**53 - 1
 # A line this much older than the last one was written before the router knew
 # the time (it has no battery clock).
 BACKWARDS_MS: Final = 2 * MINUTE_MS
@@ -734,20 +737,32 @@ def _login(code: str | None) -> bool:
 
 
 def valid_row(raw: Any) -> bool:
-    """Has a stored row the shape everything after relies on?"""
+    """Has a stored row the shape everything after relies on?
+
+    The limits are those of :class:`Folder`: it counts from one, and the last
+    time of a row is not before the first one and on the same day.
+    """
     return (
         isinstance(raw, dict)
         and _whole(raw.get("i"))
         and _whole(raw.get("t"))
-        and raw.get("c") in RETENTION_DAYS
+        and 0 <= raw["t"] < TIME_MAX_MS
+        # text first: a list cannot be looked up
+        and isinstance(raw.get("c"), str)
+        and raw["c"] in RETENTION_DAYS
         and isinstance(raw.get("p"), str)
-        and raw.get("s", 0) in (INFO, WARNING, CRITICAL)
+        and _whole(raw.get("s", INFO))
+        and raw.get("s", INFO) in (INFO, WARNING, CRITICAL)
         and _whole(raw.get("n", 1))
-        and _whole(raw.get("l", 0))
+        and 1 <= raw.get("n", 1) <= NUMBER_MAX
+        and _whole(raw.get("l", raw["t"]))
+        and raw["t"] <= raw.get("l", raw["t"])
+        and raw["t"] // DAY_MS == raw.get("l", raw["t"]) // DAY_MS
         and isinstance(raw.get("k", ""), str)
         and isinstance(raw.get("x", ""), str)
         and isinstance(raw.get("d", ""), str)
         and isinstance(raw.get("f", {}), dict)
+        and not any(isinstance(v, list | dict) for v in raw.get("f", {}).values())
     )
 
 

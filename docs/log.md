@@ -214,6 +214,11 @@ nichts auslösen können.
 - Ältere Speicher (bis 1.86.2) werden unverändert gelesen. Fehlt darin die Zahl der Zeilen des Tages, zählt Home Assistant beim
   Start einmal die Dateien von heute. Zurück auf eine ältere Version geht ohne Umbau: sie liest dieselbe Datei und übergeht
   `position.json`.
+- Gelesen wird Zeile für Zeile. Was keine Zeile dieser Datei sein kann (`valid_row`: Typen, Anzahl ab 1, Zeiten und Klasse
+  passend zu Tag und Datei), kostet nur sich selbst; die Datei bleibt, wie sie ist. `Found.damaged` und `Tally.damaged` nennen
+  den Tag.
+- Eine Datei, deren Name kein Tag im Kalender ist (`2026-02-31.m.jsonl`), legt Home Assistant nie an. Sie wird nicht gelesen,
+  gepackt oder nach Alter gelöscht, zählt aber zum Platz. „Ein Gerät löschen“ und „Alles löschen“ gelten auch für sie.
 - Router-Aufrufe: keine. Quelle ist das `log read`, das jeder Poll ohnehin macht.
 - Neue Codes brauchen eine Zeile in `LOG_TITLE` (`tests/test_log_panel_texts.py`) und einen englischen Text.
 - Die Sätze der Seite kennt nur das Panel. Es schickt deshalb zu jedem Suchwort die passenden Codes mit (`match`).

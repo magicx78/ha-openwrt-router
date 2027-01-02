@@ -1087,7 +1087,7 @@ class RouterLog:
             _LOGGER.debug("Router log files unreadable (%s)", type(err).__name__)
             return None, None
         self.unmapped = self._unmapped(oldest)
-        if oldest is None:
+        if not size:
             self._undeleted.clear()  # the last row went, by its time or by hand
         return size, oldest
 
