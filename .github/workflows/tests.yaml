@@ -164,6 +164,16 @@ jobs:
       - name: Run tests
         run: npm test
 
+      # frontend/dist/ is checked in and is what users get: build it again from
+      # the lock file in an empty folder and compare every file and every byte.
+      - name: The check of the shipped panel files notices differences
+        run: node --test tests/panel_build/panel_build.test.mjs
+        working-directory: .
+
+      - name: The shipped panel files match a clean build
+        run: node scripts/check_panel_build.mjs
+        working-directory: .
+
   # The panel flows for lay people and experts in a real browser, with
   # invented data (docs/browser-tests.md). No router, no Home Assistant.
   browser:

@@ -57,6 +57,26 @@ Quelltext aus. Die deutsche Fassung bleibt dadurch unverändert, und zur Laufzei
 | `router-cards-loader.js` | kleiner Lader für die Karten, auf jeder Seite von Home Assistant |
 | `router-cards.js`, `router-cards.en.js` | Karten deutsch, englisch |
 
-`npm run build` baut alle sechs. Danach neue `_PANEL_VERSION` und `_CARDS_VERSION` setzen; die Prüfsumme
+| `index.html` | Seite für `npm run preview`, Home Assistant benutzt sie nicht |
+
+`npm run build` baut alle sieben. Es leert den Ordner nicht: Eine Datei, die kein Bau mehr erzeugt, von Hand löschen. Danach neue `_PANEL_VERSION` und `_CARDS_VERSION` setzen; die Prüfsumme
 in den Tests gilt für den Lader und beide Fassungen zusammen. Ansehen beim Entwickeln: `npm run dev` deutsch,
 `npm run dev:en` englisch.
+
+## Passt das Gebaute zum Quelltext?
+
+Die sieben Dateien sind eingecheckt, und genau sie bekommen die Nutzer. Ob sie zum Quelltext daneben gehören, prüft
+`scripts/check_panel_build.mjs`: Es kopiert den Quelltext in einen leeren Ordner außerhalb des Repos, installiert die Pakete
+nach `package-lock.json` (`npm ci`), baut und vergleicht die Dateiliste und jedes Byte mit `frontend/dist/`. Im Repo ändert es nichts.
+
+```bash
+scripts/test.sh panel-build   # nur diese Prüfung, etwa 30 Sekunden, braucht Internet für die Pakete
+scripts/test.sh frontend      # Typprüfung, npm test und danach diese Prüfung
+```
+
+In GitHub läuft sie mit Node 24 im Lauf „frontend“ bei jedem Pull-Request und vor jedem Release. Rot heißt: eine Datei fehlt,
+ist übrig oder weicht ab, jeweils mit Namen. Dann neu bauen wie oben. Wer den Quelltext ändert und noch nicht gebaut
+hat, sieht sie lokal ebenfalls rot. Kommt eine Datei dazu, gehört sie in die Liste `SHIPPED` im Skript.
+
+`tests/panel_build/panel_build.test.mjs` prüft die Prüfung selbst an absichtlich veränderten Kopien und dazu, dass jede Fassung
+ihre Sprache spricht.

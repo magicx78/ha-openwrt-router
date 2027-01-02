@@ -14,7 +14,7 @@ sechs Minuten brauchte. Er wurde grün, aber das Release hätte auch ein roter L
 | Schritt | Was er tut | Wann |
 |---|---|---|
 | `scope` | Vergleicht mit dem letzten Release und fragt die neuesten Home-Assistant-Versionen ab. Daraus folgt, ob `vm` und `beta` nötig sind. | immer |
-| `checks` | Alle Läufe aus `tests.yaml`: Python 3.13 und 3.14 mit ruff, die niedrigste unterstützte Home-Assistant-Version, SNMP-Untergrenze, Panel, Browser-Abläufe, KI-Zugang mit MCP | immer |
+| `checks` | Alle Läufe aus `tests.yaml`: Python 3.13 und 3.14 mit ruff, die niedrigste unterstützte Home-Assistant-Version, SNMP-Untergrenze, Panel samt Vergleich der ausgelieferten Dateien mit einem sauberen Bau, Browser-Abläufe, KI-Zugang mit MCP | immer |
 | `hassfest`, `hacs` | Prüfungen von Home Assistant und HACS | immer |
 | `vm` | Die sieben Läufe auf echtem OpenWrt in der virtuellen Maschine | wenn sich seit dem letzten Release etwas geändert hat, das auf dem Router läuft |
 | `beta` | Volle Tests gegen die Beta der nächsten Home-Assistant-Version | wenn es eine Beta gibt und sich Speicher oder Einrichten und Entladen geändert haben |

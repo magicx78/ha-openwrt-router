@@ -888,7 +888,9 @@ def test_the_shared_checks_cover_what_a_release_needs() -> None:
                    "ha_versions.py --installed-is-stable", "check_ha_api.py --log"):  # fmt: skip
         assert needle in test, needle
     assert "pysnmp==7.1.22" in _steps_text(jobs["snmp-floor"])
-    assert "tsc --noEmit" in _steps_text(jobs["frontend"])
+    frontend = _steps_text(jobs["frontend"])
+    for needle in ("tsc --noEmit", "npm test", "panel_build.test.mjs", "check_panel_build.mjs"):  # fmt: skip
+        assert needle in frontend, needle
     assert "tests/browser/run.mjs" in _steps_text(jobs["browser"])
     floor = _steps_text(jobs["ha-floor"])
     assert "hacs.json" in floor and "./.github/actions/ha-tests" in floor
