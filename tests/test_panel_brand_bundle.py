@@ -239,6 +239,8 @@ BUNDLE_VERSIONS = {
     "52f342b561fbd758a7fc8897f7585186a3af57e73b367449d725cb8afa0594e5": "20270101-korrektur-1",
     # a quick second tap meant for what is gone does nothing; the focus stays in the dialogs of the configuration
     "95b28f6f5bfc8c144d857daffb1d75256a44d3065ce58af49a0a7bd337552f8f": "20270101-tippen-1",
+    # repo check of 2027-01-02: Tab stays in the dialogs, every "back up now" waits, log texts
+    "353df9288f5d307e44d04833bb31e830ee55604b0ed5b72f1f8f26691d3681ef": "20270102-repocheck-1",
 }
 
 CDN_HOSTS = (

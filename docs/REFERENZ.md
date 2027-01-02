@@ -548,8 +548,8 @@ Add via **Settings → Devices & Services → Add Integration → OpenWrt Router
 | Field | Default | Description |
 |-------|---------|-------------|
 | Host | – | Router IP address or hostname |
-| Protocol | HTTP | HTTP, HTTPS, or HTTPS Self-Signed |
-| Port | 80* | Auto-adjusts to 443 for HTTPS |
+| Protocol | HTTPS without certificate check | HTTPS with certificate check, HTTPS without it, or HTTP (not encrypted). The setup guide and discovery find it out; by hand you choose |
+| Port | 443 | 443 for HTTPS, 80 for HTTP; not adjusted to the protocol |
 | Username | root | rpcd/ubus username |
 | Password | – | rpcd/ubus password |
 | SSH Username | – | Optional: for SSH fallback (client counting, WiFi toggle) |

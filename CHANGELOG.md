@@ -4,8 +4,34 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.87.1] - 2027-01-02
+
 ### Fixed
 
+- **Protokoll: „Ein Gerät löschen“ rührt eine beschädigte Datei nicht mehr an.** Ließ sich ein gepackter Tag nicht ganz
+  lesen, schrieb Home Assistant ihn aus dem lesbaren Teil neu und meldete Erfolg. Dabei konnten Meldungen anderer Geräte
+  verloren gehen oder die des gelöschten Geräts liegen bleiben. Jetzt bleibt die Datei, wie sie ist, und die Seite sagt „Nicht
+  alles gelöscht“. Neue Meldungen kommen auch nicht mehr hinter eine beschädigte Stelle, wo sie niemand mehr fände.
+- **Protokoll: Ein Eintrag zählt nur noch einmal.** Ließ sich ein Tag packen, seine Vorlage aber nicht entfernen, kam jeder
+  Eintrag bei jedem Versuch noch einmal dazu. Schon entstandene Doppelte zeigt und zählt Home Assistant jetzt auch nur einmal.
+  Außerdem hält eine Datei, die sich nicht packen lässt, die übrigen nicht mehr auf.
+- **Protokoll: „Nicht eingeschaltet“ gilt jetzt auch nach einem Absturz** ([docs/log.md](docs/log.md)). Ließ sich ein Schalter nicht
+  nachweislich speichern, blieb er zwar aus, das Ja konnte aber schon in der Datei stehen. Endete Home Assistant, bevor es das
+  zurücknehmen konnte, durfte die KI nach dem Neustart mitlesen. Jetzt steht zuerst nur der Wunsch in der Datei und erst nach dem
+  Beleg das Ja. Das gilt für alle drei Schalter und auch, wenn du einschaltest, während Home Assistant gerade beendet wird.
+- **Protokoll: Lässt sich nicht feststellen, was gespeichert ist, sagt das Panel genau das:** „Nicht eingeschaltet, aber unklar
+  gespeichert“.
+- **Gefundener Router: Ziel und Verbindungsart stehen vor dem Passwort.** Das Fenster unter „Entdeckt“ nennt Adresse, Port und ob die
+  Verbindung unverschlüsselt (HTTP) oder ohne Zertifikatsprüfung (HTTPS) ist. Mit „Verbindung selbst festlegen“ geht es von dort zum
+  vollen Formular, voreingestellt auf HTTPS mit Zertifikatsprüfung. ([docs/discovery.md](docs/discovery.md))
+- **Protokollwahl beim Hinzufügen von Hand** erscheint in der Sprache des Nutzers, bisher immer auf Deutsch.
+- **INSTALL.md** verweist bei SSH und Fehlersuche auf die aktuelle Anleitung. Neu dort: „Host-Schlüssel bestätigen“. ([docs/setup-guide.md](docs/setup-guide.md))
+- **Mit der Tastatur bleibt man im Dialog.** Beim Exportieren und beim Vorbereiten einer Wiederherstellung führten Tab und
+  Umschalt+Tab auf die Seite dahinter, und Escape schloss den Dialog nicht mehr. Jetzt läuft der Fokus im Dialog herum, Escape
+  schließt ihn, und der Fokus ist wieder am Knopf. Das gilt für alle Dialoge in „Konfiguration“.
+- **„Jetzt sichern“ wartet an jeder Stelle.** Kam eine Sicherung zu früh, war bei einem Router ohne Sicherungen nur der obere der beiden
+  Knöpfe gesperrt. Jetzt sind beide bis zum Ende der Wartezeit gesperrt, auch wenn man den Router schließt und wieder öffnet.
+  Von selbst startet danach nichts.
 - **Zwei schnelle Tipps starten nichts mehr, was eben erst erschienen ist.** In „Konfiguration“ startete der zweite Tipp auf
   einen Router am Handy eine Sicherung, bei „Neue Geräte“ übersprang er die Frage nach dem Namen.
 - **„Konfiguration“ mit der Tastatur:** Beim Exportieren und beim Vorbereiten einer Wiederherstellung bleibt der Fokus nach

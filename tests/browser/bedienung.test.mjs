@@ -1,5 +1,5 @@
 // What the panel does when an answer comes late, never, or a button is tapped
-// twice (docs/browser-tests.md, C1 to C20; docs/panel-look.md, "Zustand einer Aktion").
+// twice (docs/browser-tests.md, C1 to C23; docs/panel-look.md, "Zustand einer Aktion").
 // The real panel element with invented answers of Home Assistant, the clock in
 // the test's hand.
 import assert from 'node:assert/strict';
@@ -756,3 +756,168 @@ for (const [name, opener, title, steps] of [
     }
   });
 }
+
+/** Does the dialog hold the focus, and on what. */
+const focusIn = box => box.evaluate(el => {
+  const at = el.getRootNode().activeElement;
+  return { inside: el.contains(at), name: at === el ? 'dialog' : (at?.getAttribute('aria-label') || at?.closest('label')?.innerText || at?.innerText || at?.tagName || 'nothing').trim().slice(0, 50) };
+});
+
+/** Walks once around the dialog with Tab and once back; returns the stops of both ways. */
+async function around(page, box, where) {
+  const ways = [];
+  for (const key of ['Tab', 'Shift+Tab']) {
+    const seen = [];
+    for (let i = 0; i < 40; i++) {
+      await page.keyboard.press(key);
+      const { inside, name } = await focusIn(box);
+      assert.ok(inside, `${where}: ${key} ging auf „${name}“ außerhalb des Dialogs`);
+      if (seen.length > 1 && name === seen[0]) break;
+      seen.push(name);
+    }
+    assert.ok(seen.length > 0 && seen.length < 40, `${where}: ${key} kommt herum`);
+    ways.push(seen);
+  }
+  assert.deepEqual([...ways[1]].sort(), [...ways[0]].sort(), `${where}: beide Richtungen erreichen dasselbe`);
+  return ways[0];
+}
+
+for (const [name, opener, title, steps] of [
+  ['Version exportieren', 'Export', 'Version exportieren', [null, 'Export beantragen']],
+  ['Wiederherstellung', /Wiederherstell/, /^Wiederherstellung vorbereiten/, [null, 'Version prüfen', 'Weiter', 'Weiter']],
+]) {
+  flow(`C21 ${name}: Tab und Umschalt+Tab bleiben im Dialog, Escape führt zum Knopf zurück`, {}, async page => {
+    await open(page, 'configmock');
+    await tab(page, 'Konfiguration');
+    await page.locator('.cfg-rrow__name').first().click();
+    const button = page.getByRole('button', { name: opener, exact: true }).first();
+    const box = page.getByRole('dialog', { name: title });
+    // right after opening, each way out on its own
+    for (const key of ['Tab', 'Shift+Tab']) {
+      await button.focus();
+      await page.keyboard.press('Enter');
+      await box.waitFor();
+      assert.ok((await focusIn(box)).inside, 'Fokus beim Öffnen');
+      await page.keyboard.press(key);
+      assert.ok((await focusIn(box)).inside, `${key} gleich nach dem Öffnen`);
+      await page.keyboard.press('Escape');
+      await box.waitFor({ state: 'detached' });
+      await page.waitForTimeout(300);
+      assert.ok(await button.evaluate(el => el.getRootNode().activeElement === el), 'Fokus zurück am Knopf');
+    }
+    await page.keyboard.press('Enter');
+    await box.waitFor();
+    for (const step of steps) {
+      if (step) {
+        const go = box.getByRole('button', { name: step, exact: true });
+        await go.click();
+        await page.waitForTimeout(900);
+      }
+      const stops = await around(page, box, step ?? 'Anfang');
+      assert.ok(stops.includes('Schließen'), stops.join(', '));
+      // the lock of a button (no tick yet) moves the end of the dialog: a fresh tick moves it again
+      const tick = box.getByRole('checkbox').first();
+      if (await tick.count() && !(await tick.isChecked())) {
+        await tick.check();
+        await around(page, box, `${step} mit Haken`);
+      }
+    }
+    await page.keyboard.press('Escape');
+    await box.waitFor({ state: 'detached' });
+    await page.waitForTimeout(300);
+    assert.ok(await button.evaluate(el => el.getRootNode().activeElement === el), 'Fokus zurück am Knopf nach allen Schritten');
+  });
+}
+
+flow('C22 Klick neben einen Dialog, der offen bleibt: Tab führt wieder hinein, Escape schließt', {}, async page => {
+  await open(page, 'configmock');
+  await tab(page, 'Konfiguration');
+  const button = page.getByRole('button', { name: 'Verschlüsselung einrichten' });
+  await button.click();
+  const box = page.getByRole('dialog', { name: 'Archive verschlüsseln' });
+  await box.waitFor();
+  await page.mouse.click(5, 450);
+  assert.equal((await focusIn(box)).inside, false, 'der Klick nimmt dem Dialog den Fokus');
+  await page.keyboard.press('Shift+Tab');
+  assert.ok((await focusIn(box)).inside);
+  await page.mouse.click(5, 450);
+  await page.keyboard.press('Escape');
+  await box.waitFor({ state: 'detached' });
+  await page.waitForTimeout(300);
+  assert.ok(await button.evaluate(el => el.getRootNode().activeElement === el), 'Fokus zurück am Knopf');
+});
+
+flow('C23 Erste Sicherung zu früh (429): beide Knöpfe gesperrt bis zum Ablauf, kein Auftrag von selbst', {}, async page => {
+  await open(page);
+  await page.getByRole('button', { name: 'Enterprise', exact: true }).first().waitFor();
+  // the example data, only the order to back up is answered here: twice too early, then done
+  await page.evaluate(async () => {
+    const { installConfigMock } = await import('/src/enterprise/config/register.ts');
+    const { MOCK_HASS, createMockConfigApi } = await import('/src/enterprise/config/configMock.ts');
+    const { createConfigApi } = await import('/src/enterprise/config/configApi.ts');
+    window.__orders = 0;
+    const hass = () => MOCK_HASS;
+    const { backup } = createConfigApi(hass, {
+      fetch: async () => {
+        window.__orders += 1;
+        return window.__orders < 3
+          ? Response.json({ code: 'rate_limited', retryable: true }, { status: 429, headers: { 'Retry-After': '30' } })
+          : Response.json({ status: 'ok' });
+      },
+    });
+    installConfigMock(hass, { ...createMockConfigApi('default', { delayMs: 0 }), backup });
+  });
+  await tab(page, 'Konfiguration');
+  const row = page.locator('.cfg-rrow__name').filter({ hasText: 'AP Garage' }).first();
+  const buttons = page.getByRole('button', { name: 'Jetzt sichern', exact: true });
+  const orders = () => page.evaluate(() => window.__orders);
+  const locked = async () => {
+    await page.getByText('Noch keine Versionen gespeichert.').first().waitFor();
+    const all = await buttons.evaluateAll(els => els.map(el => el.disabled));
+    assert.equal(all.length, 2);
+    assert.equal(all[0], all[1], 'beide Knöpfe gleich');
+    return all[0];
+  };
+  await page.clock.install();
+  await row.click();
+  assert.equal(await locked(), false);
+
+  // the lower button starts it, both are locked, and a click that gets through anyway sends nothing
+  await buttons.last().click();
+  await sees(page, /in 30 Sekunden erneut versuchen/);
+  assert.equal(await locked(), true);
+  await buttons.evaluateAll(els => els.forEach(el => el.click()));
+  await page.clock.runFor(10_000);
+  assert.equal(await orders(), 1);
+
+  // closing the router and opening it again does not lift the lock, and the page says why
+  await page.getByRole('button', { name: /Alle Router/ }).click();
+  await page.clock.runFor(1_000);
+  await row.click();
+  assert.equal(await locked(), true);
+  await sees(page, /erst nach einer kurzen Wartezeit/);
+  await page.clock.runFor(18_000);
+  assert.equal(await locked(), true, 'nach 29 Sekunden');
+  await page.clock.runFor(2_000);
+  assert.equal(await locked(), false, 'nach 31 Sekunden');
+  await page.clock.runFor(60_000);
+  assert.equal(await orders(), 1, 'kein Auftrag von selbst');
+
+  // the upper button: two clicks in the same moment are one order, and it locks both again
+  await buttons.first().evaluate(el => { el.click(); el.click(); });
+  await sees(page, /in 30 Sekunden erneut versuchen/);
+  assert.equal(await locked(), true);
+  assert.equal(await orders(), 2);
+  await page.clock.runFor(31_000);
+  // an order that is not refused leaves no lock
+  await buttons.first().click();
+  // the view reads again after the order, step by step on the test's clock
+  let free = false;
+  for (let i = 0; i < 20 && !free; i++) {
+    await page.clock.runFor(200);
+    await page.waitForTimeout(50);
+    free = !await locked();
+  }
+  assert.equal(await orders(), 3);
+  assert.ok(free, 'frei nach einer angenommenen Sicherung');
+});

@@ -325,7 +325,7 @@ Jeder Router hat die Update-Entität **„OpenWrt-Version“**: installierte Ver
 
 ### 🔍 Automatische Erkennung
 
-Home Assistant findet neue OpenWrt-Router **von selbst**. Du musst nichts suchen und nichts einschalten: Unter **Einstellungen → Geräte & Dienste** steht dann „Entdeckt: OpenWrt Router“. Ein Klick darauf öffnet den [Startassistenten](docs/setup-guide.md) gleich beim Anmelden, Adresse und Verbindungsart sind schon bekannt. **Das Passwort gibst du selbst ein.** Ohne dich wird kein Router eingerichtet und auf keinem etwas geändert.
+Home Assistant findet neue OpenWrt-Router **von selbst**. Du musst nichts suchen und nichts einschalten: Unter **Einstellungen → Geräte & Dienste** steht dann „Entdeckt: OpenWrt Router“. Ein Klick darauf öffnet den [Startassistenten](docs/setup-guide.md) gleich beim Anmelden, Adresse und Verbindungsart sind schon bekannt und stehen über dem Passwortfeld, mit dem Hinweis, ob die Verbindung verschlüsselt und das Zertifikat geprüft ist. Eine andere Verbindung lässt sich dort wählen. **Das Passwort gibst du selbst ein.** Ohne dich wird kein Router eingerichtet und auf keinem etwas geändert.
 
 Was gefunden wird, was nicht und wie du es abschaltest: [`docs/discovery.md`](docs/discovery.md).
 

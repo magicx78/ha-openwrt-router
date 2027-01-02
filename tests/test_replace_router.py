@@ -401,6 +401,21 @@ class World:
         assert self.engine.run is not None
         return self.engine.run
 
+    def goes_back_in(self, phase: str) -> None:
+        """The router goes back by itself when the run reaches ``phase``.
+
+        An event, never a moment: after a fixed time a busy computer sees the
+        router return before the run has found out what is wrong with it.
+        """
+        enter = self.engine._async_phase
+
+        async def then_back(run: re_.Run, name: str) -> None:
+            await enter(run, name)
+            if name == phase:
+                self.new.go_back()
+
+        self.engine._async_phase = then_back  # type: ignore[method-assign]
+
     def at_the_old_address(self) -> None:
         """The start file was used: the new router stands where the old one was."""
         self.new.address = self.new.home = OLD_ADDRESS
@@ -664,11 +679,11 @@ async def test_it_does_not_come_back(world: World) -> None:
     def vanish() -> None:
         world.new._apply("", None)
         world.new.address = "nowhere"
-        asyncio.get_running_loop().call_later(0.5, world.new.go_back)
         raise OpenWrtConnectionError("lost")
 
     before = dict(world.new.config)
     world.new.on["apply"] = vanish
+    world.goes_back_in(re_.GOING_BACK)
     run = await world.replace()
     assert (run.state, run.reason) == ("reverted", "not_back")
     assert world.new.config == before
@@ -688,14 +703,27 @@ async def test_it_never_answers_again(world: World) -> None:
 
 
 async def test_without_its_web_page_nothing_is_kept(world: World) -> None:
-    def broken() -> None:
-        world.new.web = False
-        asyncio.get_running_loop().call_later(0.2, world.new.go_back)
-
-    world.new.on["apply"] = broken
+    """The run gives up first, then the router goes back."""
+    world.new.on["apply"] = lambda: setattr(world.new, "web", False)
+    world.goes_back_in(re_.GOING_BACK)
     run = await world.replace()
     assert (run.state, run.reason) == ("reverted", "no_web")
     assert "confirm" not in world.kinds()
+
+
+async def test_a_router_that_went_back_early_is_not_confirmed(world: World) -> None:
+    """The router goes back first, while the run still waits for its web page."""
+    before = dict(world.new.config)
+    # So long that the run itself cannot give up first, however slow it is here.
+    world.engine = world.new_engine(wifi=3600)
+    world.new.on["apply"] = lambda: setattr(world.new, "web", False)
+    world.goes_back_in(re_.VERIFYING)
+    run = await world.replace()
+    assert (run.state, run.reason) == ("reverted", "not_confirmed")
+    assert "confirm" not in world.kinds()
+    assert world.new.config == before
+    assert world.old.data["host"] == OLD_ADDRESS
+    assert world.extra.disabled_by is None
 
 
 async def test_a_wifi_that_does_not_send_is_a_warning(world: World) -> None:

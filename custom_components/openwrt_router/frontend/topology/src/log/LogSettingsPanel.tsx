@@ -89,7 +89,7 @@ export function LogSettingsPanel({ api, onChanged, initial = null }: { api: LogA
           </p>
           {state.notStored.length > 0 && (
             <p className="log-hint log-hint--off" role="alert">
-              Ausgeschaltet, aber noch nicht gespeichert: {state.notStored.map(id => SWITCH_TITLE[id]).join(', ')}. Nach einem Neustart von Home Assistant kann das wieder an sein. Home Assistant versucht weiter zu speichern. Prüfe, ob auf dem Speicher von Home Assistant noch Platz ist.
+              Jetzt aus, aber nicht sicher gespeichert: {state.notStored.map(id => SWITCH_TITLE[id]).join(', ')}. Nach einem Neustart von Home Assistant kann das an sein. Home Assistant versucht weiter zu speichern. Prüfe, ob auf dem Speicher von Home Assistant noch Platz ist.
             </p>
           )}
           {state.problems.includes('write_failed') && <p className="log-hint log-hint--off" role="alert">Die letzten Meldungen ließen sich nicht speichern. Prüfe, ob auf dem Speicher von Home Assistant noch Platz ist.</p>}

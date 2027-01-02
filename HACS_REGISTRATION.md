@@ -15,7 +15,7 @@ Stand: 2026-07-03 · Integration-Version: v1.20.0
 |---|---|
 | `hacs.json` (name, homeassistant ≥ 2026.2.0, render_readme) | ✅ |
 | `manifest.json` (domain, version, issue_tracker, integration_type, alphabetisch) | ✅ |
-| GitHub Releases (automatisch je Version, Stand v1.87.0) | ✅ |
+| GitHub Releases (automatisch je Version, Stand v1.87.1) | ✅ |
 | README + CHANGELOG gepflegt | ✅ |
 | `brand/icon.png` 256×256 im Repo | ✅ |
 | CI: hassfest + HACS-Action grün | ✅ |

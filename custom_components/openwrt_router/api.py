@@ -1509,8 +1509,9 @@ async def _probe_ubus_once(
         json=payload,
         timeout=aiohttp.ClientTimeout(total=PROBE_TIMEOUT_S),
         # No credentials travel with the probe, so the certificate of a
-        # self-signed router is not checked here; the user picks the
-        # protocol (and with it the check) in the confirm step.
+        # self-signed router is not checked here. The confirm step says so
+        # before it asks for the password and offers the full form, where
+        # the user picks the protocol (and with it the check).
         ssl=False if scheme == "https" else None,
         allow_redirects=False,
     ) as resp:

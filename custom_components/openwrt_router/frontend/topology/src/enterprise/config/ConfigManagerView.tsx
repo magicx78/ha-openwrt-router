@@ -44,6 +44,7 @@ import {
   routerViewState,
   sanitizeNote,
 } from './configLogic.ts';
+import { backupLockedUntil, lockBackup } from './backupLock.ts';
 import { ConfigVersionList } from './ConfigVersionList';
 import { ConfigDiffView, type DiffRequest } from './ConfigDiffView';
 import { ConfigDriftPanel } from './ConfigDriftPanel';
@@ -248,15 +249,21 @@ function RouterDetailView({ api, summary, marked, fleetBusy, now, readOnly, onBa
     if (waiting && !fleetBusy) setWaiting(false);
   }, [waiting, fleetBusy, now]);
 
-  const [cooldownUntil, setCooldownUntil] = useState<number | null>(null);
+  const [cooldownUntil, setCooldownUntil] = useState<number | null>(() => backupLockedUntil(api, rid, Date.now()));
   useEffect(() => {
     if (cooldownUntil === null) return undefined;
     const t = window.setTimeout(() => setCooldownUntil(null), Math.max(0, cooldownUntil - Date.now()));
     return () => window.clearTimeout(t);
   }, [cooldownUntil]);
   const coolingDown = cooldownUntil !== null;
+  const enabled = summary.enabled && (detail?.enabled ?? true);
+  // One rule for every button that starts a backup, and for the order itself.
+  const backupLocked = backupBusy || running || coolingDown || readOnly || !enabled;
+  const sending = useRef(false);
 
   const backupNow = async () => {
+    if (backupLocked || sending.current || backupLockedUntil(api, rid, Date.now()) !== null) return;
+    sending.current = true;
     setBackupBusy(true);
     setActionError(null);
     try {
@@ -266,16 +273,16 @@ function RouterDetailView({ api, summary, marked, fleetBusy, now, readOnly, onBa
     } catch (e) {
       const info = errorInfo(e);
       if (info.kind === 'busy') setWaiting(true);
-      // Too soon: lock the button until Retry-After has passed (no automatic retry).
-      if (info.kind === 'rate_limited' && info.retryAfter !== null) setCooldownUntil(Date.now() + info.retryAfter * 1000);
+      // Too soon: lock all buttons until Retry-After has passed (no automatic retry).
+      if (info.kind === 'rate_limited' && info.retryAfter !== null) setCooldownUntil(lockBackup(api, rid, info.retryAfter, Date.now()));
       setActionError(e);
     } finally {
+      sending.current = false;
       setBackupBusy(false);
     }
   };
 
   const path = detail ? archivePath(detail) : 'unknown';
-  const enabled = summary.enabled && (detail?.enabled ?? true);
   const exportPending = approvals.filter(a => a.action === 'export' && (a.status === 'pending' || a.status === 'approved'));
   const accessNeeded = detail !== null && (
     summary.capability.state !== 'available'
@@ -311,7 +318,7 @@ function RouterDetailView({ api, summary, marked, fleetBusy, now, readOnly, onBa
       {st === 'failed' && (
         <Notice tone="error">
           {failureText(summary.errorClass, summary.errorReason)}
-          <button type="button" className="diag-btn diag-btn--primary cfg-btn" disabled={backupBusy || coolingDown || readOnly || !enabled} onClick={() => void backupNow()}>
+          <button type="button" className="diag-btn diag-btn--primary cfg-btn" disabled={backupLocked} onClick={() => void backupNow()}>
             Erneut versuchen
           </button>
         </Notice>
@@ -343,7 +350,7 @@ function RouterDetailView({ api, summary, marked, fleetBusy, now, readOnly, onBa
             <span className="diag-field__label">Beschreibung (optional, höchstens 200 Zeichen)</span>
             <input value={note} maxLength={200} onChange={e => setNote(e.target.value)} placeholder="z. B. vor dem Firmware-Update" />
           </label>
-          <button type="button" className="diag-btn diag-btn--primary cfg-btn" disabled={backupBusy || running || coolingDown || readOnly || !enabled}
+          <button type="button" className="diag-btn diag-btn--primary cfg-btn" disabled={backupLocked}
             onClick={() => void backupNow()}>
             Jetzt sichern
           </button>
@@ -351,6 +358,10 @@ function RouterDetailView({ api, summary, marked, fleetBusy, now, readOnly, onBa
         {backupBusy && <Spinner text="Backup wird erstellt …" />}
         {waiting && <Spinner text="Auf dem Router läuft gerade ein anderer Vorgang; die Ansicht fragt alle 5 s nach (höchstens 5 min). Danach erneut sichern." />}
         <ErrorBox error={actionError} />
+        {/* opened again during the wait: say why the button is locked */}
+        {coolingDown && actionError === null && (
+          <div className="cfg-hint">Die nächste Sicherung von Hand geht erst nach einer kurzen Wartezeit. Der Knopf wird dann von selbst wieder frei.</div>
+        )}
       </section>
 
       {(accessNeeded || errors.detail !== undefined) && (
@@ -407,7 +418,7 @@ function RouterDetailView({ api, summary, marked, fleetBusy, now, readOnly, onBa
           <div className="cfg-empty">
             Noch keine Versionen gespeichert.
             {enabled && !readOnly && (
-              <button type="button" className="diag-btn diag-btn--primary cfg-btn" disabled={backupBusy || running}
+              <button type="button" className="diag-btn diag-btn--primary cfg-btn" disabled={backupLocked}
                 onClick={() => void backupNow()}>
                 Jetzt sichern
               </button>

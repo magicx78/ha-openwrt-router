@@ -1,6 +1,6 @@
 # TODO — ha-openwrt-router
 
-Stand: 2027-01-01 · Version: v1.87.0
+Stand: 2027-01-02 · Version: v1.87.1
 
 Hier steht nur, was noch offen ist. Was fertig ist, steht im [Änderungsprotokoll](CHANGELOG.md), Hintergrund und
 abgehakte Punkte im [Archiv](docs/TODO-ARCHIV.md), Wünsche ohne Termin und bekannte Grenzen in [Ideen](docs/IDEEN.md).
@@ -11,7 +11,7 @@ abgehakte Punkte im [Archiv](docs/TODO-ARCHIV.md), Wünsche ohne Termin und beka
 | :--- | :--- |
 | [Braucht den Nutzer](#braucht-den-nutzer) | Entscheidungen, eigene Geräte und Konten, oder ein Eingriff, der eine Freigabe braucht |
 | [Braucht die echte Anlage](#braucht-die-echte-anlage) | Ansehen und Messen an echten Routern oder über mehrere Tage |
-| [Machbar ohne echte Hardware](#machbar-ohne-echte-hardware) | Reste aus der Qualitätsphase und der Korrekturrunde 1.87.0, Rest von Schritt 6 der Bedienung |
+| [Machbar ohne echte Hardware](#machbar-ohne-echte-hardware) | Reste aus der Qualitätsphase, der Korrekturrunde 1.87.0 und dem Repo-Check, Rest von Schritt 6 der Bedienung |
 | [In einem eigenen Thread oder Pull-Request](#in-einem-eigenen-thread-oder-pull-request) | Dort in Arbeit oder eingeplant |
 
 **Fertig gebaut, aber noch gesperrt.** Jeder Riegel öffnet erst nach einer Prüfung am echten Router und mit einem Ja des
@@ -212,7 +212,7 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
   Die Frage nach dem Namen muss stehen bleiben. (Qualitätsphase Q6)
 - [ ] **Praxisabnahme der Qualitätsphase** ([docs/plans/2027-01-01-praxisabnahme.md](docs/plans/2027-01-01-praxisabnahme.md)):
   sieben Fälle P1 bis P7, je mit Voraussetzung, Art des Eingriffs, Abbruch und Rückweg. Noch keiner ist ausgeführt; jeder
-  nur mit Ja des Nutzers. (Qualitätsphase Q14)
+  nur mit Ja des Nutzers. Vorschlag des Repo-Checks: mit P4 in einem Test-Home-Assistant anfangen. (Qualitätsphase Q14)
 - [ ] **Nach dem Neuladen eines Routers nachsehen, dass nichts übrig bleibt:** im Diagnose-Download
   `configuration_api.probes_running` gleich 0, im Log kein „Task was destroyed but it is pending“. (Qualitätsphase Q2)
 - [ ] **Selbstheilung: Abnahme je Router.** Freigeben nur einzeln und mit Ja des Nutzers, zuletzt beide Riegel
@@ -295,6 +295,8 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 - [ ] **5. Gerät aufwecken:** An einem echten Gerät prüfen (Computer am Kabel, Wake-on-LAN eingeschaltet), auch in einem anderen
   VLAN: Dort muss das Panel sagen, dass es wahrscheinlich nicht ankommt.
   (Ideen aus dem Vergleich mit ähnlicher Software)
+- [ ] **Host-Schlüssel vergleichen:** den Befehl `dropbearkey` aus der Anleitung einmal an einem Router ausführen und mit dem
+  Panel vergleichen. (docs/setup-guide.md, Repo-Check 2027-01-02)
 - [ ] **Anmeldung ändern und Einstellungen übernehmen:** An der echten Anlage prüfen: Passwort eines Routers ändern und über „Neu
   konfigurieren“ nachtragen; beim nächsten neuen Router die Einstellungen eines vorhandenen übernehmen.
   (docs/setup-guide.md)
@@ -310,7 +312,23 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 
 - [ ] **Neuen Release-Ablauf in GitHub belegen, Rest** (Qualitätsphase Q13). Belegt sind der Negativfall (drei Läufe vom 01.01.2027
   mit je einer roten Pflichtprüfung, kein Release) und der grüne Weg: Lauf 53195595092, 20 von 20 Jobs grün, danach v1.87.0. Es
-  fehlen der Fall „Keine neue Version“ und je ein Lauf, in dem `vm` und `beta` übersprungen werden. (docs/release-ablauf.md)
+  fehlen der Fall „Keine neue Version“ (Lauf 53227624558 vom 02.01.2027 hielt vorher an) und je ein Lauf, in dem `vm` und
+  `beta` übersprungen werden. (docs/release-ablauf.md)
+- [ ] **Firmware-Lauf mit der harten 30-Sekunden-Grenze in GitHub beobachten** (Repo-Check 2027-01-02). Lokal nur gegen
+  nachgestellte Server geprüft. Fertig, wenn die nächsten drei Läufe von `openwrt_vm_firmware_test.py` nicht an
+  `no complete answer in time` scheitern. Scheitern sie daran: Abgebrochene Downloads beim nächsten Versuch fortsetzen, statt
+  von vorn zu beginnen; dafür liegt ein geprüfter Vorschlag bereit, er ist nicht übernommen. (docs/release-ablauf.md)
+- [ ] **Protokoll: in der Liste sagen, wenn ein gepackter Tag beschädigt ist** ([docs/log.md](docs/log.md), „Beschädigte Datei“).
+  Heute zeigt die Liste nur, was vor der beschädigten Stelle steht, ohne Hinweis. Erst beim Löschen eines Geräts wird es gesagt.
+  Fertig, wenn Liste und Summen den betroffenen Tag nennen. (Repo-Check 2027-01-02)
+- [ ] **Startassistent, Schritt „Anmelden“:** wie die Karte „Entdeckt“ auch sagen, dass das Zertifikat bei HTTPS nicht geprüft
+  wird. (docs/setup-guide.md, Repo-Check 2027-01-02)
+- [ ] **Einrichtung: abgelehntes Zertifikat beim Namen nennen.** Heute steht nur „Verbindung zum Router nicht möglich“.
+  (docs/discovery.md, Repo-Check 2027-01-02)
+- [ ] **„Einfach“, Router-Sicherungen:** „Die fehlenden noch einmal sichern“ beachtet die Wartezeit nach einer zu frühen
+  Sicherung (429) noch nicht. Baustein: `enterprise/config/backupLock.ts`. (Repo-Check 2027-01-02)
+- [ ] **Browser-Tests:** `until()` in `tests/browser/kit.mjs` soll auch auf Prüfungen warten, die ein Promise liefern (Ablauf
+  C20). (Repo-Check 2027-01-02)
 - [ ] **Home Assistant 2027.1.0 prüfen, sobald es erschienen ist** (Qualitätsphase Q13). Am 01.01.2027 gab es auf PyPI
   weiter nur 2027.1.0b0; die Beta besteht. Fertig, wenn `ha-compat.yaml` oder der Lauf `test (3.14)` mit 2027.1.0 grün ist.
 - [ ] **WLAN-Passwort: nach dem Rückweg auch sagen, ob das WLAN wieder sendet.** „Zurückgesetzt“ heißt heute: Das alte
@@ -337,6 +355,18 @@ Ansehen und Messen an echten Routern oder über mehrere Tage. Ohne Freigabe nur 
 
 Dort in Arbeit oder eingeplant.
 
+- [ ] **Folgearbeiten aus dem Repo-Check vom 2027-01-02,** je ein eigener Pull-Request, noch nicht begonnen:
+  - [ ] **Meldewege:** `SECURITY.md` mit einem erreichbaren privaten Weg für sensible Funde (den Weg legt der Nutzer fest) und ein
+    Fehlerformular: Versionen von Integration, Home Assistant und OpenWrt, Installationsweg, Modell, Sprache, Schritte; ohne
+    Kennwörter, Protokolle, Adressen und WLAN-Namen.
+  - [ ] **Gebautes Panel in GitHub prüfen:** in einem getrennten Ordner bauen und alle sieben Dateien aus `dist/` vergleichen, dazu
+    ein kleiner Test gegen die gebauten deutschen und englischen Dateien.
+  - [ ] **CI-Struktur:** fremde Actions, vor allem HACS und hassfest, auf geprüfte Commits festlegen, Aktualisierungen über
+    Dependabot; Abzeichen für den Release-Lauf. Die doppelten Läufe auf `main` stehen oben als Frage an den Nutzer.
+  - [ ] **Installationspaket verkleinern:** Rund 31 % der unkomprimierten Dateien sind der Entwicklungsbaum des Panels. Erst
+    Downloadgröße messen, dann ein schlankes Paket in einem Test-Home-Assistant bei Neuinstallation und Update prüfen.
+  - [ ] **api.py schrittweise teilen:** beim nächsten Fehler dort zuerst eine kleine Auswertung ohne Netzzugriff herauslösen und
+    ihr Verhalten vorher in Tests festhalten. Kein großer Umbau.
 - [ ] **Protokoll: Widerruf, der auch eine Platte übersteht, die nie mehr schreibt** ([docs/log.md](docs/log.md), Abschnitt
   „Grenzen beim Speichern“). Ein Nein gilt sofort und so lange Home Assistant läuft. Schreibt die Platte aber bis zum Ende
   nie, steht in der alten Datei noch das alte Ja, und nach dem Neustart ist die Funktion wieder an. Das Panel sagt es

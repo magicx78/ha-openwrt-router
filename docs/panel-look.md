@@ -120,6 +120,8 @@ Ein Knopf, der etwas tut, sagt in denselben Worten, wie weit er ist. Die Worte s
   Knopf an derselben Stelle, bekommt der Behälter, der stehen bleibt, `onClickCapture={useSecondTap()}` (`brand/useSecondTap.ts`:
   eine halbe Sekunde, 24 Pixel, anderes Element). Angeschlossen: „Neue Geräte“ und „Konfiguration“ (Abläufe C18 und C19).
 - **In `ConfigModal` bleibt der Fokus im Dialog,** auch wenn ein Schritt den Knopf mit dem Fokus entfernt oder sperrt (Ablauf C20).
+  Tab und Umschalt+Tab laufen am Ende des Dialogs vorn bzw. hinten weiter (`enterprise/config/modalFocus.ts`), Escape schließt ihn
+  auch nach einem Klick daneben, danach ist der Fokus wieder am Knopf, der ihn geöffnet hat (Abläufe C21 und C22).
 
 Angeschlossen: „Aufwecken“, das Notfallblatt und die Aufzeichnung im [Protokoll](log.md). Der Hook hat einen Test im Browser (zweiter Tipp, „dauert länger“, kein Abbruch, späte Antwort): Abläufe C3 und C4 in
 [browser-tests.md](browser-tests.md); C1 und C2 prüfen die Zeitgrenze beim Lesen, C7 bis C9 die Liste der bekannten Geräte, C10 bis C13 „unklar“, C14 fünf weitere Listen ohne doppelten Abruf, C15 und C16 die alte Antwort nach dem Umschalten, L1 bis L3 die Zeitgrenze der sieben Lesewege. Alle anderen Karten haben noch ihr eigenes `busy` und kommen Karte für Karte

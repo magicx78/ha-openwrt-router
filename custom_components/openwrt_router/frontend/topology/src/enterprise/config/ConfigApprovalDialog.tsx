@@ -29,6 +29,7 @@ import {
 } from './configLogic.ts';
 import { ArchiveError } from './ConfigUnlock';
 import { Notice, Spinner, useClock } from './configUi';
+import { keepTabInside } from './modalFocus.ts';
 
 const ARTIFACT_LABEL: Record<ExportArtifact, string> = {
   archive: 'Vollarchiv (sysupgrade-Format, .tar.gz)',
@@ -251,6 +252,9 @@ function focusedElement(): HTMLElement | null {
   return at instanceof HTMLElement ? at : null;
 }
 
+/** What a key press of React and one of the document have in common. */
+type KeyEvent = Pick<KeyboardEvent, 'key' | 'shiftKey' | 'ctrlKey' | 'altKey' | 'metaKey' | 'defaultPrevented' | 'preventDefault'>;
+
 export function ConfigModal({ title, onClose, children, sticky = false, escape = !sticky }: {
   title: string;
   onClose: () => void;
@@ -292,10 +296,34 @@ export function ConfigModal({ title, onClose, children, sticky = false, escape =
     watch.observe(box, { childList: true, subtree: true, attributes: true, attributeFilter: ['disabled'] });
     return () => { watch.disconnect(); clearTimeout(timer); };
   }, []);
+  const onKey = (e: KeyEvent) => {
+    const box = ref.current;
+    if (!box || e.defaultPrevented) return;
+    if (e.key === 'Escape') {
+      if (escape) onClose();
+    } else if (e.key === 'Tab' && !e.ctrlKey && !e.altKey && !e.metaKey && keepTabInside(box, focusedElement(), e.shiftKey)) {
+      e.preventDefault();
+    }
+  };
+  // A click beside a dialog that stays open puts the focus on the page itself,
+  // where the dialog hears no key. Such keys go by the same rule.
+  const keyNow = useRef(onKey);
+  keyNow.current = onKey;
+  useEffect(() => {
+    const lost = (e: KeyboardEvent) => {
+      const at = focusedElement();
+      if ((at && at !== document.body) || (ref.current && e.composedPath().includes(ref.current))) return;
+      const root = ref.current?.getRootNode() as ParentNode | undefined;
+      if (root?.querySelector('dialog[open]')) return; // the explanation of a term lies on top
+      keyNow.current(e);
+    };
+    document.addEventListener('keydown', lost);
+    return () => document.removeEventListener('keydown', lost);
+  }, []);
   return (
     <div className="cfg-modal" role="presentation" onMouseDown={e => { if (!sticky && e.target === e.currentTarget) onClose(); }}>
       <div className="cfg-modal__box" role="dialog" aria-modal="true" aria-label={title} tabIndex={-1} ref={ref}
-        onKeyDown={e => { if (escape && e.key === 'Escape') onClose(); }}>
+        onKeyDown={onKey}>
         <div className="cfg-modal__head">
           <span className="view-title">{title}</span>
           <button type="button" className="diag-btn cfg-btn" onClick={onClose} aria-label="Schließen">Schließen</button>

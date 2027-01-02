@@ -208,9 +208,9 @@ async def test_a_yes_that_is_not_on_disk_switches_nothing_on(world, flag, how) -
         assert body["state"][flag] is False
         assert world.log.since == since
         assert not await works(world, flag)
-        # Only when nobody can read the file may it hold the refused yes.
-        assert body["state"]["not_stored"] == ([flag] if how == "unreadable" else [])
-        assert disk()["settings"][flag] is (how == "unreadable")
+        # The file never heard a yes, only the wish: a crash now changes nothing.
+        assert body["state"]["not_stored"] == []
+        assert disk()["settings"][flag] is False
     await world.log.async_flush()
     assert disk()["settings"][flag] is False, "the file follows what is in force"
     assert (await settings_page(world))["not_stored"] == []

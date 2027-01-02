@@ -18,6 +18,7 @@ from typing import Any
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+import voluptuous as vol
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.data_entry_flow import AbortFlow
 from homeassistant.helpers.service_info.dhcp import DhcpServiceInfo
@@ -37,6 +38,7 @@ from custom_components.openwrt_router.const import (
     DOMAIN,
     ERROR_INVALID_AUTH,
     PROTOCOL_HTTP,
+    PROTOCOL_HTTPS,
     PROTOCOL_HTTPS_INSECURE,
 )
 
@@ -235,9 +237,10 @@ class TestDhcpDiscovery:
         }
         probe.assert_awaited_once()
         assert probe.await_args.args[1] == NEW_IP
-        # no host field: discovery fixed the address
-        fields = {str(k) for k in result["data_schema"].schema}
-        assert fields == {"username", "password"}
+        # no host field: discovery fixed the address; the connection comes
+        # before the password
+        fields = [str(k) for k in result["data_schema"].schema]
+        assert fields == ["connection", "username", "password"]
 
     @pytest.mark.parametrize("port", [80, 443])
     async def test_host_of_router_entry_aborts(self, port):
@@ -512,6 +515,108 @@ class TestDiscoveryConfirm:
         )
         assert flow._user_data["host"] == NEW_IP
 
+    @pytest.mark.parametrize("name", ["strings", "translations/de", "translations/en"])
+    @pytest.mark.parametrize(
+        ("protocol", "port", "address", "found"),
+        [
+            (PROTOCOL_HTTP, 80, f"http://{NEW_IP}:80", "found_http"),
+            (PROTOCOL_HTTPS_INSECURE, 443, f"https://{NEW_IP}:443", "found_https"),
+        ],
+    )
+    async def test_says_where_and_how_before_the_password(
+        self, name, protocol, port, address, found
+    ):
+        """Target, port and transport are on the form, in every language."""
+        flow = _flow()
+        card = await _run(
+            flow, "async_step_dhcp", _dhcp(), _probe(UbusProbeResult(protocol, port))
+        )
+        texts = json.loads(
+            (_MANIFEST.parent / f"{name}.json").read_text(encoding="utf-8")
+        )
+        step = texts["config"]["step"]["discovery_confirm"]
+        shown = step["description"].format(**card["description_placeholders"])
+        assert f"`{address}`" in shown
+        assert str(port) in shown.replace(address, "")
+
+        keys = {str(k): k for k in card["data_schema"].schema}
+        config = card["data_schema"].schema[keys["connection"]].config
+        assert keys["connection"].default() == found
+        assert config["options"] == [found, "manual"]
+        assert step["data"]["connection"]
+        labels = texts["selector"][config["translation_key"]]["options"]
+        assert set(labels) == {"found_http", "found_https", "manual"}
+        state = labels[found].lower()
+        if protocol == PROTOCOL_HTTP:
+            assert "nicht verschlüsselt" in state or "not encrypted" in state
+        else:
+            assert "ohne zertifikatsprüfung" in state or (
+                "without certificate check" in state
+            )
+
+    @pytest.mark.parametrize(
+        "result",
+        [UbusProbeResult(PROTOCOL_HTTP, 80), HTTPS_PROBE],
+        ids=["http", "https"],
+    )
+    async def test_manual_choice_opens_the_full_form_and_sends_nothing(self, result):
+        """Preset to the checked HTTPS; a password typed on the card is dropped."""
+        flow = _flow()
+        card = await _run(flow, "async_step_dhcp", _dhcp(), _probe(result))
+        validate = AsyncMock()
+        typed = card["data_schema"](
+            {"connection": "manual", "username": "admin", "password": "typed"}
+        )
+        with patch.object(flow, "_validate_input", validate):
+            form = await flow.async_step_discovery_confirm(typed)
+        validate.assert_not_awaited()
+        assert (form["type"], form["step_id"]) == ("form", "router")
+        assert not form["errors"]
+        fields = {str(k): k for k in form["data_schema"].schema}
+        # the password is asked for again, with nothing filled in
+        assert isinstance(fields.pop("password").default, vol.Undefined)
+        defaults = {name: key.default() for name, key in fields.items()}
+        assert defaults["host"] == NEW_IP
+        assert defaults["port"] == 443
+        assert defaults["protocol"] == PROTOCOL_HTTPS
+        assert defaults["username"] == "admin"
+        assert "typed" not in map(str, defaults.values())
+
+    async def test_manual_choice_logs_in_with_what_was_entered(self):
+        flow = await self._discovered()
+        await flow.async_step_discovery_confirm({**_CONFIRM, "connection": "manual"})
+        validate = AsyncMock(return_value={"hostname": "OpenWrt", "model": "x"})
+        with (
+            patch.object(flow, "_validate_input", validate),
+            patch.object(
+                flow,
+                "async_step_checklist",
+                AsyncMock(return_value={"type": "form", "step_id": "checklist"}),
+            ),
+        ):
+            result = await flow.async_step_router(
+                {**_CONFIRM, "host": NEW_IP, "port": 8443, "protocol": PROTOCOL_HTTPS}
+            )
+        assert result["step_id"] == "checklist"
+        validate.assert_awaited_once_with(NEW_IP, 8443, "root", "pw", PROTOCOL_HTTPS)
+        assert flow.context["unique_id"] == f"{NEW_IP}_8443"
+        assert flow._user_data["protocol"] == PROTOCOL_HTTPS
+
+    async def test_manual_choice_makes_no_second_entry(self):
+        """Set up under another port while the full form was open."""
+        entries: list[Any] = []
+        flow = _flow(entries)
+        await _run(flow, "async_step_dhcp", _dhcp(), _probe())
+        await flow.async_step_discovery_confirm({**_CONFIRM, "connection": "manual"})
+        entries.append(_router_entry("manual", NEW_IP, 80))
+        validate = AsyncMock()
+        with patch.object(flow, "_validate_input", validate):
+            result = await flow.async_step_router(
+                {**_CONFIRM, "host": NEW_IP, "port": 443, "protocol": PROTOCOL_HTTPS}
+            )
+        assert result["reason"] == "already_configured"
+        validate.assert_not_awaited()
+
     async def test_stale_card_after_manual_setup_on_other_port_aborts(self):
         """The user set the router up by hand (HTTP/80) while the card waited."""
         entries: list[Any] = []
@@ -560,8 +665,9 @@ class TestStrings:
         config = json.loads((base / path).read_text(encoding="utf-8"))["config"]
         assert "{name}" in config["flow_title"]
         step = config["step"]["discovery_confirm"]
-        assert "{host}" in step["description"]
-        assert set(step["data"]) == {"username", "password"}
+        # the whole target, not only the host (docs/discovery.md)
+        assert "{address}" in step["description"]
+        assert set(step["data"]) == {"connection", "username", "password"}
         for reason in (
             "already_configured",
             "already_in_progress",

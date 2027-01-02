@@ -39,13 +39,17 @@ Sie stehen unten auf der Seite „Meldungen“, gelten für alle Router und sind
 - **KI darf mitlesen:** siehe unten.
 
 **Ausschalten gilt sofort, Einschalten erst, wenn es gespeichert ist.** Home Assistant liest die Datei nach dem Schreiben noch
-einmal und glaubt nur, was darin steht.
+einmal und glaubt nur, was darin steht. Eingeschaltet wird in zwei Schritten: Erst steht in der Datei nur der Wunsch, der nach
+einem Neustart als „aus“ gilt, und erst wenn der nachweislich darin steht, das Ja. Ein Speicher, der nicht mitmacht, fällt so
+auf, bevor ein Ja in der Datei steht.
 
 | Was passiert ist | Was die Seite zeigt | Nach einem Neustart |
 | :--- | :--- | :--- |
 | ausgeschaltet und gespeichert | Schalter aus | bleibt aus |
 | ausgeschaltet, Speichern gescheitert oder die Datei ist gerade nicht erreichbar | Schalter aus, dazu „Jetzt ausgeschaltet, aber nicht gespeichert“ und ein Hinweis, der bleibt, bis es gespeichert ist | kann wieder an sein, siehe „Grenzen beim Speichern“ |
-| einschalten, Speichern gescheitert | Schalter bleibt aus, „Nicht eingeschaltet“ | bleibt aus |
+| einschalten, Speichern gescheitert oder nicht nachprüfbar | Schalter bleibt aus, „Nicht eingeschaltet“ | bleibt aus |
+| einschalten, und der Speicher fällt genau zwischen Wunsch und Bestätigung aus, sodass sich das Ja auch nicht zurücknehmen lässt (selten) | Schalter bleibt aus, „Nicht eingeschaltet, aber unklar gespeichert“ und derselbe Hinweis, der bleibt | kann an sein, bis der Hinweis verschwunden ist |
+| einschalten, und Home Assistant endet, bevor es antwortet | keine Antwort | an, wenn das Ja schon in der Datei stand, sonst aus; der Schalter zeigt es |
 | Speicher geht wieder | der Hinweis verschwindet, sobald die Datei gelesen und richtig ist | wie gezeigt |
 
 Home Assistant versucht es nach einer Minute noch einmal und danach alle zehn Minuten. Gespeichert wird immer der Stand, der
@@ -63,8 +67,14 @@ aus Home Assistant entfernt, verschwinden seine Meldungen mit.
 
 | Was die Seite zeigt | Was das heißt | Was hilft |
 | :--- | :--- | :--- |
-| „Nicht alles gelöscht: Ein Teil der Meldungen ließ sich nicht löschen und ist noch da“ | eine Datei ließ sich nicht entfernen, oder Home Assistant konnte nicht nachsehen; der Rest ist gelöscht | noch einmal löschen; ein Hinweis bleibt stehen, bis es geklappt hat, die letzte Meldung abgelaufen ist oder Home Assistant neu startet |
+| „Nicht alles gelöscht: Ein Teil der Meldungen ließ sich nicht löschen und ist noch da“ | eine Datei ließ sich nicht entfernen, Home Assistant konnte nicht nachsehen, oder ein gepackter Tag ist beschädigt; der Rest ist gelöscht | noch einmal löschen, bei einer beschädigten Datei siehe unten; ein Hinweis bleibt stehen, bis es geklappt hat, die letzte Meldung abgelaufen ist oder Home Assistant neu startet |
 | „Gelöscht, aber noch nicht gespeichert“ | alles ist weg, aber der Lesestand steht nicht in der Datei: Nach einem Absturz läse Home Assistant gelöschte Zeilen noch einmal vom Router | nichts tun, Home Assistant speichert von selbst nach; „Die letzten Meldungen ließen sich nicht speichern“ bleibt bis dahin stehen |
+
+**Beschädigte Datei:** Vergangene Tage werden gepackt. Lässt sich so eine Datei nicht ganz lesen, zeigt die Liste nur, was vor
+der beschädigten Stelle steht. Beim Löschen eines Geräts bleibt sie genau so, wie sie ist: Niemand weiß, was noch darin steht, und
+Umschreiben könnte Meldungen anderer Geräte vernichten. Deshalb heißt es dann bei jedem Gerät „Nicht alles gelöscht“, auch beim
+zweiten Versuch. Weg geht die Datei nach ihrer Frist (spätestens nach 90 Tagen) oder sofort mit „Alles löschen“, das alle
+Meldungen entfernt.
 
 Bleibt beim Entfernen eines Routers etwas liegen, versucht Home Assistant es alle zehn Minuten wieder, bis es neu startet. Findet
 es beim Start Meldungen eines Routers, der nicht mehr eingerichtet ist, löscht es nichts von selbst: Die Seite sagt es, die
@@ -83,7 +93,8 @@ Zusammen höchstens 50 MB. Wird es mehr, fällt das Älteste zuerst weg, Warnung
 auch wenn die Aufzeichnung aus ist; dazwischen kann es kurz mehr sein. Die Tage laufen in Weltzeit (UTC), ein Eintrag bleibt
 deshalb bis zu einen Tag länger als in der Tabelle. Je Router und Tag werden höchstens
 10 000 gewöhnliche Einträge gespeichert, der Rest wird gezählt und als eigener Eintrag gemeldet. Gleiche Zeilen innerhalb von
-zehn Minuten werden ein Eintrag mit Anzahl. Die Grenze gilt für den ganzen Tag, auch über Neustarts von Home Assistant.
+zehn Minuten werden ein Eintrag mit Anzahl. Ein Eintrag zählt auch dann nur einmal, wenn ein gepackter Tag und seine Vorlage
+eine Zeit lang nebeneinander liegen. Die Grenze gilt für den ganzen Tag, auch über Neustarts von Home Assistant.
 
 ## Was nie gespeichert wird
 
@@ -105,7 +116,8 @@ Fünf Meldungen auf der Seite haben nichts miteinander zu tun und stehen deshalb
 
 - **„Die letzten Meldungen ließen sich nicht speichern“:** Zeilen der Router oder der Lesestand sind noch nicht in der Datei.
   Bis zu 10 000 Zeilen je Router warten im Arbeitsspeicher auf den nächsten Versuch.
-- **„Ausgeschaltet, aber noch nicht gespeichert“:** ein Schalter ist aus, in der Datei steht aber noch „an“.
+- **„Jetzt aus, aber nicht sicher gespeichert“:** ein Schalter ist aus, in der Datei steht aber noch „an“, oder es lässt sich nicht
+  nachsehen.
 - **„Die Einstellungen des Protokolls sind verloren gegangen“:** siehe unten.
 - **„Nicht alles, was gelöscht werden sollte, ließ sich löschen“:** siehe oben bei „Gelöscht heißt“.
 - **„Im Protokoll liegen noch Meldungen von Routern, die nicht mehr eingerichtet sind“:** ebenso.
@@ -181,10 +193,16 @@ nichts auslösen können.
   ist als der Speicher.
 - Gespeichert wird nur der Zeiger, zu dem alle Zeilen geschrieben sind (`_Router.kept`), nie der laufende.
 - Ein Speicher ohne ganzen Schlüssel gibt kein Ja: Schalter und Schlüssel werden immer zusammen geschrieben.
+- Ein Ja geht in zwei Schritten in den Speicher (`RouterLog.async_set`, `_async_switch_on`): erst `asked` neben `settings`, nach
+  dem Zurücklesen `settings` selbst. Beim Laden gilt nur `settings`; ein übrig gebliebenes `asked` ist ein Nein und wird
+  entfernt. Lässt sich der zweite Schritt nicht belegen, schreibt Home Assistant sofort wieder „aus“, noch vor der Antwort.
+  Ältere Versionen kennen `asked` nicht und lesen ebenfalls ein Nein. Fertig gespeichert steht das Feld nicht in der Datei.
 - `POST …/log/settings` antwortet mit 507 und `code: not_stored`, wenn die Änderung nicht in der Datei steht:
-  `details.reason` ist `off_not_stored` (aus, aber nicht gespeichert) oder `not_switched_on`, `state` ist der Stand, der gilt.
+  `details.reason` ist `off_not_stored` (aus, aber nicht gespeichert) oder `not_switched_on` (aus, auch nach einem Neustart),
+  `state` ist der Stand, der gilt. `code` und `details.reason` `on_unclear` (ebenfalls 507): aus, aber in der Datei kann das Ja
+  stehen.
   `GET …/log/settings` nennt `problems` (`write_failed`, `settings_not_stored`, `mapping_lost`, `not_deleted`, `router_gone`), `not_stored` (Schalter, die aus
-  sind und in der Datei noch an sein können) und `unmapped_until`; `bytes` ist `null`, wenn niemand nachsehen kann. `POST …/log/delete` nennt `complete`.
+  sind und in der Datei an sein können) und `unmapped_until`; `bytes` ist `null`, wenn niemand nachsehen kann. `POST …/log/delete` nennt `complete`.
 - `POST …/log/delete` antwortet mit 507, wenn das Löschen nicht belegt ist: `code: files_left` (etwas ist noch da) oder
   `may_return` (weg, aber der Lesestand ist nicht gespeichert), dazu `deleted`, `complete: false` und `state`. Die Aktion
   `time_machine_forget_client` nennt dann `router_log` in `not_deleted_in`.
@@ -207,6 +225,8 @@ der Dateien, Löschen über einen Neustart, Fristen, die echten 50 MB, CSV (`tes
 mit dem Speicher von Home Assistant selbst, gleichzeitige Änderungen, verlorene Einstellungen, Tagesgrenze über Neustarts,
 kein doppeltes Einlesen (`tests/test_log_durable_q9.py`, Browser-Ablauf B12). Am 2027-01-01 nach der unabhängigen Prüfung von
 1.87.0: nicht erreichbare Einstellungsdatei, Dateien, die sich nicht löschen lassen, Löschen vor dem ersten Schreiben mit
-Absturz, Zählen während des Schreibens (`tests/test_log_proven_delete_q9.py`). Nicht geprüft: echte Router über mehrere Tage, ein
+Absturz, Zählen während des Schreibens (`tests/test_log_proven_delete_q9.py`). Am 2027-01-02 mit dem Speicher von Home Assistant
+selbst: Ende vor und nach jedem Zugriff auf die Datei, jede Mischung gescheiterter Zugriffe, für alle drei Schalter in beide
+Richtungen (`tests/test_log_consent_steps.py`). Nicht geprüft: echte Router über mehrere Tage, ein
 wirklich voller Datenträger.
 Plan: [plans/2026-12-30-protokoll.md](plans/2026-12-30-protokoll.md).

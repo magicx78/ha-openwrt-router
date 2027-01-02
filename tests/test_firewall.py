@@ -16,6 +16,7 @@ import shlex
 import shutil
 import subprocess
 from collections.abc import AsyncIterator
+from dataclasses import replace
 from types import SimpleNamespace
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
@@ -694,9 +695,16 @@ class FakeStore:
         self.data = json.loads(json.dumps(data))
 
 
+# The trial never ends by itself here: on a busy computer a pause of a second is
+# normal, and a short trial would be over before the test says "keep".
 FAST = fe.Timing(
-    window=1, first_look=0.0, poll=0.01, check=0.1, save_margin=0.2, settle=0.2
+    window=60, first_look=0.0, poll=0.01, check=0.1, save_margin=0.2, settle=0.2
 )
+# Only for tests in which nobody answers: Home Assistant gives up after half a
+# second, long before the router does.
+NO_ANSWER = replace(FAST, save_margin=59.5)
+# Only for tests in which the trial has to run out on a silent router.
+SHORT = replace(FAST, window=1)
 
 
 class Env:
@@ -791,12 +799,14 @@ async def test_nothing_is_saved_without_a_yes(env: Env) -> None:
     before = env.routers["r0"].saved
     run = await env.go(OPEN, keep=False)
     assert (run.state, run.reason) == ("reverted", "taken_back")
+    env.fw.timing = NO_ANSWER
     run = await env.go(OPEN, keep=None)
     assert (run.state, run.reason) == ("reverted", "not_confirmed")
     assert all(r.saved == before and r.live == before for r in env.routers.values())
 
 
 async def test_a_router_that_is_gone_after_the_change(env: Env) -> None:
+    env.fw.timing = SHORT
     env.routers["r1"].dead_after = "apply"
     run = await env.go(OPEN)
     assert (run.state, run.reason) == ("mixed", "not_reachable")
@@ -1070,6 +1080,7 @@ async def test_the_routes_from_preview_to_the_end(env: Env) -> None:
     await env.until("waiting")
     answer = await fv.FirewallDismissView().post(request(env))
     assert (answer.status, json.loads(answer.body)["code"]) == (409, "busy")
+    env.fw.decide(env.fw.run.id, False)
     await env.until()
 
 
@@ -1250,6 +1261,7 @@ def test_the_router_waits_three_minutes_and_home_assistant_less() -> None:
 async def test_no_answer_from_the_person_takes_it_back_and_too_late_is_refused(
     env: Env,
 ) -> None:
+    env.fw.timing = NO_ANSWER
     before = {n: r.saved for n, r in env.routers.items()}
     token = (await env.preview(OPEN))["token"]
     began = fe.time.monotonic()
@@ -1257,7 +1269,7 @@ async def test_no_answer_from_the_person_takes_it_back_and_too_late_is_refused(
     run = await env.until()
     waited = fe.time.monotonic() - began
     assert (run.state, run.reason) == ("reverted", "not_confirmed")
-    assert FAST.window - FAST.save_margin <= waited < FAST.window + FAST.settle
+    assert NO_ANSWER.window - NO_ANSWER.save_margin <= waited < NO_ANSWER.window
     for name, router in env.routers.items():
         assert router.log == ["read", "apply", "status", "cancel", "status"]
         assert (router.saved, router.live) == (before[name], before[name])
@@ -1267,6 +1279,7 @@ async def test_no_answer_from_the_person_takes_it_back_and_too_late_is_refused(
 
 
 async def test_keep_in_the_last_moment_is_not_sent_to_a_router(env: Env) -> None:
+    env.fw.timing = NO_ANSWER
     token = (await env.preview(OPEN))["token"]
     env.fw.start(token, Context())
     run = await env.until("going_back")
@@ -1322,6 +1335,7 @@ async def test_a_router_that_may_have_it_on_trial_is_never_called_unchanged(
 ) -> None:
     """The answer to the change and to the question after it are both lost."""
     env = Env(monkeypatch, config(*SAFE))
+    env.fw.timing = SHORT
     router = env.routers["r0"]
     original = router.run
     silent = False
@@ -1411,7 +1425,12 @@ async def test_a_router_that_is_gone_while_saving_is_unclear(env: Env) -> None:
         return original(command, data)
 
     router.run = gone  # type: ignore[method-assign]
-    run = await env.go(OPEN)
+    token = (await env.preview(OPEN))["token"]
+    env.fw.start(token, Context())
+    run = await env.until("waiting")
+    env.fw.timing = SHORT  # from here on the trial may run out
+    env.fw.decide(run.id, True)
+    run = await env.until()
     assert (run.state, run.reason) == ("mixed", "not_saved")
     assert {r.entry_id: (r.state, r.reason) for r in run.routers} == {
         "r0": ("saved", None),
