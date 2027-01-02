@@ -1087,7 +1087,7 @@ class RouterLog:
             _LOGGER.debug("Router log files unreadable (%s)", type(err).__name__)
             return None, None
         self.unmapped = self._unmapped(oldest)
-        if oldest is None:
+        if not size:
             self._undeleted.clear()  # the last row went, by its time or by hand
         return size, oldest
 
@@ -1115,7 +1115,10 @@ class RouterLog:
         test: Test | None = None,
         limit: int = 1000,
     ) -> Found:
-        """Rows in ``[since, until)`` (ms), newest first, written or not."""
+        """Rows in ``[since, until)`` (ms), newest first, written or not.
+
+        OSError when nobody can look into the folders.
+        """
         # Before the files: a row that is written meanwhile then comes twice,
         # which is sorted out below, instead of not at all.
         wanted = None if routers is None else set(routers)
@@ -1130,7 +1133,7 @@ class RouterLog:
         ]
 
         def read() -> Found:
-            names = self.files.routers()
+            names = self.files.folders()
             return self.files.search(
                 names if wanted is None else [n for n in names if n in wanted],
                 since,
@@ -1165,7 +1168,7 @@ class RouterLog:
         ]
 
         def read() -> Tally:
-            names = self.files.routers()
+            names = self.files.folders()
             return self.files.tally(
                 names if wanted is None else [n for n in names if n in wanted],
                 since,

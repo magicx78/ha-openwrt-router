@@ -6,7 +6,8 @@
 #   scripts/test.sh                       ruff check + ruff format --check + full pytest (-n auto)
 #   scripts/test.sh lint                  ruff only (same commands as CI)
 #   scripts/test.sh tests/test_api.py -k token   targeted pytest, arguments passed through
-#   scripts/test.sh frontend              tsc --noEmit + npm test (shared node_modules)
+#   scripts/test.sh frontend              tsc --noEmit + npm test (shared node_modules) + panel-build
+#   scripts/test.sh panel-build           is frontend/dist/ built from the sources? (clean build, needs the npm registry)
 #   scripts/test.sh browser [name]        panel flows in a real browser, example data (docs/browser-tests.md)
 #   scripts/test.sh info                  where the environment lives and what it contains
 #
@@ -30,7 +31,14 @@ frontend)
 	"$HERE/test-env.sh" node >/dev/null
 	cd custom_components/openwrt_router/frontend/topology
 	npx --no-install tsc --noEmit -p .
-	exec npm test
+	npm test
+	cd "$REPO"
+	node --test tests/panel_build/panel_build.test.mjs
+	exec node scripts/check_panel_build.mjs
+	;;
+panel-build)
+	node --test tests/panel_build/panel_build.test.mjs
+	exec node scripts/check_panel_build.mjs
 	;;
 browser)
 	"$HERE/test-env.sh" node >/dev/null

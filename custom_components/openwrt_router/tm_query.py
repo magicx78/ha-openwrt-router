@@ -104,7 +104,8 @@ _LOGGER = logging.getLogger(__name__)
 
 API_VERSION: Final = 1
 STATUS_OK: Final = "ok"
-STATUS_PARTIAL: Final = "partial"  # at least one requested source unreadable
+# at least one requested source unreadable, or a day of it damaged
+STATUS_PARTIAL: Final = "partial"
 STATUS_OFF: Final = "off"
 # ``cut`` of a source in the answer (additive, 1.50.0 review): its read was
 # cut; older entries of the window come on the next page / cannot be read.
@@ -585,10 +586,12 @@ def merge(
         mine = on_page.get(r.source, [])
         state = r.state
         if state in (STATE_OK, STATE_EMPTY):
-            # after the rights (K2); a cut source is never "empty" (S1)
+            # after the rights (K2); a cut source is never "empty" (S1), nor
+            # is one with a day that cannot be read
             shown = (*r.marks, *r.spanning) if query.spans else r.marks
             allowed = any(_allowed(m, admin) for m in shown)
-            state = STATE_OK if allowed or r.truncated else STATE_EMPTY
+            whole = not r.truncated and not r.damaged_days
+            state = STATE_EMPTY if whole and not allowed else STATE_OK
         cut = None
         if r.truncated:
             if _edge(r) is None:
@@ -608,12 +611,14 @@ def merge(
                 "cut": cut,
                 # additive (1.51.0): marks dropped as doubles of another source
                 "duplicates": r.duplicates,
+                # additive (the log page): days with a part nobody can read
+                **({"damaged_days": r.damaged_days} if r.damaged_days else {}),
             }
         )
     body = {
         "v": API_VERSION,
         "status": STATUS_PARTIAL
-        if any(r.state == STATE_UNREADABLE for r in results)
+        if any(r.state == STATE_UNREADABLE or r.damaged_days for r in results)
         else STATUS_OK,
         "generated_at": round(now, 3),
         "window": {"from": query.since, "until": query.until},

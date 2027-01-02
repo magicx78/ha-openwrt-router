@@ -21,7 +21,10 @@ Das Fenster nennt, wohin die Anmeldung geht, zum Beispiel `https://192.168.1.1:4
 Willst du es anders, wähle dort **„Verbindung selbst festlegen“** und bestätige mit „OK“. Es öffnet sich das volle Formular mit der Adresse des
 Routers, voreingestellt auf HTTPS **mit** Zertifikatsprüfung. Ein schon eingetipptes Passwort wird dabei verworfen und nicht gesendet. Mit
 Zertifikatsprüfung klappt die Anmeldung nur, wenn der Router ein gültiges Zertifikat für genau die eingetragene Adresse hat und Home Assistant
-ihm vertraut. Passt es nicht, erscheint „Verbindung zum Router nicht möglich“, und das Passwort geht nicht hinaus.
+ihm vertraut. Passt es nicht, erscheint „Home Assistant vertraut dem Zertifikat des Routers nicht“, und das Passwort geht nicht hinaus.
+Home Assistant wechselt dann nie von selbst zu einer Verbindung ohne Prüfung.
+
+Der Schritt „Anmelden“ im [Startassistenten](setup-guide.md) zeigt dasselbe.
 
 ## Fabrikneuer Router
 

@@ -241,6 +241,8 @@ BUNDLE_VERSIONS = {
     "95b28f6f5bfc8c144d857daffb1d75256a44d3065ce58af49a0a7bd337552f8f": "20270101-tippen-1",
     # repo check of 2027-01-02: Tab stays in the dialogs, every "back up now" waits, log texts
     "353df9288f5d307e44d04833bb31e830ee55604b0ed5b72f1f8f26691d3681ef": "20270102-repocheck-1",
+    # check of 1.87.1: backups only count when confirmed, one wait in both views, damaged days of the log
+    "114b81696796a67fa25abf4b3d5899bbc95ebd1bfb5ca053e2b3620739c0233f": "20270102-pruefung-1",
 }
 
 CDN_HOSTS = (

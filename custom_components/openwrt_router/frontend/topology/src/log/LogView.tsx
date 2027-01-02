@@ -13,7 +13,7 @@ import { saveCsv } from '../utils/csv';
 import { countLabel } from '../utils/format';
 import type { LogApi } from './logApi';
 import {
-  clock, dayGroups, DEFAULT_QUERY, entryFacts, entryNote, entryTable, entryTitle, groupCounts, groupOf, LOG_GROUPS, missingText, PERIODS,
+  clock, dayGroups, dayList, DEFAULT_QUERY, entryFacts, entryNote, entryTable, entryTitle, groupCounts, groupOf, LOG_GROUPS, missingText, PERIODS,
   firstHits, Q_MAX, repeatText, routerOf, SEVERITY_LABEL, type Entry, type LogQuery,
 } from './logModel';
 import { LogSettingsPanel } from './LogSettingsPanel';
@@ -105,9 +105,12 @@ export function LogView({ api }: { api: LogApi }) {
       <p className="log-hint" role="status">
         {!page ? (loading ? 'Wird geladen …' : '')
           : entries.length === 0 && page.nextCursor ? 'Bis hierher nichts gefunden, es ist noch nicht alles durchsucht.'
-          : entries.length === 0 ? (words || active ? 'Nichts gefunden. Nimm einen längeren Zeitraum oder weniger Filter.' : 'In dieser Zeit gab es keine Meldung.')
+          : entries.length === 0 ? (words || active ? 'Nichts gefunden. Nimm einen längeren Zeitraum oder weniger Filter.' : page.damagedDays.length > 0 ? 'In dieser Zeit gibt es keine Meldung, die sich lesen lässt.' : 'In dieser Zeit gab es keine Meldung.')
             : `${countLabel(entries.length, 'Eintrag', 'Einträge')}${page.nextCursor ? ', es gibt noch ältere' : ''}`}
       </p>
+      {page && page.damagedDays.length > 0 && (
+        <p className="log-hint log-hint--off" role="note">{`Nicht vollständig: Ein Teil der gespeicherten Meldungen lässt sich nicht lesen. Liste und Zahlen enthalten nur den lesbaren Teil. Betroffene Tage (Weltzeit, UTC): ${dayList(page.damagedDays)}.`}</p>
+      )}
       {missing && <p className="log-hint" role="note">{`Fehlt in der Liste: ${missing}.`}</p>}
       {dayGroups(entries, now).map(([day, rows]) => (
         <section key={day} aria-label={day}>

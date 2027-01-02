@@ -5,8 +5,15 @@ in UTC, readable by the owner only. A finished day is packed (``.gz``; late
 rows are added as a further gzip member, which every reader takes as one
 file). Retention is deleting a file. A line cut off by a crash is skipped.
 
-Of a damaged packed file the readers show what comes before the damage. It is
-never rewritten or added to: nobody knows what else is in it.
+Of a damaged packed file the readers show what comes before the damage and name
+its day, as with a file that cannot be opened. It is never rewritten or added
+to: nobody knows what else is in it. A packed file without a single byte is
+damaged, too: even one without rows has the frame of gzip.
+
+A line that does not read as a row of its file costs only itself, and the
+answer names its day (``damaged``). A file whose name holds no day of the
+calendar is not ours: nothing here reads, packs or expires it. It counts as
+used space, and deleting a device or everything covers it.
 
 A day can lie there packed and unpacked at once, when its source could not be
 removed. The same line (its ``i`` is counted up per router) is one row then.
@@ -100,6 +107,14 @@ def day_start(day: str) -> int:
     return int(datetime.fromisoformat(day).replace(tzinfo=UTC).timestamp() * 1000)
 
 
+def _is_day(text: str) -> bool:
+    """The pattern of a name fits 2026-02-31, too."""
+    try:
+        return datetime.fromisoformat(text).date().isoformat() == text
+    except ValueError:
+        return False
+
+
 @dataclass(slots=True)
 class Found:
     """Rows of a search, newest first; complete from ``edge`` on."""
@@ -107,6 +122,8 @@ class Found:
     rows: list[tuple[str, Row]] = field(default_factory=list)
     # None: everything in the window was read.
     edge: int | None = None
+    # UTC days of which something could not be read.
+    damaged: set[str] = field(default_factory=set)
 
 
 @dataclass(slots=True)
@@ -115,7 +132,15 @@ class Tally:
 
     rows: int = 0
     by: Counter[tuple[str, str, int, str]] = field(default_factory=Counter)
-    complete: bool = True
+    # The time was up: older days were not looked at.
+    cut: bool = False
+    # UTC days of which something could not be read: the sums are too small.
+    damaged: set[str] = field(default_factory=set)
+
+    @property
+    def complete(self) -> bool:
+        """Is everything of the window in the sums?"""
+        return not self.cut and not self.damaged
 
 
 class LogFiles:
@@ -161,8 +186,43 @@ class LogFiles:
             return
         for path in folder.iterdir():
             match = _FILE_RE.fullmatch(path.name)
-            if match and path.is_file() and not path.is_symlink():
+            if (
+                match
+                and _is_day(match.group(1))
+                and path.is_file()
+                and not path.is_symlink()
+            ):
                 yield match.group(1), match.group(2), path
+
+    def _to_read(self, router: str) -> Iterator[tuple[str, str, Path]]:
+        """Like :meth:`_files`, with those nobody may look at.
+
+        Left out silently they would look like a day without messages; reading
+        them says which day it is. OSError when the folder cannot be listed.
+        """
+        folder = self._folder(router)
+        try:
+            names = os.listdir(folder)
+        except FileNotFoundError:
+            return
+        for name in names:
+            match = _FILE_RE.fullmatch(name)
+            if not match or not _is_day(match.group(1)):
+                continue
+            path = folder / name
+            try:
+                if not stat.S_ISREG(os.lstat(path).st_mode):
+                    continue
+            except OSError:
+                pass
+            yield match.group(1), match.group(2), path
+
+    def _undated(self, router: str) -> Iterator[Path]:
+        """Files like ours whose name holds no day."""
+        for path in self._folder(router).iterdir():
+            match = _FILE_RE.fullmatch(path.name)
+            if match and not _is_day(match.group(1)) and not path.is_symlink():
+                yield path
 
     # --- writing -----------------------------------------------------------------
 
@@ -242,9 +302,9 @@ class LogFiles:
         with self._lock:
             return sum(
                 1
-                for file_day, _cls, path in self._files(router)
+                for file_day, cls, path in self._files(router)
                 if file_day == day
-                for _row in _rows(path, seen)
+                for _row in _rows(path, seen, day, cls, set())
             )
 
     def pack(self, today: str) -> None:
@@ -360,27 +420,32 @@ class LogFiles:
     # --- reading -------------------------------------------------------------------
 
     def usage(self) -> tuple[int, str | None]:
-        """Bytes and the oldest day; OSError when nobody can look."""
+        """Bytes and the oldest day; OSError when nobody can look.
+
+        Bytes without a day: only files whose name does not say which.
+        """
         size, oldest = 0, None
         with self._lock:
             for router in self.folders():
                 for day, _cls, path in self._files(router):
                     size += path.stat().st_size
                     oldest = day if oldest is None else min(oldest, day)
+                for path in self._undated(router):
+                    size += path.stat().st_size
                 for temp in self._folder(router).glob("*.tmp"):
                     size += temp.stat().st_size
         return size, oldest
 
     def _days(
         self, routers: Iterable[str], classes: Iterable[str], since: int, until: int
-    ) -> list[tuple[str, list[tuple[str, Path]]]]:
+    ) -> list[tuple[str, list[tuple[str, str, Path]]]]:
         wanted = set(classes)
         first, last = day_of(since), day_of(max(since, until - 1))
-        days: dict[str, list[tuple[str, Path]]] = {}
+        days: dict[str, list[tuple[str, str, Path]]] = {}
         for router in routers:
-            for day, cls, path in self._files(router):
+            for day, cls, path in self._to_read(router):
                 if cls in wanted and first <= day <= last:
-                    days.setdefault(day, []).append((router, path))
+                    days.setdefault(day, []).append((router, cls, path))
         return sorted(days.items(), reverse=True)
 
     def search(
@@ -404,11 +469,11 @@ class LogFiles:
         with self._lock:
             days = self._days(routers, classes, since, until)
             for index, (day, files) in enumerate(days):
-                seen: dict[str, set[bytes]] = {router: set() for router, _path in files}
+                seen: dict[str, set[bytes]] = {name: set() for name, _c, _p in files}
                 found = [
                     (router, row)
-                    for router, path in files
-                    for row in _rows(path, seen[router])
+                    for router, cls, path in files
+                    for row in _rows(path, seen[router], day, cls, out.damaged)
                     if since <= row["t"] < until and (test is None or test(router, row))
                 ]
                 found.sort(key=lambda r: (-r[1]["t"], -r[1]["i"]))
@@ -445,16 +510,16 @@ class LogFiles:
         still = {same_row(router, row): (router, row) for router, row in waiting}
         with self._lock:
             days = self._days(routers, tuple(RETENTION_DAYS), since, until)
-            for index, (_day, files) in enumerate(days):
-                seen: dict[str, set[bytes]] = {router: set() for router, _path in files}
-                for router, path in files:
-                    for row in _rows(path, seen[router]):
+            for index, (day, files) in enumerate(days):
+                seen: dict[str, set[bytes]] = {name: set() for name, _c, _p in files}
+                for router, cls, path in files:
+                    for row in _rows(path, seen[router], day, cls, out.damaged):
                         if since <= row["t"] < until:
                             add_to(out, router, row)
                             if still:
                                 still.pop(same_row(router, row), None)
                 if index + 1 < len(days) and time.monotonic() - started > budget:
-                    out.complete = False
+                    out.cut = True
                     break
         for router, row in still.values():
             add_to(out, router, row)
@@ -535,6 +600,8 @@ def _pack(path: Path) -> None:
 
 def _without(path: Path, needle: bytes) -> set[bytes]:
     """Take the lines with ``needle`` out of a file; which ones."""
+    if not path.stat().st_size:
+        return set()  # damaged when packed, but it names nobody
     blob = _read_whole(path)
     if needle not in blob:
         return set()
@@ -576,6 +643,8 @@ def _drop_empty(folder: Path) -> None:
 
 def _unpack(data: bytes) -> tuple[bytes, bool]:
     """Every gzip member up to the first damage; whether there was none."""
+    if not data:
+        return b"", False
     out = bytearray()
     try:
         while data:
@@ -592,18 +661,13 @@ def _unpack(data: bytes) -> tuple[bytes, bool]:
     return bytes(out), True
 
 
-def _read(path: Path) -> bytes:
-    """The rows of a file; of a broken packed one what can still be read.
+def _read(path: Path) -> tuple[bytes, bool]:
+    """What can be read of a file, and whether that is all.
 
     Only to show them: who writes back what was read uses :func:`_read_whole`.
     """
     data = path.read_bytes()
-    if path.suffix != ".gz":
-        return data
-    blob, whole = _unpack(data)
-    if not whole:
-        _LOGGER.debug("A packed log file is damaged")
-    return blob
+    return _unpack(data) if path.suffix == ".gz" else (data, True)
 
 
 def _read_whole(path: Path) -> bytes:
@@ -626,20 +690,31 @@ def _sound(path: Path) -> bool:
     return True
 
 
-def _rows(path: Path, seen: set[bytes]) -> Iterator[Row]:
-    """The rows of a file that are not in ``seen`` yet (the lines of one router)."""
+def _rows(
+    path: Path, seen: set[bytes], day: str, cls: str, damaged: set[str]
+) -> Iterator[Row]:
+    """The rows of a file that are not in ``seen`` yet (the lines of one router).
+
+    Adds ``day`` to ``damaged`` when the file cannot be read to its end, or a
+    line is no row that belongs there.
+    """
+    start = day_start(day)
     try:
-        blob = _read(path)
+        blob, whole = _read(path)
     except OSError as err:
         _LOGGER.debug("A log file is not readable (%s)", type(err).__name__)
-        return
+        blob, whole = b"", False
+    if not whole:
+        damaged.add(day)
     for line in blob.split(b"\n"):
         if not line or line in seen:
             continue
         seen.add(line)
         try:
-            row = json_loads(line)
+            row: Any = json_loads(line)
         except ValueError:
-            continue
-        if valid_row(row):
-            yield row  # type: ignore[misc]
+            row = None
+        if valid_row(row) and row["c"] == cls and start <= row["t"] < start + DAY_MS:
+            yield row
+        else:
+            damaged.add(day)

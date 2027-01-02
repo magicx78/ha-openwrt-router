@@ -18,6 +18,7 @@ import {
   parseApprovals,
   parseDiff,
   parseDriftState,
+  parseManualBackup,
   parseOverview,
   parseRestorePlan,
   parseRouterDetail,
@@ -27,6 +28,7 @@ import {
   safeFilename,
   sanitizeNote,
 } from './configLogic.ts';
+import { errorStatus } from '../../brand/plainError.ts';
 import { limitRead, READ_LIMIT_MS } from '../../brand/readLimit.ts';
 import { parseComparison, parseConvert, parseDeletePlan, parseEncryption } from './configArchive.ts';
 import type { ConfigApi, ConfigHass, ExportArtifact } from './configTypes';
@@ -121,7 +123,8 @@ async function refreshToken(hass: ConfigHass): Promise<boolean> {
 function errorFrom(status: number | null, body: unknown, retryAfter: string | null): ConfigApiError {
   const b = body && typeof body === 'object' ? (body as Record<string, unknown>) : {};
   const details = b.details && typeof b.details === 'object' ? (b.details as Record<string, unknown>) : {};
-  const ra = retryAfter !== null ? Number(retryAfter) : NaN;
+  // whole seconds only: a date or nonsense must not become a made-up wait
+  const ra = retryAfter !== null && /^\d{1,5}$/.test(retryAfter.trim()) ? Number(retryAfter) : NaN;
   return new ConfigApiError(
     status,
     typeof b.code === 'string' ? b.code : '',
@@ -149,6 +152,22 @@ function callApiError(err: unknown): unknown {
     if (typeof e.status_code === 'number') return errorFrom(e.status_code, e.body, null);
   }
   return err;
+}
+
+/**
+ * True when nobody knows whether the version was made: the connection broke,
+ * a proxy gave up (5xx without a code of the integration), or Home Assistant
+ * failed in a way it did not expect, maybe after storing it.
+ */
+function isBackupUnconfirmed(err: unknown): boolean {
+  if (!(err instanceof ConfigApiError)) return true;
+  return err.status !== null && err.status >= 500 && (err.code === '' || err.code === 'internal');
+}
+
+/** A list that is not there is a failed read, not an empty list ("no routers", "no versions"). */
+function withList(raw: unknown, key: 'routers' | 'versions'): unknown {
+  if (!Array.isArray((raw as Record<string, unknown> | null)?.[key])) throw new ConfigApiError(200, 'bad_answer', true, {}, null);
+  return raw;
 }
 
 export function createConfigApi(getHass: () => ConfigHass | null, deps: ConfigApiDeps = {}): ConfigApi {
@@ -211,18 +230,21 @@ export function createConfigApi(getHass: () => ConfigHass | null, deps: ConfigAp
   const post = (path: string, body: Record<string, unknown> = {}) => json('POST', path, body);
 
   return {
-    overview: async () => parseOverview(await json('GET', configPaths.overview())),
+    overview: async () => parseOverview(withList(await json('GET', configPaths.overview()), 'routers')),
     router: async rid => parseRouterDetail(await json('GET', configPaths.router(rid))),
-    versions: async (rid, q) => parseVersions(await json('GET', configPaths.versions(rid, q))),
+    versions: async (rid, q) => parseVersions(withList(await json('GET', configPaths.versions(rid, q)), 'versions')),
     version: async bid => parseVersion(await json('GET', configPaths.version(bid))),
     backup: async (rid, note) => {
       const clean = note !== undefined ? sanitizeNote(note) : '';
-      const r = (await post(configPaths.backup(rid), clean ? { note: clean } : {})) as Record<string, unknown> | null;
-      return {
-        backupId: typeof r?.backup_id === 'string' ? r.backup_id : null,
-        created: r?.created === true,
-        status: typeof r?.status === 'string' ? r.status : 'ok',
-      };
+      let raw: unknown;
+      try {
+        raw = await post(configPaths.backup(rid), clean ? { note: clean } : {});
+      } catch (err) {
+        throw isBackupUnconfirmed(err) ? new ConfigApiError(errorStatus(err), 'unconfirmed', false, {}, null) : err;
+      }
+      const made = parseManualBackup(raw);
+      if (!made) throw new ConfigApiError(200, 'unconfirmed', false, {}, null);
+      return made;
     },
     validate: async bid => parseVersion(await post(configPaths.validate(bid))),
     protect: async (bid, value) => parseVersion(await post(configPaths.protect(bid), { protected: value })),

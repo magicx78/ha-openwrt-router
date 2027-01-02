@@ -46,6 +46,7 @@ from .api import (
     ADDRESS_OPENWRT,
     OpenWrtAPI,
     OpenWrtAuthError,
+    OpenWrtCertificateError,
     OpenWrtConnectionError,
     OpenWrtResponseError,
     OpenWrtRpcdSetupError,
@@ -98,6 +99,7 @@ from .const import (
     DEVICE_KIND_SNMP_SWITCH,
     DOMAIN,
     ERROR_CANNOT_CONNECT,
+    ERROR_CERTIFICATE_REJECTED,
     ERROR_INVALID_AUTH,
     ERROR_INVALID_HOST,
     ERROR_NAME_UNKNOWN,
@@ -159,6 +161,7 @@ from .const import (
     line_mbit,
     normalise_switch_host,
     switch_unique_id,
+    url_scheme_for,
 )
 from .core_models import DEFAULT_CONFIG_BACKUP_ENABLED, OPTION_CONFIG_BACKUP_ENABLED
 from .discovery_model import (
@@ -1877,7 +1880,7 @@ def _follow_align_now(hass: Any, entry: Any, options: Any, flow_context: Any) ->
 # --- end master router
 
 
-# The choice in the discovery step: log in over the connection the probe
+# The choice before a login (guide and discovery): use the connection the probe
 # found, or set everything by hand. Only in the dialog, never stored. What
 # was found has one value per transport, so the label can say what it means.
 _CONNECTION = "connection"
@@ -1887,7 +1890,7 @@ _CONNECTION_MANUAL = "manual"
 
 
 def _connection_field(protocol: str) -> dict[Any, Any]:
-    """How the discovered router is reached, stated before the password."""
+    """How the router that was found is reached, stated before the password."""
     found = (
         _CONNECTION_FOUND_HTTP if protocol == PROTOCOL_HTTP else _CONNECTION_FOUND_HTTPS
     )
@@ -1913,6 +1916,19 @@ def _login_schema(username: str) -> vol.Schema:
             ),
         }
     )
+
+
+def _found_login_schema(protocol: str, username: str) -> vol.Schema:
+    """The login for a router that was found: how it is reached comes first."""
+    return vol.Schema({**_connection_field(protocol), **_login_schema(username).schema})
+
+
+def _login_target(host: str, port: int, protocol: str) -> dict[str, str]:
+    """Where the login goes, for the text of the form."""
+    return {
+        "address": f"{url_scheme_for(protocol)}://{host}:{port}",
+        "port": str(port),
+    }
 
 
 _SETTINGS_FROM = "settings_from"
@@ -2170,7 +2186,11 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
     async def async_step_guide_login(
         self, user_input: dict[str, Any] | None = None
     ) -> ConfigFlowResult:
-        """User name and password for the router the guide found."""
+        """User name and password for the router the guide found.
+
+        The form names target, port and protection first; ``manual`` opens
+        the full form instead (see :meth:`_async_set_connection`).
+        """
         host: str = self._guide[CONF_HOST]
         port: int = self._guide[CONF_PORT]
         protocol: str = self._guide[CONF_PROTOCOL]
@@ -2178,6 +2198,8 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
         username = DEFAULT_USERNAME
         if user_input is not None:
             username = user_input[CONF_USERNAME].strip()
+            if user_input.get(_CONNECTION) == _CONNECTION_MANUAL:
+                return await self._async_set_connection(host, username)
             password: str = user_input[CONF_PASSWORD]
             board_info, errors = await self._async_try_router(
                 host,
@@ -2191,13 +2213,25 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
                 return await self._async_router_accepted(
                     board_info, host, port, protocol, username, password
                 )
-        scheme = "http" if protocol == PROTOCOL_HTTP else "https"
         return self.async_show_form(
             step_id="guide_login",
-            data_schema=_login_schema(username),
+            data_schema=_found_login_schema(protocol, username),
             errors=errors,
-            description_placeholders={"address": f"{scheme}://{host}"},
+            description_placeholders=_login_target(host, port, protocol),
         )
+
+    async def _async_set_connection(self, host: str, username: str) -> ConfigFlowResult:
+        """The full form, preset to HTTPS with certificate check.
+
+        A password typed before is dropped, not sent.
+        """
+        self._guide = {
+            CONF_HOST: host,
+            CONF_PORT: DEFAULT_PORT,
+            CONF_PROTOCOL: PROTOCOL_HTTPS,
+            CONF_USERNAME: username,
+        }
+        return await self.async_step_router()
 
     async def _async_try_router(
         self,
@@ -2228,6 +2262,10 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
         except OpenWrtTimeoutError:
             _LOGGER.debug("Config flow: timeout connecting to %s", host)
             errors["base"] = ERROR_TIMEOUT
+
+        except OpenWrtCertificateError:
+            _LOGGER.debug("Config flow: certificate of %s refused", host)
+            errors["base"] = ERROR_CERTIFICATE_REJECTED
 
         except OpenWrtConnectionError:
             _LOGGER.debug("Config flow: cannot connect to %s", host)
@@ -2548,8 +2586,7 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
         and password; discovery never sends or guesses one. The rights steps
         of the setup guide follow.
 
-        ``manual`` opens the full form instead, preset to HTTPS with
-        certificate check; a password typed here is dropped, not sent.
+        ``manual`` opens the full form (see :meth:`_async_set_connection`).
         """
         host: str = self._discovery[CONF_HOST]
         # The card may be older than an entry the user set up by hand for
@@ -2563,13 +2600,7 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             username = user_input[CONF_USERNAME].strip()
             if user_input.get(_CONNECTION) == _CONNECTION_MANUAL:
-                self._guide = {
-                    CONF_HOST: host,
-                    CONF_PORT: DEFAULT_PORT,
-                    CONF_PROTOCOL: PROTOCOL_HTTPS,
-                    CONF_USERNAME: username,
-                }
-                return await self.async_step_router()
+                return await self._async_set_connection(host, username)
             password: str = user_input[CONF_PASSWORD]
             board_info, errors = await self._async_try_router(
                 host,
@@ -2590,18 +2621,14 @@ class OpenWrtConfigFlow(ConfigFlow, domain=DOMAIN):
                     raise_on_progress=False,
                 )
 
-        scheme = "http" if protocol == PROTOCOL_HTTP else "https"
         return self.async_show_form(
             step_id="discovery_confirm",
-            data_schema=vol.Schema(
-                {**_connection_field(protocol), **_login_schema(username).schema}
-            ),
+            data_schema=_found_login_schema(protocol, username),
             errors=errors,
             description_placeholders={
                 "host": host,
                 "name": self._discovery["name"],
-                "address": f"{scheme}://{host}:{port}",
-                "port": str(port),
+                **_login_target(host, port, protocol),
             },
         )
 

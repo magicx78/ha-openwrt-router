@@ -121,6 +121,27 @@ test('an empty page with a cursor is not the end of the search', async () => {
   assert.equal(asked, 5, 'it gives up and says so');
 });
 
+test('days that cannot be read whole are kept through every page and both lists', async () => {
+  const src = (...days) => [{ id: 'router_log', state: 'ok', damaged_days: days }, { id: 'changes', state: 'ok' }];
+  assert.deepEqual(M.parsePage({ sources: src('2026-12-01', '2026-12-28', 'x', 5) }).damagedDays, ['2026-12-28', '2026-12-01']);
+  assert.deepEqual(M.parsePage({ sources: [{ id: 'router_log', state: 'ok' }] }).damagedDays, []);
+  // skipped empty pages do not take their days with them
+  const mark = { id: 'z', ts: 5, source: 'changes', severity: 'info', title_key: 'changes.wifi', log: {} };
+  const pages = { start: { marks: [], next_cursor: '7', sources: src('2026-12-28') }, 7: { marks: [mark], next_cursor: '4', sources: src('2026-12-01') } };
+  const found = await M.firstHits(async c => M.parsePage(pages[c ?? 'start']));
+  assert.deepEqual([found.damagedDays, found.nextCursor, found.entries.length], [['2026-12-28', '2026-12-01'], '4', 1]);
+  // "Einfach" asks twice
+  const api = { page: async q => M.parsePage({ marks: [], sources: q.sources.includes('router_log') ? src('2026-12-28') : [] }) };
+  assert.deepEqual((await M.plainApi(api).page(question({}), NOW, 50)).damagedDays, ['2026-12-28']);
+});
+
+test('a few days are named, many are counted', () => {
+  const days = Array.from({ length: 7 }, (_, i) => `2026-12-${20 - i}`);
+  assert.equal(M.dayList(days.slice(0, 2)), '20.12.2026, 19.12.2026');
+  assert.match(M.dayList(days.slice(0, 5)), /16\.12\.2026$/);
+  assert.equal(M.dayList(days), '20.12.2026, 19.12.2026, 18.12.2026, 17.12.2026 und 3 weitere');
+});
+
 test('the file has the shown sentence and one column per kind of information', () => {
   const [head, row] = M.entryTable([entry('router_log', 'system.boot', { log: { count: 2, program: 'kernel', fields: { channel: 36 } } })], NOW);
   const cells = Object.fromEntries(head.map((h, i) => [h, row[i]]));

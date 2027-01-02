@@ -1,7 +1,7 @@
 # Abläufe im Browser prüfen
 
-49 Abläufe, elf für Laien (A1 bis A11), zwölf für Fachleute (B1 bis B12), dreiundzwanzig zum Verhalten bei später oder fehlender
-Antwort und bei doppeltem Tippen (C1 bis C23) und drei für jeden der sieben Lesewege (L1 bis L3), laufen bei jeder Änderung in einem echten
+53 Abläufe, elf für Laien (A1 bis A11), zwölf für Fachleute (B1 bis B12), dreiundzwanzig zum Verhalten bei später oder fehlender
+Antwort und bei doppeltem Tippen (C1 bis C23), vier zu Sicherungen von Hand (D1 bis D4) und drei für jeden der sieben Lesewege (L1 bis L3), laufen bei jeder Änderung in einem echten
 Browser durch. Der Test bedient das Panel wie ein Mensch: antippen, lesen, bestätigen. Er nutzt nur erfundene Beispieldaten und
 spricht nie mit einem Router oder mit Home Assistant.
 
@@ -43,7 +43,7 @@ C10 und C15 laufen viermal: deutsch und englisch, je 360 und 1280 Pixel breit. C
 | A8 | Router-Update vorbereiten | Prüfung, Hinweise lesen, abbrechen | – |
 | A9 | Sicherung anlegen | Stand und „Alle Router jetzt sichern“ in „Einfach“, von Hand sichern in „Experte“ | – |
 | A10 | Eine Fehlermeldung verstehen | Aussetzer, Fehler beim ersten Laden, abgelaufene Anmeldung, fehlende Erlaubnis | – |
-| A11 | Nachsehen, was passiert ist | „Was ist passiert?“: Sätze ohne rohe Meldung, „Nur Probleme“, Suche | nach einer Woche |
+| A11 | Nachsehen, was passiert ist | „Was ist passiert?“: Sätze ohne rohe Meldung, „Nur Probleme“, Suche; ein Tag, der sich nicht ganz lesen lässt, wird genannt | nach einer Woche |
 | B1 | VLAN untersuchen | VLAN je Port, Firewall-Matrix; der erste Schalter fragt erst um Erlaubnis | Vergleich mit LuCI |
 | B2 | Port-Zuordnung nachvollziehen | Herkunft jeder Verbindung; Gerät am Switch-Port und Gerät in der Liste nur mit der Tastatur | Beschriftung am echten Router |
 | B3 | Roaming analysieren | Roaming-Prüfung je WLAN, Client-Steuerung; die Fragen vor „Nachbar-WLANs suchen“ und „Automatische Kanalwahl einschalten“ mit der Tastatur: Fokus in der Frage, Escape bricht ab, Fokus wieder am Knopf | Wechsel mit dem Handy |
@@ -55,7 +55,7 @@ C10 und C15 laufen viermal: deutsch und englisch, je 360 und 1280 Pixel breit. C
 | B9 | Plan der Selbstheilung prüfen | gesperrt nur Anzeige, ohne einen Knopf, der etwas auslöst; ohne bestandene Vorabprüfung keine Freigabe | Abnahme je Router |
 | B10 | Diagnose exportieren | Internet-Protokoll, Clients, Geräte und Alarme als Tabelle, so gefiltert und sortiert wie in der Liste; Zeitreise als Datei | Download in der App, Öffnen in Excel |
 | B11 | „Experte“ am Handy | Filter auf- und zuklappen, der Filter wirkt weiter; Fußleiste aufklappen | mit dem Daumen |
-| B12 | Protokoll durchsuchen | Suche über Sätze und Router, Filter, Einzelheiten, CSV; Aufzeichnung ab Werk aus; ein Schalter, der sich nicht speichern lässt; „Gerät löschen“ nach verlorenen Einstellungen; ohne Administrator nur die Zeitreise | Menge und Lücken über mehrere Tage |
+| B12 | Protokoll durchsuchen | Suche über Sätze und Router, Filter, Einzelheiten, CSV; Aufzeichnung ab Werk aus; ein Schalter, der sich nicht speichern lässt; „Gerät löschen“ nach verlorenen Einstellungen; beschädigte Tage stehen über der Liste, getrennt von „Ältere laden“; ohne Administrator nur die Zeitreise | Menge und Lücken über mehrere Tage |
 | C1 | Beim Laden kommt keine Antwort | 90 Sekunden „wird geladen“, dann der Satz „braucht zu lange“; in der Zeit nur eine Anfrage; die nächste Abfrage kommt von selbst | Home Assistant unter Last |
 | C2 | Eine Karte bekommt keine Antwort | Liste der Kabelgeräte: nach 90 Sekunden ein Satz statt endlosem Warten, der Rest des Panels läuft weiter | – |
 | C3 | Ein Knopf wird zweimal getippt | „Aufwecken“: zwei Tipps im selben Augenblick ergeben einen Auftrag; nach 8 Sekunden „dauert länger“; kein Abbruch nach drei Minuten; nach der Antwort geht der nächste Tipp, ein Fehler bietet „Erneut versuchen“ | – |
@@ -79,6 +79,10 @@ C10 und C15 laufen viermal: deutsch und englisch, je 360 und 1280 Pixel breit. C
 | C21 | Exportieren und Wiederherstellung vorbereiten, in jedem Schritt einmal mit Tab und einmal mit Umschalt+Tab herum | der Fokus verlässt den Dialog nie, beide Richtungen erreichen dieselben Knöpfe; Escape schließt, der Fokus ist wieder am Knopf | – |
 | C22 | Klick neben „Archive verschlüsseln“ (der Dialog bleibt offen) | Umschalt+Tab führt wieder hinein, Escape schließt | – |
 | C23 | Erste Sicherung eines Routers kommt zu früh (429, 30 Sekunden) | beide Knöpfe „Jetzt sichern“ bis zum Ablauf gesperrt, auch nach Schließen und Öffnen des Routers; kein Auftrag von selbst, zwei Klicks im selben Augenblick ergeben einen | – |
+| D1 | „Alle Router jetzt sichern“ in „Einfach“, für einen Router kommt HTML oder `{}` zurück | nicht bestätigt statt gesichert, der andere Router zählt, kein zweiter Auftrag; „Versionsliste ansehen“ öffnet die Liste | – |
+| D2 | Die Übersicht der Sicherungen lädt einmal und beim zweiten Mal nicht, in beiden Ansichten | der alte Stand bleibt und ist gekennzeichnet, „Neu laden“ holt den neuen | – |
+| D3 | „Jetzt sichern“ in „Experte“ mit vier Antworten | bestätigt, unvollständig, fehlgeschlagen und nicht bestätigt sind vier verschiedene Sätze, je Klick ein Auftrag | echte Sicherung |
+| D4 | Sicherung zu früh (429, 30 Sekunden), Wechsel von „Einfach“ nach „Experte“ und zurück | derselbe Router wartet in beiden Ansichten, der andere bleibt frei; nach Ablauf frei, kein Auftrag von selbst | – |
 | L1 | Ein Leseweg bekommt keine Antwort | je Leseweg (Konfiguration, WiFi Intelligence, Zeitreise, Traffic Analytics, Netzwerkdiagnose, Security Center, Internet-Protokoll): bis 89 Sekunden kein weiterer Abruf daneben, nach 90 Sekunden der Satz und „Erneut versuchen“; der Knopf fragt neu, eine klare Antwort ersetzt den Satz | Home Assistant unter Last |
 | L2 | Die Antwort kommt kurz vor der Grenze | nach 85 Sekunden gilt sie, die Grenze meldet sich danach nicht mehr | – |
 | L3 | Der Bereich wird verlassen, während der Abruf offen ist | die späte Antwort zeigt nichts, der verlassene Bereich fragt nicht weiter | – |
@@ -86,7 +90,7 @@ C10 und C15 laufen viermal: deutsch und englisch, je 360 und 1280 Pixel breit. C
 ## Einen Ablauf ergänzen
 
 - Dateien: `tests/browser/laien.test.mjs`, `fachleute.test.mjs`, `bedienung.test.mjs` (C1 bis C23), `lesewege.test.mjs`
-  (L1 bis L3), Helfer in `kit.mjs`, Start in `run.mjs`.
+  (L1 bis L3), `sicherungen.test.mjs` (D1 bis D4), Helfer in `kit.mjs`, Start in `run.mjs`. `kit.test.mjs` ist kein Ablauf: Es prüft die Wartehilfe `until()` selbst.
 - Englisch und Breite: `flow(name, { lang: 'en', width: 360 }, …)`. `run.mjs` startet dafür ein zweites, englisches Panel.
 - Abgebrochene Verbindung: Eine Antwort in `openInHa` darf `LOST` sein. Ein Schlüssel `irgend/eine/route/*` beantwortet
   alles darunter.
@@ -95,6 +99,8 @@ C10 und C15 laufen viermal: deutsch und englisch, je 360 und 1280 Pixel breit. C
 - Späte Antworten: Eine Antwort in `openInHa` darf eine Funktion sein, die ein Promise liefert; `held()` hält sie fest, bis der Test
   sie losschickt. Die Uhr stellt der Test selbst (`page.clock`), so dauern 90 Sekunden keine 90 Sekunden. Auf eine Anfrage wartet
   `until()`.
+- `until(prüfung, 'worauf')` wartet höchstens fünf Sekunden. Die Prüfung darf ein Promise liefern (`() => knopf.isEnabled()`),
+  es zählt sein Ergebnis, und nie laufen zwei Prüfungen zugleich. Wirft sie oder wird sie abgelehnt, endet der Ablauf sofort mit dem Grund.
 - Beispieldaten wählt die Adresse (`?wifipassmock`, alle Namen in `src/main.tsx`). Für Module ohne Beispieldaten öffnet
   `openInHa` das echte Panel-Element mit nachgestellten Antworten von Home Assistant.
 - Knöpfe über ihren Namen suchen, nicht über CSS-Klassen. Ändert sich ein Text im Panel, ändert er sich hier mit.

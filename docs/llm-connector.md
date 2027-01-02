@@ -157,7 +157,8 @@ Jede Antwort hat denselben Rahmen:
 - `as_of`: Zeit des ältesten verwendeten Abrufs (mit Zeitzone),
 - `sources`: woher die Daten kommen,
 - `gaps`: was gerade nicht lesbar war, zum Beispiel `router_offline:rtr_…` für einen Router,
-  dessen letzter Abruf scheiterte (seine Clients fehlen dann in der Antwort),
+  dessen letzter Abruf scheiterte (seine Clients fehlen dann in der Antwort), oder
+  `days_partly_unreadable:2026-12-30` für Tage des Protokolls (UTC), deren Datei sich nicht ganz lesen lässt,
 - `truncated`: `true`, wenn Einträge weggelassen wurden, wegen der Höchstzahl (`limit`) oder der Größe der Antwort (dann
   hilft ein engerer Filter),
 - `items`: die Einträge.

@@ -6,7 +6,7 @@ Home Assistant custom integration für OpenWrt Router via ubus/rpcd JSON-RPC.
 GitHub: https://github.com/magicx78/ha-openwrt-router
 Domain: `openwrt_router`
 HACS: Custom Repository (Ziel: Default Store)
-Stand: Version 1.87.1 (2027-01-02)
+Stand: Version 1.87.2 (2027-01-02)
 
 ## Doku-Pflege (gilt für jede Änderung, ohne Aufforderung)
 
@@ -131,14 +131,14 @@ ha-openwrt-router/
 │   ├── test_wifi_switch_ids_v1492.py   # rpcd-getreues Router-Modell + Aufrufliste 1.47.1
 │   ├── test_unique_ids_snapshot_v1494.py  # 132 unique_ids eines Gateways (Grenzen im Docstring)
 │   ├── full_router_kit.py      # Gateway-Modell: volle ubus-Poll-Daten + rpcd-getreues WLAN
-│   ├── browser/                # 49 Abläufe im echten Browser, Node + Playwright (docs/browser-tests.md); neue Karten dort ergänzen; abtippen.mjs tippt jeden Knopf der Ansicht „Experte“ und setzt nach einer Unterbrechung fort (läuft nicht bei jeder Änderung)
+│   ├── browser/                # 53 Abläufe im echten Browser, Node + Playwright (docs/browser-tests.md); neue Karten dort ergänzen; abtippen.mjs tippt jeden Knopf der Ansicht „Experte“ und setzt nach einer Unterbrechung fort (läuft nicht bei jeder Änderung)
 │   └── …                       # über 17 000 Tests
-├── scripts/                    # mock_router.py, dev_start.py, ha_versions.py + check_ha_api.py (ha-compat, tests.yaml), release_gate.py (Entscheidungen des Release-Ablaufs, docs/release-ablauf.md, geprüft in tests/test_release_gate_q13.py), ux_audit.cjs (misst das Panel in fünf Größen, docs/panel-look.md „Messen“), …
+├── scripts/                    # mock_router.py, dev_start.py, check_panel_build.mjs (frontend/dist/ gegen einen sauberen Bau), ha_versions.py + check_ha_api.py (ha-compat, tests.yaml), release_gate.py (Entscheidungen des Release-Ablaufs, docs/release-ablauf.md, geprüft in tests/test_release_gate_q13.py), ux_audit.cjs (misst das Panel in fünf Größen, docs/panel-look.md „Messen“), …
 ├── .github/actions/ha-tests/   # gemeinsame Schritte: genau eine HA-Version installieren, belegen, testen, Namen prüfen
 ├── .github/workflows/
 │   ├── hassfest.yaml           # HA manifest validation
 │   ├── hacs.yaml               # HACS validation
-│   ├── tests.yaml              # ruff check + ruff format + pytest (3.13, 3.14), niedrigste HA-Version aus hacs.json (ha-floor), SNMP-Untergrenze, Panel-Tests, Browser-Abläufe, KI-Zugang mit MCP; auch von release.yaml aufgerufen. Kein Job darf dort bedingt sein
+│   ├── tests.yaml              # ruff check + ruff format + pytest (3.13, 3.14), niedrigste HA-Version aus hacs.json (ha-floor), SNMP-Untergrenze, Panel-Tests, sauberer Bau des Panels gegen `frontend/dist/`, Browser-Abläufe, KI-Zugang mit MCP; auch von release.yaml aufgerufen. Kein Job darf dort bedingt sein
 │   ├── openwrt-vm.yaml         # rpcd-Plugin, Firmware-Update, Fernzugriff, WLAN-Passwort, DHCP, Firewall und Router ersetzen auf OpenWrt in QEMU, nur bei Änderungen daran
 │   ├── ha-compat.yaml          # neueste stabile HA-Version + Beta (docs/ha-update-check.md), legt bei Fehlern ein Issue an
 │   └── release.yaml            # Release bei Push auf main: wartet auf tests.yaml, hassfest, hacs, bei Bedarf OpenWrt-VM und HA-Beta; Tag auf den geprüften Commit (docs/release-ablauf.md)
@@ -214,8 +214,9 @@ Keine eigene venv, kein `pip install` und kein `npm ci` im Worktree.
 scripts/test.sh                        # ruff check + ruff format --check + volle pytest-Suite (-n auto)
 scripts/test.sh tests/test_api.py -k x # gezielt, Argumente gehen an pytest
 scripts/test.sh lint                   # nur ruff (wie CI)
-scripts/test.sh frontend               # tsc --noEmit + npm test, node_modules geteilt (Symlink)
-scripts/test.sh browser                # 49 Abläufe des Panels im echten Browser (docs/browser-tests.md)
+scripts/test.sh frontend               # tsc --noEmit + npm test, node_modules geteilt (Symlink), danach panel-build
+scripts/test.sh panel-build            # frontend/dist/ gegen einen sauberen Bau prüfen (docs/panel-language.md)
+scripts/test.sh browser                # 53 Abläufe des Panels im echten Browser (docs/browser-tests.md)
 scripts/test.sh info                   # Pfade, Versionen, Alter der Umgebung
 HA_OPENWRT_TEST_PY=3.14 scripts/test.sh  # gegen Python 3.14 (CI prüft 3.13 und 3.14)
 HA_OPENWRT_TEST_WORKERS=8 scripts/test.sh  # weniger xdist-Worker, wenn mehrere Sitzungen testen

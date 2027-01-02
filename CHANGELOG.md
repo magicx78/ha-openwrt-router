@@ -4,6 +4,30 @@ All notable changes to the OpenWrt Router integration will be documented in this
 
 ## [Unreleased]
 
+## [1.87.2] - 2027-01-02
+
+### Fixed
+
+- **„Der Router ist gesichert“ steht nur noch da, wenn es bestätigt ist.** Bisher zählte auch eine leere oder unbrauchbare Antwort als
+  Erfolg. Jetzt heißt es dann „nicht bestätigt“, und ein Knopf führt zur Versionsliste. Von selbst sichert das Panel
+  nicht noch einmal. Eine fehlgeschlagene Sicherung heißt auch so und nicht mehr „nur ein Teil“. „Experte“ nennt das Ergebnis jetzt
+  ebenfalls. ([docs/configuration-manager.md](docs/configuration-manager.md))
+- **Router-Sicherungen: Ein alter Stand ist als alt erkennbar.** Lässt sich die Übersicht nicht neu laden, steht da, von wann sie ist, und
+  „Neu laden“ holt sie neu.
+- **Die Wartezeit nach einer zu frühen Sicherung gilt in „Einfach“ und „Experte“.** Der betroffene Router wartet in beiden Ansichten,
+  und dort steht, ab wann es wieder geht. Die anderen Router lassen sich weiter sichern.
+- **Protokoll: Lässt sich ein Teil nicht lesen, steht es jetzt da** ([docs/log.md](docs/log.md), „Beschädigte Datei“). War die Datei
+  eines Tages beschädigt, leer oder nicht zu öffnen, fehlten ihre Meldungen ohne Hinweis, und die Zahlen galten als vollständig.
+  Jetzt nennen „Protokoll“ und „Was ist passiert?“ die betroffenen Tage, und die KI bekommt den Grund
+  (`days_partly_unreadable`). Was sich lesen lässt, bleibt sichtbar.
+- **Protokoll: Eine fehlerhafte Zeile kostet nur sich selbst.** Eine einzige beschädigte Zeile konnte Suche und Zahlen für den ganzen
+  Zeitraum abbrechen oder eine Summe verkleinern. Eine Datei mit unmöglichem Datum im Namen hielt das Aufräumen an.
+- **Startassistent: Ziel, Port und Schutz der Verbindung stehen vor dem Passwort.** Der Schritt „Anmelden“ sagt jetzt wie die Karte „Entdeckt“,
+  ob die Verbindung unverschlüsselt (HTTP) ist oder das Zertifikat ungeprüft bleibt (HTTPS). Mit „Verbindung selbst festlegen“ geht es zum vollen
+  Formular, voreingestellt auf HTTPS mit Zertifikatsprüfung. ([docs/setup-guide.md](docs/setup-guide.md))
+- **Abgelehntes Zertifikat wird beim Namen genannt.** Bisher stand dort nur „Verbindung zum Router nicht möglich“. Die Meldung sagt auch, dass das
+  Passwort nicht gesendet wurde. Home Assistant wechselt nie von selbst zu einer Verbindung ohne Prüfung. ([docs/discovery.md](docs/discovery.md))
+
 ## [1.87.1] - 2027-01-02
 
 ### Fixed

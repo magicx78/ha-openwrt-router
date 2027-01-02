@@ -175,7 +175,6 @@
   "Jetzt sichern": "Back up now",
   "Backup wird erstellt …": "Creating backup …",
   "Auf dem Router läuft gerade ein anderer Vorgang; die Ansicht fragt alle 5 s nach (höchstens 5 min). Danach erneut sichern.": "Another operation is running on the router; this view asks every 5 s (for at most 5 min). Back up again afterwards.",
-  "Die nächste Sicherung von Hand geht erst nach einer kurzen Wartezeit. Der Knopf wird dann von selbst wieder frei.": "The next manual backup is possible after a short wait. The button then unlocks by itself.",
   "Zugang": "Access",
   "Offene Freigaben": "Open releases",
   "Fortsetzen": "Continue",
@@ -638,5 +637,15 @@
   "Auf diesem Router läuft gerade ein anderer Vorgang (Backup, Vergleich oder Live-Prüfung). Bitte gleich erneut versuchen.": "Another operation is running on this router (backup, comparison or live check). Please try again shortly.",
   "Nach dem Neustart Erreichbarkeit, WAN, WLAN und Clients prüfen und in Home Assistant die Einstellungen vergleichen lassen.": "After the restart, check that the router can be reached, WAN, Wi-Fi and clients, and let Home Assistant compare the settings.",
   "In dieser Ansicht „Jetzt vergleichen“ auslösen und das Ergebnis ansehen.": "Start “Compare now” in this view and look at the result.",
-  "Drift": null
+  "Drift": null,
+  "Der Router ist gesichert. Die neue Version ist bestätigt.": "The router is backed up. The new version is confirmed.",
+  "Nur ein Teil wurde gesichert. Die neue Version ist als unvollständig gespeichert.": "Only a part was backed up. The new version is stored as incomplete.",
+  "Die Sicherung ist fehlgeschlagen. Eine neue brauchbare Version gibt es nicht.": "The backup failed. There is no new usable version.",
+  "Zu früh nach der letzten Sicherung von Hand. Wieder möglich ab {0}. Der Knopf wird dann von selbst wieder frei.": "Too soon after the last manual backup. Possible again from {0}. The button then becomes available by itself.",
+  "Sicherung nicht bestätigt. Vielleicht ist sie trotzdem angekommen. Bitte prüfe die Versionsliste, bevor du noch einmal sicherst.": "Backup not confirmed. It may have arrived all the same. Please check the list of versions before you back up again.",
+  "Home Assistant hat keine brauchbare Antwort geliefert.": "Home Assistant gave no usable answer.",
+  "{0}Er ließ sich nicht neu laden: {1}": "{0}It could not be reloaded: {1}",
+  "Das ist noch der Stand von {0}. ": "This is still what was there at {0}. ",
+  "Das ist noch der vorige Stand. ": "This is still what was there before. ",
+  "Neu laden": "Reload"
 }

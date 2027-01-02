@@ -17,7 +17,7 @@ from __future__ import annotations
 import ipaddress
 import re
 from collections import Counter
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import replace
 from functools import partial
 from typing import Any, Final
@@ -57,6 +57,10 @@ from .tm_sources import (
 )
 
 ERROR_SWITCHED_OFF: Final = "switched_off"
+# "days_partly_unreadable:2026-12-30,2026-12-28,+4": in one gap, because an
+# answer names only a few (llm_output.MAX_GAPS).
+GAP_DAMAGED: Final = "days_partly_unreadable"
+DAMAGED_MAX: Final = 7
 
 # What an AI may see: no client sessions (tm_clients) and no doubles of the
 # audit (tm_refs).
@@ -87,6 +91,15 @@ def _open(hass: HomeAssistant) -> RouterLog:
     return log
 
 
+def _damaged(days: Iterable[str]) -> set[str]:
+    """The gap for days (UTC) of which something cannot be read, newest first."""
+    known = sorted(set(days), reverse=True)
+    if not known:
+        return set()
+    more = [f"+{len(known) - DAMAGED_MAX}"] if len(known) > DAMAGED_MAX else []
+    return {f"{GAP_DAMAGED}:{','.join([*known[:DAMAGED_MAX], *more])}"}
+
+
 async def log_summary(
     hass: HomeAssistant, args: dict[str, Any], ctx: ToolContext, *, wording: bool
 ) -> dict[str, Any]:
@@ -104,8 +117,9 @@ async def log_summary(
     since = until - args["hours"] * HOUR * 1000
     tally = await log.async_tally(since, until, wanted)
     _open(hass)  # taken back meanwhile?
-    if not tally.complete:
+    if tally.cut:
         answer.gaps.add("older_days_not_read")
+    answer.gaps |= _damaged(tally.damaged)
     counted = log.counted(since, until)
     items = []
     for name in sorted({k[0] for k in tally.by} | counted.keys(), key=str):
@@ -201,6 +215,9 @@ async def log_search(
             answer.sources.add(state["id"])
         else:
             answer.gaps.add(f"{state['id']}_{state['state']}")
+    answer.gaps |= _damaged(
+        day for state in body["sources"] for day in state.get("damaged_days", ())
+    )
     items = [_item(mark, known, ctx, wording) for mark in body["marks"]]
     data = base._finish(items, answer, (), ctx)
     # Cut here, not in ``finalize``: the cursor must point behind the last

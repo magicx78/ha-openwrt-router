@@ -31,6 +31,7 @@ import {
   failureText,
   isAccessFailure,
   isTransportFailure,
+  formatClock,
   formatRelative,
   formatTime,
   isDriftOpen,
@@ -44,7 +45,9 @@ import {
   routerViewState,
   sanitizeNote,
 } from './configLogic.ts';
-import { backupLockedUntil, lockBackup } from './backupLock.ts';
+import { backupLockedUntil } from './backupLock.ts';
+import { orderBackup, type BackupOutcome } from './backupOrder.ts';
+import { useBackupLock } from './useBackupLock.ts';
 import { ConfigVersionList } from './ConfigVersionList';
 import { ConfigDiffView, type DiffRequest } from './ConfigDiffView';
 import { ConfigDriftPanel } from './ConfigDriftPanel';
@@ -54,7 +57,7 @@ import { ConfigAccessPanel } from './ConfigAccessPanel';
 import { ConfigEncryption } from './ConfigEncryption';
 import { ConfigRouterCompare } from './ConfigRouterCompare';
 import { ConfigDeleteDialog, ConfigNoteDialog } from './ConfigVersionDialogs';
-import { Badge, ErrorBox, Notice, RiskBadge, Skeleton, Spinner, useBoundedPoll } from './configUi';
+import { Badge, ErrorBox, Notice, RiskBadge, Skeleton, Spinner, StaleNote, useBoundedPoll } from './configUi';
 import { TermLabel } from '../../glossary/Glossary';
 
 const STATE_TONE: Record<string, string> = {
@@ -210,7 +213,9 @@ function RouterDetailView({ api, summary, marked, fleetBusy, now, readOnly, onBa
   const [note, setNote] = useState('');
   const [backupBusy, setBackupBusy] = useState(false);
   const [waiting, setWaiting] = useState(false);
-  const [actionError, setActionError] = useState<unknown>(null);
+  const [outcome, setOutcome] = useState<BackupOutcome | null>(null);
+  const [versionsAt, setVersionsAt] = useState<number | null>(null);
+  const versionsTitle = useRef<HTMLHeadingElement>(null);
   const [modal, setModal] = useState<Modal>(null);
   const [diffReq, setDiffReq] = useState<DiffRequest | null>(null);
 
@@ -224,7 +229,7 @@ function RouterDetailView({ api, summary, marked, fleetBusy, now, readOnly, onBa
     if (!turn.take()) return;
     const err: Record<string, unknown> = {};
     if (d.status === 'fulfilled') setDetail(d.value); else err.detail = d.reason;
-    if (v.status === 'fulfilled') setVersions(v.value); else err.versions = v.reason;
+    if (v.status === 'fulfilled') { setVersions(v.value); setVersionsAt(Date.now()); } else err.versions = v.reason;
     if (dr.status === 'fulfilled') setDrift(dr.value); else err.drift = dr.reason;
     if (ap.status === 'fulfilled') setApprovals(ap.value); else err.approvals = ap.reason;
     setErrors(err);
@@ -249,12 +254,8 @@ function RouterDetailView({ api, summary, marked, fleetBusy, now, readOnly, onBa
     if (waiting && !fleetBusy) setWaiting(false);
   }, [waiting, fleetBusy, now]);
 
-  const [cooldownUntil, setCooldownUntil] = useState<number | null>(() => backupLockedUntil(api, rid, Date.now()));
-  useEffect(() => {
-    if (cooldownUntil === null) return undefined;
-    const t = window.setTimeout(() => setCooldownUntil(null), Math.max(0, cooldownUntil - Date.now()));
-    return () => window.clearTimeout(t);
-  }, [cooldownUntil]);
+  // Also a wait that began in "Einfach", or in a run that still goes on there.
+  const cooldownUntil = useBackupLock(api)(rid);
   const coolingDown = cooldownUntil !== null;
   const enabled = summary.enabled && (detail?.enabled ?? true);
   // One rule for every button that starts a backup, and for the order itself.
@@ -265,17 +266,15 @@ function RouterDetailView({ api, summary, marked, fleetBusy, now, readOnly, onBa
     if (backupLocked || sending.current || backupLockedUntil(api, rid, Date.now()) !== null) return;
     sending.current = true;
     setBackupBusy(true);
-    setActionError(null);
+    setOutcome(null);
     try {
-      await api.backup(rid, sanitizeNote(note) || undefined).finally(() => order.written());
-      setNote('');
-      await Promise.all([load(), reloadOverview()]);
-    } catch (e) {
-      const info = errorInfo(e);
-      if (info.kind === 'busy') setWaiting(true);
-      // Too soon: lock all buttons until Retry-After has passed (no automatic retry).
-      if (info.kind === 'rate_limited' && info.retryAfter !== null) setCooldownUntil(lockBackup(api, rid, info.retryAfter, Date.now()));
-      setActionError(e);
+      // Too soon: orderBackup locks all buttons until Retry-After has passed (no automatic retry).
+      const ended = await orderBackup(api, rid, sanitizeNote(note) || undefined).finally(() => order.written());
+      setOutcome(ended);
+      if (ended.kind === 'refused' && errorInfo(ended.error).kind === 'busy') setWaiting(true);
+      if (ended.kind === 'ok' || ended.kind === 'partial') setNote('');
+      // also without a confirmation: the list shows whether the version is there
+      if (ended.kind !== 'refused' && ended.kind !== 'wait') await Promise.all([load(), reloadOverview()]);
     } finally {
       sending.current = false;
       setBackupBusy(false);
@@ -357,10 +356,25 @@ function RouterDetailView({ api, summary, marked, fleetBusy, now, readOnly, onBa
         </div>
         {backupBusy && <Spinner text="Backup wird erstellt …" />}
         {waiting && <Spinner text="Auf dem Router läuft gerade ein anderer Vorgang; die Ansicht fragt alle 5 s nach (höchstens 5 min). Danach erneut sichern." />}
-        <ErrorBox error={actionError} />
-        {/* opened again during the wait: say why the button is locked */}
-        {coolingDown && actionError === null && (
-          <div className="cfg-hint">Die nächste Sicherung von Hand geht erst nach einer kurzen Wartezeit. Der Knopf wird dann von selbst wieder frei.</div>
+        <div role="status">
+          {outcome?.kind === 'ok' && <Notice tone="ok">Der Router ist gesichert. Die neue Version ist bestätigt.</Notice>}
+          {outcome?.kind === 'partial' && <Notice tone="warn">Nur ein Teil wurde gesichert. Die neue Version ist als unvollständig gespeichert.</Notice>}
+          {outcome?.kind === 'failed' && <Notice tone="error">Die Sicherung ist fehlgeschlagen. Eine neue brauchbare Version gibt es nicht.</Notice>}
+          {outcome?.kind === 'unclear' && (
+            <Notice tone="warn">
+              <span>{errorInfo(outcome.error).message}</span>
+              <button type="button" className="diag-btn cfg-btn" onClick={() => { versionsTitle.current?.scrollIntoView(); versionsTitle.current?.focus(); }}>
+                Versionsliste ansehen
+              </button>
+            </Notice>
+          )}
+        </div>
+        {outcome?.kind === 'refused' && <ErrorBox error={outcome.error} />}
+        {/* also when the router is opened again during the wait, or the order came from "Einfach" */}
+        {cooldownUntil !== null && (
+          <div className="cfg-hint">
+            Zu früh nach der letzten Sicherung von Hand. Wieder möglich ab {formatClock(cooldownUntil)}. Der Knopf wird dann von selbst wieder frei.
+          </div>
         )}
       </section>
 
@@ -411,8 +425,9 @@ function RouterDetailView({ api, summary, marked, fleetBusy, now, readOnly, onBa
       )}
 
       <section className="cfg-section">
-        <h3 className="cfg-section__title">Versionen</h3>
-        <ErrorBox error={errors.versions} onRetry={() => void load()} />
+        <h3 className="cfg-section__title" ref={versionsTitle} tabIndex={-1}>Versionen</h3>
+        {versions === null ? <ErrorBox error={errors.versions} onRetry={() => void load()} />
+          : errors.versions !== undefined && <StaleNote error={errors.versions} readAt={versionsAt} onRetry={() => void load()} />}
         {versions === null && errors.versions === undefined && <Skeleton rows={4} />}
         {versions !== null && versions.length === 0 && (
           <div className="cfg-empty">
@@ -489,6 +504,7 @@ export function entryVersion(entry: EnterpriseEntry | null): string | null {
 
 export function ConfigManagerView({ api }: { api: ConfigApi }) {
   const [overview, setOverview] = useState<Overview | null>(null);
+  const [readAt, setReadAt] = useState<number | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [loading, setLoading] = useState(true);
   // an entry from another tab (the Time Machine) opens the router of a version; without one: as always
@@ -504,6 +520,7 @@ export function ConfigManagerView({ api }: { api: ConfigApi }) {
       const o = await api.overview();
       if (!turn.take()) return;
       setOverview(o);
+      setReadAt(Date.now());
       setError(null);
     } catch (e) {
       if (!turn.overtaken()) setError(e);
@@ -552,7 +569,7 @@ export function ConfigManagerView({ api }: { api: ConfigApi }) {
       )}
       {error !== null && !conflict && (overview === null
         ? <GlobalError error={error} onRetry={() => { setLoading(true); void load(); }} />
-        : <ErrorBox error={error} onRetry={() => void load()} />)}
+        : <StaleNote error={error} readAt={readAt} onRetry={() => void load()} />)}
 
       {loading && overview === null && <Skeleton rows={5} />}
 

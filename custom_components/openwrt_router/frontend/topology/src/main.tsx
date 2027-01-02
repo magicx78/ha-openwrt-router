@@ -210,8 +210,8 @@ class OpenWrtTopologyPanel extends HTMLElement {
 
   constructor() {
     super();
-    // Configuration Manager tab (Enterprise): its client reads the same hass.
-    bindConfigHass(() => this._hass);
+    // Configuration Manager tab (Enterprise): the same client as the card in "Einfach".
+    bindConfigHass(() => this._hass, this._backups);
     // Security Center tab (Enterprise): same hass, read-only observation.
     bindSecurityHass(() => this._hass);
     // Network Diagnostics tab (Enterprise): same hass; run and settings for admins only.
@@ -663,7 +663,7 @@ if (rootEl) {
       renderDev(MOCK_DATA);
     });
   }
-  // DEV ONLY — ?logmock[=off|empty|fail] shows the log ("Protokoll", "Was ist passiert?").
+  // DEV ONLY — ?logmock[=off|empty|fail|…] shows the log ("Protokoll", "Was ist passiert?").
   if (import.meta.env.DEV && devParams.has('logmock')) {
     void import('./log/logMock').then(m => {
       const admin = !devParams.has('nonadmin');

@@ -189,13 +189,30 @@ export const LOST = Symbol('connection lost');
 
 export const SNAPSHOT = fixture('utils/gatewaySnapshot.json');
 
-/** Waits (in real time) until `check` holds: a request reaches the test a moment after the page sent it. */
-export async function until(check, what) {
-  for (let i = 0; i < 100; i++) {
-    if (check()) return;
+/**
+ * Waits (in real time) until `check` holds: a request reaches the test a moment after the page sent it.
+ * `check` may return a promise (`locator.isEnabled()`): its result counts, and the next check starts only
+ * after it. A check that throws or is refused ends the waiting at once, with its reason.
+ */
+export async function until(check, what, { within = 5_000 } = {}) {
+  const end = performance.now() + within;
+  const late = Symbol('no answer');
+  for (;;) {
+    let timer;
+    // at least half a second for an answer, also when the computer paused and the time is already up
+    const limit = new Promise(resolve => { timer = setTimeout(resolve, Math.max(end - performance.now(), 500), late); });
+    let held;
+    try {
+      held = await Promise.race([check(), limit]);
+    } catch (cause) {
+      throw new Error(`failed while waiting for: ${what} (${cause?.message ?? cause})`, { cause });
+    } finally {
+      clearTimeout(timer);
+    }
+    if (held !== late && held) return;
+    if (held === late || performance.now() >= end) assert.fail(`never happened: ${what} (within ${within} ms)`);
     await new Promise(resolve => setTimeout(resolve, 50));
   }
-  assert.fail(`never happened: ${what}`);
 }
 
 /** An answer that waits until the test lets it go: `late.answer` goes into `answers`, `late.send(body)` sends it. */

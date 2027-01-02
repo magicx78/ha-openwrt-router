@@ -30,5 +30,11 @@
   "Nur ein Teil wurde gesichert. Warum, steht in „Experte“ unter „Konfiguration“.": "Only part of it was backed up. The reason is in “Expert” under “Configuration”.",
   "Die fehlenden noch einmal sichern": "Back up the missing ones again",
   "{0} Router sind gesichert.": "{0} routers are backed up.",
-  "! {0} von {1} Routern neu gesichert. Hier hat es nicht geklappt:": "! {0} of {1} routers backed up now. It did not work here:"
+  "Zu früh nach der letzten Sicherung von Hand. Wieder möglich ab {0}.": "Too soon after the last manual backup. Possible again from {0}.",
+  "Die Sicherung ist nicht bestätigt. Vielleicht ist sie trotzdem da. Bitte prüfe die Versionsliste, bevor du noch einmal sicherst.": "The backup is not confirmed. It may be there all the same. Please check the list of versions before you back up again.",
+  "Die Sicherung ist fehlgeschlagen. Warum, steht in „Experte“ unter „Konfiguration“.": "The backup failed. “Expert” says why under “Configuration”.",
+  "{0} Die nächste Sicherung von Hand geht erst ab {1}.": "{0} The next manual backup is possible from {1}.",
+  "! {0} von {1} Routern neu gesichert und bestätigt. Noch offen:": "! {0} of {1} routers newly backed up and confirmed. Still open:",
+  "Die Wartezeit ist vorbei, die Sicherung geht jetzt wieder.": "The wait is over, a backup is possible again.",
+  "Versionsliste ansehen": "Show the list of versions"
 }

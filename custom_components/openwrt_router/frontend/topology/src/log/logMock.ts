@@ -1,4 +1,4 @@
-/** logMock.ts — DEV ONLY: an invented log (?logmock[=off|empty|fail|full|lost]). `full`: the disk stores no setting; `lost`: the settings were lost once. */
+/** logMock.ts — DEV ONLY: an invented log (?logmock[=off|empty|fail|full|lost|damaged]). `full`: the disk stores no setting; `lost`: the settings were lost once; `damaged`: two days cannot be read whole. */
 
 import { TopologyFetchError } from '../api';
 import type { LogApi } from './logApi';
@@ -32,7 +32,7 @@ const ROWS: Raw[] = [
 
 const RANK: Record<string, number> = { info: 0, warning: 1, critical: 2 };
 
-function pageOf(rows: readonly Raw[], recording: boolean, cursor: string | null, more: boolean): LogPage {
+function pageOf(rows: readonly Raw[], recording: boolean, cursor: string | null, more: boolean, damaged: readonly string[] = []): LogPage {
   const now = Date.now() / 1000;
   const marks = rows.map((r, i) => ({
     id: `tmm_${String(r.min * 100 + i).padStart(16, '0')}`, ts: now - r.min * 60, source: r.source, kind: r.kind ?? 'router_message', group: 'log',
@@ -43,12 +43,12 @@ function pageOf(rows: readonly Raw[], recording: boolean, cursor: string | null,
   }));
   return parsePage({
     marks, routers: ROUTERS, recording, next_cursor: more && cursor === null ? '1' : null, truncated: false,
-    sources: LOG_GROUPS.flatMap(g => g.sources).map(id => ({ id, state: id.startsWith('tm_') || (id === 'router_log' && !recording) ? 'off' : 'ok' })),
+    sources: LOG_GROUPS.flatMap(g => g.sources).map(id => ({ id, state: id.startsWith('tm_') || (id === 'router_log' && !recording) ? 'off' : 'ok', ...(id === 'router_log' && damaged.length ? { damaged_days: damaged } : {}) })),
   });
 }
 
 export function createMockLogApi(scenario = 'default'): LogApi {
-  const filled = scenario === 'default' || scenario === 'full' || scenario === 'lost';
+  const filled = scenario === 'default' || scenario === 'full' || scenario === 'lost' || scenario === 'damaged';
   type Flags = { enabled: boolean; presence: boolean; assistant: boolean };
   let settings: Flags & Record<string, unknown> = {
     enabled: scenario !== 'off', presence: false, assistant: scenario === 'full', since: null, bytes: filled ? 1_840_000 : 0, oldest_day: filled ? '2026-10-04' : null, problem: null, receiving: scenario === 'default',
@@ -66,7 +66,10 @@ export function createMockLogApi(scenario = 'default'): LogApi {
         && wordsOf(q.words).every((w, i) => (match[i] ?? []).includes(r.titleKey ?? `${r.source}.${r.code}`)
           || JSON.stringify([r, r.router !== undefined && ROUTERS[r.router].name]).toLowerCase().includes(w)));
       const more = found.length > 12;
-      return pageOf(more ? (cursor ? found.slice(12) : found.slice(0, 12)) : found, settings.enabled, cursor, more);
+      // Like the server: only days of the window, and only when the routers were asked at all.
+      const damaged = scenario !== 'damaged' || (sources && !sources.includes('router_log')) ? []
+        : [2, 5].filter(d => d <= q.days).map(d => new Date(Date.now() - d * 86_400_000).toISOString().slice(0, 10));
+      return pageOf(more ? (cursor ? found.slice(12) : found.slice(0, 12)) : found, settings.enabled, cursor, more, damaged);
     },
     settings: async () => parseSettings(settings),
     change: async change => {

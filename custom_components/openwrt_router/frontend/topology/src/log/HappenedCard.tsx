@@ -8,7 +8,7 @@ import React, { useMemo, useState } from 'react';
 import { ErrorNote } from '../brand/Controls';
 import { plainError } from '../brand/plainError';
 import type { LogApi } from './logApi';
-import { clock, cursorTime, dayGroups, entryNote, firstHits, foldPlain, plainTitle, PLAIN_SOURCES, Q_MAX, routerOf, type Entry } from './logModel';
+import { allDays, clock, cursorTime, dayGroups, dayList, entryNote, firstHits, foldPlain, plainTitle, PLAIN_SOURCES, Q_MAX, routerOf, type Entry } from './logModel';
 import { useLogPage, useSettled } from './useLogPage';
 
 const FIRST = 8;
@@ -31,6 +31,7 @@ export function plainApi(api: LogApi): LogApi {
         ...calm,
         entries: [...calm.entries, ...routers.entries].filter(e => e.ts >= cut).sort((a, b) => b.ts - a.ts),
         nextCursor: calm.nextCursor ?? routers.nextCursor,
+        damagedDays: allDays([calm.damagedDays, routers.damagedDays]),
       };
     },
   };
@@ -96,7 +97,10 @@ export function HappenedCard({ api }: { api: LogApi }) {
       {error !== null && <ErrorNote error={plainError(error)} onRetry={reload} />}
       {!page && error === null && <p className="simple-note" role="status">Wird geladen …</p>}
       {page && entries.length === 0 && (
-        <p className="simple-note" role="status">{page.nextCursor ? 'Es ist noch nicht alles durchsucht. Wähle eine kürzere Zeit.' : words ? 'Nichts gefunden.' : problems ? 'Keine Probleme in dieser Zeit.' : 'In dieser Zeit ist nichts Besonderes passiert.'}</p>
+        <p className="simple-note" role="status">{page.nextCursor ? 'Es ist noch nicht alles durchsucht. Wähle eine kürzere Zeit.' : words ? 'Nichts gefunden.' : page.damagedDays.length > 0 ? 'Was sich lesen lässt, zeigt nichts Besonderes.' : problems ? 'Keine Probleme in dieser Zeit.' : 'In dieser Zeit ist nichts Besonderes passiert.'}</p>
+      )}
+      {page && page.damagedDays.length > 0 && (
+        <p className="simple-note" role="note">{`Hier kann etwas fehlen: Ein Teil der gespeicherten Meldungen lässt sich nicht lesen. Betroffene Tage: ${dayList(page.damagedDays)}.`}</p>
       )}
       {page && <HappenedBody key={`${days}-${problems}-${words}`} entries={entries} now={now} />}
       {page?.nextCursor && entries.length > 0 && <p className="simple-note">Es gab noch mehr. Wähle eine kürzere Zeit oder suche nach einem Wort.</p>}
